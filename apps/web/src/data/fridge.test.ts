@@ -3,6 +3,7 @@ import { photoToFridge, type SyncResponse } from '@oct/shared';
 import { FRIDGE } from '../features/kitchen/fixtures';
 import {
   addFridgeItems,
+  cook,
   deleteFridgeItem,
   saveFridgeItem,
 } from './DataContext';
@@ -66,9 +67,10 @@ describe('fridge on the device (ADR-0055 §4)', () => {
     expect(fetch.mock.calls[0]![0]).toBe('/api/fridge/items');
     expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
       items: [input],
+      clientId: expect.any(String),
     });
     expect(await db.get('fridgeItems', CHICKEN.id)).toEqual(CHICKEN);
-    await saveFridgeItem(db, { ...input, qty: 0 }, CHICKEN.id);
+    await saveFridgeItem(db, { ...input, qty: 0 }, CHICKEN);
     expect(fetch.mock.calls[1]![0]).toBe(`/api/fridge/items/${CHICKEN.id}`);
     expect(fetch.mock.calls[1]![1]!.method).toBe('PUT');
     expect((await db.get('fridgeItems', CHICKEN.id))?.qty).toBe(0);
@@ -80,15 +82,18 @@ describe('fridge on the device (ADR-0055 §4)', () => {
   it('a photo match sends only the amount to add (OCT-876)', async () => {
     db = await openUserDb(7);
     await db.put('fridgeItems', CHICKEN);
-    const fetch = vi.fn(async () => Response.json({ ...CHICKEN, qty: 900 }));
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () => Response.json({ ...CHICKEN, qty: 900 }),
+    );
     vi.stubGlobal('fetch', fetch);
     await addFridgeItems(db, [], [{ id: CHICKEN.id, qty: 300 }]);
-    expect(fetch.mock.calls).toEqual([
-      [
-        `/api/fridge/items/${CHICKEN.id}/add`,
-        expect.objectContaining({ method: 'POST', body: '{"qty":300}' }),
-      ],
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/fridge/items/${CHICKEN.id}/add`,
     ]);
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      qty: 300,
+      clientId: expect.any(String),
+    });
     expect((await db.get('fridgeItems', CHICKEN.id))?.qty).toBe(900);
   });
 
@@ -137,9 +142,151 @@ describe('fridge on the device (ADR-0055 §4)', () => {
     await db.put('fridgeItems', CHICKEN);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
     await expect(
-      saveFridgeItem(db, { ...CHICKEN, qty: 1 }, CHICKEN.id),
+      saveFridgeItem(db, { ...CHICKEN, qty: 1 }, CHICKEN),
     ).rejects.toThrow();
     await expect(deleteFridgeItem(db, CHICKEN.id)).rejects.toThrow();
     expect(await db.get('fridgeItems', CHICKEN.id)).toEqual(CHICKEN);
+  });
+});
+
+describe('fridge conflicts and retries (ADR-0075 §4)', () => {
+  const BASE = { ...CHICKEN, fridgeRev: 4 };
+  const conflict = (now: typeof BASE) =>
+    Response.json(
+      { error: { code: 'fridge_conflict', details: now } },
+      { status: 409 },
+    );
+  /** Answers in turn; keeps the bodies sent. */
+  const serve = (...answers: (() => Response)[]) => {
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (!init?.body) return Response.json(page({}));
+      sent.push(JSON.parse(init.body as string) as Record<string, unknown>);
+      return answers.shift()!();
+    });
+    return sent;
+  };
+  const lost = () => {
+    throw new TypeError('offline');
+  };
+
+  it('one changes the name, another the nutrition: both stay', async () => {
+    db = await openUserDb(7);
+    const per100 = { kcal: 200, proteinG: 1, fatG: 2, carbsG: 3 };
+    const now = { ...BASE, per100, source: 'manual' as const, fridgeRev: 5 };
+    const sent = serve(
+      () => conflict(now),
+      () => Response.json({ ...now, name: 'Thigh', fridgeRev: 6 }),
+    );
+    await saveFridgeItem(
+      db,
+      { ...CHICKEN, name: 'Thigh', qty: undefined },
+      BASE,
+    );
+    expect(sent[0]).toMatchObject({ name: 'Thigh', baseRev: 4 });
+    expect(sent[1]).toMatchObject({
+      name: 'Thigh',
+      per100,
+      source: 'manual',
+      baseRev: 5,
+    });
+    // The amount stays the server's: a cook in between isn't undone.
+    expect(sent[1]).not.toHaveProperty('qty');
+    expect(await db.get('fridgeItems', BASE.id)).toMatchObject({
+      name: 'Thigh',
+      per100,
+    });
+  });
+
+  it('the same field: nothing is sent again, the error has the current item', async () => {
+    db = await openUserDb(7);
+    const now = { ...BASE, qty: 50, fridgeRev: 5 };
+    const sent = serve(() => conflict(now));
+    await expect(
+      saveFridgeItem(db, { ...CHICKEN, qty: 10 }, BASE),
+    ).rejects.toMatchObject({ code: 'fridge_conflict', details: now });
+    expect(sent).toHaveLength(1);
+    expect((await db.get('fridgeItems', BASE.id))?.qty).toBe(50);
+  });
+
+  it('retries by itself once: a second conflict goes to the user', async () => {
+    db = await openUserDb(7);
+    const sent = serve(
+      () => conflict({ ...BASE, qty: 50, fridgeRev: 5 }),
+      () => conflict({ ...BASE, qty: 40, fridgeRev: 6 }),
+    );
+    await expect(
+      saveFridgeItem(db, { ...CHICKEN, name: 'Thigh', qty: undefined }, BASE),
+    ).rejects.toMatchObject({ code: 'fridge_conflict' });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('an item stored before there was fridgeRev is edited from 0', async () => {
+    db = await openUserDb(7);
+    const sent = serve(() => Response.json(CHICKEN));
+    await saveFridgeItem(db, { ...CHICKEN, qty: 1 }, CHICKEN);
+    expect(sent[0]).toMatchObject({ baseRev: 0 });
+  });
+
+  it('a retry with the same data has the same clientId, other data or a new action another', async () => {
+    db = await openUserDb(7);
+    const input = {
+      recipeId: 1,
+      times: 1,
+      writeoffs: [{ fridgeItemId: 1, qty: 5, unit: 'g' as const }],
+    };
+    const done = () =>
+      Response.json({
+        id: 1,
+        recipeId: 1,
+        name: 'x',
+        times: 1,
+        cookedAt: '2026-12-02T08:00:00.000Z',
+        undoneAt: null,
+        writeoffs: 1,
+      });
+    const sent = serve(lost, lost, done, done);
+    const more = { ...input, times: 2 };
+    await expect(cook(db, input)).rejects.toThrow();
+    await expect(cook(db, input)).rejects.toThrow();
+    await cook(db, more);
+    await cook(db, more);
+    const ids = sent.map((b) => b.clientId);
+    expect(ids[1]).toBe(ids[0]);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('each top-up from a photo has its own clientId', async () => {
+    db = await openUserDb(7);
+    const sent = serve(
+      () => Response.json([BASE]),
+      () => Response.json(BASE),
+      () => Response.json(EGGS),
+    );
+    const input = {
+      name: 'x',
+      qty: 1,
+      unit: 'g' as const,
+      source: 'ai' as const,
+    };
+    await addFridgeItems(
+      db,
+      [input],
+      [
+        { id: BASE.id, qty: 5 },
+        { id: EGGS.id, qty: 5 },
+      ],
+    );
+    expect(new Set(sent.map((b) => b.clientId)).size).toBe(3);
+  });
+
+  it('a repeated add of an item removed since keeps it out of the copy', async () => {
+    db = await openUserDb(7);
+    await db.put('fridgeItems', BASE);
+    serve(() =>
+      Response.json({ ...BASE, deletedAt: '2026-12-02T08:00:00.000Z' }),
+    );
+    await addFridgeItems(db, [], [{ id: BASE.id, qty: 5 }]);
+    expect(await db.get('fridgeItems', BASE.id)).toBeUndefined();
   });
 });

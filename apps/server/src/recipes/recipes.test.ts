@@ -21,6 +21,7 @@ import {
 } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
+import { fridgeStore } from '../fridge/routes.js';
 import { photoPath } from '../photos/store.js';
 import { setCookie, testApp } from '../test/app.js';
 import { readyRows, toDish, touchReady } from './ready.js';
@@ -1254,7 +1255,12 @@ describe('fridge items (ADR-0055)', () => {
       item({ name: 'Кефир', qty: 0 }),
     );
     expect(put.status).toBe(200);
-    expect(put.body).toEqual({ ...milk, name: 'Кефир', qty: 0 });
+    expect(put.body).toEqual({
+      ...milk,
+      name: 'Кефир',
+      qty: 0,
+      fridgeRev: 2,
+    });
 
     expect((await t.call('DELETE', `/fridge/items/${milk!.id}`)).status).toBe(
       204,
@@ -1305,7 +1311,7 @@ describe('fridge items (ADR-0055)', () => {
       qty: 500,
     });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ...milk, qty: 500 });
+    expect(res.body).toEqual({ ...milk, qty: 500, fridgeRev: 3 });
     expect((await t.sync(0)).rev).toBeGreaterThan(rev);
     // Capped at the item's maximum.
     await t.call('POST', `/fridge/items/${milk!.id}/add`, { qty: 99999 });
@@ -1696,5 +1702,309 @@ describe('cooks (ADR-0055)', () => {
     const month = (await t.call('GET', '/cooks?days=30')).body as Cook[];
     expect(month.map((c) => c.times)).toEqual([2, 1]);
     expect((await t.call('GET', '/cooks?days=31')).status).toBe(400);
+  });
+});
+
+describe('fridge conflicts and repeats (ADR-0075 §4)', () => {
+  type App = Awaited<ReturnType<typeof setup>>;
+  const RICE: FridgeItemInput = {
+    name: 'Рис',
+    qty: 1000,
+    unit: 'g',
+    source: 'manual',
+  };
+  const addItem = async (t: App, patch: Partial<FridgeItemInput> = {}) =>
+    (await t.call('POST', '/fridge/items', { items: [{ ...RICE, ...patch }] }))
+      .body[0] as FridgeItem;
+  const stored = async (t: App, id: number) =>
+    (await t.sync(0)).fridgeItems!.find((i) => i.id === id)!;
+  const cookOf = async (t: App) => {
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    return (writeoffs: unknown[], more: object = {}) =>
+      t.call('POST', '/cooks', {
+        recipeId: recipe.id,
+        times: 1,
+        writeoffs,
+        ...more,
+      });
+  };
+
+  it('write-offs add up on the server: 1000 − 200 − 300 = 500; never below 0', async () => {
+    const t = await setup();
+    const rice = await addItem(t);
+    const cook = await cookOf(t);
+    const w = (qty: number) => ({ fridgeItemId: rice.id, qty, unit: 'g' });
+    await cook([w(200)]);
+    await cook([w(300)]);
+    expect((await stored(t, rice.id)).qty).toBe(500);
+    const over = await cook([w(800)]);
+    expect(over.body.items).toEqual([
+      { fridgeItemId: rice.id, status: 'done', qty: 500 },
+    ]);
+    expect((await stored(t, rice.id)).qty).toBe(0);
+  });
+
+  it('an edit from an old copy is refused with the current item and nothing about who changed it', async () => {
+    const t = await setup();
+    const rice = await addItem(t);
+    expect(rice.fridgeRev).toBe(1);
+    const path = `/fridge/items/${rice.id}`;
+    const first = await t.call('PUT', path, { ...RICE, qty: 700, baseRev: 1 });
+    expect(first).toMatchObject({
+      status: 200,
+      body: { qty: 700, fridgeRev: 2 },
+    });
+    const late = await t.call('PUT', path, { ...RICE, qty: 900, baseRev: 1 });
+    expect(late.status).toBe(409);
+    expect(late.body).toEqual({
+      error: { code: 'fridge_conflict', details: first.body },
+    });
+    expect(Object.keys(late.body.error.details).sort()).toEqual(
+      [
+        'barcode',
+        'createdAt',
+        'deletedAt',
+        'foodId',
+        'fridgeRev',
+        'id',
+        'name',
+        'per100',
+        'pieceG',
+        'qty',
+        'source',
+        'unit',
+      ].sort(),
+    );
+    expect(await stored(t, rice.id)).toEqual(first.body);
+    // The same result, a lost answer included, is not a conflict and changes nothing.
+    expect(
+      await t.call('PUT', path, { ...RICE, qty: 700, baseRev: 1 }),
+    ).toEqual(first);
+    // Older apps send no baseRev: the last write wins, as before.
+    expect((await t.call('PUT', path, { ...RICE, qty: 900 })).body.qty).toBe(
+      900,
+    );
+  });
+
+  it('every other change of an item makes an old copy old', async () => {
+    const t = await setup();
+    const rice = await addItem(t);
+    const cook = await cookOf(t);
+    const path = `/fridge/items/${rice.id}`;
+    const store = fridgeStore(t.db);
+    const { id: userId } = t.db
+      .prepare('SELECT user_id AS id FROM fridge_items WHERE id = ?')
+      .get(rice.id) as { id: number };
+    let cookId = 0;
+    for (const change of [
+      () => t.call('POST', `${path}/add`, { qty: 1 }),
+      async () => {
+        cookId = (await cook([{ fridgeItemId: rice.id, qty: 5 }])).body.id;
+      },
+      () => t.call('POST', `/cooks/${cookId}/undo`),
+      () => t.call('DELETE', path),
+      () => t.call('POST', `${path}/restore`),
+      // MCP `update_fridge` sets the amount without a base, the app's edit must still see it.
+      () => store.setFridgeQty(userId, rice.id, 1),
+    ]) {
+      const before = (await stored(t, rice.id)).fridgeRev!;
+      await change();
+      expect((await stored(t, rice.id)).fridgeRev).toBe(before + 1);
+    }
+    expect(
+      (await t.call('PUT', path, { ...RICE, qty: 2, baseRev: rice.fridgeRev }))
+        .status,
+    ).toBe(409);
+  });
+
+  it('a repeated add and top-up change nothing, also after the item is removed', async () => {
+    const t = await setup();
+    const create = { items: [RICE, { ...RICE, name: 'Соль' }] };
+    const clientId = randomUUID();
+    const first = await t.call('POST', '/fridge/items', {
+      ...create,
+      clientId,
+    });
+    expect(first.status).toBe(201);
+    expect(
+      await t.call('POST', '/fridge/items', { ...create, clientId }),
+    ).toEqual({ status: 200, body: first.body });
+    expect(t.count('fridge_items')).toBe(2);
+
+    const path = `/fridge/items/${first.body[0].id}`;
+    const more = { qty: 100, clientId: randomUUID() };
+    const added = await t.call('POST', `${path}/add`, more);
+    expect(added.body.qty).toBe(1100);
+    expect(await t.call('POST', `${path}/add`, more)).toEqual(added);
+    await t.call('DELETE', path);
+    const gone = await t.call('POST', `${path}/add`, more);
+    expect(gone).toMatchObject({ status: 200, body: { qty: 1100 } });
+    expect(gone.body.deletedAt).not.toBeNull();
+
+    // Another user's request with the same number is their own.
+    const other = await t.addUser('b@example.com');
+    const theirs = await t.call(
+      'POST',
+      '/fridge/items',
+      { ...create, clientId },
+      other.cookie,
+    );
+    expect(theirs.status).toBe(201);
+    // Names stay out of what is kept for a repeat.
+    const kept = t.db.prepare('SELECT result FROM client_ops').pluck().all();
+    expect(kept.join()).not.toContain('Рис');
+  });
+
+  it('a refused add keeps no answer: the retry goes through once there is room', async () => {
+    const t = await setup();
+    const rice = await addItem(t);
+    const path = `/fridge/items/${rice.id}`;
+    await t.call('DELETE', path);
+    const more = { qty: 1, clientId: randomUUID() };
+    expect((await t.call('POST', `${path}/add`, more)).status).toBe(404);
+    await t.call('POST', `${path}/restore`);
+    expect((await t.call('POST', `${path}/add`, more)).body.qty).toBe(1001);
+  });
+
+  it('a removed item, another unit and a foreign id do not stop the rest', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const cook = await cookOf(t);
+    const [rice, milk, eggs] = [
+      await addItem(t),
+      await addItem(t, { name: 'Молоко', unit: 'ml' }),
+      await addItem(t, { name: 'Яйца' }),
+    ];
+    const theirs = (
+      await t.call('POST', '/fridge/items', { items: [RICE] }, other.cookie)
+    ).body[0] as FridgeItem;
+    await t.call('DELETE', `/fridge/items/${milk.id}`);
+    await t.call('PUT', `/fridge/items/${eggs.id}`, {
+      ...RICE,
+      name: 'Яйца',
+      qty: 10,
+      unit: 'pcs',
+    });
+    const rows = [milk, eggs, theirs, rice].map((i) => ({
+      fridgeItemId: i.id,
+      qty: 100,
+      unit: i.unit,
+      ingredientIndex: 0,
+    }));
+    const clientId = randomUUID();
+    const res = await cook(rows, { clientId });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      writeoffs: 1,
+      items: [
+        { fridgeItemId: milk.id, status: 'gone', qty: 0 },
+        { fridgeItemId: eggs.id, status: 'unit_changed', qty: 0 },
+        { fridgeItemId: theirs.id, status: 'gone', qty: 0 },
+        { fridgeItemId: rice.id, status: 'done', qty: 100 },
+      ],
+    });
+    expect((await stored(t, rice.id)).qty).toBe(900);
+    expect((await stored(t, eggs.id)).qty).toBe(10);
+    // Only the written-off item is kept and linked: the other ids may be anyone's.
+    expect(
+      t.db.prepare('SELECT fridge_item_id FROM cook_writeoffs').pluck().all(),
+    ).toEqual([rice.id]);
+    const recipe = (await t.sync(0)).recipes![0]!;
+    expect(recipe.ingredients[0]!.fridgeItemId).toBe(rice.id);
+
+    // The repeat, even after the recipe is deleted, answers the same rows and writes nothing off.
+    await t.call('DELETE', `/recipes/${recipe.id}`);
+    expect(await cook(rows, { clientId })).toEqual({
+      status: 200,
+      body: { ...res.body, recipeId: null },
+    });
+    expect((await stored(t, rice.id)).qty).toBe(900);
+    expect(t.count('cooks')).toBe(1);
+  });
+
+  it('a cook that wrote nothing off is not in the history', async () => {
+    const t = await setup();
+    const rice = await addItem(t);
+    const cook = await cookOf(t);
+    await t.call('DELETE', `/fridge/items/${rice.id}`);
+    const res = await cook([{ fridgeItemId: rice.id, qty: 1, unit: 'g' }]);
+    expect(res).toMatchObject({ status: 201, body: { writeoffs: 0 } });
+    expect((await t.call('GET', '/cooks')).body).toEqual([]);
+  });
+
+  it('restores a removed item as it was, once, within the limit', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const rice = await addItem(t, { qty: 420 });
+    const path = `/fridge/items/${rice.id}`;
+    await t.call('DELETE', path);
+    for (const [p, c] of [
+      [path, other.cookie],
+      ['/fridge/items/999', t.cookie],
+      ['/fridge/items/x', t.cookie],
+    ] as const)
+      expect((await t.call('POST', `${p}/restore`, undefined, c)).status).toBe(
+        404,
+      );
+    const back = await t.call('POST', `${path}/restore`);
+    expect(back).toEqual({ status: 200, body: { ...rice, fridgeRev: 3 } });
+    expect(await t.call('POST', `${path}/restore`)).toEqual(back);
+
+    await t.call('DELETE', path);
+    for (let i = 0; i < 20; i++)
+      await t.call('POST', '/fridge/items', { items: Array(50).fill(RICE) });
+    expect(await t.call('POST', `${path}/restore`)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'limit_reached' } },
+    });
+  });
+
+  it('«Left» from an old pool is refused; own portions and 0.01 g are not a conflict', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const keep = {
+      recipeId: recipe.id,
+      cookedG: 1000,
+      clientId: randomUUID(),
+    };
+    const kept = await t.call('POST', '/ready-dishes', keep);
+    expect(kept.status).toBe(201);
+    const dish = kept.body as ReadyDish;
+    // A repeat makes no second pot, also when the recipe is gone.
+    await t.call('DELETE', `/recipes/${recipe.id}`);
+    expect(await t.call('POST', '/ready-dishes', keep)).toEqual({
+      status: 200,
+      body: { ...dish, recipeId: null },
+    });
+    expect(t.count('ready_dishes')).toBe(1);
+
+    const left = (leftG: number, basePoolG?: number) =>
+      t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG, basePoolG });
+    // The user's own portion between opening and saving.
+    const mealId = t.db
+      .prepare(
+        `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, rev, created_at, updated_at)
+         SELECT user_id, 'm', 0, 0, '2026-12-01', 'lunch', 1, 0, 0 FROM ready_dishes RETURNING id`,
+      )
+      .pluck()
+      .get();
+    t.db
+      .prepare(
+        `INSERT INTO meal_items (meal_id, position, name, name_key, grams, kcal, protein_g, fat_g, carbs_g, source, ready_dish_id)
+         VALUES (?, 0, 'x', 'x', 300, 0, 0, 0, 0, 'recipe', ?)`,
+      )
+      .run(mealId, dish.id);
+    expect((await left(500, 1000)).body.poolG).toBe(800);
+    // The answer was lost, the same edit again.
+    expect((await left(500, 1000)).status).toBe(200);
+    expect((await left(400, 800.009)).body.poolG).toBe(700);
+    const late = await left(100, 800);
+    expect(late.status).toBe(409);
+    expect(late.body.error).toEqual({
+      code: 'fridge_conflict',
+      details: { ...dish, recipeId: null, poolG: 700 },
+    });
+    // Older apps send no base.
+    expect((await left(100)).body.poolG).toBe(400);
   });
 });

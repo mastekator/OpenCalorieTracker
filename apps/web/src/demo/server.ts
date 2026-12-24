@@ -26,9 +26,9 @@ import {
   drinkEntryPatchSchema,
   editEntry,
   fridgeAddSchema,
+  fridgeCreateSchema,
   fromPrinted,
   fridgeItemSchema,
-  fridgeItemInputSchema,
   fridgeItemUpdateSchema,
   entryDay,
   entryFrom,
@@ -63,6 +63,8 @@ import {
   type DrinkSnapshot,
   type FridgeItem,
   type FridgeItemInput,
+  type CookInput,
+  type CookRow,
   type IllustrationId,
   type Locale,
   type Meal,
@@ -142,6 +144,8 @@ type Kv = {
   recipes: Rows<Recipe>;
   fridgeItems: Rows<FridgeItem>;
   cooks: Record<string, StoredCook>;
+  /** Answers to requests with a `clientId`, by it; absent until the first one. */
+  ops?: Record<string, unknown>;
   readyDishes: Rows<ReadyDish>;
   /** Absent until the first «Explain in words» (ADR-0058 §1). */
   checkinExplanation?: CheckinExplanation & { rev: number };
@@ -632,6 +636,7 @@ const fridgeItem = (
   i: FridgeItemInput,
   id: number,
   createdAt: string,
+  fridgeRev: number,
 ): FridgeItem => ({
   id,
   name: i.name,
@@ -644,6 +649,7 @@ const fridgeItem = (
   barcode: i.barcode ?? null,
   createdAt,
   deletedAt: null,
+  fridgeRev,
 });
 
 async function createFridgeItems(db: ServerDb, inputs: FridgeItemInput[]) {
@@ -651,12 +657,38 @@ async function createFridgeItems(db: ServerDb, inputs: FridgeItemInput[]) {
   const now = new Date().toISOString();
   const out: FridgeItem[] = [];
   for (const i of inputs) {
-    const item = fridgeItem(i, await nextId(db), now);
+    const item = fridgeItem(i, await nextId(db), now, 1);
     items[item.id] = { ...item, rev: await bump(db) };
     out.push(item);
   }
   await put(db, 'fridgeItems', items);
   return out;
+}
+
+/** A change of an item, seen by the sync and by an edit made from an older copy. */
+const changed = async (
+  db: ServerDb,
+  item: FridgeItem,
+  patch: Partial<FridgeItem>,
+) => ({
+  ...item,
+  ...patch,
+  fridgeRev: (item.fridgeRev ?? 0) + 1,
+  rev: await bump(db),
+});
+
+/** A repeated `clientId` runs nothing and gets what the first request saved, as on the server. */
+async function onceBy<T>(
+  db: ServerDb,
+  clientId: string | undefined,
+  run: () => Promise<T>,
+) {
+  if (!clientId) return run();
+  const done = (await get(db, 'ops'))?.[clientId];
+  if (done !== undefined) return done as T;
+  const result = await run();
+  await put(db, 'ops', { ...(await get(db, 'ops')), [clientId]: result });
+  return result;
 }
 
 const toCook = (c: StoredCook): Cook => ({
@@ -665,16 +697,19 @@ const toCook = (c: StoredCook): Cook => ({
 });
 
 // shortcut: cooking and its undo copy apps/server/src/fridge/cooks.ts; move them to @oct/shared if they change.
-async function cook(db: ServerDb, body: unknown): Promise<Cook> {
-  const { recipeId, times, writeoffs } = valid(cookInputSchema, body);
+async function cook(
+  db: ServerDb,
+  { recipeId, times, writeoffs }: CookInput,
+): Promise<Cook> {
   const recipes = await get(db, 'recipes');
   const recipe = recipes[recipeId];
   if (!recipe) throw new ApiError(404, 'not_found');
   const items = await get(db, 'fridgeItems');
-  // Checked before any write: an unknown item rolls the whole cook back, as the transaction does.
+  // Checked before any write: without a unit an unknown item rolls the whole cook back.
   if (
     writeoffs.some(
-      (w) => !items[w.fridgeItemId] || items[w.fridgeItemId]!.deletedAt,
+      (w) =>
+        !w.unit && (!items[w.fridgeItemId] || items[w.fridgeItemId]!.deletedAt),
     )
   )
     throw new ApiError(404, 'not_found');
@@ -688,15 +723,22 @@ async function cook(db: ServerDb, body: unknown): Promise<Cook> {
     writeoffs: [],
   };
   let linked = false;
+  const rows: CookRow[] = [];
   for (const w of writeoffs) {
     // The same item twice writes off from what the first row left.
-    const item = items[w.fridgeItemId]!;
+    const item = items[w.fridgeItemId];
+    const { fridgeItemId } = w;
+    if (!item || item.deletedAt) {
+      rows.push({ fridgeItemId, status: 'gone', qty: 0 });
+      continue;
+    }
+    if (w.unit && w.unit !== item.unit) {
+      rows.push({ fridgeItemId, status: 'unit_changed', qty: 0 });
+      continue;
+    }
     const off = Math.min(w.qty, item.qty);
-    items[w.fridgeItemId] = {
-      ...item,
-      qty: item.qty - off,
-      rev: await bump(db),
-    };
+    items[w.fridgeItemId] = await changed(db, item, { qty: item.qty - off });
+    rows.push({ fridgeItemId, status: 'done', qty: off });
     stored.writeoffs.push({
       fridgeItemId: w.fridgeItemId,
       qty: off,
@@ -719,7 +761,7 @@ async function cook(db: ServerDb, body: unknown): Promise<Cook> {
   const cooks = await get(db, 'cooks');
   cooks[stored.id] = stored;
   await put(db, 'cooks', cooks);
-  return toCook(stored);
+  return { ...toCook(stored), items: rows };
 }
 
 async function undoCook(db: ServerDb, id: string): Promise<Cook> {
@@ -734,11 +776,9 @@ async function undoCook(db: ServerDb, id: string): Promise<Cook> {
       const item = items[w.fridgeItemId]!;
       // Deleted items and ones whose unit changed since are skipped: the write-off isn't returned to them.
       if (!item.deletedAt && (w.unit === undefined || w.unit === item.unit))
-        items[w.fridgeItemId] = {
-          ...item,
+        items[w.fridgeItemId] = await changed(db, item, {
           qty: item.qty + w.qty,
-          rev: await bump(db),
-        };
+        });
     }
     await put(db, 'fridgeItems', items);
     stored.undoneAt = new Date().toISOString();
@@ -804,7 +844,7 @@ async function route(
       '/$1/:id',
     )
     .replace(/^\/cooks\/[^/]+\/undo$/, '/cooks/:id/undo')
-    .replace(/^\/fridge\/items\/[^/]+\/add$/, '/fridge/items/:id/add')
+    .replace(/^\/fridge\/items\/[^/]+\/(add|restore)$/, '/fridge/items/:id/$1')
     .replace(/^\/photos\/[^/]+\/(recognize|barcodes)$/, '/photos/:id/$1')}`;
   const id = path.split('/').pop()!;
   switch (key) {
@@ -1194,16 +1234,14 @@ async function route(
       await put(db, 'waterGoals', goals);
       return null;
     }
-    case 'POST /fridge/items':
-      return createFridgeItems(
-        db,
-        valid(
-          z.object({ items: z.array(fridgeItemInputSchema).min(1).max(50) }),
-          body,
-        ).items,
+    case 'POST /fridge/items': {
+      const input = valid(fridgeCreateSchema, body);
+      return onceBy(db, input.clientId, () =>
+        createFridgeItems(db, input.items),
       );
+    }
     case 'PUT /fridge/items/:id': {
-      const input = valid(fridgeItemUpdateSchema, body);
+      const { baseRev, ...input } = valid(fridgeItemUpdateSchema, body);
       const items = await get(db, 'fridgeItems');
       const old = items[id];
       if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
@@ -1211,23 +1249,42 @@ async function route(
         { ...input, qty: input.qty ?? old.qty },
         old.id,
         old.createdAt,
+        (old.fridgeRev ?? 0) + 1,
       );
+      if (baseRev !== undefined && baseRev !== (old.fridgeRev ?? 0)) {
+        const now = fridgeItemSchema.parse(old);
+        const text = (i: FridgeItem) =>
+          JSON.stringify(fridgeItemSchema.parse({ ...i, fridgeRev: 0 }));
+        if (text(item) === text(now)) return now;
+        throw new ApiError(409, 'fridge_conflict', now);
+      }
       items[id] = { ...item, rev: await bump(db) };
       await put(db, 'fridgeItems', items);
       return item;
     }
     case 'POST /fridge/items/:id/add': {
-      const { qty } = valid(fridgeAddSchema, body);
+      const { qty, clientId } = valid(fridgeAddSchema, body);
+      const itemId = path.split('/')[3]!;
+      return onceBy(db, clientId, async () => {
+        const items = await get(db, 'fridgeItems');
+        const old = items[itemId];
+        if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
+        items[itemId] = await changed(db, old, {
+          qty: Math.min(old.qty + qty, 100000),
+        });
+        await put(db, 'fridgeItems', items);
+        return fridgeItemSchema.parse(items[itemId]);
+      });
+    }
+    case 'POST /fridge/items/:id/restore': {
       const itemId = path.split('/')[3]!;
       const items = await get(db, 'fridgeItems');
       const old = items[itemId];
-      if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
-      items[itemId] = {
-        ...old,
-        qty: Math.min(old.qty + qty, 100000),
-        rev: await bump(db),
-      };
-      await put(db, 'fridgeItems', items);
+      if (!old) throw new ApiError(404, 'not_found');
+      if (old.deletedAt) {
+        items[itemId] = await changed(db, old, { deletedAt: null });
+        await put(db, 'fridgeItems', items);
+      }
       return fridgeItemSchema.parse(items[itemId]);
     }
     case 'DELETE /fridge/items/:id': {
@@ -1236,11 +1293,9 @@ async function route(
       if (!old) throw new ApiError(404, 'not_found');
       // Idempotent: an already deleted item stays as it is.
       if (!old.deletedAt) {
-        items[id] = {
-          ...old,
+        items[id] = await changed(db, old, {
           deletedAt: new Date().toISOString(),
-          rev: await bump(db),
-        };
+        });
         await put(db, 'fridgeItems', items);
       }
       return null;
@@ -1278,28 +1333,32 @@ async function route(
     }
     // shortcut: ready dishes copy apps/server/src/recipes/ready.ts; move them to @oct/shared if they change.
     case 'POST /ready-dishes': {
-      const { recipeId, cookedG } = valid(readyDishInputSchema, body);
-      const recipe = (await get(db, 'recipes'))[recipeId];
-      if (!recipe) throw new ApiError(404, 'not_found');
-      const { micros, ...n } = per100(recipe);
-      const dish: ReadyDish = {
-        id: await nextId(db),
-        recipeId,
-        name: recipe.name,
-        per100: {
-          ...n,
-          ...(micros && Object.keys(micros).length && { micros }),
-        },
-        // A recipe given per 100 g has no servings but may keep a serving weight (ADR-0035).
-        servingG: recipe.servings ? cookedG / recipe.servings : recipe.servingG,
-        poolG: cookedG,
-        cookedAt: new Date().toISOString(),
-        discardedAt: null,
-      };
-      const dishes = await get(db, 'readyDishes');
-      dishes[dish.id] = { ...dish, rev: await bump(db) };
-      await put(db, 'readyDishes', dishes);
-      return dish;
+      const { recipeId, cookedG, clientId } = valid(readyDishInputSchema, body);
+      return onceBy(db, clientId, async () => {
+        const recipe = (await get(db, 'recipes'))[recipeId];
+        if (!recipe) throw new ApiError(404, 'not_found');
+        const { micros, ...n } = per100(recipe);
+        const dish: ReadyDish = {
+          id: await nextId(db),
+          recipeId,
+          name: recipe.name,
+          per100: {
+            ...n,
+            ...(micros && Object.keys(micros).length && { micros }),
+          },
+          // A recipe given per 100 g has no servings but may keep a serving weight (ADR-0035).
+          servingG: recipe.servings
+            ? cookedG / recipe.servings
+            : recipe.servingG,
+          poolG: cookedG,
+          cookedAt: new Date().toISOString(),
+          discardedAt: null,
+        };
+        const dishes = await get(db, 'readyDishes');
+        dishes[dish.id] = { ...dish, rev: await bump(db) };
+        await put(db, 'readyDishes', dishes);
+        return dish;
+      });
     }
     case 'PATCH /ready-dishes/:id': {
       const patch = valid(readyDishPatchSchema, body);
@@ -1319,15 +1378,22 @@ async function route(
                 : sum,
             0,
           );
-        dish.poolG = patch.leftG + logged;
+        const { basePoolG } = patch;
+        const poolG = patch.leftG + logged;
+        const differs = (g: number) => Math.abs(g - dish.poolG) > 0.01;
+        if (basePoolG !== undefined && differs(basePoolG) && differs(poolG))
+          throw new ApiError(409, 'fridge_conflict', dish);
+        dish.poolG = poolG;
       } else
         dish.discardedAt = patch.discarded ? new Date().toISOString() : null;
       dishes[id] = { ...dish, rev: await bump(db) };
       await put(db, 'readyDishes', dishes);
       return dish;
     }
-    case 'POST /cooks':
-      return cook(db, body);
+    case 'POST /cooks': {
+      const { clientId, ...input } = valid(cookInputSchema, body);
+      return onceBy(db, clientId, () => cook(db, input));
+    }
     case 'POST /cooks/:id/undo':
       return undoCook(db, path.split('/')[2]!);
     case 'GET /cooks': {
@@ -1337,7 +1403,7 @@ async function route(
       );
       const since = Date.now() - days * DAY_MS;
       return Object.values(await get(db, 'cooks'))
-        .filter((c) => Date.parse(c.cookedAt) >= since)
+        .filter((c) => c.writeoffs.length && Date.parse(c.cookedAt) >= since)
         .sort((a, b) => b.cookedAt.localeCompare(a.cookedAt) || b.id - a.id)
         .map(toCook);
     }

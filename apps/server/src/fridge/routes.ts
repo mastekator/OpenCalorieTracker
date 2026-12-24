@@ -1,10 +1,9 @@
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import {
   FRIDGE_ITEMS_LIMIT,
   fridgeAddSchema,
-  fridgeItemInputSchema,
+  fridgeCreateSchema,
   fridgeItemUpdateSchema,
   nameKey,
   type FridgeItem,
@@ -13,9 +12,10 @@ import {
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readOp, saveOp } from '../db/clientOps.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
-import { bumpRev } from '../sync/rev.js';
+import { bumpFridge } from '../sync/rev.js';
 
 export interface FridgeRow {
   id: number;
@@ -32,6 +32,7 @@ export interface FridgeRow {
   barcode: string | null;
   created_at: number;
   deleted_at: number | null;
+  fridge_rev: number;
 }
 
 export const toItem = (r: FridgeRow): FridgeItem => ({
@@ -55,6 +56,7 @@ export const toItem = (r: FridgeRow): FridgeItem => ({
   createdAt: new Date(r.created_at).toISOString(),
   deletedAt:
     r.deleted_at === null ? null : new Date(r.deleted_at).toISOString(),
+  fridgeRev: r.fridge_rev,
 });
 
 /** Fridge items changed in `(since, upTo]`, deleted ones included, for `/api/sync` (ADR-0055 §4). */
@@ -100,33 +102,38 @@ const values = (i: FridgeItemUpdate) => [
   i.barcode ?? null,
 ];
 
-const createSchema = z.object({
-  items: z.array(fridgeItemInputSchema).min(1).max(50),
-});
-
 /** Fridge writes shared by the routes and MCP (ADR-0062 §2); each in its own (nestable) transaction. */
 export function fridgeStore(db: Database) {
+  /** Refuses when `n` more live items don't fit; call in the transaction that adds them. */
+  const checkLimit = (userId: number, n: number) => {
+    const live = db
+      .prepare(
+        'SELECT COUNT(*) FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL',
+      )
+      .pluck()
+      .get(userId) as number;
+    if (live + n > FRIDGE_ITEMS_LIMIT) throw new ApiError(409, 'limit_reached');
+  };
+
   /** New items within the fridge limit, all or none; their ids. */
   const addFridgeItems = (userId: number, items: FridgeItemInput[]) =>
     db.transaction(() => {
       const insert = db.prepare(
-        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev, fridge_rev)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       );
-      const live = db
-        .prepare(
-          'SELECT COUNT(*) FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL',
-        )
-        .pluck()
-        .get(userId) as number;
-      if (live + items.length > FRIDGE_ITEMS_LIMIT)
-        throw new ApiError(409, 'limit_reached');
+      checkLimit(userId, items.length);
       const now = Date.now();
       return items.map(
         (i) =>
           insert
             .pluck()
-            .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
+            .get(
+              userId,
+              ...values(i),
+              now,
+              ...bumpFridge(db, userId),
+            ) as number,
       );
     })();
 
@@ -136,57 +143,88 @@ export function fridgeStore(db: Database) {
       () =>
         db
           .prepare(
-            'UPDATE fridge_items SET qty = ?, rev = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+            'UPDATE fridge_items SET qty = ?, rev = ?, fridge_rev = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
           )
-          .run(qty, bumpRev(db, userId), id, userId).changes > 0,
+          .run(qty, ...bumpFridge(db, userId), id, userId).changes > 0,
     )();
 
-  return { addFridgeItems, setFridgeQty };
+  return { addFridgeItems, setFridgeQty, checkLimit };
 }
 
-/** Add, replace and delete one's own fridge items, online only (ADR-0055 §3); reads go through sync. */
+/**
+ * Add, replace, delete and restore one's own fridge items, online only (ADR-0055 §3); reads go through
+ * sync. Every check is in the transaction of its write, a repeated `clientId` first of all (ADR-0075 §4).
+ */
 export function fridgeRoutes({ db }: AppDeps) {
-  const { addFridgeItems } = fridgeStore(db);
-  const read = (id: number) =>
-    toItem(
-      db
-        .prepare('SELECT * FROM fridge_items WHERE id = ?')
-        .get(id) as FridgeRow,
-    );
-  /** The user's item id from the path, deleted ones included; undefined if not theirs. */
-  const find = (userId: number, param: string) =>
-    (/^\d+$/.test(param)
-      ? db
-          .prepare(
-            'SELECT id, deleted_at FROM fridge_items WHERE id = ? AND user_id = ?',
-          )
-          .get(Number(param), userId)
-      : undefined) as { id: number; deleted_at: number | null } | undefined;
+  const { addFridgeItems, checkLimit } = fridgeStore(db);
+  const row = (id: number) =>
+    db.prepare('SELECT * FROM fridge_items WHERE id = ?').get(id) as FridgeRow;
+  const read = (id: number) => toItem(row(id));
+  /** The user's item by the id from the path, deleted ones included; a 404 if not theirs. */
+  const find = (userId: number, param: string) => {
+    const item = /^\d+$/.test(param)
+      ? (db
+          .prepare('SELECT * FROM fridge_items WHERE id = ? AND user_id = ?')
+          .get(Number(param), userId) as FridgeRow | undefined)
+      : undefined;
+    if (!item) throw new ApiError(404, 'not_found');
+    return item;
+  };
+  const findLive = (userId: number, param: string) => {
+    const item = find(userId, param);
+    if (item.deleted_at !== null) throw new ApiError(404, 'not_found');
+    return item;
+  };
+  const setDeleted = (userId: number, id: number, at: number | null) =>
+    db
+      .prepare(
+        'UPDATE fridge_items SET deleted_at = ?, rev = ?, fridge_rev = ? WHERE id = ?',
+      )
+      .run(at, ...bumpFridge(db, userId), id);
 
   return new Hono<AuthEnv>()
-    .post('/fridge/items', requireUser, validate('json', createSchema), (c) => {
-      const ids = addFridgeItems(c.var.user.id, c.req.valid('json').items);
-      return c.json(ids.map(read), 201);
-    })
+    .post(
+      '/fridge/items',
+      requireUser,
+      validate('json', fridgeCreateSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const { items, clientId } = c.req.valid('json');
+        const { ids, created } = db.transaction(() => {
+          const done =
+            clientId && readOp<{ ids: number[] }>(db, userId, clientId);
+          if (done) return { ...done, created: false };
+          const ids = addFridgeItems(userId, items);
+          if (clientId) saveOp(db, userId, clientId, { ids });
+          return { ids, created: true };
+        })();
+        return c.json(ids.map(read), created ? 201 : 200);
+      },
+    )
     .put(
       '/fridge/items/:id',
       requireUser,
       validate('json', fridgeItemUpdateSchema),
       (c) => {
         const userId = c.var.user.id;
-        const item = find(userId, c.req.param('id'));
-        if (!item || item.deleted_at !== null)
-          throw new ApiError(404, 'not_found');
-        db.transaction(() =>
-          db
-            .prepare(
-              // Without qty the row keeps its own, so a cook since the sheet opened isn't lost (OCT-885).
-              `UPDATE fridge_items SET (${COLS}, rev) = (?, ?, COALESCE(?, qty), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-               WHERE id = ?`,
-            )
-            .run(...values(c.req.valid('json')), bumpRev(db, userId), item.id),
-        )();
-        return c.json(read(item.id));
+        const { baseRev, ...input } = c.req.valid('json');
+        const id = db.transaction(() => {
+          const item = findLive(userId, c.req.param('id'));
+          // Without qty the row keeps its own, so a cook since the sheet opened isn't lost (OCT-885).
+          const next = values({ ...input, qty: input.qty ?? item.qty });
+          if (baseRev !== undefined && baseRev !== item.fridge_rev) {
+            const now = values(toItem(item));
+            // The edit already went through, or another device made the same one.
+            if (next.every((v, i) => v === now[i])) return item.id;
+            throw new ApiError(409, 'fridge_conflict', toItem(item));
+          }
+          db.prepare(
+            `UPDATE fridge_items SET (${COLS}, rev, fridge_rev) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             WHERE id = ?`,
+          ).run(...next, ...bumpFridge(db, userId), item.id);
+          return item.id;
+        })();
+        return c.json(read(id));
       },
     )
     .post(
@@ -195,33 +233,41 @@ export function fridgeRoutes({ db }: AppDeps) {
       validate('json', fridgeAddSchema),
       (c) => {
         const userId = c.var.user.id;
-        const item = find(userId, c.req.param('id'));
-        if (!item || item.deleted_at !== null)
-          throw new ApiError(404, 'not_found');
-        // Adds to what the server has, so a change not yet synced to the client isn't overwritten.
-        db.transaction(() =>
-          db
-            .prepare(
-              'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ? WHERE id = ?',
-            )
-            .run(c.req.valid('json').qty, bumpRev(db, userId), item.id),
-        )();
-        return c.json(read(item.id));
+        const { qty, clientId } = c.req.valid('json');
+        const id = db.transaction(() => {
+          const done = clientId && readOp<{ id: number }>(db, userId, clientId);
+          if (done) return done.id;
+          const item = findLive(userId, c.req.param('id'));
+          // Adds to what the server has, so a change not yet synced to the client isn't overwritten.
+          db.prepare(
+            'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ?, fridge_rev = ? WHERE id = ?',
+          ).run(qty, ...bumpFridge(db, userId), item.id);
+          if (clientId) saveOp(db, userId, clientId, { id: item.id });
+          return item.id;
+        })();
+        return c.json(read(id));
       },
     )
+    .post('/fridge/items/:id/restore', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const id = db.transaction(() => {
+        const item = find(userId, c.req.param('id'));
+        // Idempotent: an item that is there stays as it is.
+        if (item.deleted_at !== null) {
+          checkLimit(userId, 1);
+          setDeleted(userId, item.id, null);
+        }
+        return item.id;
+      })();
+      return c.json(read(id));
+    })
     .delete('/fridge/items/:id', requireUser, (c) => {
       const userId = c.var.user.id;
-      const item = find(userId, c.req.param('id'));
-      if (!item) throw new ApiError(404, 'not_found');
-      // Idempotent: an already deleted item stays as it is.
-      if (item.deleted_at === null)
-        db.transaction(() =>
-          db
-            .prepare(
-              'UPDATE fridge_items SET deleted_at = ?, rev = ? WHERE id = ?',
-            )
-            .run(Date.now(), bumpRev(db, userId), item.id),
-        )();
+      db.transaction(() => {
+        const item = find(userId, c.req.param('id'));
+        // Idempotent: an already deleted item stays as it is.
+        if (item.deleted_at === null) setDeleted(userId, item.id, Date.now());
+      })();
       return c.body(null, 204);
     });
 }

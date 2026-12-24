@@ -90,6 +90,8 @@ export type ErrorCode =
   | 'recipe_changed'
   /** The user has a copy of this recipe; `details` is its `RecipeCopyResult` (ADR-0075 §3). */
   | 'already_copied'
+  /** Changed since the edit started; `details` is the current `FridgeItem` or `ReadyDish` (ADR-0075 §4). */
+  | 'fridge_conflict'
   | 'edit_conflict'
   | 'split_too_small'
   | 'split_not_allowed'
