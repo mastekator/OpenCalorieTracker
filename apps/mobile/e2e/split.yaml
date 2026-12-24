@@ -29,6 +29,7 @@ androidWebViewHierarchy: devtools
 - waitForAnimationToEnd
 
 # iOS reads a row as one text, so the patterns below start with «.*».
+# The tab bar covers the bottom of the page: a tap on a row just scrolled in hits the camera, so rows are centered.
 # The code, typed by hand.
 - tapOn: 'Profile'
 - runFlow:
@@ -38,6 +39,7 @@ androidWebViewHierarchy: devtools
 - scrollUntilVisible:
     element: '.*Who you split dishes with.*'
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: 'People'
@@ -67,12 +69,14 @@ androidWebViewHierarchy: devtools
 - scrollUntilVisible:
     element: '.*Shared pie.*'
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: '.*Shared pie.*'
 - scrollUntilVisible:
     element: 'Split'
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: 'Split'
