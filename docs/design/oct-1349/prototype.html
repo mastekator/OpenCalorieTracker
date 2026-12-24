@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCT-1349 What is sent: meal ideas copy</title>
+<link rel="stylesheet" href="../oct-1322/tokens.css"><script src="../preview-bar.js"></script>
+<style>body{margin:0;padding:var(--space-10) var(--space-8);background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans)}
+.grid{display:flex;flex-wrap:wrap;gap:var(--space-8)}figure{margin:0}figcaption{max-width:390px;margin-bottom:var(--space-3);font-weight:600}
+iframe{border:1px solid var(--color-separator);border-radius:var(--radius-lg);background:var(--color-bg);max-width:100%}</style>
+</head><body><main><div class="grid" id="g"></div></main><script>
+const T={"ideas": ["Окно согласия, «Под остаток дня»", "Consent sheet, “Fit today’s budget”"], "fridge": ["Окно согласия, «Из холодильника»", "Consent sheet, “From fridge”"], "lock": ["Строка с замком, «Из холодильника»", "Lock line, “From fridge”"], "privacy": ["Настройки → ИИ, «Куда уходят данные»", "Settings → AI, “Where your data goes”"]};
+const g=document.getElementById('g');let lang='ru',size='390';
+const draw=()=>{const th=document.documentElement.dataset.theme||'';const [w,h]=size==='390'?[390,844]:[320,640];
+document.documentElement.lang=lang;
+g.innerHTML=Object.entries(T).map(([k,t])=>{const c=t[lang==='ru'?0:1];return `<figure><figcaption>${c}</figcaption><iframe title="${c}" width="${w}" height="${k==='privacy'?460:h}" src="${k}-${lang}.html?theme=${th}${size==='large'?'&large=1':''}"></iframe></figure>`}).join('')};
+const seg=(label,opts,get,set)=>{const bar=document.querySelector('.pv-bar');const s=document.createElement('span');s.textContent=label;const d=document.createElement('div');d.className='pv-seg';
+opts.forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-pressed',String(v===get()));b.onclick=()=>{set(v);[...d.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw()};d.append(b)});bar.append(s,d)};
+document.addEventListener('DOMContentLoaded',()=>{document.querySelector('.pv-bar').style.flexWrap='wrap';
+seg('Язык',[['ru','RU'],['en','EN']],()=>lang,v=>lang=v);
+seg('Экран',[['390','iPhone 390'],['320','320'],['large','320, крупный шрифт']],()=>size,v=>size=v);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});draw()});
+</script></body></html>
