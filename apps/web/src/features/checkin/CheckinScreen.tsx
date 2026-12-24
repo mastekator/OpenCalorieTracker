@@ -45,6 +45,7 @@ import {
   maintenancePlan,
 } from '../profile/goalReached';
 import { useNormActions } from '../weight/NormOffer';
+import { GOAL_PATH } from '../profile/goalPath';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
@@ -82,7 +83,9 @@ type ViewProps = {
   /** «Continue as is» for this goal weight (E-11). */
   onContinue: (targetKg: number) => void;
   onLogWeight: () => void;
-  /** The profile: a goal or a target. */
+  /** The profile at «Goal». */
+  onSetGoal: () => void;
+  /** The profile from its top: a target. */
   onProfile: () => void;
   onReport: () => void;
   /** The AI explanation under the conclusion (OCT-923); absent without AI. */
@@ -109,6 +112,7 @@ export function CheckinView({
   onMaintain,
   onContinue,
   onLogWeight,
+  onSetGoal,
   onProfile,
   onReport,
   explain,
@@ -250,7 +254,7 @@ export function CheckinView({
               : undefined,
             action:
               pace.planKgPerWeek === null
-                ? act(t('checkin.pace_set_goal'), onProfile)
+                ? act(t('checkin.pace_set_goal'), onSetGoal)
                 : undefined,
           },
         )
@@ -697,6 +701,7 @@ export function CheckinScreen() {
         }
         onContinue={keepGoal}
         onLogWeight={() => setLogging(true)}
+        onSetGoal={() => navigate(GOAL_PATH)}
         onProfile={() => navigate('/profile')}
         onReport={() => navigate(reportPath(c.from, c.to))}
         explain={

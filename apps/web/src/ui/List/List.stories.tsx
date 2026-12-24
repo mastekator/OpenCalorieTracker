@@ -219,7 +219,6 @@ export const Expand: Story = {
   ),
 };
 export const ExpandDark: Story = { ...Expand, globals: { theme: 'dark' } };
-/** action: a small plain button at the title's end, e.g. «Copy day» over the meals (OCT-592 5.1). */
 /** `titleRef`: the title takes focus, e.g. «Goal» opened from the weight screen (OCT-1324). */
 export const TitleFocus: Story = {
   render: () => (
@@ -236,6 +235,7 @@ export const TitleFocusDark: Story = {
   globals: { theme: 'dark' },
 };
 
+/** action: a small plain button at the title's end, e.g. «Copy day» over the meals (OCT-592 5.1). */
 export const TitleAction: Story = {
   render: () => (
     <List

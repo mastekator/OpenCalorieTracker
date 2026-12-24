@@ -55,6 +55,7 @@ const props = (over: Partial<Props> = {}): Props => ({
   onMaintain: vi.fn(),
   onContinue: vi.fn(),
   onLogWeight: vi.fn(),
+  onSetGoal: vi.fn(),
   onProfile: vi.fn(),
   onReport: vi.fn(),
   ...over,
@@ -185,8 +186,10 @@ describe('CheckinView (OCT-895)', () => {
     expect(page()).toContain('No goal set');
     expect(page()).toMatch(/No weigh\u2060-\u2060ins/);
     fireEvent.click(screen.getByRole('button', { name: 'Set a target' }));
+    expect(p.onProfile).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Set a goal' }));
-    expect(p.onProfile).toHaveBeenCalledTimes(2);
+    expect(p.onSetGoal).toHaveBeenCalledOnce();
+    expect(p.onProfile).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
     expect(p.onLogWeight).toHaveBeenCalled();
   });
