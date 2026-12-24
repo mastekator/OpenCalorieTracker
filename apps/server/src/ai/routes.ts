@@ -52,6 +52,7 @@ import {
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
+import { bumpShared } from '../recipes/shared.js';
 import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
@@ -759,6 +760,7 @@ export function aiRoutes({
               Math.max(Date.now(), row.updated_at + 1),
               recipe.id,
             );
+            bumpShared(db, user.id, recipe.id);
           })();
           return readRecipe(db, recipe.id);
         },

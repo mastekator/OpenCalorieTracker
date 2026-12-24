@@ -270,6 +270,17 @@ describe('demoApi', () => {
       await expect(
         demoApi(path, any, { method: 'POST', body: {} }),
       ).rejects.toMatchObject({ code: 'demo_unavailable' });
+    for (const [method, path] of [
+      ['GET', '/api/people/1/shared?recipes=0'],
+      ['POST', '/api/people/1/decline'],
+      ['PUT', '/api/recipes/1/hidden'],
+    ] as const)
+      await expect(
+        demoApi(path, any, {
+          method,
+          body: method === 'GET' ? undefined : {},
+        }),
+      ).rejects.toMatchObject({ code: 'demo_unavailable' });
   });
 });
 

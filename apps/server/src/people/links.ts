@@ -5,9 +5,13 @@ import {
   forgetRecipient,
   type SplitPhoto,
 } from '../splits/close.js';
+import { ApiError } from '../http/errors.js';
 import { bumpPeople } from '../sync/rev.js';
 
-const SHARE_COLUMNS = { dishes: 'share_dishes' } as const;
+const SHARE_COLUMNS = {
+  dishes: 'share_dishes',
+  recipes: 'share_recipes',
+} as const;
 
 /** The only check of a right to see or send (ADR-0072 §1); call it in the action's transaction. */
 export const sharesWith = (
@@ -23,6 +27,29 @@ export const sharesWith = (
     .pluck()
     .get(ownerId, viewerId) === 1;
 
+/** The other side of the user's own link `id`; undefined when it is not theirs. */
+export const personOf = (db: Database, userId: number, id: number) =>
+  db
+    .prepare('SELECT person_id FROM people WHERE id = ? AND user_id = ?')
+    .pluck()
+    .get(id, userId) as number | undefined;
+
+/**
+ * Whose `kind` the user may read through their link `id`. No link and no access answer the same 404;
+ * call it in the action's transaction (ADR-0075 §1).
+ */
+export function ownerOf(
+  db: Database,
+  userId: number,
+  id: number,
+  kind: keyof typeof SHARE_COLUMNS,
+): number {
+  const ownerId = personOf(db, userId, id);
+  if (ownerId === undefined || !sharesWith(db, ownerId, userId, kind))
+    throw new ApiError(404, 'not_found');
+  return ownerId;
+}
+
 export const linkedIds = (db: Database, userId: number) =>
   db
     .prepare('SELECT person_id FROM people WHERE user_id = ?')
@@ -33,6 +60,7 @@ export function readPeople(db: Database, userId: number): Person[] {
   const rows = db
     .prepare(
       `SELECT mine.id, u.name, mine.share_dishes AS dishes, theirs.share_dishes AS theirDishes,
+         mine.share_recipes AS recipes, theirs.share_recipes AS theirRecipes,
          mine.last_shared_at AS lastSharedAt
        FROM people mine
        JOIN people theirs ON theirs.user_id = mine.person_id AND theirs.person_id = mine.user_id
@@ -44,13 +72,18 @@ export function readPeople(db: Database, userId: number): Person[] {
     name: string;
     dishes: 0 | 1;
     theirDishes: 0 | 1;
+    recipes: 0 | 1;
+    theirRecipes: 0 | 1;
     lastSharedAt: number | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
-    shares: { dishes: r.dishes === 1 },
-    sharesWithMe: { dishes: r.theirDishes === 1 },
+    shares: { dishes: r.dishes === 1, recipes: r.recipes === 1 },
+    sharesWithMe: {
+      dishes: r.theirDishes === 1,
+      recipes: r.theirRecipes === 1,
+    },
     lastSharedAt:
       r.lastSharedAt === null ? null : new Date(r.lastSharedAt).toISOString(),
   }));

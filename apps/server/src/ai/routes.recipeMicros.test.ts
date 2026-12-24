@@ -112,6 +112,15 @@ it('fills only the missing keys; nutrients, other rows and known values stay (AD
   expect(logs).toMatch(/ai\.recipe_micros .* filled=1 result=ok/);
   expect(logs).not.toContain('Cabbage');
 
+  // People who see the recipe get it too (ADR-0075 §2).
+  expect(
+    t.db
+      .prepare(
+        'SELECT r.share_rev, u.recipes_rev FROM recipes r JOIN users u ON u.id = r.user_id WHERE r.id = ?',
+      )
+      .get(before.id),
+  ).toEqual({ share_rev: 2, recipes_rev: 2 });
+
   // Other devices get it by the new rev.
   expect((await t.pull(rev)).recipes).toEqual([after]);
 });

@@ -153,6 +153,41 @@ export interface Recipe {
   /** ISO time of the latest meal logged from this recipe; sorts the list. */
   lastLoggedAt: string | null;
   updatedAt: string;
+  /** "Don't show to people" (ADR-0075 §3); absent on recipes cached before v0.9.1 = not hidden. */
+  hidden?: boolean;
+}
+
+/** `PUT /api/recipes/:id/hidden`; not a part of the edit, so an older client cannot reset it. */
+export const recipeHiddenSchema = z.object({ hidden: z.boolean() });
+
+/** Another person's recipe: only what they share, nothing about when they eat or edit (ADR-0075 §2). */
+export type SharedRecipe = Pick<
+  Recipe,
+  | 'id'
+  | 'name'
+  | 'cookedG'
+  | 'servings'
+  | 'servingG'
+  | 'note'
+  | 'photoId'
+  | 'isDrink'
+  | 'per100'
+  | 'steps'
+> & { ingredients: Omit<Recipe['ingredients'][number], 'fridgeItemId'>[] };
+
+/** Most changed recipes in one answer of `GET /api/people/:id/shared`. */
+export const SHARED_PAGE_SIZE = 500;
+
+/** `GET /api/people/:id/shared?recipes=<cursor>` (ADR-0075 §2). */
+export interface SharedResponse {
+  recipes: {
+    /** Send it with the next request; `more` — right away, there is another page. */
+    cursor: number;
+    more: boolean;
+    /** Every recipe visible now: the client removes the ones not listed. */
+    ids: number[];
+    changed: SharedRecipe[];
+  };
 }
 
 /** What the calculations need: works for a saved recipe and for the editor's draft. */
