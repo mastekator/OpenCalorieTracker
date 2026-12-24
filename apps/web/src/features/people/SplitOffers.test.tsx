@@ -133,6 +133,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   db.close();
@@ -185,6 +186,12 @@ async function show(list: Offer[], diet?: Diet) {
 const press = (name: string | RegExp, root: HTMLElement = document.body) =>
   fireEvent.click(within(root).getByRole('button', { name }));
 const card = () => screen.getByRole('region', { name: /^Offer/ });
+/** Can jump to a deadline; runs on by itself, or the local database hangs. */
+const fakeClock = () =>
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    shouldAdvanceTime: true,
+  });
 const gone = () =>
   waitFor(() =>
     expect(screen.queryByRole('region', { name: /^Offer/ })).toBeNull(),
@@ -362,10 +369,10 @@ it('one card for many, the oldest; the rest in a sheet, answered one by one', as
 });
 
 it('a passed deadline hides the offer without a sync', async () => {
-  await show([
-    offer(1, { expiresAt: new Date(Date.now() + 400).toISOString() }),
-  ]);
-  await gone();
+  fakeClock();
+  await show([offer(1, { expiresAt: inHours(1) })]);
+  act(() => void vi.advanceTimersByTime(3600_000));
+  expect(screen.queryByRole('region')).toBeNull();
   expect(calls).toEqual([]);
 });
 
@@ -584,6 +591,16 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     await news('Lee · offer declined');
     expect(screen.getAllByRole('region')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
+  it('a passed deadline shows the news without a sync', async () => {
+    fakeClock();
+    await start([split({ status: 'pending', expiresAt: inHours(1) })]);
+    await screen.findByText('dinner');
+    expect(screen.queryByRole('region')).toBeNull();
+    act(() => void vi.advanceTimersByTime(3600_000));
+    await news('Sasha · offer expired');
+    expect(calls).toEqual([]);
   });
 
   it('no card while the meal is being deleted', async () => {
