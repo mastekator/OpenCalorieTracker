@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { Hono } from 'hono';
 import {
   nameKey,
+  recipeHiddenSchema,
   recipeInputSchema,
   recipeUpdateSchema,
   type RecipeInput,
@@ -16,6 +18,7 @@ import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { readRecipe } from './read.js';
+import { bumpShared, toShared } from './shared.js';
 
 /** Recipe writes shared by the routes and MCP (ADR-0062 §2). */
 export function recipeStore({ config, db }: AppDeps) {
@@ -132,6 +135,7 @@ export function recipeStore({ config, db }: AppDeps) {
           now,
         ) as number;
       write(userId, id, input);
+      bumpShared(db, userId, id);
       if (mcpKey) markMcpWrite(db, userId, mcpKey, 'recipe', String(id), rev);
       return id;
     })();
@@ -158,6 +162,7 @@ export function recipeStore({ config, db }: AppDeps) {
   ) => {
     checkPhotos(userId, input, id);
     const before = photosOf(id);
+    const shared = toShared(readRecipe(db, id));
     db.prepare('DELETE FROM recipe_steps WHERE recipe_id = ?').run(id);
     db.prepare(
       `UPDATE recipes SET name = ?, name_key = ?, cooked_g = ?, servings = ?, note = ?,
@@ -180,6 +185,9 @@ export function recipeStore({ config, db }: AppDeps) {
       id,
     );
     write(userId, id, input);
+    // The editor saves fridge links too; they are the owner's own.
+    if (!isDeepStrictEqual(shared, toShared(readRecipe(db, id))))
+      bumpShared(db, userId, id);
     const after = new Set(photosOf(id));
     return before.filter((p) => !after.has(p));
   };
@@ -230,6 +238,32 @@ export function recipeRoutes(deps: AppDeps) {
         })();
         // After the commit: a crash in between leaves orphan files for the sweep.
         await removePhotos(userId, dropped);
+        return c.json(readRecipe(db, id));
+      },
+    )
+    .put(
+      '/recipes/:id/hidden',
+      requireUser,
+      validate('json', recipeHiddenSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const { hidden } = c.req.valid('json');
+        const id = findRecipe(userId, c.req.param('id'));
+        if (id === undefined) throw new ApiError(404, 'not_found');
+        db.transaction(() => {
+          // `updated_at` stays: an open edit of this recipe must not get `recipe_changed`.
+          const { changes } = db
+            .prepare(
+              'UPDATE recipes SET hidden = ? WHERE id = ? AND hidden <> ?',
+            )
+            .run(+hidden, id, +hidden);
+          if (!changes) return;
+          db.prepare('UPDATE recipes SET rev = ? WHERE id = ?').run(
+            bumpRev(db, userId),
+            id,
+          );
+          bumpShared(db, userId, id);
+        })();
         return c.json(readRecipe(db, id));
       },
     )

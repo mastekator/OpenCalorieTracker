@@ -1,22 +1,29 @@
+import { readFileSync } from 'node:fs';
 import type { Database } from 'better-sqlite3';
 import { Hono, type Context } from 'hono';
+import { etag } from 'hono/etag';
+import { z } from 'zod';
 import {
   PEOPLE_INVITES_MAX,
   peopleCodeSchema,
+  personDeclineSchema,
   personPatchSchema,
   type NewPeopleInvite,
   type PeopleInvite,
   type PeopleInviteCheck,
   type Person,
+  type SharedResponse,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { photoPath } from '../photos/store.js';
+import { isSharedPhoto, readSharedRecipes } from '../recipes/shared.js';
 import { randomCode, setupCodeHash } from '../setup/code.js';
 import { removeSplitPhotos } from '../splits/close.js';
 import { bumpPeople } from '../sync/rev.js';
-import { readPeople, removeLink } from './links.js';
+import { ownerOf, personOf, readPeople, removeLink } from './links.js';
 
 const HOUR = 60 * 60 * 1000;
 export const PEOPLE_INVITE_TTL = 24 * HOUR;
@@ -30,6 +37,13 @@ const rowId = (raw: string) => {
   if (!Number.isSafeInteger(n)) throw new ApiError(404, 'not_found');
   return n;
 };
+
+const sharedQuery = z.object({
+  recipes: z
+    .string()
+    .regex(/^\d{1,15}$/)
+    .transform(Number),
+});
 
 const readName = (db: Database, userId: number) =>
   db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(userId) as
@@ -105,7 +119,10 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
         .prepare(
           `SELECT id, expires_at AS expiresAt FROM people_invites WHERE user_id = ? AND ${ACTIVE} ORDER BY id`,
         )
-        .all(c.var.user.id, Date.now()) as { id: number; expiresAt: number }[];
+        .all(c.var.user.id, Date.now()) as {
+        id: number;
+        expiresAt: number;
+      }[];
       return c.json(
         rows.map((r): PeopleInvite => ({
           id: r.id,
@@ -208,14 +225,18 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
       (c) => {
         const userId = c.var.user.id;
         const id = rowId(c.req.param('id'));
-        const { shareDishes } = c.req.valid('json');
+        const { shareDishes, shareRecipes } = c.req.valid('json');
+        const bit = (on?: boolean) => (on === undefined ? null : +on);
         const person = db.transaction(() => {
           const personId = db
             .prepare(
-              'UPDATE people SET share_dishes = ? WHERE id = ? AND user_id = ? RETURNING person_id',
+              `UPDATE people SET share_dishes = COALESCE(?, share_dishes),
+                 share_recipes = COALESCE(?, share_recipes)
+               WHERE id = ? AND user_id = ? RETURNING person_id`,
             )
             .pluck()
-            .get(shareDishes ? 1 : 0, id, userId) as number | undefined;
+            .get(bit(shareDishes), bit(shareRecipes), id, userId) as
+            number | undefined;
           if (personId === undefined) throw new ApiError(404, 'not_found');
           bumpPeople(db, userId);
           bumpPeople(db, personId);
@@ -224,14 +245,79 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
         return c.json(person);
       },
     )
+    .post(
+      '/people/:id/decline',
+      requireUser,
+      // The only kind so far; dishes are declined one by one (ADR-0073).
+      validate('json', personDeclineSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const id = rowId(c.req.param('id'));
+        const person = db.transaction(() => {
+          const ownerId = personOf(db, userId, id);
+          if (ownerId === undefined) throw new ApiError(404, 'not_found');
+          const { changes } = db
+            .prepare(
+              'UPDATE people SET share_recipes = 0 WHERE user_id = ? AND person_id = ? AND share_recipes = 1',
+            )
+            .run(ownerId, userId);
+          if (changes) {
+            bumpPeople(db, userId);
+            bumpPeople(db, ownerId);
+          }
+          return readPeople(db, userId).find((p) => p.id === id)!;
+        })();
+        return c.json(person);
+      },
+    )
+    .get(
+      '/people/:id/shared',
+      requireUser,
+      validate('query', sharedQuery),
+      (c) => {
+        const id = rowId(c.req.param('id'));
+        const { recipes } = c.req.valid('query');
+        return c.json(
+          db.transaction((): SharedResponse => {
+            const ownerId = ownerOf(db, c.var.user.id, id, 'recipes');
+            return { recipes: readSharedRecipes(db, ownerId, recipes) };
+          })(),
+        );
+      },
+    )
+    .get('/people/:id/photos/:photoId', requireUser, etag(), (c) => {
+      // etag() answers 304 only after this handler has checked the access.
+      const size = c.req.query('size') ?? 'preview';
+      if (size !== 'preview' && size !== 'full')
+        throw new ApiError(400, 'validation_failed');
+      const id = rowId(c.req.param('id'));
+      const photoId = c.req.param('photoId');
+      // Read synchronously: no revocation can come between the check and the file.
+      const data = db.transaction(() => {
+        const ownerId = ownerOf(db, c.var.user.id, id, 'recipes');
+        const path = photoPath(config.dataDir, ownerId, photoId, size);
+        if (!path || !isSharedPhoto(db, ownerId, photoId))
+          throw new ApiError(404, 'not_found');
+        try {
+          return readFileSync(path);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT')
+            throw new ApiError(404, 'not_found');
+          throw err;
+        }
+      })();
+      return c.body(new Uint8Array(data), 200, {
+        'Content-Type': size === 'full' ? 'image/jpeg' : 'image/webp',
+        // Asked again every time, so a revoked photo does not live on in the cache.
+        'Cache-Control': 'private, no-cache',
+        ETag: `"${photoId}-${size}"`,
+      });
+    })
     .delete('/people/:id', requireUser, async (c) => {
       const userId = c.var.user.id;
       const id = rowId(c.req.param('id'));
       const photos = db.transaction(() => {
-        const personId = db
-          .prepare('SELECT person_id FROM people WHERE id = ? AND user_id = ?')
-          .pluck()
-          .get(id, userId) as number | undefined;
+        const personId = personOf(db, userId, id);
         if (personId === undefined) throw new ApiError(404, 'not_found');
         return removeLink(db, userId, personId);
       })();

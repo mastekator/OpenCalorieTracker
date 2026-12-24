@@ -16,6 +16,7 @@ interface RecipeRow {
   serving_g: number | null;
   is_drink: 0 | 1;
   last_logged_at: number | null;
+  hidden: 0 | 1;
   updated_at: number;
 }
 
@@ -82,6 +83,7 @@ export function selectRecipes(
         ? null
         : new Date(r.last_logged_at).toISOString(),
     updatedAt: new Date(r.updated_at).toISOString(),
+    hidden: r.hidden === 1,
   }));
 }
 

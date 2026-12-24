@@ -11,11 +11,22 @@ export const accountNameSchema = z.object({
 /** `POST /api/people/invites/check` and `/accept`; a badly formed code is just a wrong one. */
 export const peopleCodeSchema = z.object({ code: z.string().max(64) });
 
-export const personPatchSchema = z.object({ shareDishes: z.boolean() });
+/** `PATCH /api/people/:id`: at least one of the accesses. */
+export const personPatchSchema = z
+  .object({
+    shareDishes: z.boolean().optional(),
+    shareRecipes: z.boolean().optional(),
+  })
+  .refine((p) => p.shareDishes !== undefined || p.shareRecipes !== undefined);
+
+/** `POST /api/people/:id/decline`: the recipient gives up what was opened to them (ADR-0075 §1). */
+export const personDeclineSchema = z.object({ kind: z.literal('recipes') });
 
 /** What one person opened to another. */
 export interface PersonShares {
   dishes: boolean;
+  /** Read-only access to the recipes (ADR-0075); absent on people cached before v0.9.1 = not open. */
+  recipes?: boolean;
 }
 
 /** A linked person as the user sees them; `id` is the user's own link, not a user id. */
