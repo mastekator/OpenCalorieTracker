@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { useState } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { largerText, pastBox, pastWindow } from '../../../.storybook/largeText';
-import { DayEstimate } from './DayEstimate';
+import { DayEstimate, type EstimateState } from './DayEstimate';
 
 const LONG_80 =
   "Grandma's soft boiled chicken egg with Rindfleischgemüseeintopfmitkräuternundknq";
@@ -74,6 +75,46 @@ export const OtherDay = state({ error: 'too_many_attempts' });
 export const OtherDayDark = inDark(OtherDay);
 export const NoConnection = state({ error: 'network' });
 export const NoConnectionDark = inDark(NoConnection);
+
+/** The first try fails, the second one succeeds. */
+function TwoTries() {
+  const [state, setState] = useState<EstimateState | { idle: number }>({
+    idle: 6,
+  });
+  const run = () => {
+    setState({ busy: 6 });
+    setTimeout(
+      () =>
+        setState(
+          'error' in state
+            ? { done: { estimated: 6, total: 6, missed: [], edited: [] } }
+            : { error: 'ai_unavailable' },
+        ),
+      300,
+    );
+  };
+  return <DayEstimate {...state} online onRun={run} />;
+}
+
+/** Focus stays in the card as its views replace each other (OCT-1313). */
+export const KeepsFocus: Story = {
+  render: () => <TwoTries />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    (await canvas.findByRole('button')).focus();
+    await userEvent.keyboard('{Enter}');
+    const alert = await canvas.findByRole('alert');
+    await expect(within(alert).getByRole('button')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(canvas.getByRole('button')).toHaveAttribute('aria-busy', 'true'),
+    );
+    await expect(canvas.getByRole('button')).toHaveFocus();
+    const result = await canvas.findByRole('status');
+    await expect(result.parentElement).toHaveFocus();
+  },
+};
+export const KeepsFocusDark = inDark(KeepsFocus);
 
 const phone320 = { viewport: { value: 'phone320' } };
 const fits: Story['play'] = async ({ canvasElement }) => {
