@@ -1286,3 +1286,7 @@ dialog { overscroll-behavior: contain; }
 #storybook-highlights-menu .menu-item { display: flex; }
 #storybook-highlights-menu .menu-item-content { display: flex; flex-direction: column; flex-grow: 1; }
 
+
+/* Fix, not shipped yet: a text button at the end of a list row keeps its own height instead of
+   stretching over the row; the label stays where it was (space-2 + space-2 = the former space-4). */
+.list__item--action > .button { align-self: center; padding-inline: var(--space-2); margin-inline-end: var(--space-2); }
