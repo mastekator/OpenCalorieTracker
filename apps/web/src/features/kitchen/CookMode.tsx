@@ -28,6 +28,7 @@ import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
+import { bottomBar } from '../../ui/Toast/bottomBar';
 import { useWeight } from '../../ui/weightUnits';
 import { FinishSheet } from './FinishSheet';
 import { deleteMeal } from '../../data/outbox';
@@ -335,7 +336,7 @@ export function CookMode({
             )}
           </section>
         </main>
-        <footer className="cook__bar">
+        <footer className="cook__bar" ref={bottomBar}>
           {awake && (
             <p className="cook__awake">
               <Sun aria-hidden="true" />

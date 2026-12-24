@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
+import { bottomBar } from '../../ui/Toast/bottomBar';
 import './AiReportCard.css';
 
 export type AiCardState =
@@ -145,7 +146,7 @@ export function ReportBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="report-bar">
+    <div className="report-bar" ref={bottomBar}>
       {reason && <p className="report-bar__reason">{reason}</p>}
       {children}
     </div>
