@@ -11,6 +11,9 @@ vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }));
 // No sk- prefix: providerText would mask that one anyway.
 const KEY = 'my-very-own-SECRET-9876';
 const draft = { provider: 'openai', model: 'gpt-x', apiKey: KEY };
+// Gemini's answer to a wrong key.
+const KEY_INVALID =
+  '{"error":{"code":400,"details":[{"reason":"API_KEY_INVALID"}]}}';
 const compatible = {
   provider: 'openai-compatible',
   model: 'm',
@@ -493,15 +496,19 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
   });
 
   it.each([
-    ['401', apiError(401)],
-    ['403', apiError(403)],
-    ['404', apiError(404)],
-  ])('%s of the own key: no switch, its own error', async (_, err) => {
+    ['401', apiError(401), 'auth_error'],
+    ['403', apiError(403), 'auth_error'],
+    ['400 API_KEY_INVALID', apiError(400, KEY_INVALID), 'auth_error'],
+    ['404', apiError(404), undefined],
+  ])('%s of the own key: no switch, its own error', async (_, err, reason) => {
     const t = await withOwnKey({ dishes: [egg] });
     const res = await t.recognize(err);
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(await res.json()).toMatchObject({
-      error: { details: { aiSource: 'own_key' } },
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'ai_unavailable',
+        details: { aiSource: 'own_key', reason },
+      },
     });
     expect(t.server.doGenerateCalls).toHaveLength(0);
     expect(await (await t.call('GET', '/ai/status')).json()).toMatchObject({
@@ -582,6 +589,17 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     });
     expect(t.server.doGenerateCalls).toHaveLength(1);
     expect(primaryPause(t.server)).toBeNull();
+  });
+
+  it('the server’s own 401 after the switch is not the user’s key', async () => {
+    const t = await withOwnKey(apiError(401));
+    const res = await t.recognize(apiError(503));
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'ai_unavailable',
+        details: { aiSource: 'server_for_own' },
+      },
+    });
   });
 
   it('while the server’s model is paused, its fallback serves the own key', async () => {

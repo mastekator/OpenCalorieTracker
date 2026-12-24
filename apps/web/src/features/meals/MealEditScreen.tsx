@@ -1561,6 +1561,7 @@ export function MealEditScreen({
       source={
         refine.state.status === 'error' ? refine.state.aiSource : undefined
       }
+      keyRejected={refine.state.status === 'error' && refine.state.keyRejected}
       // The list may have changed since: send it as it is now, `ref` points into it.
       onRetry={() =>
         lastRefine.current &&
@@ -2687,15 +2688,17 @@ function ReadyNote({
 function RefineError({
   code,
   source,
+  keyRejected,
   onRetry,
 }: {
   code: ClientErrorCode;
   source?: AiSource;
+  keyRejected: boolean;
   onRetry: () => void;
 }) {
   const { t } = useT();
   const [, navigate] = useLocation();
-  if (source === 'own_key' && code === 'ai_unavailable')
+  if (keyRejected)
     return (
       <Banner
         tone="danger"

@@ -170,7 +170,21 @@ describe('RecognitionScreen', () => {
   );
 
   it.each([
-    ['own_key', 'ai_unavailable', 503, 'Your key doesn’t work', 'AI settings'],
+    [
+      'own_key',
+      'ai_unavailable',
+      503,
+      'Your key doesn’t work',
+      'AI settings',
+      'auth_error',
+    ],
+    [
+      'own_key',
+      'ai_unavailable',
+      503,
+      'AI is unavailable right now',
+      'Try again',
+    ],
     [
       'own_key',
       'ai_quota_exceeded',
@@ -182,11 +196,14 @@ describe('RecognitionScreen', () => {
     ['server', 'ai_quota_exceeded', 429, 'AI request limit reached', 'Close'],
   ])(
     '%s %s → says whose AI failed (ADR-0031 §2)',
-    async (aiSource, code, status, title, cta) => {
-      respond(json(status, { error: { code, details: { aiSource } } }));
+    async (aiSource, code, status, title, cta, reason?: string) => {
+      respond(json(status, { error: { code, details: { aiSource, reason } } }));
       const location = await setup();
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toContain(title);
+      expect(!!screen.queryByRole('button', { name: 'AI settings' })).toBe(
+        !!reason,
+      );
       fireEvent.click(screen.getByRole('button', { name: cta }));
       if (cta === 'AI settings')
         expect(location.history.at(-1)).toBe('/settings/ai');

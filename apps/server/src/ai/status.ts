@@ -18,12 +18,19 @@ export function recognitionStatus(model: AiModel | null): RecognitionStatus {
   return vision || model !== active ? 'ready' : 'no_vision';
 }
 
+/** Gemini answers a wrong key with a 400, not a 401. */
+const isKeyInvalid = (err: unknown) =>
+  APICallError.isInstance(err) &&
+  err.statusCode === 400 &&
+  !!err.responseBody?.includes('API_KEY_INVALID');
+
 // shortcut: detected by the provider's 400 error text; add env AI_VISION=true|false if this misfires.
 export function isNoVision(err: unknown) {
   if (UnsupportedFunctionalityError.isInstance(err)) return true;
   return (
     APICallError.isInstance(err) &&
     err.statusCode === 400 &&
+    !isKeyInvalid(err) &&
     /image|vision|multimodal/i.test(`${err.message} ${err.responseBody ?? ''}`)
   );
 }
@@ -123,7 +130,7 @@ export function aiResultOf(err?: unknown, timeoutMs?: number): AiResult {
   const status = APICallError.isInstance(err) ? err.statusCode : undefined;
   return {
     state:
-      status === 401 || status === 403
+      status === 401 || status === 403 || isKeyInvalid(err)
         ? 'auth_error'
         : // Unknown or retired model id; also a wrong AI_BASE_URL path on openai-compatible.
           status === 404
@@ -150,6 +157,7 @@ export const ownResult = (userId: number) => ownResults.get(userId);
 export const recordOwnResult = (userId: number, result: AiResult) =>
   ownResults.set(userId, result);
 export const forgetOwnResult = (userId: number) => ownResults.delete(userId);
+export const isOwnModel = (model: AiModel) => owners.has(model);
 export const markOwnModel = (model: AiModel, userId: number) =>
   owners.set(model, userId);
 

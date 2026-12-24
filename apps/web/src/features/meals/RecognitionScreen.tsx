@@ -13,7 +13,7 @@ import {
   type MergedDish,
   type PhotoBarcodesResponse,
 } from '@oct/shared';
-import { aiSourceOf, api, ApiError } from '../../api/client';
+import { aiSourceOf, api, ApiError, isKeyRejected } from '../../api/client';
 import { DataContext } from '../../data/DataContext';
 import { keepProduct } from '../../data/products';
 import { useT } from '../../i18n';
@@ -244,7 +244,7 @@ export function RecognitionScreen({
             return setState('gone');
           case 'ai_unavailable':
             return setState(
-              source === 'own_key'
+              isKeyRejected(err)
                 ? 'key_bad'
                 : source === 'server'
                   ? 'server_down'

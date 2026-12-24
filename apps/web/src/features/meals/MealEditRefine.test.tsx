@@ -266,7 +266,8 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
   );
 
   it.each([
-    ['own_key', 503, 'ai_unavailable', 'Your key doesn’t work'],
+    ['own_key', 503, 'ai_unavailable', 'Your key doesn’t work', 'auth_error'],
+    ['own_key', 503, 'ai_unavailable', 'AI is unavailable right now'],
     [
       'own_key',
       429,
@@ -274,18 +275,20 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
       'Your key’s limit is used up. The list is unchanged.',
     ],
     ['server', 503, 'ai_unavailable', 'Server AI is unavailable'],
-  ] as const)(
+  ])(
     '%s %i %s: «%s» (ADR-0031 §2)',
-    async (aiSource, status, code, text) => {
+    async (aiSource, status, code, text, reason?: string) => {
       await setup();
       await refine(
         'there is chicken',
-        Response.json({ error: { code, details: { aiSource } } }, { status }),
+        Response.json(
+          { error: { code, details: { aiSource, reason } } },
+          { status },
+        ),
       );
       expect(screen.getByText(text)).toBeTruthy();
-      expect(!!button('AI settings')).toBe(
-        code === 'ai_unavailable' && aiSource === 'own_key',
-      );
+      expect(!!button('AI settings')).toBe(!!reason);
+      expect(!!button('Try again')).toBe(code === 'ai_unavailable' && !reason);
     },
   );
 

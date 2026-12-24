@@ -11,6 +11,7 @@ import {
   api,
   ApiError,
   isDemoOff,
+  isKeyRejected,
   type ClientErrorCode,
 } from '../../api/client';
 import { SLOW_MS, TIMEOUT_MS, whenBack } from './RecognitionScreen';
@@ -18,7 +19,12 @@ import { useAiConsent } from '../ai/AiConsent';
 
 export type RefineState =
   | { status: 'idle' | 'busy' | 'slow' }
-  | { status: 'error'; code: ClientErrorCode; aiSource?: AiSource };
+  | {
+      status: 'error';
+      code: ClientErrorCode;
+      aiSource?: AiSource;
+      keyRejected: boolean;
+    };
 
 export type RefineInput = Omit<RefineRequest, 'requestId' | 'sessionId'>;
 
@@ -127,6 +133,7 @@ export function useRefine<S>() {
         status: 'error',
         code: err instanceof ApiError ? err.code : 'ai_unavailable',
         aiSource: aiSourceOf(err),
+        keyRejected: isKeyRejected(err),
       });
       return null;
     } finally {

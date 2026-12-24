@@ -38,6 +38,12 @@ describe('provider state (ADR-0013)', () => {
     [undefined, 'ok', 'ready'],
     [apiError(401, 'bad key'), 'auth_error', 'unavailable'],
     [apiError(403, 'forbidden'), 'auth_error', 'unavailable'],
+    [
+      apiError(400, '{"reason":"API_KEY_INVALID"}'),
+      'auth_error',
+      'unavailable',
+    ],
+    [apiError(400, 'bad request'), 'unavailable', 'ready'],
     [apiError(404, 'model not found'), 'model_not_found', 'unavailable'],
     [apiError(429, 'quota'), 'quota_exceeded', 'ready'],
     [apiError(500, 'down'), 'unavailable', 'ready'],
