@@ -49,6 +49,7 @@ import {
   type ReportListItem,
   type Split,
   type DayMicrosResponse,
+  uuid,
 } from '@oct/shared';
 import { z } from 'zod';
 import { api, ApiError } from '../api/client';
@@ -61,6 +62,7 @@ import { useToast } from '../ui/Toast/Toast';
 import { unitOf } from '../ui/weightUnits';
 import { useUserId } from '../app/SessionContext';
 import { emitChange, onChange } from './changes';
+import { fridgeConflict, mergeFridgeEdit } from './fridgeEdit';
 import {
   openUserDb,
   userIdOf,
@@ -815,6 +817,35 @@ export const unsentReadyG = (ops: Op[], id: number) =>
     0,
   );
 
+/** A press this long after a failed one is a new action, not its retry. */
+const RETRY_MS = 10 * 60_000;
+type Attempt = { key: string; clientId: string; at: number };
+const attempts = new WeakMap<Db, Map<string, Attempt>>();
+
+/**
+ * Sends `body` with a `clientId`: the same one when the last request of this `slot` failed with the
+ * same data, as its answer may have been lost (ADR-0075 §4). Other data is another request.
+ */
+async function once<T>(
+  db: Db,
+  slot: string,
+  body: object,
+  send: (body: object) => Promise<T>,
+) {
+  let slots = attempts.get(db);
+  if (!slots) attempts.set(db, (slots = new Map<string, Attempt>()));
+  const key = JSON.stringify(body);
+  const last = slots.get(slot);
+  const clientId =
+    last?.key === key && Date.now() - last.at < RETRY_MS
+      ? last.clientId
+      : uuid();
+  slots.set(slot, { key, clientId, at: Date.now() });
+  const res = await send({ ...body, clientId });
+  slots.delete(slot);
+  return res;
+}
+
 /**
  * POST or PATCH /api/ready-dishes, then the server's dish into the local copy at once,
  * so «Left ≈» shows without waiting for a sync. A failure throws (online only).
@@ -828,42 +859,78 @@ export async function saveReadyDish(
   // Read right before the request to keep the window short.
   if (id && 'leftG' in body)
     body = {
+      ...body,
       leftG: Math.min(
         COOKED_G_MAX,
         body.leftG + unsentReadyG(await db.getAll('outbox'), id),
       ),
     };
-  const dish = await api(
-    id ? `/api/ready-dishes/${id}` : '/api/ready-dishes',
-    readyDishSchema,
-    { method: id ? 'PATCH' : 'POST', body },
-  );
+  const dish = id
+    ? await api(`/api/ready-dishes/${id}`, readyDishSchema, {
+        method: 'PATCH',
+        body,
+      })
+    : await once(db, 'ready', body, (body) =>
+        api('/api/ready-dishes', readyDishSchema, { method: 'POST', body }),
+      );
   await db.put('readyDishes', dish);
   emitChange();
   return dish;
 }
 
+/** The server's item into the local copy; a repeated request may answer with one removed since. */
+async function storeFridgeItem(db: Db, item: FridgeItem) {
+  if (item.deletedAt) await db.delete('fridgeItems', item.id);
+  else await db.put('fridgeItems', item);
+}
+
+const postFridgeItems = (db: Db, items: FridgeItemInput[]) =>
+  once(db, 'items', { items }, (body) =>
+    api('/api/fridge/items', z.array(fridgeItemSchema).length(items.length), {
+      method: 'POST',
+      body,
+    }),
+  );
+
+/** PUT from `base`; an item changed since that does not touch the same fields is edited once more. */
+async function putFridgeItem(
+  db: Db,
+  input: FridgeItemUpdate,
+  base: FridgeItem,
+) {
+  const put = (body: FridgeItemUpdate, from: FridgeItem) =>
+    api(`/api/fridge/items/${from.id}`, fridgeItemSchema, {
+      method: 'PUT',
+      body: { ...body, baseRev: from.fridgeRev ?? 0 },
+    });
+  try {
+    return await put(input, base);
+  } catch (err) {
+    const now = fridgeConflict(err);
+    if (!now) throw err;
+    await storeFridgeItem(db, now);
+    emitChange();
+    const { update, conflicts } = mergeFridgeEdit(base, input, now);
+    if (conflicts.length) throw err;
+    return await put(update, now);
+  }
+}
+
 /**
  * POST (new) or PUT /api/fridge/items, then the server's item into the local copy.
- * Online only (ADR-0055 §4): a failure throws and leaves the copy as it is.
+ * Online only (ADR-0055 §4): a failure throws and leaves the copy as it is; 409 `fridge_conflict`
+ * says that someone changed the same fields (fridgeConflict).
  */
 export async function saveFridgeItem(
   db: Db,
-  // A new item needs its amount; an edit sends it only when changed (OCT-885).
-  ...[input, id]: [FridgeItemInput] | [FridgeItemUpdate, number]
+  // A new item needs its amount; an edit of an item, as it was opened, sends it only when changed (OCT-885).
+  ...[input, base]:
+    [FridgeItemInput, undefined?] | [FridgeItemUpdate, FridgeItem]
 ) {
-  const item: FridgeItem = id
-    ? await api(`/api/fridge/items/${id}`, fridgeItemSchema, {
-        method: 'PUT',
-        body: input,
-      })
-    : (
-        await api('/api/fridge/items', z.array(fridgeItemSchema).length(1), {
-          method: 'POST',
-          body: { items: [input] },
-        })
-      )[0]!;
-  await db.put('fridgeItems', item);
+  const item = base
+    ? await putFridgeItem(db, input, base)
+    : (await postFridgeItems(db, [input]))[0]!;
+  await storeFridgeItem(db, item);
   emitChange();
   return item;
 }
@@ -880,24 +947,16 @@ export async function addFridgeItems(
 ) {
   try {
     if (creates.length) {
-      const items = await api(
-        '/api/fridge/items',
-        z.array(fridgeItemSchema).length(creates.length),
-        { method: 'POST', body: { items: creates } },
-      );
-      for (const item of items) await db.put('fridgeItems', item);
+      for (const item of await postFridgeItems(db, creates))
+        await storeFridgeItem(db, item);
       emitChange();
     }
     for (const a of adds) {
-      const item = await api(
-        `/api/fridge/items/${a.id}/add`,
-        fridgeItemSchema,
-        {
-          method: 'POST',
-          body: { qty: a.qty },
-        },
+      const path = `/api/fridge/items/${a.id}/add`;
+      const item = await once(db, path, { qty: a.qty }, (body) =>
+        api(path, fridgeItemSchema, { method: 'POST', body }),
       );
-      await db.put('fridgeItems', item);
+      await storeFridgeItem(db, item);
       emitChange();
     }
   } catch (err) {
@@ -911,10 +970,9 @@ export async function addFridgeItems(
  * The new amounts come with the next sync, pulled right away.
  */
 export async function cook(db: Db, input: CookInput) {
-  const done = await api('/api/cooks', cookSchema, {
-    method: 'POST',
-    body: input,
-  });
+  const done = await once(db, 'cook', input, (body) =>
+    api('/api/cooks', cookSchema, { method: 'POST', body }),
+  );
   void pull(db).catch(() => {});
   return done;
 }

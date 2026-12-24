@@ -5116,6 +5116,8 @@ export const en = {
       error: 'Couldn’t save the item. Try again.',
       limit:
         'The fridge already holds {max} items. Delete the ones you no longer need.',
+      conflict_now:
+        'In the fridge now: {now}. To keep your version, save again.',
       delete: 'Delete item',
     },
     writeoff: {
@@ -5126,6 +5128,11 @@ export const en = {
         'Needs a connection — do it from the recipe when you’re back online',
       done: { one: 'Used up {count} item', other: 'Used up {count} items' },
       done_sub: 'Fridge amounts went down',
+      skipped: {
+        one: '{count} item not used up: it was removed or its unit changed',
+        other:
+          '{count} items not used up: they were removed or their unit changed',
+      },
       undo: 'Undo',
       cooked: 'You cooked × {n}',
       servings: {
@@ -5341,6 +5348,7 @@ export const en = {
       save: 'Save',
       zero: 'Nothing left — the row goes away',
       invalid: 'Enter how much is left',
+      conflict_now: 'Left now: {left}. To keep your version, save again.',
       note: 'Others ate some or you gave it away — enter what’s left in the pot. This doesn’t go to the diary.',
     },
     row_a11y: '{name}, {left} left, {when}. {stale}Log a serving',
@@ -5978,6 +5986,7 @@ export const en = {
     native_code_invalid: 'Sign-in didn’t complete. Try again',
     registration_failed: 'Could not create an account with these details',
     too_many_attempts: 'Too many attempts. Try again later',
+    fridge_conflict: 'This changed while you were editing',
     refine_limit_reached: 'Refinement limit reached — edit by hand',
     report_limit_reached: 'You’ve made 10 reports today. Try again tomorrow',
     report_too_few_days: 'A report needs at least 3 days with meals',

@@ -40,6 +40,12 @@ const fridgeItemUpdateBase = fridgeItemBase.extend({
   qty: fridgeItemBase.shape.qty.optional(),
 });
 
+/**
+ * Made by the client for one request and the same in its retry: the server then does nothing and
+ * answers for the first one (ADR-0075 §4).
+ */
+export const clientIdSchema = z.uuid();
+
 /** `POST` of a fridge item (ADR-0055 §2): `per100` is all four values or none. */
 export const fridgeItemInputSchema = fridgeItemBase
   .refine((i) => i.pieceG == null || i.unit === 'pcs', { path: ['pieceG'] })
@@ -47,6 +53,10 @@ export const fridgeItemInputSchema = fridgeItemBase
 export type FridgeItemInput = z.infer<typeof fridgeItemInputSchema>;
 /** `PUT` of a fridge item: without `qty` the server keeps its current amount, so a cook elsewhere isn't overwritten (OCT-885). */
 export const fridgeItemUpdateSchema = fridgeItemUpdateBase
+  .extend({
+    /** `fridgeRev` the edit started from: 409 `fridge_conflict` with the current item if it differs. */
+    baseRev: z.number().int().min(0).optional(),
+  })
   .refine((i) => i.pieceG == null || i.unit === 'pcs', { path: ['pieceG'] })
   .refine(foodIdOk, { path: ['foodId'] });
 export type FridgeItemUpdate = z.infer<typeof fridgeItemUpdateSchema>;
@@ -54,6 +64,13 @@ export type FridgeItemUpdate = z.infer<typeof fridgeItemUpdateSchema>;
 /** `POST /fridge/items/:id/add` (OCT-876): an amount in the item's unit, added on the server. */
 export const fridgeAddSchema = z.object({
   qty: z.number().positive().max(100000),
+  clientId: clientIdSchema.optional(),
+});
+
+/** `POST /fridge/items`: all or none. */
+export const fridgeCreateSchema = z.object({
+  items: z.array(fridgeItemInputSchema).min(1).max(50),
+  clientId: clientIdSchema.optional(),
 });
 
 /** A fridge item in API responses and sync; deleted ones come with `deletedAt`. */
@@ -69,6 +86,8 @@ export const fridgeItemSchema = z.object({
   barcode: z.string().nullable(),
   createdAt: z.iso.datetime(),
   deletedAt: z.iso.datetime().nullable(),
+  /** Grows with every change of the item. Absent = 0: an item stored on the device before there was one. */
+  fridgeRev: z.number().int().min(0).optional(),
 });
 export type FridgeItem = z.infer<typeof fridgeItemSchema>;
 
@@ -382,6 +401,11 @@ export const cookInputSchema = z.object({
         /** In the item's unit; more than is left writes off to 0. */
         qty: z.number().min(0).max(100000),
         /**
+         * The unit `qty` is in. With it an item that is gone or counted otherwise by now is skipped
+         * and told in `items`; without it (older apps) a missing item refuses the whole cook.
+         */
+        unit: fridgeUnitSchema.optional(),
+        /**
          * Index in `recipe.ingredients` (ingredients have no id of their own in the API):
          * the recipe then remembers this item for it. Out of range is ignored.
          */
@@ -390,8 +414,18 @@ export const cookInputSchema = z.object({
     )
     .min(1)
     .max(50),
+  clientId: clientIdSchema.optional(),
 });
 export type CookInput = z.infer<typeof cookInputSchema>;
+
+/** What became of a write-off row; `gone` is also an item that was never the user's. */
+export const cookRowSchema = z.object({
+  fridgeItemId: z.number().int(),
+  status: z.enum(['done', 'gone', 'unit_changed']),
+  /** Actually written off, 0 unless `done`. */
+  qty: z.number().min(0),
+});
+export type CookRow = z.infer<typeof cookRowSchema>;
 
 /** A cook in API responses and "Cooking in the last 7 days". */
 export const cookSchema = z.object({
@@ -404,6 +438,8 @@ export const cookSchema = z.object({
   undoneAt: z.iso.datetime().nullable(),
   /** Number of written-off rows. */
   writeoffs: z.number().int().min(0),
+  /** The rows of the request in its order; only in the answer to `POST /api/cooks`. */
+  items: z.array(cookRowSchema).optional(),
 });
 export type Cook = z.infer<typeof cookSchema>;
 

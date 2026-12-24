@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { COOKED_G_MAX, type Units } from '@oct/shared';
+import { COOKED_G_MAX, readyDishSchema, type Units } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import type { ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -18,8 +19,8 @@ type Props = {
   today: string;
   units?: Units;
   onClose: () => void;
-  /** Whole grams, 0 included; throws on failure (online only). */
-  onSave: (leftG: number) => Promise<void>;
+  /** Whole grams, 0 included, and the pool they were typed over; throws on failure (online only). */
+  onSave: (leftG: number, basePoolG: number) => Promise<void>;
 };
 
 /** «How much is left» (OCT-629 4.2–4.3): others ate some; nothing goes to the diary. */
@@ -37,6 +38,10 @@ export function ReadyLeftSheet({
   const [grams, setGrams] = useState<number | null>(ready.leftG);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The pool as opened, not as synced since; after a conflict, the server's.
+  const [basePoolG, setBasePoolG] = useState(ready.dish.poolG);
+  /** What is left by the server's pool when someone changed it meanwhile. */
+  const [nowG, setNowG] = useState<number | null>(null);
   const valid = grams !== null && grams >= 0 && grams <= COOKED_G_MAX;
   const { name, cookedAt, servingG } = ready.dish;
 
@@ -44,9 +49,17 @@ export function ReadyLeftSheet({
     if (!valid || busy) return;
     setBusy(true);
     setFailed(false);
-    onSave(Math.round(grams)).catch(() => {
+    setNowG(null);
+    onSave(Math.round(grams), basePoolG).catch((err: unknown) => {
       setBusy(false);
-      setFailed(true);
+      const now =
+        err instanceof ApiError && err.code === 'fridge_conflict'
+          ? readyDishSchema.safeParse(err.details).data
+          : undefined;
+      if (!now) return setFailed(true);
+      setBasePoolG(now.poolG);
+      // The pool is without the user's own portions, unsent ones included.
+      setNowG(Math.max(0, now.poolG - (ready.dish.poolG - ready.leftG)));
     });
   };
 
@@ -66,6 +79,11 @@ export function ReadyLeftSheet({
         </Button>
       }
     >
+      {nowG !== null && (
+        <Banner tone="warning" title={t('errors.fridge_conflict')}>
+          {t('ready.edit.conflict_now', { left: leftText(nowG, servingG) })}
+        </Banner>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

@@ -90,3 +90,32 @@ const limit: Story = {
 };
 export const Limit: Story = limit;
 export const LimitDark: Story = { ...limit, globals: dark };
+
+/** OCT-1281: changed elsewhere while the sheet was open — the value of now, the typed one stays. */
+const conflict: Story = {
+  args: {
+    item: FRIDGE[0],
+    onSave: fn(async () => {
+      throw new ApiError(409, 'fridge_conflict', {
+        ...FRIDGE[0]!,
+        qty: 300,
+        fridgeRev: 2,
+      });
+    }),
+  },
+  play: async ({ canvas, userEvent }) => {
+    const field = await canvas.findByLabelText(/^(How much you|Сколько дома)/);
+    await userEvent.clear(field);
+    await userEvent.type(field, '450');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^(Save|Сохранить)$/ }),
+    );
+    await canvas.findByText(/300/);
+  },
+};
+export const Conflict: Story = conflict;
+export const ConflictDark: Story = { ...conflict, globals: dark };
+export const ConflictRussian: Story = {
+  ...conflict,
+  globals: { locale: 'ru' },
+};

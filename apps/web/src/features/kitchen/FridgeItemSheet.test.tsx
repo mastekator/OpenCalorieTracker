@@ -92,7 +92,7 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0]).toMatchObject({ name: 'Chicken thigh' });
     expect(onSave.mock.calls[0]![0].qty).toBeUndefined();
-    expect(onSave.mock.calls[0]![1]).toBe(CHICKEN.id);
+    expect(onSave.mock.calls[0]![1]).toBe(CHICKEN);
     cleanup();
     const unit = await open({ item: CHICKEN });
     fireEvent.click(screen.getByRole('radio', { name: 'pcs' }));
@@ -140,6 +140,33 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
         'The fridge already holds 1000 items. Delete the ones you no longer need.',
       ),
     ).toBeTruthy();
+  });
+
+  it('a conflict shows the value of now, keeps the typed one and takes over the rest', async () => {
+    const { onSave } = await open({ item: CHICKEN });
+    const now = { ...CHICKEN, name: 'Chicken thigh', qty: 300, fridgeRev: 9 };
+    onSave.mockRejectedValueOnce(new ApiError(409, 'fridge_conflict', now));
+    type('How much you have', '450');
+    save();
+    expect(
+      await screen.findByText('This changed while you were editing'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^In the fridge now: 300\sg\. To keep your version, save again\.$/,
+      ),
+    ).toBeTruthy();
+    const value = (label: string) =>
+      screen.getByLabelText<HTMLInputElement>(label).value;
+    expect(value('How much you have')).toBe('450');
+    expect(value('Name')).toBe('Chicken thigh');
+    save();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave.mock.calls[1]![0]).toMatchObject({
+      name: 'Chicken thigh',
+      qty: 450,
+    });
+    expect(onSave.mock.calls[1]![1]).toEqual(now);
   });
 
   it('offline: Save disabled, the reason shown', async () => {

@@ -173,8 +173,40 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     await waitFor(() =>
       expect(screen.queryByText('Cooked at home')).toBeNull(),
     );
-    expect(patches).toEqual([{ leftG: 700 }, { leftG: 0 }]);
+    expect(patches).toEqual([
+      { leftG: 700, basePoolG: 2100 },
+      { leftG: 0, basePoolG: 700 },
+    ]);
     expect(await db!.getAll('meals')).toEqual([]);
+  });
+
+  it('«Change leftovers» over a pool changed meanwhile: says what is left now, a second «Save» goes from it', async () => {
+    await show(2100);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    fireEvent.click(await screen.findByText('Change leftovers'));
+    const field = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: 'Left',
+    });
+    fireEvent.change(field, { target: { value: '700' } });
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json(
+        {
+          error: {
+            code: 'fridge_conflict',
+            details: { ...PILAF_READY, poolG: 1400 },
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/^Left now: .*1,400\sg\./)).toBeTruthy();
+    expect(field.value).toBe('700');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await row(/≈\s2 servings\u00a0· 700\sg/);
+    expect(patches).toEqual([{ leftG: 700, basePoolG: 1400 }]);
   });
 
   it('offline: «Change» and «Throw out» are disabled with the reason', async () => {

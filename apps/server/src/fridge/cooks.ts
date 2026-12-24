@@ -1,14 +1,20 @@
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { COOK_UNDO_MS, cookInputSchema, type Cook } from '@oct/shared';
+import {
+  COOK_UNDO_MS,
+  cookInputSchema,
+  type Cook,
+  type CookRow,
+} from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readOp, saveOp } from '../db/clientOps.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { visibleRecipeId } from '../recipes/read.js';
 import { findRecipe } from '../recipes/shared.js';
-import { bumpRev } from '../sync/rev.js';
+import { bumpFridge, bumpRev } from '../sync/rev.js';
 
 interface Row {
   id: number;
@@ -46,9 +52,13 @@ export function cookRoutes({ db }: AppDeps) {
   return new Hono<AuthEnv>()
     .post('/cooks', requireUser, validate('json', cookInputSchema), (c) => {
       const userId = c.var.user.id;
-      const { recipeId, recipePersonId, times, writeoffs } =
+      const { recipeId, recipePersonId, times, writeoffs, clientId } =
         c.req.valid('json');
-      const id = db.transaction(() => {
+      type Done = { cookId: number; items: CookRow[] };
+      const { cookId, items, created } = db.transaction(() => {
+        // Before the recipe: a repeat still answers what it did after the recipe is gone.
+        const done = clientId && readOp<Done>(db, userId, clientId);
+        if (done) return { ...done, created: false };
         const recipe = findRecipe(db, userId, recipeId, recipePersonId);
         const now = Date.now();
         const cookId = db
@@ -64,6 +74,7 @@ export function cookRoutes({ db }: AppDeps) {
           .pluck()
           .all(recipeId) as number[];
         let linked = false;
+        const items: CookRow[] = [];
         for (const w of writeoffs) {
           // Read per row: the same item twice writes off from what the first row left.
           const item = db
@@ -72,13 +83,30 @@ export function cookRoutes({ db }: AppDeps) {
             )
             .get(w.fridgeItemId, userId) as
             { qty: number; unit: string } | undefined;
-          // Throwing rolls the whole cook back.
-          if (item === undefined) throw new ApiError(404, 'not_found');
+          // An app that sends no unit reports every row as written off: refuse, rolling the cook back.
+          if (item === undefined && w.unit === undefined)
+            throw new ApiError(404, 'not_found');
+          if (
+            item === undefined ||
+            (w.unit !== undefined && w.unit !== item.unit)
+          ) {
+            items.push({
+              fridgeItemId: w.fridgeItemId,
+              status: item ? 'unit_changed' : 'gone',
+              qty: 0,
+            });
+            continue;
+          }
           const left = item.qty;
           const off = Math.min(w.qty, left);
           db.prepare(
-            'UPDATE fridge_items SET qty = ?, rev = ? WHERE id = ?',
-          ).run(left - off, bumpRev(db, userId), w.fridgeItemId);
+            'UPDATE fridge_items SET qty = ?, rev = ?, fridge_rev = ? WHERE id = ?',
+          ).run(left - off, ...bumpFridge(db, userId), w.fridgeItemId);
+          items.push({
+            fridgeItemId: w.fridgeItemId,
+            status: 'done',
+            qty: off,
+          });
           db.prepare(
             'INSERT INTO cook_writeoffs (cook_id, fridge_item_id, qty, unit) VALUES (?, ?, ?, ?)',
           ).run(cookId, w.fridgeItemId, off, item.unit);
@@ -99,9 +127,10 @@ export function cookRoutes({ db }: AppDeps) {
             bumpRev(db, userId),
             recipeId,
           );
-        return cookId;
+        if (clientId) saveOp(db, userId, clientId, { cookId, items });
+        return { cookId, items, created: true };
       })();
-      return c.json(read(id), 201);
+      return c.json({ ...read(cookId), items }, created ? 201 : 200);
     })
     .post('/cooks/:id/undo', requireUser, (c) => {
       const userId = c.var.user.id;
@@ -132,8 +161,8 @@ export function cookRoutes({ db }: AppDeps) {
             .all(cook.id) as { id: number; qty: number }[];
           for (const b of back)
             db.prepare(
-              'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ? WHERE id = ?',
-            ).run(b.qty, bumpRev(db, userId), b.id);
+              'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ?, fridge_rev = ? WHERE id = ?',
+            ).run(b.qty, ...bumpFridge(db, userId), b.id);
           db.prepare('UPDATE cooks SET undone_at = ? WHERE id = ?').run(
             Date.now(),
             cook.id,
@@ -147,7 +176,8 @@ export function cookRoutes({ db }: AppDeps) {
         Date.now() - c.req.valid('query').days * 24 * 60 * 60 * 1000;
       const rows = db
         .prepare(
-          `${SELECT} WHERE c.user_id = ? AND c.cooked_at >= ? ORDER BY c.cooked_at DESC, c.id DESC`,
+          // A cook that wrote nothing off is kept for its repeat only: there is nothing to undo.
+          `${SELECT} WHERE c.user_id = ? AND c.cooked_at >= ? AND writeoffs > 0 ORDER BY c.cooked_at DESC, c.id DESC`,
         )
         .all(c.var.user.id, since) as Row[];
       return c.json(rows.map((r) => toCook(db, r)));

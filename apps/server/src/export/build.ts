@@ -228,7 +228,7 @@ export async function planExport(
         'SELECT * FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL ORDER BY id',
       )
       .all(userId) as FridgeRow[]
-  ).map((r) => ({ ...toItem(r), deletedAt: undefined }));
+  ).map((r) => ({ ...toItem(r), deletedAt: undefined, fridgeRev: undefined }));
   // The file keeps its own two fields; adjustG also holds what others took (ADR-0075 §5).
   const readyDishes = readyRows(
     db,

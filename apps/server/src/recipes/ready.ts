@@ -8,6 +8,7 @@ import {
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readOp, saveOp } from '../db/clientOps.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { parseMicros } from '../meals/read.js';
@@ -72,6 +73,9 @@ export const readyRows = (
     )
     .all(viewerId, ...params) as ReadyDishRow[];
 
+/** Pools closer than this are the same amount. */
+const POOL_TOLERANCE_G = 0.01;
+
 const readReadyDish = (db: Database, userId: number, id: number) =>
   toDish(readyRows(db, userId, 'd.id = ?', id)[0]!);
 
@@ -129,8 +133,12 @@ export function readyDishRoutes({ db }: AppDeps) {
       validate('json', readyDishInputSchema),
       (c) => {
         const userId = c.var.user.id;
-        const { recipeId, recipePersonId, cookedG } = c.req.valid('json');
-        const id = db.transaction(() => {
+        const { recipeId, recipePersonId, cookedG, clientId } =
+          c.req.valid('json');
+        const { id, created } = db.transaction(() => {
+          // Before the recipe: a repeat still answers what it did after the recipe is gone.
+          const done = clientId && readOp<{ id: number }>(db, userId, clientId);
+          if (done) return { ...done, created: false };
           findRecipe(db, userId, recipeId, recipePersonId);
           const recipe = readRecipe(db, recipeId);
           const n = per100(recipe);
@@ -138,7 +146,7 @@ export function readyDishRoutes({ db }: AppDeps) {
           const servingG = recipe.servings
             ? cookedG / recipe.servings
             : recipe.servingG;
-          return db
+          const id = db
             .prepare(
               `INSERT INTO ready_dishes (user_id, recipe_id, name, kcal_100, protein_100, fat_100,
                  carbs_100, micros_100, serving_g, initial_g, cooked_at, rev)
@@ -163,8 +171,10 @@ export function readyDishRoutes({ db }: AppDeps) {
               Date.now(),
               bumpRev(db, userId),
             ) as number;
+          if (clientId) saveOp(db, userId, clientId, { id });
+          return { id, created: true };
         })();
-        return c.json(readReadyDish(db, userId, id), 201);
+        return c.json(readReadyDish(db, userId, id), created ? 201 : 200);
       },
     )
     .patch(
@@ -177,21 +187,34 @@ export function readyDishRoutes({ db }: AppDeps) {
         const param = c.req.param('id');
         const id = /^\d+$/.test(param) ? Number(param) : 0;
         db.transaction(() => {
-          const dish = db
-            .prepare(
-              'SELECT initial_g FROM ready_dishes WHERE id = ? AND user_id = ?',
-            )
-            .get(id, userId) as { initial_g: number } | undefined;
+          const [dish] = readyRows(
+            db,
+            userId,
+            'd.id = ? AND d.user_id = ?',
+            id,
+            userId,
+          );
           if (!dish) throw new ApiError(404, 'not_found');
           const rev = bumpRev(db, userId);
           if ('leftG' in body) {
             // Grams logged from it and given away on the server; the client counts its unsent ones itself (ADR-0047 §3).
-            const logged = db
+            const { logged, own } = db
               .prepare(
-                'SELECT COALESCE(SUM(grams + COALESCE(given_g, 0)), 0) FROM meal_items WHERE ready_dish_id = ?',
+                `SELECT COALESCE(SUM(i.grams + COALESCE(i.given_g, 0)), 0) AS logged,
+                   COALESCE(SUM((i.grams + COALESCE(i.given_g, 0)) * (m.user_id = ?)), 0) AS own
+                 FROM meal_items i JOIN meals m ON m.id = i.meal_id WHERE i.ready_dish_id = ?`,
               )
-              .pluck()
-              .get(id) as number;
+              .get(userId, id) as { logged: number; own: number };
+            const { basePoolG } = body;
+            const differs = (g: number) =>
+              Math.abs(g - dish.pool_g) > POOL_TOLERANCE_G;
+            // The user's own portions are not in the pool, so they never make a conflict (ADR-0075 §5).
+            if (
+              basePoolG !== undefined &&
+              differs(basePoolG) &&
+              differs(body.leftG + own)
+            )
+              throw new ApiError(409, 'fridge_conflict', toDish(dish));
             db.prepare(
               'UPDATE ready_dishes SET adjust_g = ?, rev = ? WHERE id = ?',
             ).run(body.leftG - dish.initial_g + logged, rev, id);

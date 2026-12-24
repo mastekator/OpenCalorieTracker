@@ -71,6 +71,7 @@ export function planWithPicks(
           {
             fridgeItemId: r.item.id,
             qty: r.qty,
+            unit: r.item.unit,
             ...(r.picked && { ingredientIndex: r.index }),
           },
         ]

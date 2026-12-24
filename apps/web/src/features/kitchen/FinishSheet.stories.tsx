@@ -197,3 +197,28 @@ export const UsedUp: Story = {
   },
 };
 export const UsedUpDark: Story = { ...UsedUp, globals: dark };
+/** OCT-1281: one item was gone by then — the rest is used up, the row says so. */
+export const UsedUpPart: Story = {
+  ...UsedUp,
+  args: {
+    ...fridge.args,
+    onCook: fn(async () => ({
+      id: 1,
+      recipeId: PILAF.id,
+      name: PILAF.name,
+      times: 1,
+      cookedAt: '2026-12-07T08:00:00.000Z',
+      undoneAt: null,
+      writeoffs: 1,
+      items: [
+        { fridgeItemId: 1, status: 'done' as const, qty: 400 },
+        { fridgeItemId: 2, status: 'gone' as const, qty: 0 },
+      ],
+    })),
+  },
+};
+export const UsedUpPartDark: Story = { ...UsedUpPart, globals: dark };
+export const UsedUpPartRussian: Story = {
+  ...UsedUpPart,
+  globals: { locale: 'ru' },
+};

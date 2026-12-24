@@ -47,6 +47,8 @@ export function useLeftText(units?: Units, unit: DishUnit = 'g') {
   };
 }
 
+type Done = { id: number; n: number; skipped: number };
+
 type Props = {
   open: boolean;
   recipe: Recipe;
@@ -122,8 +124,8 @@ export function FinishSheet({
   const [edits, setEdits] = useState<Map<number, number | null>>(
     () => new Map(),
   );
-  /** The write-off done in this opening: «Used up N items · Undo». */
-  const [done, setDone] = useState<{ id: number; n: number } | null>(null);
+  /** The write-off done in this opening: «Used up N items · Undo», and how many it had to skip. */
+  const [done, setDone] = useState<Done | null>(null);
   const undone = useRef(new Set<number>());
   // Each opening starts with «Keep leftovers» on (OCT-629 1.1) and on the first step.
   useEffect(() => {
@@ -210,7 +212,8 @@ export function FinishSheet({
   // Nothing to write off (only staples or 0 g): no «Use up ingredients» row (OCT-992).
   const withFridge = !!onCook && fridge.length > 0 && plan.rows.length > 0;
 
-  const undoCook = (id: number, count: number) => {
+  const undoCook = (cook: Done) => {
+    const { id } = cook;
     // The toast and the row both undo: only the first one goes out.
     if (undone.current.has(id)) return;
     undone.current.add(id);
@@ -218,7 +221,7 @@ export function FinishSheet({
     void Promise.resolve(onUndoCook?.(id)).catch(() => {
       undone.current.delete(id);
       // Failed: bring the row back so the undo can be tried again.
-      setDone((d) => d ?? { id, n: count });
+      setDone((d) => d ?? cook);
       toast({ text: t('fridge.writeoff.undo_error') });
     });
   };
@@ -232,14 +235,31 @@ export function FinishSheet({
         times,
         writeoffs: plan.writeoffs,
       });
-      setDone({ id: cook.id, n });
+      // A server without the result by rows refuses the whole cook instead of skipping any.
+      const used = cook.items
+        ? cook.items.filter((i) => i.status === 'done').length
+        : n;
+      if (!used) {
+        // The fridge is not what the list was made from: start it over.
+        setPicks(new Map());
+        setEdits(new Map());
+        toast({ text: t('fridge.writeoff.error') });
+        return;
+      }
+      const result = { id: cook.id, n: used, skipped: n - used };
+      setDone(result);
       setStep('main');
       toast({
-        text: t('fridge.writeoff.done', { count: n }),
+        text: [
+          t('fridge.writeoff.done', { count: used }),
+          ...(result.skipped
+            ? [t('fridge.writeoff.skipped', { count: result.skipped })]
+            : []),
+        ].join('. '),
         ms: 6000,
         action: {
           label: t('fridge.writeoff.undo'),
-          onClick: () => undoCook(cook.id, n),
+          onClick: () => undoCook(result),
         },
       });
     } catch {
@@ -326,12 +346,16 @@ export function FinishSheet({
     writeOffRow = (
       <ListRow
         icon={<Check aria-hidden="true" />}
-        description={t('fridge.writeoff.done_sub')}
+        description={
+          done.skipped
+            ? t('fridge.writeoff.skipped', { count: done.skipped })
+            : t('fridge.writeoff.done_sub')
+        }
         action={
           <button
             type="button"
             className="list-row__action"
-            onClick={() => undoCook(done.id, done.n)}
+            onClick={() => undoCook(done)}
           >
             {t('fridge.writeoff.undo')}
           </button>

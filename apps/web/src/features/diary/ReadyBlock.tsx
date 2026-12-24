@@ -186,8 +186,8 @@ export function ReadyBlock({
           today={today}
           units={units}
           onClose={() => setEditing(null)}
-          onSave={async (leftG) => {
-            await onSave(changing.dish.id, { leftG });
+          onSave={async (leftG, basePoolG) => {
+            await onSave(changing.dish.id, { leftG, basePoolG });
             setEditing(null);
           }}
         />
