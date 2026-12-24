@@ -13,7 +13,7 @@ import {
   type Profile,
   type Units,
 } from '@oct/shared';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -601,7 +601,9 @@ describe('AgentChat errors and exits (OCT-91)', () => {
       'own_key',
       'ai_unavailable',
       'Your key doesn’t work, so I can’t reply. Check the key in Settings → AI, or set your goal with the form.',
+      'auth_error',
     ],
+    ['own_key', 'ai_unavailable', 'The AI isn’t available right now'],
     [
       'own_key',
       'ai_quota_exceeded',
@@ -618,12 +620,15 @@ describe('AgentChat errors and exits (OCT-91)', () => {
       'ai_quota_exceeded',
       'The AI provider’s limit is reached. Try later',
     ],
-  ] as const)(
-    '%s %s: says whose AI failed (ADR-0031 §2)',
-    async (aiSource, code, text) => {
+  ])(
+    '%s %s: «%s» (ADR-0031 §2)',
+    async (aiSource, code, text, reason?: string) => {
       serve(opening, {
         '/api/norm-agent/messages': () => {
-          throw new ApiError(503, code, { aiSource });
+          throw new ApiError(503, code as ClientErrorCode, {
+            aiSource,
+            reason,
+          });
         },
       });
       const { onForm } = await setup();
@@ -635,9 +640,7 @@ describe('AgentChat errors and exits (OCT-91)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Fill in the form' }));
       expect(onForm).toHaveBeenCalledWith(full);
       const settings = screen.queryByRole('button', { name: 'AI settings' });
-      expect(!!settings).toBe(
-        aiSource === 'own_key' && code === 'ai_unavailable',
-      );
+      expect(!!settings).toBe(!!reason);
       if (settings) {
         fireEvent.click(settings);
         expect(location.pathname).toBe('/settings/ai');

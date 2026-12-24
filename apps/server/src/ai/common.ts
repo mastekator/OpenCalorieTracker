@@ -1,8 +1,11 @@
 import { APICallError, NoObjectGeneratedError, TypeValidationError } from 'ai';
+import { AI_KEY_REJECTED } from '@oct/shared';
 import { ApiError } from '../http/errors.js';
 import type { AiModel } from './model.js';
 import {
+  aiResultOf,
   isNoVision,
+  isOwnModel,
   markNoVision,
   pausePrimary,
   primaryPause,
@@ -28,12 +31,21 @@ export function isSchemaError(err: unknown) {
   );
 }
 
-/** Provider failure → ADR-0007 code. */
-export function toApiError(err: unknown, timedOut: boolean): ApiError {
+/**
+ * Provider failure → ADR-0007 code. A rejected own key is named in the details; the state of the
+ * server's key is only for the admin.
+ */
+export function toApiError(
+  err: unknown,
+  timedOut: boolean,
+  model: AiModel,
+): ApiError {
   if (timedOut) return new ApiError(503, 'ai_unavailable');
   if (isSchemaError(err)) return new ApiError(502, 'ai_invalid_response');
   if (APICallError.isInstance(err) && err.statusCode === 429)
     return new ApiError(429, 'ai_quota_exceeded');
+  if (isOwnModel(model) && aiResultOf(err).state === 'auth_error')
+    return new ApiError(503, 'ai_unavailable', { reason: AI_KEY_REJECTED });
   return new ApiError(503, 'ai_unavailable');
 }
 
@@ -234,7 +246,7 @@ async function attempt<T>(
     if (!isSchemaError(err))
       recordAiResult(model, err, timedOut ? timeoutMs : undefined);
     const apiError =
-      mapError?.(err, timedOut, model) ?? toApiError(err, timedOut);
+      mapError?.(err, timedOut, model) ?? toApiError(err, timedOut, model);
     // The model test tells a bad key from a flaky provider by it; onError never sends it.
     apiError.cause ??= err;
     if (timedOut) apiError.timedOut = true;

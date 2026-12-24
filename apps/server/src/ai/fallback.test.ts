@@ -8,6 +8,7 @@ import { REFINE_TIMEOUT_MS } from './refine.js';
 import {
   FALLBACK_PAUSE_MS,
   fallbackStats,
+  markOwnModel,
   setActiveModel,
   setFallbackModel,
 } from './status.js';
@@ -207,5 +208,59 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     });
     await expect(result).rejects.toMatchObject({ code: 'ai_unavailable' });
     expect(fallbackStats().primaryPausedUntil).toBeNull();
+  });
+});
+
+describe('details.reason of a rejected own key', () => {
+  const own = mockModel();
+  markOwnModel(own, 1);
+  const failed = (model: typeof own, err: unknown) =>
+    callModel({ model }, photo, async () => {
+      throw err;
+    }).catch((e: unknown) => e);
+
+  it.each([
+    [apiError(401), { reason: 'auth_error' }],
+    [apiError(403), { reason: 'auth_error' }],
+    [apiError(400, 'image API_KEY_INVALID'), { reason: 'auth_error' }],
+    [apiError(400, 'bad request'), undefined],
+    [apiError(404), undefined],
+    [apiError(500, 'API_KEY_INVALID'), undefined],
+    [networkError, undefined],
+    [new TypeError('fetch failed'), undefined],
+  ])('%s', async (err, details) => {
+    expect(await failed(own, err)).toMatchObject({
+      status: 503,
+      code: 'ai_unavailable',
+      details,
+    });
+  });
+
+  it('429 keeps its code, the server’s key is never named', async () => {
+    expect(await failed(own, apiError(429))).toMatchObject({
+      code: 'ai_quota_exceeded',
+      details: undefined,
+    });
+    expect(await failed(primary, apiError(401))).toMatchObject({
+      code: 'ai_unavailable',
+      details: undefined,
+    });
+  });
+
+  it('a timeout is not a rejected key, whatever error ends the call', async () => {
+    vi.useFakeTimers();
+    const result = callModel(
+      { model: own },
+      opts,
+      (signal) =>
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(apiError(401))),
+        ),
+    ).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(opts.timeoutMs);
+    expect(await result).toMatchObject({
+      code: 'ai_unavailable',
+      details: undefined,
+    });
   });
 });

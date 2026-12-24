@@ -71,6 +71,9 @@ export function isLocalAiHost(url: string) {
 export const aiSourceSchema = z.enum(['server', 'own_key', 'server_for_own']);
 export type AiSource = z.infer<typeof aiSourceSchema>;
 
+/** `details.reason` of `ai_unavailable` on the user's own key: the provider rejected the key itself. */
+export const AI_KEY_REJECTED = 'auth_error';
+
 /** Which AI answered for a photo or a meal (ADR-0052 §5); server_fallback: the server's fallback model. */
 export const answeredSourceSchema = z.enum([
   ...aiSourceSchema.options,

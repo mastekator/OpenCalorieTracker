@@ -1,4 +1,9 @@
-import { API_VERSION, aiSourceSchema, type ErrorCode } from '@oct/shared';
+import {
+  AI_KEY_REJECTED,
+  API_VERSION,
+  aiSourceSchema,
+  type ErrorCode,
+} from '@oct/shared';
 import type { z } from 'zod';
 import { NATIVE } from '../native/flag';
 import { nativeFetch } from '../native/server';
@@ -30,6 +35,13 @@ export function aiSourceOf(err: unknown) {
     (details as { aiSource?: unknown } | undefined)?.aiSource,
   ).data;
 }
+
+/** The provider rejected the user's own key; any other `ai_unavailable` is a temporary failure. */
+export const isKeyRejected = (err: unknown) =>
+  err instanceof ApiError &&
+  err.code === 'ai_unavailable' &&
+  aiSourceOf(err) === 'own_key' &&
+  (err.details as { reason?: unknown }).reason === AI_KEY_REJECTED;
 
 /** The provider's limit is used up: the message key for whose it is (ADR-0077 §3). */
 export const aiLimitKey = (err: unknown) =>

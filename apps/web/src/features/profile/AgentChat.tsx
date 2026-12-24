@@ -32,7 +32,13 @@ import {
   type AiSource,
   DIET_TYPES,
 } from '@oct/shared';
-import { aiSourceOf, api, ApiError, isDemoOff } from '../../api/client';
+import {
+  aiSourceOf,
+  api,
+  ApiError,
+  isDemoOff,
+  isKeyRejected,
+} from '../../api/client';
 import { useT } from '../../i18n';
 import {
   AgentMessage,
@@ -147,7 +153,11 @@ export function AgentChat({
   const [draft, setDraft] = useState<Profile | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   // Why the AI is gone, to say whose it is (ADR-0031 §2).
-  const [down, setDown] = useState<{ code: string; source?: AiSource }>();
+  const [down, setDown] = useState<{
+    code: string;
+    source?: AiSource;
+    keyBad: boolean;
+  }>();
   const [, navigate] = useLocation();
   const [menu, setMenu] = useState(false);
   // «Continue here» (9.12) hides the offer's capsules; the server makes it once.
@@ -251,7 +261,11 @@ export function AgentChat({
   async function fail(error: unknown) {
     const code = error instanceof ApiError ? error.code : 'internal';
     if (AI_DOWN.has(code)) {
-      setDown({ code, source: aiSourceOf(error) });
+      setDown({
+        code,
+        source: aiSourceOf(error),
+        keyBad: isKeyRejected(error),
+      });
       return setFailure('ai_down');
     }
     if (code === 'agent_closed') return setFailure('closed');
@@ -767,7 +781,7 @@ export function AgentChat({
   if (how || state === 'summary') footer = null;
   else if (failure === 'ai_down') {
     const own = down?.source === 'own_key';
-    const keyBad = own && down.code === 'ai_unavailable';
+    const keyBad = down?.keyBad;
     footer = (
       <>
         {keyBad ? (
