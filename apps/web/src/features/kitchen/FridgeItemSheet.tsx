@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FRIDGE_ITEMS_LIMIT } from '@oct/shared';
 import { flushSync } from 'react-dom';
 import { WifiOff } from 'lucide-react';
@@ -11,6 +11,11 @@ import type {
   Product,
 } from '@oct/shared';
 import type { HistoryDish } from '../../data/DataContext';
+import {
+  fridgeConflict,
+  mergeFridgeEdit,
+  type FridgeGroup,
+} from '../../data/fridgeEdit';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -20,7 +25,8 @@ import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { isLimitError } from '../supplements/LimitBanner';
-import { cacheTime } from './FridgeList';
+import { cacheTime, useQtyText } from './FridgeList';
+import { SEP } from '../../i18n/translate';
 import './FridgeItemSheet.css';
 
 const UNITS = ['g', 'ml', 'pcs'] as const;
@@ -50,14 +56,35 @@ type Props = {
   onClose: () => void;
 };
 
-/** A new item with its amount, or an edit of `id` that sends `qty` only when the user changed it (OCT-885). */
+/**
+ * A new item with its amount, or an edit of the item as it was opened, with `qty` only when the user
+ * changed it (OCT-885).
+ */
 export type SaveFridgeItem = (
-  ...a: [FridgeItemInput] | [FridgeItemUpdate, number]
+  ...a: [FridgeItemInput] | [FridgeItemUpdate, FridgeItem]
 ) => Promise<unknown>;
 
 // The decimal separator follows the interface language; the parser takes both.
 const show = (n: number | null | undefined, locale: string) =>
   n == null ? '' : locale === 'ru' ? String(n).replace('.', ',') : String(n);
+
+const texts = (
+  i: Partial<FridgeItem | FridgeDraft> | undefined,
+  locale: string,
+): Record<Fields, string> => ({
+  name: i?.name ?? '',
+  qty: show(i?.qty, locale),
+  pieceG: show(i?.pieceG, locale),
+  kcal: show(i?.per100?.kcal, locale),
+  proteinG: show(i?.per100?.proteinG, locale),
+  fatG: show(i?.per100?.fatG, locale),
+  carbsG: show(i?.per100?.carbsG, locale),
+});
+const GROUP_FIELDS: Record<FridgeGroup, Fields[]> = {
+  name: ['name'],
+  amount: ['qty', 'pieceG'],
+  nutrition: ['kcal', 'proteinG', 'fatG', 'carbsG'],
+};
 
 /** «Item» (OCT-791 F, F2): how much is at home, per 100 g folded away. Mounted while open. */
 export function FridgeItemSheet({
@@ -70,24 +97,26 @@ export function FridgeItemSheet({
   onClose,
 }: Props) {
   const { t, locale, num } = useT();
-  const from = item ?? draft;
+  // As opened, not as synced since: a cook elsewhere isn't the user's change. After a conflict the
+  // edit goes on from what the server has.
+  const [base, setBase] = useState(item);
+  const from = base ?? draft;
   const [unit, setUnit] = useState<FridgeUnit>(from?.unit ?? 'g');
-  const [text, setText] = useState<Record<Fields, string>>({
-    name: from?.name ?? '',
-    qty: show(item?.qty ?? draft?.qty, locale),
-    pieceG: show(from?.pieceG, locale),
-    kcal: show(from?.per100?.kcal, locale),
-    proteinG: show(from?.per100?.proteinG, locale),
-    fatG: show(from?.per100?.fatG, locale),
-    carbsG: show(from?.per100?.carbsG, locale),
-  });
-  // The amount as opened, not as synced since: a cook elsewhere isn't the user's change.
-  const [opened] = useState({ unit, qty: item?.qty });
+  const [text, setText] = useState(() => texts(from, locale));
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<false | 'limit' | 'error'>(false);
+  /** What was changed meanwhile, with the values it has now. */
+  const [conflict, setConflict] = useState<string | null>(null);
+  const qtyText = useQtyText();
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
+  const answerRef = useRef<HTMLDivElement>(null);
+  // The answer is above the fields: in a scrolled sheet «Save» would seem to do nothing.
+  useLayoutEffect(() => {
+    if (failed || conflict !== null)
+      answerRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [failed, conflict]);
 
   const errors: Partial<Record<Fields, string>> = {};
   const name = text.name.trim();
@@ -127,6 +156,50 @@ export function FridgeItemSheet({
     disabled: !online,
   });
 
+  const sumOf = (
+    p: Record<Num, number>,
+    key: 'per100_sum' | 'per100_now' = 'per100_sum',
+  ) =>
+    t(`fridge.item.${key}`, {
+      k: num(Math.round(p.kcal)),
+      p: num(p.proteinG),
+      f: num(p.fatG),
+      c: num(p.carbsG),
+    });
+
+  /** Someone changed the same fields: theirs are told, the user's stay in the form for another «Save». */
+  const showConflict = (edit: FridgeItemUpdate, now: FridgeItem) => {
+    const { mine, theirs, conflicts } = mergeFridgeEdit(base!, edit, now);
+    const changed = conflicts.length ? conflicts : theirs;
+    if (!changed.length) setFailed('error');
+    else
+      setConflict(
+        changed
+          .map((g) => {
+            if (g === 'name') return now.name;
+            if (g === 'nutrition')
+              return now.per100
+                ? sumOf(now.per100, 'per100_now')
+                : t('fridge.item.per100_now_none');
+            return now.pieceG
+              ? `${qtyText(now)}${SEP}${t('fridge.writeoff.piece', { g: num(now.pieceG) })}`
+              : qtyText(now);
+          })
+          .join('; '),
+      );
+    const fresh = texts(now, locale);
+    // Not the user's edits: otherwise the next «Save» would put the old values back.
+    const take = (Object.keys(GROUP_FIELDS) as FridgeGroup[])
+      .filter((g) => !mine.includes(g))
+      .flatMap((g) => GROUP_FIELDS[g]);
+    setText((s) => ({
+      ...s,
+      ...Object.fromEntries(take.map((k) => [k, fresh[k]])),
+    }));
+    if (!mine.includes('amount')) setUnit(now.unit);
+    setBase(now);
+  };
+
   const save = async () => {
     const first = (Object.keys(text) as Fields[]).find((k) => errors[k]);
     if (first) {
@@ -140,36 +213,32 @@ export function FridgeItemSheet({
     }
     setSaving(true);
     setFailed(false);
+    setConflict(null);
+    const input = {
+      name,
+      qty: qty!,
+      unit,
+      pieceG,
+      per100: anyPer100 ? per100 : null,
+      source: from?.source ?? 'manual',
+      foodId: from?.foodId ?? null,
+      barcode: from?.barcode ?? null,
+    };
     try {
-      const input = {
-        name,
-        qty: qty!,
-        unit,
-        pieceG,
-        per100: anyPer100 ? per100 : null,
-        source: from?.source ?? 'manual',
-        foodId: from?.foodId ?? null,
-        barcode: from?.barcode ?? null,
-      };
-      if (!item) await onSave(input);
-      else if (qty === opened.qty && unit === opened.unit)
-        await onSave({ ...input, qty: undefined }, item.id);
-      else await onSave(input, item.id);
+      if (!base) await onSave(input);
+      else if (qty === base.qty && unit === base.unit)
+        await onSave({ ...input, qty: undefined }, base);
+      else await onSave(input, base);
     } catch (err) {
-      setFailed(isLimitError(err) ? 'limit' : 'error');
+      const now = base && fridgeConflict(err);
+      if (now) showConflict(input, now);
+      else setFailed(isLimitError(err) ? 'limit' : 'error');
       setSaving(false);
     }
   };
 
   const sum =
-    anyPer100 && Object.keys(per100).length === 4
-      ? t('fridge.item.per100_sum', {
-          k: num(Math.round(per100.kcal)),
-          p: num(per100.proteinG),
-          f: num(per100.fatG),
-          c: num(per100.carbsG),
-        })
-      : null;
+    anyPer100 && Object.keys(per100).length === 4 ? sumOf(per100) : null;
   return (
     <Sheet
       open
@@ -189,12 +258,21 @@ export function FridgeItemSheet({
               : t('fridge.offline')}
           </Banner>
         )}
-        {failed && (
-          <Banner tone="danger">
-            {failed === 'limit'
-              ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
-              : t('fridge.item.error')}
-          </Banner>
+        {(failed || conflict !== null) && (
+          <div ref={answerRef}>
+            {failed && (
+              <Banner tone="danger">
+                {failed === 'limit'
+                  ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+                  : t('fridge.item.error')}
+              </Banner>
+            )}
+            {conflict !== null && (
+              <Banner tone="warning" title={t('errors.fridge_conflict')}>
+                {t('fridge.item.conflict_now', { now: conflict })}
+              </Banner>
+            )}
+          </div>
         )}
         <Field
           {...field('name')}

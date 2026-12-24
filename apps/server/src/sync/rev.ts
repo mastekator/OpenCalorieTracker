@@ -15,3 +15,15 @@ export const bumpPeople = (db: Database, userId: number) =>
   db
     .prepare('UPDATE users SET people_rev = ? WHERE id = ?')
     .run(bumpRev(db, userId), userId);
+
+/** `rev` and `fridge_rev` of a fridge item being written, in this order; call inside the change's transaction. */
+export const bumpFridge = (db: Database, userId: number) =>
+  [
+    bumpRev(db, userId),
+    db
+      .prepare(
+        'UPDATE users SET fridge_rev = fridge_rev + 1 WHERE id = ? RETURNING fridge_rev',
+      )
+      .pluck()
+      .get(userId) as number,
+  ] as const;

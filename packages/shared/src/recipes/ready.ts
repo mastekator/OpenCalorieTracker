@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { microsSchema } from '../micros/micros.js';
+import { clientIdSchema } from '../fridge/fridge.js';
 import { COOKED_G_MAX } from './recipes.js';
 
 /** A cooked dish kept as leftovers (ADR-0047 §2): a snapshot of the recipe at cooking time. */
@@ -31,12 +32,17 @@ export const readyDishInputSchema = z.object({
   /** Whose recipe it is: the user's own link id, as in `Person`; omitted = the user's (ADR-0075 §3). */
   recipePersonId: z.number().int().positive().optional(),
   cookedG: z.number().positive().max(COOKED_G_MAX),
+  clientId: clientIdSchema.optional(),
 });
 export type ReadyDishInput = z.infer<typeof readyDishInputSchema>;
 
 /** `PATCH /api/ready-dishes/:id`: exactly one of the two. */
 export const readyDishPatchSchema = z.union([
-  z.strictObject({ leftG: z.number().min(0).max(COOKED_G_MAX) }),
+  z.strictObject({
+    leftG: z.number().min(0).max(COOKED_G_MAX),
+    /** `poolG` the edit started from: 409 `fridge_conflict` with the current dish if it differs. */
+    basePoolG: z.number().min(0).optional(),
+  }),
   z.strictObject({ discarded: z.boolean() }),
 ]);
 export type ReadyDishPatch = z.infer<typeof readyDishPatchSchema>;

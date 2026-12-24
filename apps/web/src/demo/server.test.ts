@@ -1048,6 +1048,65 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     ).toMatchObject({ poolG: 500 });
   });
 
+  it('the fridge refuses old edits, repeats nothing and restores (ADR-0075 §4)', async () => {
+    const input = { name: 'Rye', qty: 1000, unit: 'g', source: 'manual' };
+    const make = { items: [input], clientId: crypto.randomUUID() };
+    const [rye] = (await post('/api/fridge/items', make)) as [FridgeItem];
+    expect(await post('/api/fridge/items', make)).toEqual([rye]);
+    const path = `/api/fridge/items/${rye.id}`;
+    const add = { qty: 100, clientId: crypto.randomUUID() };
+    expect(await post(`${path}/add`, add)).toMatchObject({ qty: 1100 });
+    expect(await post(`${path}/add`, add)).toMatchObject({ qty: 1100 });
+    await expect(
+      put(path, { ...input, qty: 5, baseRev: rye.fridgeRev }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'fridge_conflict',
+      details: { id: rye.id, qty: 1100 },
+    });
+    // The same result is not a conflict.
+    await put(path, { ...input, qty: 1100, baseRev: rye.fridgeRev });
+
+    const { recipes } = await sync(0);
+    const cook = {
+      recipeId: recipes![0]!.id,
+      times: 1,
+      clientId: crypto.randomUUID(),
+      writeoffs: [
+        { fridgeItemId: rye.id, qty: 200, unit: 'g' },
+        { fridgeItemId: rye.id, qty: 1, unit: 'pcs' },
+        { fridgeItemId: 999999, qty: 1, unit: 'g' },
+      ],
+    };
+    const done = (await post('/api/cooks', cook)) as Cook;
+    expect(done.items!.map((i) => [i.status, i.qty])).toEqual([
+      ['done', 200],
+      ['unit_changed', 0],
+      ['gone', 0],
+    ]);
+    expect(await post('/api/cooks', cook)).toEqual(done);
+    await demoApi(path, any, { method: 'DELETE' });
+    expect(await post(`${path}/restore`, undefined)).toMatchObject({
+      qty: 900,
+      deletedAt: null,
+    });
+
+    const keep = {
+      recipeId: recipes![0]!.id,
+      cookedG: 800,
+      clientId: crypto.randomUUID(),
+    };
+    const dish = (await post('/api/ready-dishes', keep)) as ReadyDish;
+    expect(await post('/api/ready-dishes', keep)).toEqual(dish);
+    await patch(`/api/ready-dishes/${dish.id}`, { leftG: 500 });
+    await expect(
+      patch(`/api/ready-dishes/${dish.id}`, { leftG: 300, basePoolG: 800 }),
+    ).rejects.toMatchObject({
+      code: 'fridge_conflict',
+      details: { poolG: 500 },
+    });
+  });
+
   it('meal ideas are not in the demo', async () => {
     await expect(post('/api/ai/meal-ideas', {})).rejects.toMatchObject({
       status: 503,

@@ -253,9 +253,9 @@ describe('FinishSheet «Use up ingredients»', () => {
         recipeId: PILAF.id,
         times: 1.5,
         writeoffs: [
-          { fridgeItemId: 1, qty: 600 },
-          { fridgeItemId: 2, qty: 600 },
-          { fridgeItemId: 3, qty: 3 },
+          { fridgeItemId: 1, qty: 600, unit: 'g' },
+          { fridgeItemId: 2, qty: 600, unit: 'g' },
+          { fridgeItemId: 3, qty: 3, unit: 'pcs' },
         ],
       }),
     );
@@ -317,12 +317,54 @@ describe('FinishSheet «Use up ingredients»', () => {
         recipeId: PILAF.id,
         times: 1,
         writeoffs: [
-          { fridgeItemId: 1, qty: 400 },
-          { fridgeItemId: 4, qty: 500, ingredientIndex: 1 },
-          { fridgeItemId: 3, qty: 2 },
+          { fridgeItemId: 1, qty: 400, unit: 'g' },
+          { fridgeItemId: 4, qty: 500, unit: 'g', ingredientIndex: 1 },
+          { fridgeItemId: 3, qty: 2, unit: 'pcs' },
         ],
       },
     ]);
+  });
+
+  it('items gone meanwhile: says how many were used up and how many were not', async () => {
+    const onCook = vi.fn(async () => ({
+      ...COOK,
+      writeoffs: 2,
+      items: [
+        { fridgeItemId: 1, status: 'done' as const, qty: 400 },
+        { fridgeItemId: 2, status: 'gone' as const, qty: 0 },
+        { fridgeItemId: 3, status: 'done' as const, qty: 2 },
+      ],
+    }));
+    const { onUndoCook } = await fridgeSheet({ onCook });
+    fireEvent.click(await openWriteOff());
+    const skipped = '1 item not used up: it was removed or its unit changed';
+    await waitFor(() =>
+      expect(document.querySelector('.toast__text')?.textContent).toBe(
+        `Used up 2 items. ${skipped}`,
+      ),
+    );
+    expect(screen.getByText(skipped)).toBeTruthy();
+    fireEvent.click(document.querySelector('.list-row__action')!);
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+  });
+
+  it('nothing used up: the error, no «Undo», the list stays', async () => {
+    const onCook = vi.fn(async () => ({
+      ...COOK,
+      writeoffs: 0,
+      items: [1, 2, 3].map((fridgeItemId) => ({
+        fridgeItemId,
+        status: 'gone' as const,
+        qty: 0,
+      })),
+    }));
+    await fridgeSheet({ onCook });
+    fireEvent.click(await openWriteOff());
+    expect(
+      await screen.findByText('Couldn’t use up the ingredients. Try again.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use up 3 items' })).toBeTruthy();
   });
 
   it('undo from the toast; a second tap doesn’t go out', async () => {
@@ -400,9 +442,9 @@ describe('FinishSheet «Use up ingredients»', () => {
         recipeId: PILAF.id,
         times: 1,
         writeoffs: [
-          { fridgeItemId: 1, qty: 400 },
-          { fridgeItemId: 2, qty: 250 },
-          { fridgeItemId: 3, qty: 1.5 },
+          { fridgeItemId: 1, qty: 400, unit: 'g' },
+          { fridgeItemId: 2, qty: 250, unit: 'g' },
+          { fridgeItemId: 3, qty: 1.5, unit: 'pcs' },
         ],
       }),
     );
@@ -456,7 +498,7 @@ describe('FinishSheet «Use up ingredients»', () => {
       new Map(),
     );
     expect(plan.invalid).toBe(false);
-    expect(plan.writeoffs).toEqual([{ fridgeItemId: 1, qty: 1 }]);
+    expect(plan.writeoffs).toEqual([{ fridgeItemId: 1, qty: 1, unit: 'g' }]);
   });
 
   it('two rows of one item share what is left of it', () => {

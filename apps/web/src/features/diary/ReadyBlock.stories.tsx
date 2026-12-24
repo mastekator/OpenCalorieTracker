@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
+import { ApiError } from '../../api/client';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { ReadyBlock } from './ReadyBlock';
 
@@ -66,3 +67,30 @@ const CHANGE: Story = {
 export const ChangeLeft: Story = CHANGE;
 export const ChangeLeftDark: Story = { ...CHANGE, globals: dark };
 export const ChangeLeftDesktop: Story = { ...CHANGE, globals: desktop };
+
+/** OCT-1281: someone else changed the leftovers meanwhile — what is left now, the typed value stays. */
+const CONFLICT: Story = {
+  args: {
+    onSave: async () => {
+      const { dish } = READY_LEFT.find((r) => r.dish.recipeId === PILAF.id)!;
+      throw new ApiError(409, 'fridge_conflict', {
+        ...dish,
+        poolG: dish.poolG / 2,
+      });
+    },
+  },
+  play: async (ctx) => {
+    await CHANGE.play!(ctx);
+    const body = within(document.body);
+    fireEvent.click(
+      await body.findByRole('button', { name: /^(Save|Сохранить)$/ }),
+    );
+    await body.findByText(/^(Left now|Сейчас осталось)/);
+  },
+};
+export const ChangeLeftConflict: Story = CONFLICT;
+export const ChangeLeftConflictDark: Story = { ...CONFLICT, globals: dark };
+export const ChangeLeftConflictRussian: Story = {
+  ...CONFLICT,
+  globals: { locale: 'ru' },
+};

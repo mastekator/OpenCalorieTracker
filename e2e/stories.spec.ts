@@ -243,3 +243,34 @@ for (const [story, width, height] of [
       await page.getByRole('switch').click();
       await expect(warning).toHaveCount(0);
     });
+
+// OCT-1281: «Save» pressed in a sheet scrolled down still shows why it did not save.
+for (const [story, height] of [
+  ['fridgeitemsheet--conflict-nutrition', 568],
+  ['readyblock--change-left-conflict', 300],
+] as const)
+  for (const locale of ['en', 'ru'])
+    test(`${story} ${locale}: the conflict comes into view in a scrolled sheet`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height });
+      await page.goto(
+        `iframe.html?id=${stories.find((e) => e.id.endsWith(story))!.id}&viewMode=story&globals=locale:${locale}`,
+      );
+      const body = page.locator('.sheet__body');
+      // The story's server answers the same again: in the item sheet that is an error, in the same place.
+      const banner = body.locator('.banner').first();
+      await expect(body.locator('.banner--warning')).toBeVisible();
+      const scrolled = await body.evaluate((e) => {
+        e.scrollTop = e.scrollHeight;
+        return e.scrollTop;
+      });
+      expect(scrolled, 'the sheet scrolls').toBeGreaterThan(0);
+      await page.locator('.sheet__footer button').click();
+      await expect
+        .poll(async () => {
+          const [b, s] = [await banner.boundingBox(), await body.boundingBox()];
+          return b && s ? Math.round(b.y - s.y) : null;
+        })
+        .toBe(0);
+    });

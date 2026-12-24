@@ -1,4 +1,5 @@
 import type { Database } from 'better-sqlite3';
+import type { CookRow } from '@oct/shared';
 
 /** A repeat may come this late: as long as the offline queue is expected to hold a request. */
 export const CLIENT_OP_TTL_MS = 30 * 86_400_000;
@@ -14,12 +15,12 @@ export function readOp<T>(db: Database, userId: number, clientId: string) {
   return result === undefined ? undefined : (JSON.parse(result) as T);
 }
 
-/** Call in the transaction of the action, after `readOp` found nothing in it; only ids, no names. */
+/** Call in the transaction of the action, after `readOp` found nothing in it; ids and amounts, no names. */
 export const saveOp = (
   db: Database,
   userId: number,
   clientId: string,
-  result: Record<string, number>,
+  result: Record<string, number | number[] | CookRow[]>,
 ) =>
   db
     .prepare(
