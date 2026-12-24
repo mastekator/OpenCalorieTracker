@@ -159,6 +159,8 @@ describe('CookMode «Done!»', () => {
       cookedAt: '2026-12-07T08:00:00.000Z',
       undoneAt: null,
       writeoffs: 2,
+      by: 'me' as const,
+      products: [],
     }));
     await done({ fridge: FRIDGE, onCook, onUndoCook: vi.fn() });
     fireEvent.click(screen.getByRole('button', { name: /Use up ingredients/ }));

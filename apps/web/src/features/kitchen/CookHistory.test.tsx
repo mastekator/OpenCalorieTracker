@@ -45,6 +45,11 @@ describe('CookHistory (OCT-791 M)', () => {
     ).toBeTruthy();
   });
 
+  it('a cook of a recipe the user cannot see has no name', async () => {
+    await show(vi.fn().mockResolvedValue([{ ...COOKS[0]!, name: null }]));
+    expect(await screen.findByText('Cooking')).toBeTruthy();
+  });
+
   it('«Undo» goes out without a confirmation and the row becomes «Undone»', async () => {
     const { onUndo } = await show();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));

@@ -1065,6 +1065,7 @@ describe('ready dishes (ADR-0047)', () => {
     const [sent] = (await t.sync(0)).readyDishes!;
     expect(sent!.poolG).toBe(800);
     expect(Object.keys(sent!).sort()).toEqual([
+      'addedBy',
       'cookedAt',
       'discardedAt',
       'id',
@@ -1761,6 +1762,7 @@ describe('fridge conflicts and repeats (ADR-0075 §4)', () => {
     });
     expect(Object.keys(late.body.error.details).sort()).toEqual(
       [
+        'addedBy',
         'barcode',
         'createdAt',
         'deletedAt',

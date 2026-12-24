@@ -55,6 +55,7 @@ import { readOwnRecipe, readRecipe, recipeNames } from '../recipes/read.js';
 import { bumpShared } from '../recipes/shared.js';
 import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
+import { fridgeOwner } from '../people/links.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
 import { estimateRecipeMicros, askedIngredients } from './recipeMicros.js';
@@ -812,8 +813,17 @@ export function aiRoutes({
         // Too little left for a meal (ADR-0054 §1).
         if (req.remaining && req.remaining.kcal < IDEA_MIN_KCAL)
           throw new ApiError(400, 'validation_failed');
-        const fridge = req.fromFridge
-          ? readFridgeForIdeas(db, user.id)
+        const { fromFridge } = req;
+        // Checked before `once`: a repeat after the access ended must not get the earlier answer.
+        const fridge = fromFridge
+          ? readFridgeForIdeas(
+              db,
+              fridgeOwner(
+                db,
+                user.id,
+                fromFridge === true ? undefined : fromFridge.person,
+              ),
+            )
           : undefined;
         if (fridge?.length === 0) throw new ApiError(409, 'fridge_empty');
         const { diet, profile } = readProfile(db, user.id);

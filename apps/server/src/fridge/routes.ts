@@ -15,6 +15,7 @@ import { requireUser, type AuthEnv } from '../auth/session.js';
 import { readOp, saveOp } from '../db/clientOps.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { fridgeOwner, personQuery, whoFor } from '../people/links.js';
 import { bumpFridge } from '../sync/rev.js';
 
 export interface FridgeRow {
@@ -33,6 +34,7 @@ export interface FridgeRow {
   created_at: number;
   deleted_at: number | null;
   fridge_rev: number;
+  added_by: number | null;
 }
 
 export const toItem = (r: FridgeRow): FridgeItem => ({
@@ -59,6 +61,15 @@ export const toItem = (r: FridgeRow): FridgeItem => ({
   fridgeRev: r.fridge_rev,
 });
 
+/** Items as `viewerId`'s app gets them; export and MCP take `toItem`, which tells nothing of others. */
+export function itemFor(db: Database, viewerId: number) {
+  const who = whoFor(db, viewerId);
+  return (r: FridgeRow): FridgeItem => ({
+    ...toItem(r),
+    addedBy: who(r.added_by),
+  });
+}
+
 /** Fridge items changed in `(since, upTo]`, deleted ones included, for `/api/sync` (ADR-0055 §4). */
 export const readFridgeItemsByRev = (
   db: Database,
@@ -72,7 +83,7 @@ export const readFridgeItemsByRev = (
         'SELECT * FROM fridge_items WHERE user_id = ? AND rev > ? AND rev <= ? ORDER BY rev',
       )
       .all(userId, since, upTo) as FridgeRow[]
-  ).map(toItem);
+  ).map(itemFor(db, userId));
 
 /** What «Ideas from the fridge» builds from (ADR-0055 §5): live items with qty > 0, at most 100, latest added first. */
 export const readFridgeForIdeas = (db: Database, userId: number) =>
@@ -115,12 +126,16 @@ export function fridgeStore(db: Database) {
     if (live + n > FRIDGE_ITEMS_LIMIT) throw new ApiError(409, 'limit_reached');
   };
 
-  /** New items within the fridge limit, all or none; their ids. */
-  const addFridgeItems = (userId: number, items: FridgeItemInput[]) =>
+  /** New items in `userId`'s fridge within its limit, all or none; their ids. */
+  const addFridgeItems = (
+    userId: number,
+    items: FridgeItemInput[],
+    addedBy = userId,
+  ) =>
     db.transaction(() => {
       const insert = db.prepare(
-        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev, fridge_rev)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        `INSERT INTO fridge_items (user_id, added_by, ${COLS}, created_at, rev, fridge_rev)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       );
       checkLimit(userId, items.length);
       const now = Date.now();
@@ -130,6 +145,7 @@ export function fridgeStore(db: Database) {
             .pluck()
             .get(
               userId,
+              addedBy,
               ...values(i),
               now,
               ...bumpFridge(db, userId),
@@ -152,122 +168,147 @@ export function fridgeStore(db: Database) {
 }
 
 /**
- * Add, replace, delete and restore one's own fridge items, online only (ADR-0055 §3); reads go through
- * sync. Every check is in the transaction of its write, a repeated `clientId` first of all (ADR-0075 §4).
+ * Add, replace, delete and restore fridge items, online only (ADR-0055 §3); reads go through sync.
+ * With `?person=` the fridge is another person's: `ownerId` is whose rows, limit and counters are
+ * used, `userId` is who acts and reads the answer (ADR-0075 §4). Every check is in the transaction of its write, a repeated `clientId` first of all (ADR-0075 §4).
  */
 export function fridgeRoutes({ db }: AppDeps) {
   const { addFridgeItems, checkLimit } = fridgeStore(db);
-  const row = (id: number) =>
-    db.prepare('SELECT * FROM fridge_items WHERE id = ?').get(id) as FridgeRow;
-  const read = (id: number) => toItem(row(id));
-  /** The user's item by the id from the path, deleted ones included; a 404 if not theirs. */
-  const find = (userId: number, param: string) => {
-    const item = /^\d+$/.test(param)
+  /** The item of this fridge by id, deleted ones included; a 404 if it is in another one. */
+  const find = (ownerId: number, id: string | number) => {
+    const item = /^\d+$/.test(String(id))
       ? (db
           .prepare('SELECT * FROM fridge_items WHERE id = ? AND user_id = ?')
-          .get(Number(param), userId) as FridgeRow | undefined)
+          .get(Number(id), ownerId) as FridgeRow | undefined)
       : undefined;
     if (!item) throw new ApiError(404, 'not_found');
     return item;
   };
-  const findLive = (userId: number, param: string) => {
-    const item = find(userId, param);
+  const findLive = (ownerId: number, id: string) => {
+    const item = find(ownerId, id);
     if (item.deleted_at !== null) throw new ApiError(404, 'not_found');
     return item;
   };
-  const setDeleted = (userId: number, id: number, at: number | null) =>
+  const setDeleted = (ownerId: number, id: number, at: number | null) =>
     db
       .prepare(
         'UPDATE fridge_items SET deleted_at = ?, rev = ?, fridge_rev = ? WHERE id = ?',
       )
-      .run(at, ...bumpFridge(db, userId), id);
+      .run(at, ...bumpFridge(db, ownerId), id);
 
   return new Hono<AuthEnv>()
     .post(
       '/fridge/items',
       requireUser,
+      validate('query', personQuery),
       validate('json', fridgeCreateSchema),
       (c) => {
         const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
         const { items, clientId } = c.req.valid('json');
-        const { ids, created } = db.transaction(() => {
+        const { made, created } = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
+          const read = (ids: number[]) =>
+            ids.map((id) => itemFor(db, userId)(find(ownerId, id)));
           const done =
             clientId && readOp<{ ids: number[] }>(db, userId, clientId);
-          if (done) return { ...done, created: false };
-          const ids = addFridgeItems(userId, items);
+          if (done) return { made: read(done.ids), created: false };
+          const ids = addFridgeItems(ownerId, items, userId);
           if (clientId) saveOp(db, userId, clientId, { ids });
-          return { ids, created: true };
+          return { made: read(ids), created: true };
         })();
-        return c.json(ids.map(read), created ? 201 : 200);
+        return c.json(made, created ? 201 : 200);
       },
     )
     .put(
       '/fridge/items/:id',
       requireUser,
+      validate('query', personQuery),
       validate('json', fridgeItemUpdateSchema),
       (c) => {
         const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
         const { baseRev, ...input } = c.req.valid('json');
-        const id = db.transaction(() => {
-          const item = findLive(userId, c.req.param('id'));
+        const item = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
+          const show = itemFor(db, userId);
+          const item = findLive(ownerId, c.req.param('id'));
           // Without qty the row keeps its own, so a cook since the sheet opened isn't lost (OCT-885).
           const next = values({ ...input, qty: input.qty ?? item.qty });
           if (baseRev !== undefined && baseRev !== item.fridge_rev) {
             const now = values(toItem(item));
             // The edit already went through, or another device made the same one.
-            if (next.every((v, i) => v === now[i])) return item.id;
-            throw new ApiError(409, 'fridge_conflict', toItem(item));
+            if (next.every((v, i) => v === now[i])) return show(item);
+            throw new ApiError(409, 'fridge_conflict', show(item));
           }
           db.prepare(
             `UPDATE fridge_items SET (${COLS}, rev, fridge_rev) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              WHERE id = ?`,
-          ).run(...next, ...bumpFridge(db, userId), item.id);
-          return item.id;
+          ).run(...next, ...bumpFridge(db, ownerId), item.id);
+          return show(find(ownerId, item.id));
         })();
-        return c.json(read(id));
+        return c.json(item);
       },
     )
     .post(
       '/fridge/items/:id/add',
       requireUser,
+      validate('query', personQuery),
       validate('json', fridgeAddSchema),
       (c) => {
         const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
         const { qty, clientId } = c.req.valid('json');
-        const id = db.transaction(() => {
+        const item = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
+          const read = (id: number) => itemFor(db, userId)(find(ownerId, id));
           const done = clientId && readOp<{ id: number }>(db, userId, clientId);
-          if (done) return done.id;
-          const item = findLive(userId, c.req.param('id'));
+          if (done) return read(done.id);
+          const item = findLive(ownerId, c.req.param('id'));
           // Adds to what the server has, so a change not yet synced to the client isn't overwritten.
           db.prepare(
             'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ?, fridge_rev = ? WHERE id = ?',
-          ).run(qty, ...bumpFridge(db, userId), item.id);
+          ).run(qty, ...bumpFridge(db, ownerId), item.id);
           if (clientId) saveOp(db, userId, clientId, { id: item.id });
-          return item.id;
+          return read(item.id);
         })();
-        return c.json(read(id));
+        return c.json(item);
       },
     )
-    .post('/fridge/items/:id/restore', requireUser, (c) => {
-      const userId = c.var.user.id;
-      const id = db.transaction(() => {
-        const item = find(userId, c.req.param('id'));
-        // Idempotent: an item that is there stays as it is.
-        if (item.deleted_at !== null) {
-          checkLimit(userId, 1);
-          setDeleted(userId, item.id, null);
-        }
-        return item.id;
-      })();
-      return c.json(read(id));
-    })
-    .delete('/fridge/items/:id', requireUser, (c) => {
-      const userId = c.var.user.id;
-      db.transaction(() => {
-        const item = find(userId, c.req.param('id'));
-        // Idempotent: an already deleted item stays as it is.
-        if (item.deleted_at === null) setDeleted(userId, item.id, Date.now());
-      })();
-      return c.body(null, 204);
-    });
+    .post(
+      '/fridge/items/:id/restore',
+      requireUser,
+      validate('query', personQuery),
+      (c) => {
+        const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
+        const item = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
+          const item = find(ownerId, c.req.param('id'));
+          // Idempotent: an item that is there stays as it is.
+          if (item.deleted_at !== null) {
+            checkLimit(ownerId, 1);
+            setDeleted(ownerId, item.id, null);
+          }
+          return itemFor(db, userId)(find(ownerId, item.id));
+        })();
+        return c.json(item);
+      },
+    )
+    .delete(
+      '/fridge/items/:id',
+      requireUser,
+      validate('query', personQuery),
+      (c) => {
+        const { person } = c.req.valid('query');
+        db.transaction(() => {
+          const ownerId = fridgeOwner(db, c.var.user.id, person);
+          const item = find(ownerId, c.req.param('id'));
+          // Idempotent: an already deleted item stays as it is.
+          if (item.deleted_at === null)
+            setDeleted(ownerId, item.id, Date.now());
+        })();
+        return c.body(null, 204);
+      },
+    );
 }

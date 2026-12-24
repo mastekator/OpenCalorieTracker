@@ -113,7 +113,7 @@ type Choice = { illustration: IllustrationId | null; rev: number };
 type Rows<T> = Record<string, T & { rev: number }>;
 
 /** A cook with what it wrote off from each item, for the undo. */
-type StoredCook = Omit<Cook, 'writeoffs'> & {
+type StoredCook = Omit<Cook, 'writeoffs' | 'by' | 'products'> & {
   writeoffs: { fridgeItemId: number; qty: number; unit?: FridgeItem['unit'] }[];
 };
 
@@ -650,6 +650,7 @@ const fridgeItem = (
   createdAt,
   deletedAt: null,
   fridgeRev,
+  addedBy: 'me',
 });
 
 async function createFridgeItems(db: ServerDb, inputs: FridgeItemInput[]) {
@@ -691,10 +692,20 @@ async function onceBy<T>(
   return result;
 }
 
-const toCook = (c: StoredCook): Cook => ({
-  ...c,
-  writeoffs: c.writeoffs.length,
-});
+const toCook = async (db: ServerDb, c: StoredCook): Promise<Cook> => {
+  const items = await get(db, 'fridgeItems');
+  return {
+    ...c,
+    writeoffs: c.writeoffs.length,
+    by: 'me',
+    products: c.writeoffs.flatMap((w) => {
+      const item = items[w.fridgeItemId];
+      return item
+        ? [{ name: item.name, qty: w.qty, unit: w.unit ?? item.unit }]
+        : [];
+    }),
+  };
+};
 
 // shortcut: cooking and its undo copy apps/server/src/fridge/cooks.ts; move them to @oct/shared if they change.
 async function cook(
@@ -761,7 +772,7 @@ async function cook(
   const cooks = await get(db, 'cooks');
   cooks[stored.id] = stored;
   await put(db, 'cooks', cooks);
-  return { ...toCook(stored), items: rows };
+  return { ...(await toCook(db, stored)), items: rows };
 }
 
 async function undoCook(db: ServerDb, id: string): Promise<Cook> {
@@ -784,7 +795,7 @@ async function undoCook(db: ServerDb, id: string): Promise<Cook> {
     stored.undoneAt = new Date().toISOString();
     await put(db, 'cooks', cooks);
   }
-  return toCook(stored);
+  return toCook(db, stored);
 }
 
 const historySchema = z.object({
@@ -1353,6 +1364,7 @@ async function route(
           poolG: cookedG,
           cookedAt: new Date().toISOString(),
           discardedAt: null,
+          addedBy: 'me',
         };
         const dishes = await get(db, 'readyDishes');
         dishes[dish.id] = { ...dish, rev: await bump(db) };
@@ -1402,10 +1414,12 @@ async function route(
         Object.fromEntries(url.searchParams),
       );
       const since = Date.now() - days * DAY_MS;
-      return Object.values(await get(db, 'cooks'))
-        .filter((c) => c.writeoffs.length && Date.parse(c.cookedAt) >= since)
-        .sort((a, b) => b.cookedAt.localeCompare(a.cookedAt) || b.id - a.id)
-        .map(toCook);
+      return Promise.all(
+        Object.values(await get(db, 'cooks'))
+          .filter((c) => c.writeoffs.length && Date.parse(c.cookedAt) >= since)
+          .sort((a, b) => b.cookedAt.localeCompare(a.cookedAt) || b.id - a.id)
+          .map((c) => toCook(db, c)),
+      );
     }
     case 'POST /photos': {
       if (!(body instanceof Blob)) throw new ApiError(400, 'validation_failed');

@@ -1,3 +1,5 @@
+import type { FridgeItem } from '../fridge/fridge.js';
+import type { ReadyDish } from './ready.js';
 import { z } from 'zod';
 import {
   barcodeSchema,
@@ -192,16 +194,34 @@ export interface RecipeCopyResult {
 /** Most changed recipes in one answer of `GET /api/people/:id/shared`. */
 export const SHARED_PAGE_SIZE = 500;
 
-/** `GET /api/people/:id/shared?recipes=<cursor>` (ADR-0075 §2). */
+export interface SharedRecipes {
+  /** Send it with the next request; `more` — right away, there is another page. */
+  cursor: number;
+  more: boolean;
+  /** Every recipe visible now: the client removes the ones not listed. */
+  ids: number[];
+  changed: SharedRecipe[];
+}
+
+export interface SharedFridge {
+  /** Send it with the next request. */
+  cursor: number;
+  /**
+   * Changed after the cursor sent, deleted ones included. When 0 was sent, or more than `cursor`
+   * here, it is every live item instead: the client replaces its list.
+   */
+  items: FridgeItem[];
+  /** Every dish not discarded, cooked in the last 30 days, with something in its pool. */
+  ready: ReadyDish[];
+}
+
+/**
+ * `GET /api/people/:id/shared?recipes=<cursor>&fridge=<cursor>` (ADR-0075 §2, ADR-0081): only the
+ * parts asked for and open; 404 when none is.
+ */
 export interface SharedResponse {
-  recipes: {
-    /** Send it with the next request; `more` — right away, there is another page. */
-    cursor: number;
-    more: boolean;
-    /** Every recipe visible now: the client removes the ones not listed. */
-    ids: number[];
-    changed: SharedRecipe[];
-  };
+  recipes?: SharedRecipes;
+  fridge?: SharedFridge;
 }
 
 /** What the calculations need: works for a saved recipe and for the editor's draft. */

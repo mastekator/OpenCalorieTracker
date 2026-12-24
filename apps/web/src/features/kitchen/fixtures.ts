@@ -290,6 +290,8 @@ export const COOKS: Cook[] = [
     cookedAt: '2026-12-07T07:10:00.000Z',
     undoneAt: null,
     writeoffs: 5,
+    by: 'me' as const,
+    products: [],
   },
   {
     id: 9,
@@ -299,5 +301,7 @@ export const COOKS: Cook[] = [
     cookedAt: '2026-12-03T01:05:00.000Z',
     undoneAt: '2026-12-03T02:00:00.000Z',
     writeoffs: 3,
+    by: 'me' as const,
+    products: [],
   },
 ];
