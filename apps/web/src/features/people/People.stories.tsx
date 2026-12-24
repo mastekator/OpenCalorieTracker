@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import type { MeResponse, PeopleInvite, Person } from '@oct/shared';
+import type { MeResponse, PeopleInvite, Person, Recipe } from '@oct/shared';
 import {
   brokenWords,
   largeText,
@@ -20,11 +20,16 @@ const NAME_80 =
   'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside';
 const WORD_40 = 'Superlongnamewithoutanyspacesatallforty0';
 
-const person = (id: number, name: string, dishes = true): Person => ({
+const person = (
+  id: number,
+  name: string,
+  dishes = true,
+  recipes = false,
+): Person => ({
   id,
   name,
-  shares: { dishes },
-  sharesWithMe: { dishes: true },
+  shares: { dishes, recipes },
+  sharesWithMe: { dishes: true, recipes },
   lastSharedAt: null,
 });
 const PEOPLE = [person(1, 'Sasha'), person(2, 'Mom', false)];
@@ -38,6 +43,10 @@ type Server = {
   people?: Person[];
   invites?: PeopleInvite[];
   offline?: boolean;
+  /** How many of the own recipes are hidden. */
+  hidden?: number;
+  /** The access does not change: the server fails. */
+  broken?: boolean;
   /** An opened link waits; its check answers with this name or error. */
   link?: string;
   check?: { name: string } | { status: number; code: string };
@@ -49,6 +58,8 @@ const serve =
     people = [],
     invites = [],
     offline = false,
+    hidden = 0,
+    broken = false,
     link,
     check = { name: 'Anna' },
   }: Server) =>
@@ -64,7 +75,13 @@ const serve =
           meals: [],
           deletedMealClientIds: [],
           people,
+          recipes: Array.from(
+            { length: hidden },
+            (_, i) => ({ id: i + 1, hidden: true, updatedAt: '' }) as Recipe,
+          ),
         });
+      if (broken && init?.method === 'PATCH')
+        return Response.json({ error: { code: 'internal' } }, { status: 500 });
       if (url === '/api/people/invites')
         return init?.method === 'POST'
           ? Response.json(
@@ -330,6 +347,88 @@ export const PersonLongName: Story = {
   decorators: [largeText],
   globals: { viewport: { value: 'phone320' } },
   play: fits,
+};
+
+/** Recipes open both ways, two own ones hidden (OCT-1277). */
+const BOTH = [person(1, 'Sasha', true, true)];
+export const RecipesOpen: Story = {
+  beforeEach: serve({ people: BOTH, hidden: 2 }),
+  render: () => <PersonScreen id={1} />,
+};
+export const RecipesOpenDark: Story = { ...RecipesOpen, ...dark };
+export const RecipesOffline: Story = {
+  ...RecipesOpen,
+  beforeEach: serve({ people: BOTH, offline: true }),
+};
+
+const turn: Play = async ({ canvas, globals }) =>
+  userEvent.click(
+    await canvas.findByRole('switch', {
+      name: new RegExp(`${tr(globals, 'people.recipes')}$`),
+    }),
+  );
+/** Before the recipes are opened: what the person will see. */
+export const OpenRecipes: Story = { ...PersonSharing, play: turn };
+export const OpenRecipesDark: Story = { ...OpenRecipes, ...dark };
+export const OpenRecipesFailed: Story = {
+  ...PersonSharing,
+  beforeEach: serve({ people: PEOPLE, broken: true }),
+  play: async (context) => {
+    await turn(context);
+    await press(context, 'people.recipes_open_ok');
+    await within(context.canvasElement.ownerDocument.body).findByText(
+      tr(context.globals, 'people.recipes_failed'),
+    );
+  },
+};
+export const CloseRecipes: Story = { ...RecipesOpen, play: turn };
+export const CloseRecipesDark: Story = { ...CloseRecipes, ...dark };
+
+const openGot: Play = (context) => press(context, 'people.recipes');
+/** What the recipient sees. */
+export const GotRecipes: Story = { ...RecipesOpen, play: openGot };
+export const GotRecipesDark: Story = { ...GotRecipes, ...dark };
+export const GotRecipesOffline: Story = { ...RecipesOffline, play: openGot };
+export const OptOut: Story = {
+  ...RecipesOpen,
+  play: async (context) => {
+    await openGot(context);
+    await press(context, 'people.recipes_got_opt_out');
+  },
+};
+export const OptOutDark: Story = { ...OptOut, ...dark };
+
+/** 320 px and 150 % text: the screen, then the sheet or the question with the long name. */
+const narrow = (name: string, open: Play): Story => ({
+  beforeEach: serve({ people: [person(1, name, true, true)], hidden: 2 }),
+  render: () => <PersonScreen id={1} />,
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' } },
+  play: async (context) => {
+    await context.canvas.findAllByText(new RegExp(name));
+    const root = context.canvasElement.ownerDocument.body;
+    await expect(pastWindow(root, '*:not(.sr-only)')).toEqual([]);
+    await expect(pastBox(root, '.list__rows, .people-head')).toEqual([]);
+    await open(context);
+    await expect(root.querySelector('dialog[open]')).not.toBeNull();
+    await expect(pastWindow(root, 'dialog[open] *')).toEqual([]);
+  },
+});
+export const GotRecipesLongName: Story = narrow(NAME_80, openGot);
+export const GotRecipesLongWord: Story = narrow(WORD_40, openGot);
+export const GotRecipesLongWordRussian: Story = {
+  ...GotRecipesLongWord,
+  globals: { ...GotRecipesLongWord.globals, locale: 'ru', theme: 'dark' },
+};
+export const CloseRecipesLongName: Story = narrow(NAME_80, turn);
+export const CloseRecipesLongWord: Story = narrow(WORD_40, turn);
+export const OpenRecipesLongWord: Story = {
+  ...narrow(WORD_40, turn),
+  beforeEach: serve({ people: [person(1, WORD_40)] }),
+};
+export const OpenRecipesLongWordRussian: Story = {
+  ...OpenRecipesLongWord,
+  globals: { ...OpenRecipesLongWord.globals, locale: 'ru' },
 };
 
 export const Remove: Story = {

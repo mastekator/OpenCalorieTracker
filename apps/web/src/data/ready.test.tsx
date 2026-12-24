@@ -75,7 +75,9 @@ const item = (grams: number, readyDishId: number) => ({
 async function openOld(version: number) {
   const now = await openUserDb(7);
   const names = [...now.objectStoreNames].filter(
-    (name) => name !== 'splits' || version >= 14,
+    (name) =>
+      (name !== 'splits' || version >= 14) &&
+      (name !== 'sharedRecipes' || version >= 15),
   );
   const stores = names.map((name) => {
     const { keyPath, autoIncrement, indexNames } = now

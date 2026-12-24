@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link2, UserPlus, Users } from 'lucide-react';
 import { useLocation } from 'wouter';
-import type { NewPeopleInvite, PeopleInvite, Person } from '@oct/shared';
+import type {
+  NewPeopleInvite,
+  PeopleInvite,
+  Person,
+  PersonShares,
+} from '@oct/shared';
 import type { ClientErrorCode } from '../../api/client';
 import {
   checkPeopleCode,
@@ -71,6 +76,15 @@ export function PeopleDemo() {
     </ScreenState>
   );
 }
+
+const sharedKey = ({ dishes, recipes }: PersonShares) =>
+  dishes && recipes
+    ? 'people.you_share_both'
+    : dishes
+      ? 'people.you_share'
+      : recipes
+        ? 'people.you_share_recipes'
+        : 'people.you_share_no';
 
 function People() {
   const { t } = useT();
@@ -194,11 +208,7 @@ function People() {
                   key={p.id}
                   ref={p.id === joined ? joinedRow : undefined}
                   icon={<PersonMark name={p.name} />}
-                  description={t(
-                    p.shares.dishes
-                      ? 'people.you_share'
-                      : 'people.you_share_no',
-                  )}
+                  description={t(sharedKey(p.shares))}
                   onClick={() => navigate(`${PEOPLE_PATH}/${p.id}`)}
                 >
                   {p.name}

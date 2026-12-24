@@ -372,7 +372,8 @@ it('a passed deadline hides the offer without a sync', async () => {
   fakeClock();
   await show([offer(1, { expiresAt: inHours(1) })]);
   act(() => void vi.advanceTimersByTime(3600_000));
-  expect(screen.queryByRole('region')).toBeNull();
+  // Not at once: the card can be seen before its effect sets the timer.
+  await gone();
   expect(calls).toEqual([]);
 });
 

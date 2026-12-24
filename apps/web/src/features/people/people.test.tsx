@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from 'react';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import type { MeResponse, Person } from '@oct/shared';
+import type { MeResponse, Person, Recipe } from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -23,11 +23,16 @@ import { PersonScreen } from './PersonScreen';
 
 const USER = 41;
 const CODE = 'K7M4-9QXD';
-const person = (id: number, name: string, dishes = true): Person => ({
+const person = (
+  id: number,
+  name: string,
+  dishes = true,
+  recipes: { mine?: boolean; theirs?: boolean } = {},
+): Person => ({
   id,
   name,
-  shares: { dishes },
-  sharesWithMe: { dishes: true },
+  shares: { dishes, recipes: recipes.mine },
+  sharesWithMe: { dishes: true, recipes: recipes.theirs },
   lastSharedAt: null,
 });
 const fail = (status: number, code: string) =>
@@ -463,14 +468,20 @@ describe('without a network and in the demo', () => {
     expect(calls.filter((c) => c.url.includes('people'))).toEqual([]);
   });
 
-  it('PersonScreen: the switch and removing do nothing', async () => {
+  it('PersonScreen: the switches and removing do nothing', async () => {
     const db = await openUserDb(USER);
     await db.put('kv', [person(3, 'Anna')], 'people');
     db.close();
     goOffline();
     serve(() => Promise.reject(new TypeError('offline')));
     await open(<PersonScreen id={3} />);
-    fireEvent.click(await screen.findByRole('switch'));
+    for (const one of await screen.findAllByRole('switch'))
+      fireEvent.click(one);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The reason is read out with each switch.
+    const why = screen.getByText('You can change access once you’re online.');
+    for (const one of screen.getAllByRole('switch'))
+      expect(one.getAttribute('aria-describedby')).toContain(why.id);
     fireEvent.click(await button('Remove connection'));
     expect(screen.queryByText('Remove connection?')).toBeNull();
     expect(calls.filter((c) => c.url.includes('people'))).toEqual([]);
@@ -489,7 +500,7 @@ describe('without a network and in the demo', () => {
 });
 
 describe('PersonScreen', () => {
-  it('turns my «Dishes» off; theirs is read-only; no other switches', async () => {
+  it('turns my «Dishes» off; theirs is read-only; no fridge yet', async () => {
     people = [person(3, 'Anna')];
     serve((c) => {
       if (c.url !== '/api/people/3') return;
@@ -503,14 +514,14 @@ describe('PersonScreen', () => {
     expect(own.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(own);
     expect(
-      await screen.findByText(/^Anna won’t appear when you split a dish/),
+      await screen.findByText('You don’t offer parts of dishes'),
     ).toBeTruthy();
     expect(sent('/api/people/3', 'PATCH')[0]!.body).toEqual({
       shareDishes: false,
     });
     await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('false'));
-    expect(screen.getAllByRole('switch')).toHaveLength(1);
-    expect(screen.queryByText(/Recipes|Fridge/)).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(screen.queryByText(/Fridge/)).toBeNull();
   });
 
   it('goes back when a refused switch is answered with an error', async () => {
@@ -519,7 +530,7 @@ describe('PersonScreen', () => {
       c.url === '/api/people/3' ? fail(500, 'internal') : undefined,
     );
     await open(<PersonScreen id={3} />);
-    const own = await screen.findByRole('switch');
+    const own = await screen.findByRole('switch', { name: /Dishes/ });
     fireEvent.click(own);
     await waitFor(() => expect(sent('/api/people/3', 'PATCH')).toHaveLength(1));
     await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('true'));
@@ -549,8 +560,147 @@ describe('PersonScreen', () => {
       return fail(404, 'not_found');
     });
     await open(<PersonScreen id={3} />);
-    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(await screen.findByRole('switch', { name: /Dishes/ }));
     expect(await screen.findByText('Connection removed')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Anna')).toBeNull());
+  });
+});
+
+describe('PersonScreen: recipes (OCT-1277)', () => {
+  const mine = () => screen.findByRole('switch', { name: /Recipes$/ });
+  const state = async () => (await mine()).getAttribute('aria-checked');
+  const PATCH = '/api/people/3';
+  /** The server keeps what the screen sends. */
+  const live = (first: Person) => {
+    people = [first];
+    serve((c) => {
+      if (c.url === PATCH && c.method === 'PATCH')
+        people = [
+          person(3, 'Anna', true, {
+            mine: (c.body as { shareRecipes: boolean }).shareRecipes,
+          }),
+        ];
+      else if (c.url === `${PATCH}/decline`) people = [person(3, 'Anna')];
+      else return;
+      return Response.json(people[0]);
+    });
+  };
+
+  it('opens only by the button in the sheet; «Not now» changes nothing', async () => {
+    live(person(3, 'Anna'));
+    await open(<PersonScreen id={3} />);
+    (await mine()).focus();
+    fireEvent.click(await mine());
+    expect(
+      await screen.findByText('All recipes, future ones too'),
+    ).toBeTruthy();
+    expect(await state()).toBe('false');
+    await click('Not now');
+    expect(document.activeElement).toBe(await mine());
+    expect(sent(PATCH, 'PATCH')).toEqual([]);
+
+    fireEvent.click(await mine());
+    await click('Open recipes');
+    expect(await screen.findByText('All open, future ones too')).toBeTruthy();
+    await waitFor(async () => expect(await state()).toBe('true'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent(PATCH, 'PATCH').map((c) => c.body)).toEqual([
+      { shareRecipes: true },
+    ]);
+  });
+
+  it('a failure keeps the sheet and says nothing changed', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) => (c.url === PATCH ? fail(500, 'internal') : undefined));
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await mine());
+    await click('Open recipes');
+    expect(
+      await screen.findByText('Couldn’t open access. Nothing changed.'),
+    ).toBeTruthy();
+    expect(await button('Open recipes')).toBeTruthy();
+    expect(await state()).toBe('false');
+  });
+
+  it('404 in the sheet: the connection is gone', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) => {
+      if (c.url !== PATCH) return;
+      people = [];
+      return fail(404, 'not_found');
+    });
+    const location = await open(<PersonScreen id={3} />);
+    fireEvent.click(await mine());
+    await click('Open recipes');
+    expect(await screen.findByText('Connection removed')).toBeTruthy();
+    await waitFor(() =>
+      expect(location.history.at(-1)).toBe('/settings/people'),
+    );
+  });
+
+  it('closes after a question', async () => {
+    live(person(3, 'Anna', true, { mine: true }));
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await mine());
+    expect(await screen.findByText('Close your recipes?')).toBeTruthy();
+    await click('Cancel');
+    expect(await state()).toBe('true');
+    expect(sent(PATCH, 'PATCH')).toEqual([]);
+    fireEvent.click(await mine());
+    await click('Close');
+    await waitFor(async () => expect(await state()).toBe('false'));
+    expect(sent(PATCH, 'PATCH')[0]!.body).toEqual({ shareRecipes: false });
+  });
+
+  it('says how many recipes are hidden', async () => {
+    const db = await openUserDb(USER);
+    for (const id of [1, 2, 3])
+      await db.put('recipes', {
+        id,
+        hidden: id < 3,
+        updatedAt: '',
+      } as Recipe);
+    db.close();
+    people = [person(3, 'Anna', true, { mine: true })];
+    await open(<PersonScreen id={3} />);
+    expect(await screen.findByText('All open except hidden: 2')).toBeTruthy();
+  });
+
+  it('the recipient sees what is open and opts out; the focus stays on the row', async () => {
+    live(person(3, 'Anna', true, { theirs: true }));
+    await open(<PersonScreen id={3} />);
+    const row = await button(/^Recipes/);
+    row.focus();
+    fireEvent.click(row);
+    expect(
+      await screen.findByText('All of their recipes are open to you'),
+    ).toBeTruthy();
+    await click('Opt out');
+    expect(await screen.findByText('Opt out of these recipes?')).toBeTruthy();
+    expect(sent(`${PATCH}/decline`)).toEqual([]);
+    await click('Cancel');
+    expect(document.activeElement).toBe(row);
+
+    fireEvent.click(row);
+    await click('Opt out');
+    await click('Opt out');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Recipes/ })).toBeNull(),
+    );
+    expect(sent(`${PATCH}/decline`)[0]!.body).toEqual({ kind: 'recipes' });
+    expect(focused()).toBe('Recipes');
+  });
+
+  it('the recipient offline reads the sheet but cannot opt out', async () => {
+    const db = await openUserDb(USER);
+    await db.put('kv', [person(3, 'Anna', true, { theirs: true })], 'people');
+    db.close();
+    goOffline();
+    serve(() => Promise.reject(new TypeError('offline')));
+    await open(<PersonScreen id={3} />);
+    await click(/^Recipes/);
+    expect(((await button('Opt out')) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

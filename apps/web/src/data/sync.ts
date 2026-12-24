@@ -9,6 +9,7 @@ import type {
 import { api } from '../api/client';
 import { emitChange } from './changes';
 import { userIdOf, type Choices, type Db, type OctDb } from './db';
+import { dropClosed, pullShared } from './shared';
 
 // Our own server: trust the shape, no full Meal schema on the client.
 const syncResponse = z.custom<SyncResponse>();
@@ -56,7 +57,10 @@ async function pullPages(db: Db) {
     await apply(db, page, { fullStart: first, fullDone: full && !page.more });
     first = false;
     emitChange();
-    if (!page.more) return;
+    if (!page.more) {
+      void pullShared(db); // in the background: a saved meal does not wait for it
+      return;
+    }
     since = page.rev;
   }
 }
@@ -85,6 +89,7 @@ async function apply(
       'supplements',
       'supplementDoses',
       'splits',
+      'sharedRecipes',
     ],
     'readwrite',
   );
@@ -116,7 +121,10 @@ async function apply(
   if (page.settings && !(await settingsQueued(pending)))
     await kv.put(page.settings, 'settings');
   // The whole list each time, an empty one too: whoever is gone from it is gone here (ADR-0072 §4).
-  if (page.people) await kv.put(page.people, 'people');
+  if (page.people) {
+    await kv.put(page.people, 'people');
+    await dropClosed(tx, page.people);
+  }
   const splits = tx.objectStore('splits');
   // The server does not tell about removed rows. With the first page, not before the request: offline they stay.
   if (fullStart) await splits.clear();

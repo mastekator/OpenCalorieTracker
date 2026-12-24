@@ -21,7 +21,7 @@ import type { Found } from './PeopleScreen';
 import { useValidUntil } from './validUntil';
 
 /** One request at a time from a sheet, with its error in the sheet. */
-function useSubmit() {
+export function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const run = async (send: () => Promise<unknown>) => {
