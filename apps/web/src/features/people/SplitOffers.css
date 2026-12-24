@@ -15,6 +15,10 @@
 .split-offer--closed {
   background: var(--color-surface);
 }
+/* The sheet has the same background as the card. */
+.split-offers .split-offer--closed {
+  border: 1px solid var(--color-separator);
+}
 .split-offer p,
 .split-offer__dish p,
 .split-offer__acts + .split-offer__note {
