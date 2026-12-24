@@ -73,6 +73,7 @@ export async function testReportCase(
     system,
     messages,
     output: Output.object({ schema: reviewTextV2Schema }),
+    maxRetries: 0,
     abortSignal: opts.signal,
   });
   opts.onUsage?.({
