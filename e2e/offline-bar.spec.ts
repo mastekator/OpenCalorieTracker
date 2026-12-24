@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { ADMIN, signIn } from './app';
+import { ADMIN, signIn, unique } from './app';
 
 // Requests are mocked past the service worker; the safe area of a notched iPhone comes from CDP.
 test.use({ serviceWorkers: 'block' });
@@ -111,7 +111,7 @@ for (const locale of ['en', 'ru'] as const)
       context,
     }) => {
       const t = TEXT[locale];
-      const name = `Notch pie ${flow} ${locale}`;
+      const name = unique('Notch pie');
       await notch(page);
       const login = await page.request.post('/api/auth/login', { data: ADMIN });
       expect(login.ok()).toBe(true);
@@ -208,7 +208,7 @@ test('editing and cooking: the bar spans the window (OCT-980)', async ({
 }) => {
   await notch(page);
   await signIn(page);
-  const name = 'Notch pie edit';
+  const name = unique('Notch pie');
   await seedMeal(page, name, false);
   const recipe = await page.request.post('/api/recipes', {
     data: {

@@ -10,6 +10,9 @@ export const WIDTH_ADMIN = {
   password: ADMIN.password,
 };
 
+/** A name of its own per attempt: a retry or a repeat meets what the earlier one left on the server. */
+export const unique = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
+
 export async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(ADMIN.email);

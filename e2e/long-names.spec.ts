@@ -5,14 +5,13 @@ import { expectFitsWidth } from './width';
 
 // An 80-char name with spaces and one without: neither may widen Today (OCT-932).
 const spaced = (tag: string) =>
-  `Doctor's Best High Absorption Magnesium Glycinate Lysinate Chelated ${tag}`
+  `Doctor's Best ${tag} High Absorption Magnesium Glycinate Lysinate Chelated`
     .padEnd(80, 'x')
     .slice(0, 80);
 const solid = (tag: string) => `Magnesium${tag}`.padEnd(80, 'm');
 
 test('long supplement, dish and drink names keep Today within the window (OCT-932)', async ({
   page,
-  browserName,
 }) => {
   await signIn(page);
   const day = await page.evaluate(() => new Date().toLocaleDateString('sv'));
@@ -21,8 +20,9 @@ test('long supplement, dish and drink names keep Today within the window (OCT-93
   });
   expect(settings.ok()).toBe(true);
 
-  const word = solid(browserName);
-  const names = [spaced(browserName), word];
+  const tag = randomUUID().slice(0, 8);
+  const word = solid(tag);
+  const names = [spaced(tag), word];
   for (const name of names) {
     const supp = await page.request.post('/api/supplements', {
       data: {
@@ -60,7 +60,7 @@ test('long supplement, dish and drink names keep Today within the window (OCT-93
   // An own drink's name stops at 40 characters.
   const drink = await page.request.post('/api/drinks', {
     data: {
-      name: solid(browserName).slice(0, 40),
+      name: word.slice(0, 40),
       illustration: 'drinks',
       countsWater: true,
       kcal: 40,

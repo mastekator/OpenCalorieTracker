@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { saveToday, serverMeals, shellCached, signIn } from './app';
+import { saveToday, serverMeals, shellCached, signIn, unique } from './app';
 
 // A new context is a private window; WebKit stores no Blob in IndexedDB there, so the photo is queued as bytes.
 for (const profile of [true, false]) {
@@ -12,7 +12,7 @@ for (const profile of [true, false]) {
     browserName,
     baseURL,
   }) => {
-    const meal = `Offline photo pie ${browserName} ${profile ? 'profile' : 'private'}`;
+    const meal = unique('Offline photo pie');
     const dir = profile ? await mkdtemp(join(tmpdir(), 'oct-e2e-')) : null;
     const context: BrowserContext = dir
       ? await playwright[browserName].launchPersistentContext(dir, {

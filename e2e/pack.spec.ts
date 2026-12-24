@@ -1,15 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { recognized, saveToday, serverMeals } from './app';
+import { recognized, saveToday, serverMeals, unique } from './app';
 
 // The service worker would answer /api/ai/status itself, past page.route.
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 
-// The server is shared by the browser projects: names of their own per run.
 test('an AI package without a product is counted in pieces, saved in grams (OCT-796)', async ({
   page,
-  browserName,
 }) => {
-  const name = `Cutlets ${browserName}`;
+  const name = unique('Cutlets');
   await recognized(page, name, { grams: 480, packG: 480, pieces: 3 });
   await page.getByRole('button', { name: `Edit ${name}` }).click();
   const sheet = page.getByRole('dialog');
@@ -32,9 +30,8 @@ test('an AI package without a product is counted in pieces, saved in grams (OCT-
 // OCT-914: a package with its nutrition table read came as grams only.
 test('a label dish is counted in package shares (OCT-914)', async ({
   page,
-  browserName,
 }) => {
-  const name = `Marshmallow ${browserName}`;
+  const name = unique('Marshmallow');
   await recognized(page, name, {
     grams: 51,
     kcal: 168,
@@ -61,9 +58,8 @@ test('a label dish is counted in package shares (OCT-914)', async ({
 
 test('a label dish without its package weight gets it typed in, then shares (OCT-914)', async ({
   page,
-  browserName,
 }) => {
-  const name = `Wafers ${browserName}`;
+  const name = unique('Wafers');
   await recognized(page, name, { grams: 51, label: true, confidence: 1 });
   await page.getByRole('button', { name: `Edit ${name}` }).click();
   const sheet = page.getByRole('dialog');

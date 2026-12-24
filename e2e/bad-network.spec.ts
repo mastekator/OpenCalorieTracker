@@ -5,7 +5,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from '@playwright/test';
-import { addMeal, shellCached, signIn, todayShows } from './app';
+import { addMeal, shellCached, signIn, todayShows, unique } from './app';
 
 /** The local copy opens without waiting for the server (OCT-553). */
 const OPENS_WITHIN_MS = 2000;
@@ -39,11 +39,8 @@ const badApi = [
 ] satisfies { name: string; answer: Parameters<Page['route']>[1] }[];
 
 for (const { name, answer } of badApi) {
-  test(`the local copy opens fast while /api ${name}`, async ({
-    browser,
-    browserName,
-  }) => {
-    const meal = `Bad api salad ${browserName} ${name}`;
+  test(`the local copy opens fast while /api ${name}`, async ({ browser }) => {
+    const meal = unique('Bad api salad');
     // WebKit does not route requests of a page under a service worker; the shell
     // comes from the server here anyway, only /api is bad.
     const context = await deviceWithMeal(browser, meal, {
@@ -63,7 +60,7 @@ test('the local copy opens fast on a slow network', async ({
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'network emulation is CDP-only');
-  const meal = 'Slow network stew';
+  const meal = unique('Slow network stew');
   const context = await deviceWithMeal(browser, meal);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);

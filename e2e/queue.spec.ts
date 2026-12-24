@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { addMeal, serverMeals, shellCached, signIn } from './app';
+import { addMeal, serverMeals, shellCached, signIn, unique } from './app';
 
 async function open(page: Page, meal: string) {
   await page.getByText(meal).click();
@@ -21,11 +20,10 @@ async function remove(page: Page, meal: string) {
 test('meals added, edited and deleted offline reach the server once', async ({
   page,
   context,
-  browserName,
 }) => {
-  const kept = `Queue Kept ${browserName}`;
-  const sent = `Queue Sent ${browserName}`;
-  const gone = `Queue Gone ${browserName}`;
+  const kept = unique('Queue Kept');
+  const sent = unique('Queue Sent');
+  const gone = unique('Queue Gone');
   await signIn(page);
   await addMeal(page, sent);
   await shellCached(page);
@@ -61,7 +59,7 @@ test('a meal split offline and undone reaches the server as it was, then as the 
   page,
   context,
 }) => {
-  const name = `Split ${randomUUID().slice(0, 8)}`;
+  const name = unique('Split');
   await signIn(page);
   await addMeal(page, name);
   await shellCached(page);
