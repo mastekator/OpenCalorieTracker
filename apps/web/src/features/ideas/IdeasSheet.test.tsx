@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { FORM, FRIDGE_IDEA, IDEAS, LEFT, manyIdeas, own } from './fixtures';
 import { IdeasSheet } from './IdeasSheet';
@@ -438,5 +438,68 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
     expect(document.activeElement!.textContent).toBe(
       'To see other ideas, change the options.',
     );
+  });
+});
+
+describe('no ideas, the form changed (OCT-1346)', () => {
+  const update = () => screen.queryByRole('button', { name: 'Update ideas' });
+  const wish = () => screen.findByRole('textbox', { name: 'Wish' });
+
+  it('«Update ideas» in the footer, Return in the wish asks too; «Try again» stays in the message', async () => {
+    const onUpdate = vi.fn();
+    const onRetry = vi.fn();
+    show({ ai: { state: 'offline' }, stale: true, onUpdate, onRetry });
+    fireEvent.keyDown(await wish(), { key: 'Enter' });
+    expect(onUpdate).toHaveBeenCalledOnce();
+    expect(update()!.closest('.sheet__footer')).toBeTruthy();
+    // The message is not repeated in the footer.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['not changed', { state: 'error', code: 'empty' }],
+    ['loading', { state: 'busy' }],
+  ] as const)('%s: no footer, Return does nothing', async (_name, ai) => {
+    const onUpdate = vi.fn();
+    show({ ai, onUpdate });
+    fireEvent.keyDown(await wish(), { key: 'Enter' });
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(document.querySelector('.sheet__footer')).toBeNull();
+  });
+
+  it('still offline after «Update ideas»: the message stays, the button goes, the focus is on the heading', async () => {
+    const Live = () => {
+      const [stale, setStale] = useState(true);
+      return (
+        <I18nProvider>
+          <IdeasSheet
+            open
+            onClose={() => {}}
+            remaining={LEFT}
+            own={[]}
+            form={FORM}
+            onForm={() => {}}
+            onLog={() => {}}
+            onLogIdea={() => {}}
+            onRecipe={() => {}}
+            ai={{ state: 'offline' }}
+            ideas={[]}
+            stale={stale}
+            onRetry={() => {}}
+            onAddFood={() => {}}
+            onMore={() => {}}
+            onUpdate={() => setStale(false)}
+          />
+        </I18nProvider>
+      );
+    };
+    render(<Live />);
+    await wish();
+    update()!.focus();
+    fireEvent.click(update()!);
+    expect(update()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(document.activeElement!.textContent).toBe('AI ideas');
   });
 });

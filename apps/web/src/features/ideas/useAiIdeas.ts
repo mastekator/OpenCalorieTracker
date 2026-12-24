@@ -66,6 +66,12 @@ const sameLeft = (a: IdeaRemaining, b: IdeaRemaining) =>
     (k) => Math.round(a[k] ?? -1) === Math.round(b[k] ?? -1),
   );
 
+/** Without «Fit today's budget» the fridge alone is the input (ADR-0055 §5). */
+const usesLeft = (f: IdeasForm) => f.rest || !f.fridge;
+/** No norm (from the Kitchen) counts as nothing left: the fridge chip can't be turned off then. */
+const tooLow = (f: IdeasForm, left: IdeaRemaining | undefined) =>
+  usesLeft(f) && (!left || left.kcal < IDEA_MIN_KCAL);
+
 const keyOf = (name: string) => name.slice(0, NAME_MAX).trim().toLowerCase();
 
 /** New ideas go under the shown ones: no repeated name, one dish of the wish, one «Most protein». */
@@ -108,13 +114,10 @@ export function useAiIdeas(
     // A demo request would pop «Not in the demo» over the sheet.
     if (DEMO) return setAi({ state: 'demo' });
     ctrl.current?.abort();
-    // Without «Fit today's budget» the fridge alone is the input (ADR-0055 §5).
-    const rest = f.rest || !f.fridge;
+    const rest = usesLeft(f);
     setIdeas(shown);
     setSent({ form: f, ...(rest && { left }) });
-    // No norm (from the Kitchen) counts as nothing left: the fridge chip can't be turned off then.
-    if (rest && (!left || left.kcal < IDEA_MIN_KCAL))
-      return setAi({ state: 'low' });
+    if (tooLow(f, left)) return setAi({ state: 'low' });
     if (!online) return setAi({ state: 'offline' });
     const c = (ctrl.current = new AbortController());
     const wish = f.wish.trim();
@@ -178,8 +181,9 @@ export function useAiIdeas(
     ai,
     ideas,
     stale:
-      ideas.length > 0 &&
       !!sent &&
+      // With no ideas: only once the request is over, and if a new one can be sent.
+      (ideas.length > 0 || (ai.state !== 'busy' && !tooLow(form, remaining))) &&
       (!sameForm(sent.form, form) ||
         (!!sent.left && !!remaining && !sameLeft(sent.left, remaining))),
     /** Before leaving for a draft: the same ideas when the sheet comes back. */
