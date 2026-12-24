@@ -106,6 +106,29 @@ describe('ProfileScreen offline (8.15)', () => {
     expect(screen.getByRole('button', { name: /How/ })).toBeTruthy();
     expect(fetch).not.toHaveBeenCalledWith('/api/profile', expect.anything());
   });
+
+  // No recipes, fridge, supplements or water goals, no settings: nothing to wait for (OCT-1324).
+  it('/profile?goal: focus on «Goal» with every section empty or hidden', async () => {
+    const db = await openUserDb(USER.id);
+    await db.put('kv', PROFILE, 'profile');
+    await db.put('kv', 3, 'rev');
+    db.close();
+    history.replaceState(null, '', '/profile?goal');
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext value={{ user: USER } as never}>
+            <DataProvider user={USER}>
+              <ProfileScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    const title = await screen.findByRole('heading', { name: 'Goal' });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(location.pathname + location.search).toBe('/profile');
+  });
 });
 
 describe('ProfileScreen, weight-based target suggestions (AC-3.3)', () => {

@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { addDays, type ProfileResponse } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { CardWeighing } from './WeightCard';
+import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
 import { CHART_MODE_KEY, WeightView } from './WeightScreen';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -50,6 +51,7 @@ async function show(over: Partial<Props> = {}) {
     onAdd: vi.fn(),
     onEdit: vi.fn(),
     onSetGoal: vi.fn(),
+    onProfile: vi.fn(),
     ...over,
   };
   const r = render(
@@ -285,6 +287,7 @@ describe('WeightView', () => {
           onAdd={onAdd}
           onEdit={vi.fn()}
           onSetGoal={vi.fn()}
+          onProfile={vi.fn()}
         />
       </I18nProvider>,
     );
@@ -578,6 +581,7 @@ describe('WeightView', () => {
             onAdd={vi.fn()}
             onEdit={vi.fn()}
             onSetGoal={vi.fn()}
+            onProfile={vi.fn()}
             onHealth={onHealth}
             {...props}
           />
@@ -593,6 +597,23 @@ describe('WeightView', () => {
       cleanup();
     });
   });
+});
+
+it('missing fields and the norm open the profile, not the goal (OCT-1324)', async () => {
+  const { props } = await show({
+    profile: {
+      ...PROFILE,
+      profile: { ...PROFILE.profile, birthDate: null, heightCm: null },
+    },
+    days: burnDays(2000),
+    weighings: burnWeighings(28).map((w) => ({ ...w, status: 'synced' })),
+    today: BURN_TODAY,
+    normKcal: null,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Fill in profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+  expect(props.onProfile).toHaveBeenCalledTimes(2);
+  expect(props.onSetGoal).not.toHaveBeenCalled();
 });
 
 describe('WeightView: import row (OCT-1093 I)', () => {
@@ -627,6 +648,7 @@ describe('WeightView: import row (OCT-1093 I)', () => {
             onAdd={vi.fn()}
             onEdit={vi.fn()}
             onSetGoal={vi.fn()}
+            onProfile={vi.fn()}
             onImport={onImport}
           />
         </I18nProvider>,
@@ -735,6 +757,7 @@ describe('WeightView: source of a weighing from Health (OCT-1141)', () => {
             onAdd={vi.fn()}
             onEdit={vi.fn()}
             onSetGoal={vi.fn()}
+            onProfile={vi.fn()}
           />
         </I18nProvider>,
       );

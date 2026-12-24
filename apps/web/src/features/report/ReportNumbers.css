@@ -100,7 +100,7 @@
 }
 
 .report-details__section {
-  scroll-margin-block-start: var(--report-scroll-margin);
+  scroll-margin-block-start: var(--under-navbar);
 }
 
 .report-details__section + .report-details__section {

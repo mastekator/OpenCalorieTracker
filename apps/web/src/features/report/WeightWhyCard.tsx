@@ -27,6 +27,8 @@ type Props = {
   regenerateDisabled?: boolean;
   onOpenWeight: () => void;
   onSetGoal: () => void;
+  /** «Fill in profile»: the goal is set, the pace needs the other fields. */
+  onProfile: () => void;
 };
 
 const BARS: Record<Likelihood, number> = { high: 3, medium: 2, low: 1 };
@@ -122,6 +124,7 @@ export function WeightWhyCard({
   regenerateDisabled,
   onOpenWeight,
   onSetGoal,
+  onProfile,
 }: Props) {
   const { t } = useT();
   const titleId = useId();
@@ -138,7 +141,11 @@ export function WeightWhyCard({
           icon={<Target aria-hidden="true" />}
           title={t(noPace ? 'report.why.no_pace' : 'report.why.no_goal')}
           action={
-            <Button variant="plain" small onClick={onSetGoal}>
+            <Button
+              variant="plain"
+              small
+              onClick={noPace ? onProfile : onSetGoal}
+            >
               {t(noPace ? 'report.why.fill_profile' : 'report.why.set_goal')}
             </Button>
           }

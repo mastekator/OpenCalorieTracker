@@ -80,6 +80,7 @@ const meta = {
     onAdd: fn(),
     onEdit: fn(),
     onSetGoal: fn(),
+    onProfile: fn(),
     onImport: fn(),
     maintenance: { kcal: 2340, maintain: fn(async () => {}) },
     keptGoal: { keptAtKg: null, keep: fn() },

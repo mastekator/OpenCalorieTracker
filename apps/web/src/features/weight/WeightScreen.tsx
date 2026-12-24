@@ -96,6 +96,8 @@ type Props = {
   /** Opens a weighing in the edit sheet. */
   onEdit: (date: string) => void;
   onSetGoal: () => void;
+  /** The profile from its top: missing fields and the norm, not the goal. */
+  onProfile: () => void;
   maintenance?: Maintenance;
   keptGoal?: KeptGoal;
   /** Day totals for «Actual expenditure»; undefined while loading or not shown. */
@@ -134,6 +136,7 @@ export function WeightView({
   onAdd,
   onEdit,
   onSetGoal,
+  onProfile,
   maintenance,
   keptGoal,
   days,
@@ -394,7 +397,7 @@ export function WeightView({
         units={units}
         weighings={weighings}
         profile={profile.profile}
-        onProfile={onSetGoal}
+        onProfile={onProfile}
       />
       {days &&
         normKcal !== undefined &&
@@ -410,7 +413,7 @@ export function WeightView({
             normKcal={normKcal}
             units={units}
             online={online}
-            onSetNorm={onSetGoal}
+            onSetNorm={onProfile}
             offer={offer}
             checkinHref={CHECKIN_PATH}
           />
@@ -778,6 +781,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         onAdd={() => setSheet(null)}
         onEdit={setSheet}
         onSetGoal={onSetGoal}
+        onProfile={() => navigate('/profile')}
         days={days}
         offer={<NormOffer today={today} days={days} />}
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}

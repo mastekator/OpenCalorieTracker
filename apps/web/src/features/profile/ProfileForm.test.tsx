@@ -1239,3 +1239,51 @@ describe('ProfileForm: body fat goal (OCT-1239)', () => {
     expect(screen.queryByRole('button', { name: /^Use/ })).toBeNull();
   });
 });
+
+describe('ProfileForm at «Goal»: /profile?goal (OCT-1324)', () => {
+  const goalTitle = () => screen.findByRole('heading', { name: 'Goal' });
+  const scroll = vi.fn();
+  beforeEach(() => {
+    scroll.mockClear();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('scrolls and moves focus to the title once, the address is /profile without a new entry', async () => {
+    history.replaceState(null, '', '/profile?goal');
+    const entries = history.length;
+    const { setInitial } = setup(base);
+    const title = await goalTitle();
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(scroll.mock.contexts).toEqual([title]);
+    expect(location.pathname + location.search).toBe('/profile');
+    expect(history.length).toBe(entries);
+    // New data later does not jump back.
+    setInitial({ ...response({ ...base, weightKg: 79 }), manual: null });
+    expect(scroll).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the sections above', async () => {
+    history.replaceState(null, '', '/profile?goal');
+    const props = { initial: response(base), units: 'metric', today } as const;
+    const form = (ready: boolean) => (
+      <ProfileForm {...props} onSave={echo} sectionsReady={ready} />
+    );
+    const { rerender } = render(form(false), { wrapper });
+    const title = await goalTitle();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(location.search).toBe('?goal');
+    rerender(form(true));
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(scroll).toHaveBeenCalledOnce();
+  });
+
+  it('/profile stays at its top', async () => {
+    setup(base);
+    const title = await goalTitle();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(title);
+  });
+});

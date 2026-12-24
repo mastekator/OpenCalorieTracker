@@ -104,6 +104,7 @@ import { AiPasteScreen } from '../features/kitchen/AiPasteScreen';
 import { LighterScreen } from '../features/kitchen/LighterScreen';
 import { RecipeEditorScreen } from '../features/kitchen/RecipeEditor';
 import { RecipeScreen } from '../features/kitchen/RecipeScreen';
+import { GOAL_PATH } from '../features/profile/goalPath';
 import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { useToday } from '../features/diary/useToday';
 import { STREAKS_PATH } from '../features/streaks/StreakRow';
@@ -395,7 +396,7 @@ export function AppScreens() {
               : { href: '/', label: t('nav.today') }
           }
         >
-          <WeightScreen onSetGoal={() => navigate('/profile')} />
+          <WeightScreen onSetGoal={() => navigate(GOAL_PATH)} />
         </Screen>
       </Route>
       <Route path="/profile">
