@@ -1,0 +1,38 @@
+name: Mobile retry
+
+# When GitHub has no free macOS machine, it cancels the ios job after 15 minutes and no test runs. This repeats
+# that job, up to 3 times. A failed build or flow is not repeated. It works only from main and checks out no code,
+# so a PR cannot use its write permission.
+on:
+  workflow_run:
+    workflows: [Mobile]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt <= 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - run: |
+          job=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "ios" and .conclusion == "cancelled") | .id')
+          [ -n "$job" ] || { echo "ios was not cancelled"; exit 0; }
+          lost=$(gh api "repos/$REPO/check-runs/$job/annotations" \
+            --jq 'any(.[]; .message | startswith("The job was not acquired by Runner"))')
+          [ "$lost" = true ] || { echo "ios had a machine"; exit 0; }
+          # A repeat of an old run would cancel the newer one: both are in the same concurrency group.
+          newest=$(gh api -X GET "repos/$REPO/actions/workflows/mobile.yml/runs" -f branch="$BRANCH" -F per_page=1 \
+            --jq '.workflow_runs[0].id')
+          [ "$newest" = "$RUN_ID" ] || { echo "a newer run checks this branch"; exit 0; }
+          gh api -X POST "repos/$REPO/actions/jobs/$job/rerun"
+          echo "::notice::GitHub had no macOS machine, ios runs again"
