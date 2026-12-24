@@ -64,7 +64,7 @@ export function recipeCopyRoutes(deps: AppDeps) {
           throw new ApiError(409, 'recipe_changed');
       };
 
-      const { id: _, ...recipe } = source.recipe;
+      const { recipe } = source;
       const copied = new Map<string, string>();
       const newPhoto = (id: string | null) =>
         id === null ? null : copied.get(id)!;
