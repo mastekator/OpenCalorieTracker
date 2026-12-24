@@ -203,9 +203,24 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
   await expect(card.getByText('Offer withdrawn')).toBeVisible();
   await card.getByRole('button', { name: 'Got it' }).click();
   await expect(card).toHaveCount(0);
+  const title = boris.getByRole('heading', { level: 1 });
+  await expect(title).toBeFocused();
   const { meals } = (await (
     await boris.request.get('/api/sync?since=0')
   ).json()) as { meals: unknown[] };
   expect(meals).toHaveLength(1);
+
+  // The last one goes in the sheet: it closes, and the focus is not lost with it (OCT-1335).
+  await send();
+  await send();
+  await boris.reload();
+  await boris.getByRole('button', { name: '1 more offer' }).click();
+  const sheet = boris.getByRole('dialog', { name: 'Offers' });
+  const inSheet = sheet.getByRole('region', { name: 'Offer: Anna' });
+  await inSheet.first().getByRole('button', { name: 'Accept' }).click();
+  await expect(inSheet).toHaveCount(1);
+  await inSheet.getByRole('button', { name: 'Accept' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(title).toBeFocused();
   await other.close();
 });

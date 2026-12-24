@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { Router } from 'wouter';
+import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import {
   addDays,
@@ -139,7 +139,10 @@ async function show(list: Offer[], diet?: Diet) {
   offers = list;
   if (diet) await db.put('kv', { rev: 1, diet } as ProfileResponse, 'profile');
   const user = { id: USER, locale: 'en', name: 'Alex' } as MeResponse;
-  const { hook, history } = memoryLocation({ path: '/', record: true });
+  const { hook, history, navigate } = memoryLocation({
+    path: '/',
+    record: true,
+  });
   render(
     <Router hook={hook}>
       <I18nProvider>
@@ -153,7 +156,10 @@ async function show(list: Offer[], diet?: Diet) {
             }}
           >
             <DataProvider user={user}>
-              <SplitOffers today={today} units="metric" />
+              <h1 tabIndex={-1}>Today</h1>
+              <Route path="/">
+                <SplitOffers today={today} units="metric" />
+              </Route>
               <Meals />
             </DataProvider>
           </SessionContext>
@@ -163,7 +169,7 @@ async function show(list: Offer[], diet?: Diet) {
   );
   if (list.length)
     await screen.findByRole('region', { name: `Offer: ${list[0]!.fromName}` });
-  return { history };
+  return { history, navigate };
 }
 const press = (name: string | RegExp, root: HTMLElement = document.body) =>
   fireEvent.click(within(root).getByRole('button', { name }));
@@ -382,4 +388,92 @@ it('offline: seen with the illustration, no answering, and why', async () => {
       true,
     );
   expect(card().textContent).toMatch(/reply once you’re online/);
+});
+
+const title = () => screen.getByRole('heading', { level: 1 });
+const recalled = () => closed('recalled');
+
+it('«Got it» moves the focus to the next offer, on the screen and in the sheet', async () => {
+  answer = recalled;
+  await show([
+    offer(1),
+    offer(2, { fromName: 'Mom' }),
+    offer(3, { fromName: 'Lee' }),
+  ]);
+  press('Accept');
+  await screen.findByText('Offer withdrawn');
+  press('Got it');
+  expect(card().contains(document.activeElement)).toBe(true);
+  expect(card().getAttribute('aria-label')).toBe('Offer: Mom');
+
+  press('1 more offer');
+  const sheet = screen.getByRole('dialog', { name: 'Offers' });
+  press('Accept', within(sheet).getByRole('region', { name: 'Offer: Mom' }));
+  await within(sheet).findByText('Offer withdrawn');
+  press('Got it', sheet);
+  expect(
+    within(sheet)
+      .getByRole('region', { name: 'Offer: Lee' })
+      .contains(document.activeElement),
+  ).toBe(true);
+});
+
+it.each(['Accept', 'Decline', 'Got it'])(
+  'the last offer gone with «%s»: the focus is on the title',
+  async (name) => {
+    if (name === 'Got it') answer = recalled;
+    await show([offer(1)]);
+    press(name === 'Decline' ? name : 'Accept');
+    if (name === 'Decline') press(name, screen.getByRole('alertdialog'));
+    if (name === 'Got it') {
+      await screen.findByText('Offer withdrawn');
+      press(name);
+    }
+    await gone();
+    expect(document.activeElement).toBe(title());
+  },
+);
+
+it('the last offer accepted in the sheet: it closes, the focus is on the title', async () => {
+  await show([offer(1), offer(2, { fromName: 'Mom' })]);
+  const more = screen.getByRole('button', { name: '1 more offer' });
+  more.focus();
+  fireEvent.click(more);
+  const sheet = screen.getByRole('dialog', { name: 'Offers' });
+  press('Accept', within(sheet).getByRole('region', { name: 'Offer: Anna' }));
+  await waitFor(() =>
+    expect(within(sheet).getAllByRole('region')).toHaveLength(1),
+  );
+  press('Accept', within(sheet).getByRole('region', { name: 'Offer: Mom' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(title());
+});
+
+it('scrolls to the title after a key, not after a tap', async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  await show([offer(1)]);
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Accept' }));
+  press('Accept');
+  await gone();
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  cleanup();
+  await show([offer(2)]);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Accept' }));
+  press('Accept');
+  await gone();
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+});
+
+it('answered after the user left the screen: the focus stays', async () => {
+  const { navigate } = await show([offer(1)]);
+  let reply = () => {};
+  answer = (call) =>
+    new Promise((resolve) => (reply = () => resolve(good(call))));
+  press('Accept');
+  await waitFor(() => expect(calls).toHaveLength(1));
+  act(() => navigate('/week'));
+  expect(card).toThrow();
+  reply();
+  await screen.findByText('Logged: dinner, yesterday');
+  expect(document.activeElement).not.toBe(title());
 });
