@@ -44,5 +44,18 @@ export const shareDishes = (id: number, on: boolean) =>
     body: { shareDishes: on },
   });
 
+export const shareRecipes = (id: number, on: boolean) =>
+  api(`/api/people/${id}`, z.custom<Person>(), {
+    method: 'PATCH',
+    body: { shareRecipes: on },
+  });
+
+/** Gives up the recipes the person opened to the user (ADR-0075 §1). */
+export const declineRecipes = (id: number) =>
+  api(`/api/people/${id}/decline`, z.custom<Person>(), {
+    method: 'POST',
+    body: { kind: 'recipes' },
+  });
+
 export const removePerson = (id: number) =>
   api(`/api/people/${id}`, nothing, { method: 'DELETE' });
