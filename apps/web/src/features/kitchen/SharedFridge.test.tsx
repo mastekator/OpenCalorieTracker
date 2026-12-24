@@ -159,7 +159,10 @@ it('removing goes to that fridge, «Undo» brings the item back', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Actions: Milk' }));
   fireEvent.click(await screen.findByText('Delete item'));
   await screen.findByText('Removed: Milk');
-  expect(screen.queryByRole('button', { name: /^Milk/ })).toBeNull();
+  // The list re-reads the device database, so the toast can come first.
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Milk/ })).toBeNull(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await row(/^Milk/);
   expect(calls.slice(-2)).toEqual([
