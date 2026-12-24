@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { IDBPTransaction, StoreNames } from 'idb';
-import type { Person, SharedResponse } from '@oct/shared';
+import type { Person, SharedRecipes, SharedResponse } from '@oct/shared';
 import { api, ApiError } from '../api/client';
 import { emitChange } from './changes';
 import { userIdOf, type Db, type OctDb } from './db';
@@ -72,7 +72,7 @@ export async function pullShared(db: Db) {
 async function pullPerson(db: Db, id: number) {
   for (;;) {
     const cursor = (await cursorsOf(db))[id] ?? 0;
-    let page: SharedResponse['recipes'];
+    let page: SharedRecipes;
     try {
       page = (
         await api(
@@ -80,7 +80,7 @@ async function pullPerson(db: Db, id: number) {
           z.custom<SharedResponse>(),
           { userId: userIdOf(db) },
         )
-      ).recipes;
+      ).recipes!; // The only part asked for: closed, it is a 404.
     } catch (err) {
       // Closed or removed; the list of people comes with the sync.
       if (err instanceof ApiError && err.code === 'not_found')
@@ -103,12 +103,7 @@ async function forget(db: Db, id: number) {
 }
 
 /** One page with its cursor, one transaction. True: ask again, for the next page or from the start. */
-async function store(
-  db: Db,
-  id: number,
-  sent: number,
-  page: SharedResponse['recipes'],
-) {
+async function store(db: Db, id: number, sent: number, page: SharedRecipes) {
   const tx = db.transaction(['kv', 'sharedRecipes'], 'readwrite');
   const kv = tx.objectStore('kv');
   const people = ((await kv.get('people')) ?? []) as Person[];

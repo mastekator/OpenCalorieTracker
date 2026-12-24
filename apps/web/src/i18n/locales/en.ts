@@ -5083,6 +5083,7 @@ export const en = {
     history: {
       row: 'Cooking, last 7 days',
       title: 'Cooking, last 7 days',
+      unnamed: 'Cooking',
       sub: '× {n}\u00a0· {when}\u00a0· {items}',
       items: { one: '{count} item', other: '{count} items' },
       undone: 'Undone',

@@ -208,6 +208,8 @@ const COOK: Cook = {
   cookedAt: '2026-12-07T08:00:00.000Z',
   undoneAt: null,
   writeoffs: 3,
+  by: 'me' as const,
+  products: [],
 };
 
 const fridgeSheet = async (props: Parameters<typeof sheet>[0] = {}) => {
@@ -329,6 +331,8 @@ describe('FinishSheet «Use up ingredients»', () => {
     const onCook = vi.fn(async () => ({
       ...COOK,
       writeoffs: 2,
+      by: 'me' as const,
+      products: [],
       items: [
         { fridgeItemId: 1, status: 'done' as const, qty: 400 },
         { fridgeItemId: 2, status: 'gone' as const, qty: 0 },
@@ -352,6 +356,8 @@ describe('FinishSheet «Use up ingredients»', () => {
     const onCook = vi.fn(async () => ({
       ...COOK,
       writeoffs: 0,
+      by: 'me' as const,
+      products: [],
       items: [1, 2, 3].map((fridgeItemId) => ({
         fridgeItemId,
         status: 'gone' as const,

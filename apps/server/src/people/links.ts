@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
-import type { Person } from '@oct/shared';
+import { z } from 'zod';
+import type { Person, Who } from '@oct/shared';
 import {
   closeSplits,
   forgetRecipient,
@@ -11,6 +12,7 @@ import { bumpPeople } from '../sync/rev.js';
 const SHARE_COLUMNS = {
   dishes: 'share_dishes',
   recipes: 'share_recipes',
+  fridge: 'share_fridge',
 } as const;
 
 /** The only check of a right to see or send (ADR-0072 §1); call it in the action's transaction. */
@@ -48,6 +50,37 @@ export function ownerOf(
   if (ownerId === undefined || !sharesWith(db, ownerId, userId, kind))
     throw new ApiError(404, 'not_found');
   return ownerId;
+}
+
+/** `?person=<link id>` of the fridge routes: another person's fridge; without it — one's own. */
+export const personQuery = z.object({
+  person: z
+    .string()
+    .regex(/^\d{1,15}$/)
+    .transform(Number)
+    .optional(),
+});
+
+/**
+ * Whose fridge a request is about, first thing in the action's transaction: before a repeated
+ * `clientId` too, which would otherwise answer after the access ended (ADR-0075 §4).
+ */
+export const fridgeOwner = (db: Database, userId: number, person?: number) =>
+  person === undefined ? userId : ownerOf(db, userId, person, 'fridge');
+
+/** Whether the user may refer to what is in that person's fridge: it is theirs or open to them. */
+export const usesFridge = (db: Database, ownerId: number, userId: number) =>
+  ownerId === userId || sharesWith(db, ownerId, userId, 'fridge');
+
+/** Names a user to `viewerId`: a person they are not linked with stays unknown (AC-C.6). */
+export function whoFor(db: Database, viewerId: number) {
+  const link = db
+    .prepare('SELECT id FROM people WHERE user_id = ? AND person_id = ?')
+    .pluck();
+  return (userId: number | null): Who =>
+    userId === viewerId
+      ? 'me'
+      : ((link.get(viewerId, userId) as number | undefined) ?? null);
 }
 
 export const linkedIds = (db: Database, userId: number) =>

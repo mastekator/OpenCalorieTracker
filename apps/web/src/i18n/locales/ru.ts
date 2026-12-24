@@ -5482,6 +5482,7 @@ const ru: DeepPartial<typeof en> = {
     history: {
       row: 'Готовка за 7 дней',
       title: 'Готовка за 7 дней',
+      unnamed: 'Готовка',
       sub: '× {n}\u00a0· {when}\u00a0· {items}',
       items: {
         one: '{count} продукт',

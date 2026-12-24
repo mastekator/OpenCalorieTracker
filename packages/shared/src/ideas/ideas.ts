@@ -32,8 +32,13 @@ export const mealIdeasRequestSchema = z
         carbsG: amount.optional(),
       })
       .optional(),
-    /** Build from the fridge; the server reads the items itself. */
-    fromFridge: z.literal(true).optional(),
+    /** Build from the fridge, one's own or a linked person's; the server reads the items itself. */
+    fromFridge: z
+      .union([
+        z.literal(true),
+        z.object({ person: z.number().int().positive() }),
+      ])
+      .optional(),
     mealType: mealTypeSchema,
     wish: z.string().max(IDEA_WISH_MAX).optional(),
     chips: z.array(z.enum(['noCook', 'quick'])).max(2),

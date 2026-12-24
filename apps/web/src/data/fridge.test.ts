@@ -244,6 +244,8 @@ describe('fridge conflicts and retries (ADR-0075 §4)', () => {
         cookedAt: '2026-12-02T08:00:00.000Z',
         undoneAt: null,
         writeoffs: 1,
+        by: 'me' as const,
+        products: [],
       });
     const sent = serve(lost, lost, done, done);
     const more = { ...input, times: 2 };

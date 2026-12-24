@@ -6,6 +6,7 @@ import {
   ingredientSourceSchema,
   nameKey,
 } from '../meals.js';
+import { whoSchema } from '../people.js';
 import type { Recipe } from '../recipes/recipes.js';
 import { round1 } from '../units.js';
 
@@ -88,6 +89,8 @@ export const fridgeItemSchema = z.object({
   deletedAt: z.iso.datetime().nullable(),
   /** Grows with every change of the item. Absent = 0: an item stored on the device before there was one. */
   fridgeRev: z.number().int().min(0).optional(),
+  /** Absent only on an item stored on the device before there was one. */
+  addedBy: whoSchema.optional(),
 });
 export type FridgeItem = z.infer<typeof fridgeItemSchema>;
 
@@ -418,7 +421,7 @@ export const cookInputSchema = z.object({
 });
 export type CookInput = z.infer<typeof cookInputSchema>;
 
-/** What became of a write-off row; `gone` is also an item that was never the user's. */
+/** What became of a write-off row; `gone` is also an item that was never in this fridge. */
 export const cookRowSchema = z.object({
   fridgeItemId: z.number().int(),
   status: z.enum(['done', 'gone', 'unit_changed']),
@@ -432,12 +435,23 @@ export const cookSchema = z.object({
   id: z.number().int().positive(),
   /** Null once the recipe is deleted or, another person's, no longer visible to the user. */
   recipeId: z.number().int().positive().nullable(),
-  name: z.string(),
+  /** Null: another person's cook of a recipe the user cannot see. */
+  name: z.string().nullable(),
   times: z.number().positive(),
   cookedAt: z.iso.datetime(),
   undoneAt: z.iso.datetime().nullable(),
   /** Number of written-off rows. */
   writeoffs: z.number().int().min(0),
+  /** Who cooked: only they can undo it. */
+  by: whoSchema,
+  /** What was written off, in the order of the request. */
+  products: z.array(
+    z.object({
+      name: z.string(),
+      qty: z.number().min(0),
+      unit: fridgeUnitSchema,
+    }),
+  ),
   /** The rows of the request in its order; only in the answer to `POST /api/cooks`. */
   items: z.array(cookRowSchema).optional(),
 });

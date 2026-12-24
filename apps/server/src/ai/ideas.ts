@@ -73,7 +73,8 @@ export async function mealIdeas(
   const withDiet = hasDiet(diet);
   const { history, ...rest } = req;
   const text = [
-    `<request>${JSON.stringify({ ...rest, cap, goal: profile.goal })}</request>`,
+    // Whose fridge it is stays here (AC-C.23).
+    `<request>${JSON.stringify({ ...rest, fromFridge: rest.fromFridge && true, cap, goal: profile.goal })}</request>`,
     `<history>${JSON.stringify(history)}</history>`,
     // Only what the model needs to cook: no kcal, no dates.
     fridge

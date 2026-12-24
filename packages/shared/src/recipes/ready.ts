@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { whoSchema } from '../people.js';
 import { microsSchema } from '../micros/micros.js';
 import { clientIdSchema } from '../fridge/fridge.js';
 import { COOKED_G_MAX } from './recipes.js';
@@ -6,7 +7,7 @@ import { COOKED_G_MAX } from './recipes.js';
 /** A cooked dish kept as leftovers (ADR-0047 §2): a snapshot of the recipe at cooking time. */
 export const readyDishSchema = z.object({
   id: z.number().int(),
-  /** Null once the recipe is deleted; the dish stays. */
+  /** Null once the recipe is deleted or no longer visible to the user; the dish stays. */
   recipeId: z.number().int().nullable(),
   name: z.string(),
   per100: z.object({
@@ -23,6 +24,8 @@ export const readyDishSchema = z.object({
   poolG: z.number(),
   cookedAt: z.iso.datetime(),
   discardedAt: z.iso.datetime().nullable(),
+  /** Absent only on a dish stored on the device before there was one. */
+  addedBy: whoSchema.optional(),
 });
 export type ReadyDish = z.infer<typeof readyDishSchema>;
 

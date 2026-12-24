@@ -15,6 +15,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { rememberer } from '../barcodes/remember.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
+import { usesFridge } from '../people/links.js';
 import { bumpRev } from '../sync/rev.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { readOwnRecipe, readRecipe } from './read.js';
@@ -67,12 +68,19 @@ export function recipeStore({ config, db }: AppDeps) {
       `INSERT INTO recipe_ingredients (recipe_id, position, name, grams, unit, kcal, protein_g,
          fat_g, carbs_g, source, food_id, fridge_item_id, micros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    // Only one's own live item is linked; anything else is dropped without an error (ADR-0055 §3).
-    const liveItem = db
+    // Only a live item of a fridge the user has is linked; anything else is dropped without an error
+    // (ADR-0055 §3, ADR-0075 §4).
+    const itemOwner = db
       .prepare(
-        'SELECT id FROM fridge_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+        'SELECT user_id FROM fridge_items WHERE id = ? AND deleted_at IS NULL',
       )
       .pluck();
+    const liveItem = (id: number) => {
+      const ownerId = itemOwner.get(id) as number | undefined;
+      return ownerId !== undefined && usesFridge(db, ownerId, userId)
+        ? id
+        : null;
+    };
     const remember = rememberer(db);
     const now = Date.now();
     input.ingredients.forEach((i, pos) => {
@@ -88,10 +96,7 @@ export function recipeStore({ config, db }: AppDeps) {
         i.carbsG,
         i.source,
         i.foodId ?? null,
-        i.fridgeItemId == null
-          ? null
-          : ((liveItem.get(i.fridgeItemId, userId) as number | undefined) ??
-              null),
+        i.fridgeItemId == null ? null : liveItem(i.fridgeItemId),
         // An empty object is stored as unknown, like a dish's.
         storedMicros(i.micros),
       );

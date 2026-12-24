@@ -916,6 +916,12 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
       name: recipe.name,
       undoneAt: null,
       writeoffs: 3,
+      by: 'me',
+      products: [
+        { name: a!.name, qty: 60, unit: 'g' },
+        { name: a!.name, qty: 40, unit: 'g' },
+        { name: b!.name, qty: 20, unit: 'g' },
+      ],
     });
     const after = await sync(page.rev);
     const qty = (p: SyncResponse, id: number) =>

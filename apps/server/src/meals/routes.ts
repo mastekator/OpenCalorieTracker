@@ -22,6 +22,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { mealReadyIds, touchReady } from '../recipes/ready.js';
+import { usesFridge } from '../people/links.js';
 import { bumpRev } from '../sync/rev.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 import { labelChanged, rememberer } from '../barcodes/remember.js';
@@ -124,9 +125,16 @@ export function mealStore({
     const ownRecipe = db
       .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
       .pluck();
-    const ownReady = db
-      .prepare('SELECT id FROM ready_dishes WHERE id = ? AND user_id = ?')
+    // A dish of one's own fridge or of one still open to the user (ADR-0075 §5).
+    const readyOwner = db
+      .prepare('SELECT user_id FROM ready_dishes WHERE id = ?')
       .pluck();
+    const usableReady = (id: number) => {
+      const ownerId = readyOwner.get(id) as number | undefined;
+      return ownerId !== undefined && usesFridge(db, ownerId, userId)
+        ? id
+        : null;
+    };
     items.forEach((i, pos) => {
       const isAi = i.source === 'ai';
       // A quick dish has no amount and is never matched by name (ADR-0044 §1).
@@ -153,10 +161,7 @@ export function mealStore({
           : ((ownRecipe.get(d.recipeId, userId) as number | undefined) ?? null),
         d?.barcode ?? null,
         d?.foodId ?? null,
-        d?.readyDishId === undefined
-          ? null
-          : ((ownReady.get(d.readyDishId, userId) as number | undefined) ??
-              null),
+        d?.readyDishId === undefined ? null : usableReady(d.readyDishId),
         d?.mayContain ? JSON.stringify(d.mayContain) : null,
         // An empty object is stored as unknown; scaleMicros drops `known` entries without a value.
         storedMicros(d?.micros),

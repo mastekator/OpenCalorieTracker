@@ -16,6 +16,7 @@ import {
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readSharedFridge } from '../fridge/shared.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath } from '../photos/store.js';
@@ -23,7 +24,13 @@ import { isSharedPhoto, readSharedRecipes } from '../recipes/shared.js';
 import { randomCode, setupCodeHash } from '../setup/code.js';
 import { removeSplitPhotos } from '../splits/close.js';
 import { bumpPeople } from '../sync/rev.js';
-import { ownerOf, personOf, readPeople, removeLink } from './links.js';
+import {
+  ownerOf,
+  personOf,
+  readPeople,
+  removeLink,
+  sharesWith,
+} from './links.js';
 
 const HOUR = 60 * 60 * 1000;
 export const PEOPLE_INVITE_TTL = 24 * HOUR;
@@ -38,12 +45,14 @@ const rowId = (raw: string) => {
   return n;
 };
 
-const sharedQuery = z.object({
-  recipes: z
-    .string()
-    .regex(/^\d{1,15}$/)
-    .transform(Number),
-});
+const cursorSchema = z
+  .string()
+  .regex(/^\d{1,15}$/)
+  .transform(Number)
+  .optional();
+const sharedQuery = z
+  .object({ recipes: cursorSchema, fridge: cursorSchema })
+  .refine((q) => q.recipes !== undefined || q.fridge !== undefined);
 
 const readName = (db: Database, userId: number) =>
   db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(userId) as
@@ -276,11 +285,26 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
       validate('query', sharedQuery),
       (c) => {
         const id = rowId(c.req.param('id'));
-        const { recipes } = c.req.valid('query');
+        const userId = c.var.user.id;
+        const { recipes, fridge } = c.req.valid('query');
         return c.json(
           db.transaction((): SharedResponse => {
-            const ownerId = ownerOf(db, c.var.user.id, id, 'recipes');
-            return { recipes: readSharedRecipes(db, ownerId, recipes) };
+            const ownerId = personOf(db, userId, id);
+            if (ownerId === undefined) throw new ApiError(404, 'not_found');
+            const out: SharedResponse = {};
+            if (
+              recipes !== undefined &&
+              sharesWith(db, ownerId, userId, 'recipes')
+            )
+              out.recipes = readSharedRecipes(db, ownerId, recipes);
+            if (
+              fridge !== undefined &&
+              sharesWith(db, ownerId, userId, 'fridge')
+            )
+              out.fridge = readSharedFridge(db, ownerId, userId, fridge);
+            if (!out.recipes && !out.fridge)
+              throw new ApiError(404, 'not_found');
+            return out;
           })(),
         );
       },
