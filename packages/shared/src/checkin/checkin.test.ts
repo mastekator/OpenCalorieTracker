@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { activityOf } from '../activity.js';
 import { addDays } from '../dates.js';
 import { summarize, type DayTotals } from '../diary/summarize.js';
+import type { EnergyDay } from '../energy.js';
 import {
   actualExpenditure,
   suggestNorm,
   type Expenditure,
 } from '../norm/adaptive.js';
-import type { Macros } from '../norm/calculate.js';
+import type { EffectiveNorm } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
+import { buildReport, type ReportMeal } from '../report/report.js';
 import { reportPlan, weightOf } from '../report/weight.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weightTrend } from '../weight/trend.js';
@@ -46,7 +49,13 @@ const LOSE: Profile = {
   targetWeightKg: 80,
   deadline: null,
 };
-const NORM: Macros = { kcal: 2400, proteinG: 150, fatG: 80, carbsG: 270 };
+const NORM: EffectiveNorm = {
+  source: 'calculated',
+  kcal: 2400,
+  proteinG: 150,
+  fatG: 80,
+  carbsG: 270,
+};
 const SETTINGS: CheckinSettings = {
   normSuggestEnabled: null,
   normSnoozedUntil: null,
@@ -59,6 +68,7 @@ const run = (o: Partial<Parameters<typeof weekCheckin>[0]> = {}) =>
   weekCheckin({
     days: days(2000),
     weighings: weighings(60, -0.05),
+    energy: [],
     profile: LOSE,
     norm: NORM,
     settings: SETTINGS,
@@ -218,6 +228,7 @@ describe('weekCheckin', () => {
       weekCheckin({
         days: days(2000),
         weighings: [],
+        energy: [],
         profile: { ...LOSE, birthDate: '2010-01-01' },
         norm: NORM,
         settings: SETTINGS,
@@ -320,5 +331,166 @@ describe('goalProgress', () => {
     expect(
       goalProgress({ ...LOSE, targetWeightKg: null }, fall, today),
     ).toBeNull();
+  });
+});
+
+/** Finished days from 28 days before the week: `before` each, then the week itself. */
+const energy = (
+  week: number | (number | null)[],
+  before: number | null = 400,
+): EnergyDay[] =>
+  [
+    ...Array<number | null>(28).fill(before),
+    ...(typeof week === 'number' ? Array<number>(7).fill(week) : week),
+  ].flatMap((activeKcal, i) =>
+    activeKcal === null
+      ? []
+      : [{ date: addDays(MONDAY, i - 28), activeKcal, final: true }],
+  );
+
+describe('weekCheckin: activity (ADR-0079 §4)', () => {
+  const LEVELS = {
+    dropped: energy([300, 300, 140, 300, 300, 300, null]),
+    above: energy(600),
+    usual: energy(400),
+    profile_low: energy(300, 310),
+    gap: energy(100),
+    few: energy([300, 300, 300, null, null, null, null]),
+    no_baseline: energy(500, null),
+  };
+  const SLOW = weighings(60, -0.01);
+  const ON_PLAN = weighings(60, -0.07);
+  const level = (o: Parameters<typeof run>[0]) => run(o).activity;
+
+  it('is activityOf for the past week with the 21-day pace', () => {
+    const c = run({ energy: LEVELS.dropped });
+    if (c.pace.status !== 'ok') throw new Error('pace');
+    expect(c.activity).toEqual(
+      activityOf({
+        energy: LEVELS.dropped,
+        from: MONDAY,
+        to: SUNDAY,
+        today,
+        profile: LOSE,
+        norm: NORM,
+        lowIntake: false,
+        weight: { verdict: c.pace.verdict, perWeek: c.pace.kgPerWeek },
+      }),
+    );
+    expect(c.activity).toMatchObject({
+      level: 'dropped',
+      days: 6,
+      of: 7,
+      step: { kind: 'day', weekday: 3, kcal: 140 },
+    });
+  });
+
+  it.each(Object.entries(LEVELS))(
+    'AC-2.1: %s: the report for the same week says the same',
+    (name, e) => {
+      const w = SLOW;
+      const meals: ReportMeal[] = days(2000)
+        .filter((d) => d.date >= MONDAY && d.date <= SUNDAY)
+        .map((d) => ({
+          localDate: d.date,
+          eatenAt: `${d.date}T12:00:00Z`,
+          tzOffsetMin: 0,
+          mealType: 'lunch',
+          kcal: d.kcal,
+          proteinG: 0,
+          fatG: 0,
+          carbsG: 0,
+          items: [{ name: 'Dish', grams: null, kcal: d.kcal }],
+        }));
+      const report = buildReport({
+        from: MONDAY,
+        to: SUNDAY,
+        today,
+        meals,
+        weighings: w,
+        norm: NORM,
+        plan: reportPlan(LOSE, today),
+        profileUpdatedOn: null,
+        activity: { energy: e, profile: LOSE, norm: NORM, weighings: w },
+      });
+      const c = run({ energy: e, weighings: w });
+      expect(c.activity?.level).toBe(name);
+      // The step may differ: a week alone has no pace for the report, the check-in takes 21 days.
+      expect({ ...c.activity, step: null }).toEqual({
+        ...report.activity,
+        step: null,
+      });
+    },
+  );
+
+  it('no counted days or no profile: null (AC-4.11)', () => {
+    expect(level({})).toBeNull();
+    const unfinished = energy(300).map((d) => ({ ...d, final: false }));
+    expect(level({ energy: unfinished })).toBeNull();
+    expect(level({ energy: LEVELS.dropped, profile: null })).toBeNull();
+  });
+
+  it('compares with the profile only for a calculated norm', () => {
+    const e = LEVELS.profile_low;
+    expect(
+      level({ energy: e, norm: { ...NORM, source: 'manual' } })?.level,
+    ).toBe('usual');
+    expect(level({ energy: e, norm: null })?.level).toBe('usual');
+  });
+
+  it('AC-3.2: no step below the intake floor or ahead of the plan', () => {
+    const e = LEVELS.dropped;
+    expect(level({ energy: e, days: days(1499) })).toMatchObject({
+      level: 'dropped',
+      step: null,
+    });
+    expect(level({ energy: e, days: days(1500) })?.step).not.toBeNull();
+    expect(level({ energy: e, weighings: weighings(60, -0.3) })?.step).toBe(
+      null,
+    );
+  });
+
+  it('AC-3.2: goal "maintain": a falling weight forbids the step, a rising one does not', () => {
+    const profile = {
+      ...LOSE,
+      goal: 'maintain' as const,
+      targetWeightKg: null,
+    };
+    const e = LEVELS.dropped;
+    const step = (perDay: number) =>
+      level({ energy: e, profile, weighings: weighings(60, perDay) })?.step;
+    expect(step(-0.1)).toBeNull();
+    expect(step(0.1)).toMatchObject({ kind: 'day' });
+  });
+
+  it('AC-3.1: as usual: a step without a day only behind the plan', () => {
+    const e = LEVELS.usual;
+    expect(level({ energy: e, weighings: SLOW })?.step).toEqual({
+      kind: 'any',
+    });
+    expect(level({ energy: e, weighings: ON_PLAN })?.step).toBeNull();
+    // Too few weighings: the pace is unknown.
+    expect(level({ energy: e, weighings: [] })?.step).toBeNull();
+  });
+
+  it('AC-5.2: goal "gain" behind the plan and above usual: the step is about food', () => {
+    const profile = { ...LOSE, goal: 'gain' as const, targetWeightKg: 100 };
+    const w = weighings(60, 0.005);
+    expect(
+      level({ energy: LEVELS.above, profile, weighings: w })?.step,
+    ).toEqual({ kind: 'food' });
+    expect(
+      level({ energy: LEVELS.dropped, profile, weighings: w })?.step,
+    ).toBeNull();
+  });
+
+  it('AC-6.1, AC-4.10: changes nothing else in the check-in', () => {
+    const { activity: none, ...plain } = run();
+    expect(none).toBeNull();
+    for (const e of Object.values(LEVELS)) {
+      const { activity, ...rest } = run({ energy: e });
+      expect(activity).not.toBeNull();
+      expect(rest).toEqual(plain);
+    }
   });
 });

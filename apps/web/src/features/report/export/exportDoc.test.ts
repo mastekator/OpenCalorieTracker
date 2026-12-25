@@ -62,6 +62,7 @@ describe('exportDoc (ADR-0059 §6)', () => {
         of: 7,
         averageKcal: 311,
         usualKcal: 477,
+        usualDays: 28,
         profileKcal: null,
         step: { kind: 'any' },
       },

@@ -1,15 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
 import { actualExpenditure, addDays, suggestNorm } from '@oct/shared';
+import {
+  brokenNumbers,
+  largestText,
+  largeText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { ExplainNote, type ExplainState } from './CheckinExplain';
 import { CheckinView } from './CheckinScreen';
 import {
+  CHECKIN_ENERGY,
   CHECKIN_NORM,
   CHECKIN_PROFILE,
   CHECKIN_SETTINGS,
   CHECKIN_TODAY,
   checkinDays,
+  checkinEnergy,
   checkinOf,
   checkinWeighings,
   EXPLAIN_LONG,
@@ -67,6 +75,7 @@ const meta = {
     onLogWeight: () => {},
     onSetGoal: () => {},
     onProfile: () => {},
+    activityLevel: CHECKIN_PROFILE.activity,
     onReport: () => {},
   },
 } satisfies Meta<typeof CheckinView>;
@@ -302,4 +311,196 @@ export const Explained320: Story = {
 export const Explained320Dark: Story = {
   ...Explained320,
   globals: { ...ru, ...dark, viewport: { value: 'phone320' } },
+};
+
+/** OCT-1340: «Activity» after «Week»; slower than the plan, so every level that may have a step shows it. */
+const active = (
+  energy: Parameters<typeof checkinEnergy>[0] | keyof typeof CHECKIN_ENERGY,
+  o: Parameters<typeof checkinOf>[0] = {},
+) => ({
+  c: checkinOf({
+    energy:
+      typeof energy === 'string'
+        ? CHECKIN_ENERGY[energy]
+        : checkinEnergy(energy, 23456),
+    weighings: checkinWeighings(60, -0.01),
+    ...o,
+  }),
+});
+/** Less than usual: the quietest day in the step. */
+export const ActivityDropped: Story = { args: active('dropped') };
+export const ActivityDroppedDark: Story = { ...ActivityDropped, globals: dark };
+export const ActivityDroppedRussian: Story = {
+  ...ActivityDropped,
+  globals: ru,
+};
+export const ActivityDroppedRussianDark: Story = {
+  ...ActivityDropped,
+  globals: { ...ru, ...dark },
+};
+/** Less than the target assumes: the link to the level in the profile. */
+export const ActivityProfileLow: Story = { args: active('profile_low') };
+export const ActivityProfileLowDark: Story = {
+  ...ActivityProfileLow,
+  globals: dark,
+};
+export const ActivityProfileLowRussian: Story = {
+  ...ActivityProfileLow,
+  globals: ru,
+};
+export const ActivityProfileLowRussianDark: Story = {
+  ...ActivityProfileLow,
+  globals: { ...ru, ...dark },
+};
+/** As usual while the weight is behind the plan: a step without a day. */
+export const ActivityUsual: Story = { args: active('usual') };
+export const ActivityUsualDark: Story = { ...ActivityUsual, globals: dark };
+export const ActivityUsualRussian: Story = { ...ActivityUsual, globals: ru };
+export const ActivityUsualRussianDark: Story = {
+  ...ActivityUsual,
+  globals: { ...ru, ...dark },
+};
+/** More than usual: no step. */
+export const ActivityAbove: Story = { args: active('above') };
+export const ActivityAboveDark: Story = { ...ActivityAbove, globals: dark };
+export const ActivityAboveRussian: Story = { ...ActivityAbove, globals: ru };
+export const ActivityAboveRussianDark: Story = {
+  ...ActivityAbove,
+  globals: { ...ru, ...dark },
+};
+/** The watch was probably off: no conclusion, no step. */
+export const ActivityGap: Story = { args: active('gap') };
+export const ActivityGapDark: Story = { ...ActivityGap, globals: dark };
+export const ActivityGapRussian: Story = { ...ActivityGap, globals: ru };
+export const ActivityGapRussianDark: Story = {
+  ...ActivityGap,
+  globals: { ...ru, ...dark },
+};
+/** Under 4 days: no average. */
+export const ActivityFew: Story = { args: active('few') };
+export const ActivityFewDark: Story = { ...ActivityFew, globals: dark };
+export const ActivityFewRussian: Story = { ...ActivityFew, globals: ru };
+export const ActivityFewRussianDark: Story = {
+  ...ActivityFew,
+  globals: { ...ru, ...dark },
+};
+/** No usual level yet. */
+export const ActivityNoBaseline: Story = { args: active('no_baseline') };
+export const ActivityNoBaselineDark: Story = {
+  ...ActivityNoBaseline,
+  globals: dark,
+};
+export const ActivityNoBaselineRussian: Story = {
+  ...ActivityNoBaseline,
+  globals: ru,
+};
+export const ActivityNoBaselineRussianDark: Story = {
+  ...ActivityNoBaseline,
+  globals: { ...ru, ...dark },
+};
+/** Goal «gain», above usual, behind the plan: the step is about food. */
+export const ActivityGain: Story = {
+  args: active('above', {
+    profile: { ...CHECKIN_PROFILE, goal: 'gain', targetWeightKg: 100 },
+    weighings: checkinWeighings(60, 0.005),
+  }),
+};
+export const ActivityGainDark: Story = { ...ActivityGain, globals: dark };
+export const ActivityGainRussian: Story = { ...ActivityGain, globals: ru };
+export const ActivityGainRussianDark: Story = {
+  ...ActivityGain,
+  globals: { ...ru, ...dark },
+};
+
+const openActivity: Story['play'] = async ({ canvasElement }) => {
+  fireEvent.click(
+    await within(canvasElement).findByRole('button', {
+      name: /^(Activity|Активность)/,
+    }),
+  );
+};
+/** «How it works» with the movement in the target. */
+export const ActivityHow: Story = { ...ActivityProfileLow, play: openActivity };
+export const ActivityHowDark: Story = { ...ActivityHow, globals: dark };
+export const ActivityHowRussian: Story = { ...ActivityHow, globals: ru };
+/** «How it works» before there is a usual level. */
+export const ActivityHowNoBaseline: Story = {
+  ...ActivityNoBaseline,
+  play: openActivity,
+};
+export const ActivityHowNoBaselineRussianDark: Story = {
+  ...ActivityHowNoBaseline,
+  globals: { ...ru, ...dark },
+};
+
+const narrow: Story['decorators'] = [
+  (Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>,
+];
+/** 320 px: five-digit kcal, the longest explanation and a 40-character word. */
+export const ActivityExtreme320: Story = {
+  args: {
+    ...active([12345, 12345, 10240, 12345, null, 12345, 12345], {
+      days: checkinDays(12345),
+    }),
+    explain: Explained320.args!.explain,
+  },
+  decorators: narrow,
+};
+export const ActivityExtreme320Russian: Story = {
+  ...ActivityExtreme320,
+  globals: ru,
+};
+export const ActivityExtreme320RussianDark: Story = {
+  ...ActivityExtreme320,
+  globals: { ...ru, ...dark },
+};
+export const ActivityProfileLow320Russian: Story = {
+  ...ActivityProfileLow,
+  globals: ru,
+  decorators: narrow,
+};
+export const ActivityHow320Russian: Story = {
+  ...ActivityExtreme320Russian,
+  play: openActivity,
+};
+
+/** Large text at 320 px: nothing in the sheet is cut, a number that does not fit goes under its label. */
+const sheetFits =
+  (open: Story['play']): Story['play'] =>
+  async (context) => {
+    await open!(context);
+    const sheet = await within(document.body).findByRole('dialog');
+    await expect(pastBox(sheet, '.burn-how')).toEqual([]);
+    await expect(
+      brokenNumbers(sheet.querySelector('.burn-how__calc')!),
+    ).toEqual([]);
+  };
+const phone320 = { viewport: { value: 'phone320' } };
+export const ActivityHow320LargeTextRussian: Story = {
+  ...ActivityExtreme320,
+  decorators: [largeText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(openActivity),
+};
+export const ActivityHow320LargestTextRussian: Story = {
+  ...ActivityProfileLow,
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(openActivity),
+};
+export const ActivityHow320LargestTextRussianDark: Story = {
+  ...ActivityHow320LargestTextRussian,
+  globals: { ...ru, ...dark, ...phone320 },
+};
+/** The same sheet of the expenditure row (`BurnCard`). */
+export const BurnHow320LargestTextRussian: Story = {
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: /^(Actual expenditure|Фактический расход)/,
+      }),
+    );
+  }),
 };

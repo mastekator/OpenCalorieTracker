@@ -96,6 +96,7 @@ describe('activityOf: counted days (section 1)', () => {
       of: 7,
       averageKcal: null,
       usualKcal: 400,
+      usualDays: 28,
       profileKcal: null,
       step: null,
     });
@@ -118,6 +119,7 @@ describe('activityOf: counted days (section 1)', () => {
     expect(calc(flat(7, 300), usual(300, 13))).toMatchObject({
       level: 'no_baseline',
       usualKcal: null,
+      usualDays: 13,
     });
     expect(calc(flat(7, 300), usual(300, 14))).toMatchObject({
       level: 'usual',
@@ -156,7 +158,7 @@ describe('activityOf: levels (section 2)', () => {
     const norm = calculated;
     expect(calc(flat(7, 351), [], { norm })).toMatchObject({
       level: 'profile_low',
-      profileKcal: 703,
+      profileKcal: 700,
     });
     expect(calc(flat(7, 352), [], { norm })).toMatchObject({
       level: 'no_baseline',

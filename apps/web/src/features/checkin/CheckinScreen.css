@@ -88,3 +88,19 @@
 .checkin .list__item--action .list-row__label {
   overflow-wrap: break-word;
 }
+/* The step under «Activity»: the same list item, not a part of its button (OCT-1340). */
+.checkin__step {
+  display: grid;
+  justify-items: start;
+  padding: 0 var(--space-4) var(--space-4);
+}
+.checkin__step .weight-why__step {
+  justify-self: stretch;
+}
+/* «Check the level in your profile»: its label starts at the step's edge. */
+.checkin__step .button {
+  height: auto;
+  min-height: var(--tap-min);
+  margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4));
+  text-align: start;
+}

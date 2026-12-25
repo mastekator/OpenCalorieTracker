@@ -80,6 +80,8 @@ type RowProps = {
   action?: ReactNode;
   /** A separate button at the row's start, its own tap zone, e.g. a drag handle (OCT-144 2.1). */
   lead?: ReactNode;
+  /** Under the row, in the same item but outside its button, e.g. the step of «Activity» (OCT-1340). */
+  after?: ReactNode;
   /** The button of a row with `onClick`, to move focus to it. */
   ref?: Ref<HTMLButtonElement>;
 };
@@ -99,6 +101,7 @@ export function ListRow({
   onClick,
   action,
   lead,
+  after,
   current,
   ref,
 }: RowProps) {
@@ -198,6 +201,7 @@ export function ListRow({
       {lead}
       {row}
       {action}
+      {after}
     </li>
   );
 }
