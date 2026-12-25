@@ -5,7 +5,11 @@ import type {
   MeResponse,
 } from '@oct/shared';
 import { expect, waitFor } from 'storybook/test';
-import { brokenWords, pastWindow, textAt } from '../../../.storybook/largeText';
+import {
+  brokenWords,
+  pastWindow,
+  largeText,
+} from '../../../.storybook/largeText';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -40,6 +44,7 @@ const seed =
       {
         units: 'metric',
         locale: globals.locale,
+        theme: globals.theme,
         ...settings,
       } as AccountSettings,
       'settings',
