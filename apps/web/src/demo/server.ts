@@ -1596,6 +1596,8 @@ async function explainCheckin(db: ServerDb, body: unknown) {
   const checkin = weekCheckin({
     days: periodDays(meals, from, today, drinks),
     weighings,
+    // Activity is not sent for the explanation, so it is not read here (ADR-0079 §5).
+    energy: [],
     profile,
     norm,
     settings: {

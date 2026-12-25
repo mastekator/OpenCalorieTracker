@@ -15,11 +15,14 @@ import {
   nextCheckinDay,
   weightFromKg,
   weightWindow,
+  type ActivityResult,
   type NormSuggestion,
+  type Profile,
   type Units,
   type WeekCheckin,
   type Weighing,
 } from '@oct/shared';
+import { healthKey } from '../../native/health';
 import { useSession } from '../../app/SessionContext';
 import {
   useDb,
@@ -39,6 +42,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
+import { StepNote } from '../report/WeightWhyCard';
 import { NB, nbRange, useWeightFormat } from '../weight/format';
 import {
   canSwitchToMaintenance,
@@ -85,7 +89,9 @@ type ViewProps = {
   onLogWeight: () => void;
   /** The profile at «Goal». */
   onSetGoal: () => void;
-  /** The profile from its top: a target. */
+  /** The activity level in the profile, named in «How it works». */
+  activityLevel?: Profile['activity'];
+  /** The profile from its top: a target, the activity level. */
   onProfile: () => void;
   onReport: () => void;
   /** The AI explanation under the conclusion (OCT-923); absent without AI. */
@@ -93,9 +99,9 @@ type ViewProps = {
 };
 
 type Calc = [label: string, value: string, sub?: string, sum?: boolean];
-type How = 'week' | 'weight' | 'pace' | 'burn';
+type How = 'week' | 'activity' | 'weight' | 'pace' | 'burn';
 
-/** The check-in screen from `weekCheckin` (OCT-895): four fact rows, the conclusion, the report. */
+/** The check-in screen from `weekCheckin` (OCT-895): the fact rows, the conclusion, the report. */
 export function CheckinView({
   c,
   today,
@@ -116,6 +122,7 @@ export function CheckinView({
   onProfile,
   onReport,
   explain,
+  activityLevel,
 }: ViewProps) {
   const { t, num, locale } = useT();
   const f = useWeightFormat(units);
@@ -167,7 +174,13 @@ export function CheckinView({
     label: string,
     value: string,
     sub: string,
-    o: { plain?: boolean; badge?: string; action?: ReactNode } = {},
+    o: {
+      plain?: boolean;
+      text?: boolean;
+      badge?: string;
+      action?: ReactNode;
+      after?: ReactNode;
+    } = {},
   ) => (
     <ListRow
       key={key}
@@ -176,9 +189,12 @@ export function CheckinView({
       value={o.plain ? undefined : <Info className="checkin__i" />}
       chevron={false}
       action={o.action}
+      after={o.after}
     >
       <span className="checkin__l">{label}</span>
-      <span className={`checkin__v${o.plain ? ' checkin__v--txt' : ''}`}>
+      <span
+        className={`checkin__v${o.plain || o.text ? ' checkin__v--txt' : ''}`}
+      >
         {value}
         {o.badge && <Badge>{o.badge}</Badge>}
       </span>
@@ -190,9 +206,70 @@ export function CheckinView({
     </Button>
   );
 
-  const { week, weight, pace, expenditure: e, conclusion: con } = c;
+  const { week, activity, weight, pace, expenditure: e, conclusion: con } = c;
   const avg = week.average?.kcal ?? 0;
   const days = week.daysWithMeals;
+  // Above usual or below it, kcal; null while either is unknown.
+  const vsUsual =
+    activity && activity.averageKcal !== null && activity.usualKcal !== null
+      ? activity.averageKcal - activity.usualKcal
+      : null;
+  const activityRow = ({
+    level,
+    days: counted,
+    averageKcal,
+    step,
+  }: ActivityResult) => {
+    const than = num(Math.abs(vsUsual ?? 0));
+    const compared = {
+      few: t('checkin.act_few_days', { count: counted }),
+      gap: t('checkin.act_gap'),
+      dropped: t('checkin.act_below', { n: than }),
+      above: t('checkin.act_above', { n: than }),
+      profile_low: t('checkin.act_under_profile'),
+      usual: t('checkin.act_usual'),
+      no_baseline: '',
+    }[level];
+    return row(
+      'activity',
+      t('checkin.act'),
+      averageKcal === null
+        ? t('checkin.act_few')
+        : t('checkin.week_avg', { kcal: num(averageKcal) }),
+      [
+        compared,
+        level !== 'few' &&
+          level !== 'gap' &&
+          t('checkin.week_partial', { count: counted }),
+      ]
+        .filter(Boolean)
+        .join(SEP),
+      {
+        text: averageKcal === null,
+        after: step && (
+          <div className="checkin__step">
+            <StepNote>
+              {step.kind === 'day'
+                ? t('checkin.act_step_day', {
+                    // 2024-01-01 is a Monday.
+                    day: new Intl.DateTimeFormat(locale, {
+                      weekday: 'long',
+                      timeZone: 'UTC',
+                    }).format(Date.UTC(2024, 0, step.weekday)),
+                    n: num(step.kcal),
+                  })
+                : t(
+                    step.kind === 'food'
+                      ? 'checkin.act_step_gain'
+                      : 'checkin.act_step_any',
+                  )}
+            </StepNote>
+            {level === 'profile_low' && act(t('checkin.act_check'), onProfile)}
+          </div>
+        ),
+      },
+    );
+  };
   const reached = con?.kind === 'goal_reached';
   const rows = [
     days
@@ -212,6 +289,7 @@ export function CheckinView({
       : row('week', t('checkin.week'), t('checkin.week_none'), '', {
           plain: true,
         }),
+    activity && activityRow(activity),
     weight.status === 'ok' && weight.count
       ? row(
           'weight',
@@ -505,7 +583,52 @@ export function CheckinView({
       ],
       note: t('checkin.how_week_note'),
     };
-  else if (how === 'weight' && weight.status === 'ok')
+  else if (how === 'activity' && activity) {
+    const { days: counted, averageKcal, usualKcal, profileKcal } = activity;
+    calc = {
+      rows: [
+        [
+          t('checkin.act_how_avg'),
+          averageKcal === null ? '—' : kcal(averageKcal),
+          t('checkin.act_how_avg_sub', { count: counted }),
+        ],
+        usualKcal === null
+          ? [
+              t('checkin.act_how_usual'),
+              t('checkin.act_how_none'),
+              t('checkin.act_how_none_sub'),
+            ]
+          : [
+              t('checkin.act_how_usual'),
+              kcal(usualKcal),
+              t('checkin.act_how_usual_sub', { count: activity.usualDays }),
+            ],
+        ...(profileKcal === null
+          ? []
+          : [
+              [
+                t('checkin.act_how_profile'),
+                `≈${NB}${kcal(profileKcal)}`,
+                activityLevel &&
+                  t('checkin.act_how_profile_sub', {
+                    level: t(`activity.${activityLevel}.name`),
+                  }),
+              ] as Calc,
+            ]),
+        ...(vsUsual === null
+          ? []
+          : [
+              [
+                t('checkin.act_how_diff'),
+                `${vsUsual > 0 ? '+' : vsUsual < 0 ? MINUS : ''}${kcal(Math.abs(vsUsual))}`,
+                '',
+                true,
+              ] as Calc,
+            ]),
+      ],
+      note: `${t(healthKey('activity_how'))} ${t('checkin.act_how_norm')}`,
+    };
+  } else if (how === 'weight' && weight.status === 'ok')
     calc = {
       rows: [
         [
@@ -702,6 +825,7 @@ export function CheckinScreen() {
         onContinue={keepGoal}
         onLogWeight={() => setLogging(true)}
         onSetGoal={() => navigate(GOAL_PATH)}
+        activityLevel={profile.profile.activity}
         onProfile={() => navigate('/profile')}
         onReport={() => navigate(reportPath(c.from, c.to))}
         explain={

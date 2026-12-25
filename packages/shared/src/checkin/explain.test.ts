@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { DayTotals } from '../diary/summarize.js';
-import type { Macros } from '../norm/calculate.js';
+import type { EffectiveNorm } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
 import type { ReportMeal } from '../report/report.js';
 import type { Weighing } from '../weight/schemas.js';
@@ -40,7 +40,13 @@ const PROFILE: Profile = {
   targetWeightKg: 80,
   deadline: null,
 };
-const NORM: Macros = { kcal: 2400, proteinG: 150, fatG: 80, carbsG: 270 };
+const NORM: EffectiveNorm = {
+  source: 'calculated',
+  kcal: 2400,
+  proteinG: 150,
+  fatG: 80,
+  carbsG: 270,
+};
 const SETTINGS: CheckinSettings = {
   normSuggestEnabled: null,
   normSnoozedUntil: null,
@@ -52,6 +58,7 @@ const run = (o: Partial<Parameters<typeof weekCheckin>[0]> = {}) =>
   weekCheckin({
     days: days(2000),
     weighings: WEIGHINGS,
+    energy: [],
     profile: PROFILE,
     norm: NORM,
     settings: SETTINGS,
@@ -91,7 +98,7 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(i.week).toEqual({ from: MONDAY, to: '2026-03-01' });
     expect(i.days).toHaveLength(7);
     expect(i.days[0]).toEqual([MONDAY, 'Mon', 2000]);
-    expect(i.norm).toEqual(NORM);
+    expect({ source: NORM.source, ...i.norm }).toEqual(NORM);
     expect(i.average).toEqual({
       kcal: 2000,
       proteinG: 100,
@@ -173,6 +180,21 @@ describe('checkinInput (ADR-0058 §3)', () => {
     for (const bad of ['email', 'name', 'photo', 'birth', 'eatenAt', '1990'])
       expect(json).not.toContain(bad);
     expect(json).not.toMatch(/\d{2}:\d{2}/);
+  });
+});
+
+describe('activity', () => {
+  it('is neither sent nor a change of the week (OCT-1342 sends it with consent)', () => {
+    const energy = Array.from({ length: 35 }, (_, i) => ({
+      date: addDays(MONDAY, i - 28),
+      activeKcal: i < 28 ? 477 : 311,
+      final: true,
+    }));
+    const c = run({ energy });
+    expect(c.activity?.level).toBe('dropped');
+    expect(input(true, c)).toEqual(input(true));
+    expect(JSON.stringify(input(true, c))).not.toMatch(/activ|477|311/i);
+    expect(checkinFingerprint(c)).toBe(checkinFingerprint(run()));
   });
 });
 

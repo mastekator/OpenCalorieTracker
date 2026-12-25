@@ -21,6 +21,7 @@ import {
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import { emitChange } from '../../data/changes';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
@@ -29,6 +30,7 @@ import { localToday } from '../diary/day';
 import { maintenancePlan } from '../profile/goalReached';
 import { CheckinScreen, CheckinView } from './CheckinScreen';
 import {
+  CHECKIN_ENERGY,
   CHECKIN_NORM,
   CHECKIN_PROFILE,
   CHECKIN_SETTINGS,
@@ -57,6 +59,7 @@ const props = (over: Partial<Props> = {}): Props => ({
   onLogWeight: vi.fn(),
   onSetGoal: vi.fn(),
   onProfile: vi.fn(),
+  activityLevel: CHECKIN_PROFILE.activity,
   onReport: vi.fn(),
   ...over,
 });
@@ -258,6 +261,120 @@ describe('CheckinView (OCT-895)', () => {
   });
 });
 
+describe('CheckinView: activity (OCT-1340)', () => {
+  type Level = keyof typeof CHECKIN_ENERGY;
+  const item = () =>
+    screen.getByRole('button', { name: /^Activity/ }).closest('li')!;
+  const open = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
+    return (await screen.findByRole('dialog', { name: 'How it works' }))
+      .textContent!;
+  };
+
+  it('AC-4.11: without counted days there is no row', async () => {
+    await show();
+    expect(page()).not.toContain('Activity');
+  });
+
+  it.each<[Level, string, string | null]>([
+    [
+      'dropped',
+      '310 kcal a day90 kcal less than usual\u00a0· based on 6 of 7 days',
+      'Your quietest day is Wednesday, about 140 kcal.',
+    ],
+    [
+      'profile_low',
+      '160 kcal a dayless than your target assumes\u00a0· based on 6 of 7 days',
+      'Your quietest day is Wednesday, about 80 kcal.',
+    ],
+    [
+      'usual',
+      '390 kcal a dayabout the same as usual\u00a0· based on 6 of 7 days',
+      'Pick two days this week',
+    ],
+    [
+      'above',
+      '500 kcal a day100 kcal more than usual\u00a0· based on 6 of 7 days',
+      null,
+    ],
+    ['gap', '120 kcal a dayMuch less data than usual.', null],
+    ['few', 'Not enough data yet3 of 7 days so far', null],
+    ['no_baseline', '390 kcal a daybased on 6 of 7 days', null],
+  ])(
+    '%s: the row right after «Week» and its step',
+    async (level, text, step) => {
+      // Slower than the plan, so «usual» has a step too.
+      const c = checkinOf({
+        energy: CHECKIN_ENERGY[level],
+        weighings: checkinWeighings(60, -0.01),
+      });
+      expect(c.activity?.level).toBe(level);
+      await show({ c });
+      const rows = screen.getAllByRole('listitem');
+      expect(rows[1]).toBe(item());
+      expect(item().textContent).toContain(text);
+      if (step) expect(item().textContent).toContain(step);
+      else expect(item().textContent).not.toContain('Next step');
+      expect(item().querySelector('button')!.textContent).not.toContain(
+        'Next step',
+      );
+    },
+  );
+
+  it('AC-3.8: «Check the level» leads to the profile, only below the profile', async () => {
+    const p = props({ c: checkinOf({ energy: CHECKIN_ENERGY.profile_low }) });
+    await show(p);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Check the level in your profile' }),
+    );
+    expect(p.onProfile).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'How it works' })).toBeNull();
+    cleanup();
+    await show({ c: checkinOf({ energy: CHECKIN_ENERGY.dropped }) });
+    expect(page()).not.toContain('Check the level');
+  });
+
+  it('AC-5.2: goal «gain»: the step is about food', async () => {
+    await show({
+      c: checkinOf({
+        energy: CHECKIN_ENERGY.above,
+        profile: { ...CHECKIN_PROFILE, goal: 'gain', targetWeightKg: 100 },
+        weighings: checkinWeighings(60, 0.005),
+      }),
+    });
+    expect(item().textContent).toContain('Pick one meal');
+  });
+
+  it('«How it works»: the average, the usual level, the profile, the difference', async () => {
+    await show({ c: checkinOf({ energy: CHECKIN_ENERGY.profile_low }) });
+    const text = await open();
+    expect(text).toContain('over 6 finished days of 7');
+    expect(text).toContain('4 weeks before, 28 days with data');
+    expect(text).toMatch(/In your target≈\s7\d\d\skcal“Moderate” level/);
+    expect(text).toMatch(/Difference from usual−10\skcal/);
+    expect(text).toContain('Active energy from Health on finished days.');
+    expect(text).toContain('Your target doesn’t change');
+  });
+
+  it('«How it works» without a usual level or an average', async () => {
+    await show({ c: checkinOf({ energy: CHECKIN_ENERGY.no_baseline }) });
+    let text = await open();
+    expect(text).toContain('Needs 14 days with data before this week');
+    expect(text).not.toContain('Difference from usual');
+    cleanup();
+    await show({ c: checkinOf({ energy: CHECKIN_ENERGY.few }) });
+    text = await open();
+    expect(text).toContain('Average this week—over 3 finished days of 7');
+    expect(text).not.toContain('Difference from usual');
+  });
+
+  it('names Health Connect on Android', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 16');
+    await show({ c: checkinOf({ energy: CHECKIN_ENERGY.dropped }) });
+    expect(await open()).toContain('Active energy from Health Connect');
+  });
+});
+
 describe('maintenancePlan (ADR-0057 §5)', () => {
   const maintain = {
     ...CHECKIN_PROFILE,
@@ -431,5 +548,31 @@ describe('CheckinScreen', () => {
     await waitFor(async () => expect((await stored()).goalKeptAtKg).toBe(86));
     await waitFor(() => expect(conclusion()).not.toContain('Goal reached'));
     expect(puts).toEqual([]);
+  });
+
+  it('activity from the local copy: no network, no AI; a late day changes it (E-10)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { from } = weekOf(addDays(today, -7));
+    const put = async (first: number, last: number, activeKcal: number) => {
+      const db = await openUserDb(USER.id);
+      for (let i = first; i <= last; i++)
+        await db.put('energyDays', {
+          date: addDays(from, i),
+          activeKcal,
+          final: true,
+          updatedAt: 1,
+        } as never);
+      db.close();
+    };
+    await put(-28, -1, 500);
+    await put(0, 2, 300);
+    await mount();
+    const row = () => screen.findByRole('button', { name: /^Activity/ });
+    expect((await row()).textContent).toContain('3 of 7 days so far');
+    await put(3, 3, 300);
+    emitChange();
+    await waitFor(async () =>
+      expect((await row()).textContent).toContain('200 kcal less than usual'),
+    );
   });
 });

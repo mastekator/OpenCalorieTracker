@@ -3,7 +3,8 @@ import {
   weekCheckin,
   type CheckinSettings,
   type DayTotals,
-  type Macros,
+  type EffectiveNorm,
+  type EnergyDay,
   type Profile,
   type Weighing,
 } from '@oct/shared';
@@ -37,6 +38,28 @@ export const checkinWeighings = (
     weightKg: Math.round((90 + perDay * i * every) * 100) / 100,
   }));
 
+const MONDAY = addDays(CHECKIN_TODAY, -7);
+/** Finished days: `week` from Monday on, null for no data, after 28 days of `usual`. */
+export const checkinEnergy = (
+  week: readonly (number | null)[],
+  usual: number | null,
+): EnergyDay[] =>
+  [...Array<number | null>(28).fill(usual), ...week].flatMap((activeKcal, i) =>
+    activeKcal === null
+      ? []
+      : [{ date: addDays(MONDAY, i - 28), activeKcal, final: true }],
+  );
+/** The week at every activity level; Wednesday is the quietest (OCT-1340). */
+export const CHECKIN_ENERGY = {
+  dropped: checkinEnergy([340, 340, 140, 340, null, 360, 340], 400),
+  profile_low: checkinEnergy([170, 180, 80, 180, null, 175, 175], 170),
+  usual: checkinEnergy([400, 390, 380, 390, null, 390, 390], 400),
+  above: checkinEnergy([500, 520, 480, 500, null, 500, 500], 400),
+  gap: checkinEnergy([120, 130, 110, 120, null, 120, 120], 400),
+  few: checkinEnergy([300, null, 310, null, null, 320, null], 400),
+  no_baseline: checkinEnergy([400, 390, 380, 390, null, 390, 390], null),
+};
+
 export const CHECKIN_PROFILE: Profile = {
   sex: 'male',
   birthDate: '1990-01-01',
@@ -47,7 +70,8 @@ export const CHECKIN_PROFILE: Profile = {
   targetWeightKg: 80,
   deadline: null,
 };
-export const CHECKIN_NORM: Macros = {
+export const CHECKIN_NORM: EffectiveNorm = {
+  source: 'calculated',
   kcal: 2400,
   proteinG: 150,
   fatG: 80,
@@ -66,6 +90,7 @@ export const checkinOf = (o: Partial<Parameters<typeof weekCheckin>[0]> = {}) =>
   weekCheckin({
     days: checkinDays(2000),
     weighings: checkinWeighings(60),
+    energy: [],
     profile: CHECKIN_PROFILE,
     norm: CHECKIN_NORM,
     settings: CHECKIN_SETTINGS,

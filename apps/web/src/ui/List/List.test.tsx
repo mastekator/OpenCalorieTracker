@@ -36,6 +36,24 @@ describe('ListRow', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('puts `after` in the same item, outside the button; without it nothing changes', () => {
+    render(
+      <List>
+        <ListRow onClick={() => {}} after={<a href="/profile">Check</a>}>
+          Activity
+        </ListRow>
+        <ListRow onClick={() => {}}>Plain</ListRow>
+      </List>,
+    );
+    const button = screen.getByRole('button', { name: 'Activity' });
+    const link = screen.getByRole('link', { name: 'Check' });
+    expect(button.contains(link)).toBe(false);
+    expect(button.nextElementSibling).toBe(link);
+    const plain = screen.getByRole('button', { name: 'Plain' }).parentElement!;
+    expect(plain.className).toBe('list__item');
+    expect(plain.children).toHaveLength(1);
+  });
+
   it('prefixes app paths with the router base and still navigates without it', () => {
     window.history.replaceState(null, '', '/OpenCalorieTracker/demo/');
     function Rows() {

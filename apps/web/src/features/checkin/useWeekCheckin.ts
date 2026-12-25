@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
-import { weekCheckin } from '@oct/shared';
 import {
+  ACTIVITY_BASELINE_DAYS,
+  addDays,
+  weekCheckin,
+  weekOf,
+} from '@oct/shared';
+import {
+  useEnergyDays,
   useNorm,
   useProfile,
   useSettings,
@@ -18,12 +24,15 @@ export function useWeekCheckin(today: string) {
   const weighings = useWeighings();
   const norm = useNorm(today);
   const days = useBurnDays(today);
+  const { from, to } = weekOf(addDays(today, -7));
+  const energy = useEnergyDays(addDays(from, -ACTIVITY_BASELINE_DAYS), to);
   return useMemo(
     () =>
-      days && weighings && settings && profile && norm !== undefined
+      days && weighings && energy && settings && profile && norm !== undefined
         ? weekCheckin({
             days,
             weighings,
+            energy,
             profile: profile.profile,
             norm,
             settings: {
@@ -36,6 +45,6 @@ export function useWeekCheckin(today: string) {
             today,
           })
         : undefined,
-    [days, weighings, settings, profile, norm, today],
+    [days, weighings, energy, settings, profile, norm, today],
   );
 }

@@ -65,8 +65,9 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
       c.today,
     ),
     weighings: c.weighings,
+    energy: [],
     profile: c.profile,
-    norm: c.norm,
+    norm: { source: 'manual', ...c.norm },
     settings: {
       normSuggestEnabled: null,
       normSnoozedUntil: null,
