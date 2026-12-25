@@ -1011,6 +1011,7 @@ describe('recalculation from the photo (OCT-62)', () => {
   const yesterday = addDays(localToday(), -1);
   let sent: { method: string; url: string; body?: unknown }[];
   let statusCalls: number;
+  let previousCalls: number;
 
   const withPhoto = (over: Partial<Meal> = {}) =>
     saved({
@@ -1036,10 +1037,12 @@ describe('recalculation from the photo (OCT-62)', () => {
         path: string,
         body: unknown,
       ) => Response,
+      previous = (): Response | Promise<Response> => Response.json([null]),
     } = {},
   ) {
     sent = [];
     statusCalls = 0;
+    previousCalls = 0;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -1069,7 +1072,10 @@ describe('recalculation from the photo (OCT-62)', () => {
         if (url === '/api/photos') return upload();
         if (url === '/api/photos/p1/recognize') return recognize();
         if (url === '/api/ai/refine') return refine();
-        if (url === '/api/dishes/previous') return Response.json([null]);
+        if (url === '/api/dishes/previous') {
+          previousCalls++;
+          return previous();
+        }
         // A barcode dish of the previous test refreshes these in the background.
         if (url === '/api/products/mine')
           return Response.json({ products: [] });
@@ -1131,6 +1137,25 @@ describe('recalculation from the photo (OCT-62)', () => {
     await waitFor(() => expect(statusCalls).toBe(1));
     await act(async () => {}); // the status answer renders
   }
+
+  /** The same dish eaten later, whole. */
+  const later = (grams = 320, kcal = 400) =>
+    Response.json([
+      {
+        mealId: 6,
+        eatenAt: new Date().toISOString(),
+        grams,
+        kcal,
+        proteinG: 16,
+        fatG: 6,
+        carbsG: 80,
+        illustration: 'grains',
+      },
+    ]);
+  const lastTime = () =>
+    screen.queryByRole('button', { name: 'Same as last time' });
+  const findLastTime = () =>
+    screen.findByRole('button', { name: 'Same as last time' });
 
   const porridge = {
     name: 'Porridge',
@@ -1643,6 +1668,28 @@ describe('recalculation from the photo (OCT-62)', () => {
       expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
     });
 
+    it('no «Same as last time» once a part is sent; «Undo» brings it back (OCT-1356)', async () => {
+      await setup(whole(), {
+        previous: later,
+        sync: linked,
+        splits: (path) =>
+          path
+            ? Response.json({
+                split: offer({ status: 'recalled', restored: true }),
+                meal: { ...whole(), editRev: 5 },
+              })
+            : Response.json({ split: offer(), meal: half() }, { status: 201 }),
+      });
+      await findLastTime();
+      open();
+      await press('Send');
+      await weightIs('100');
+      await waitFor(() => expect(lastTime()).toBeNull());
+      await press('Undo');
+      await weightIs('200');
+      expect(await findLastTime()).toBeTruthy();
+    });
+
     it('one dish without the photo; the photo of several dishes warns (AC-B.11, AC-B.12)', async () => {
       await setup(whole(), {
         sync: linked,
@@ -2048,6 +2095,87 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
       expect(isDirty()).toBe(false);
       expect(sent.at(-1)!.body).toMatchObject({ mealType: 'lunch' });
+    });
+
+    describe('«Same as last time» (OCT-1356)', () => {
+      const undone = async () => {
+        fireEvent.click(await undo());
+        await waitFor(() =>
+          expect((weight() as HTMLInputElement).value).toBe('201'),
+        );
+      };
+
+      it('is not offered in a split entry, though the dish was eaten whole later', async () => {
+        await setup(dinner({ split: true }), { previous: later });
+        await waitFor(() => expect(previousCalls).toBe(1));
+        await act(async () => {}); // the answer renders
+        expect(lastTime()).toBeNull();
+      });
+
+      it('goes away with the split and is back after «Undo»; applying it takes the later weight', async () => {
+        await setup(dinner(), { offline: true, previous: later });
+        await findLastTime();
+        fireEvent.click(button('Split'));
+        await keep();
+        await waitFor(() => expect(lastTime()).toBeNull());
+        await undone();
+        fireEvent.click(await findLastTime());
+        expect((weight() as HTMLInputElement).value).toBe('320');
+      });
+
+      it('an answer after the split shows only after «Undo»', async () => {
+        let answer!: (response: Response) => void;
+        const late = new Promise<Response>((resolve) => (answer = resolve));
+        await setup(dinner(), { offline: true, previous: () => late });
+        await waitFor(() => expect(previousCalls).toBe(1));
+        fireEvent.click(button('Split'));
+        await keep();
+        await undo();
+        await act(async () => answer(later()));
+        expect(lastTime()).toBeNull();
+        await undone();
+        expect(await findLastTime()).toBeTruthy();
+      });
+
+      it('«Keep estimate» holds through a split and «Undo»', async () => {
+        await setup(dinner(), { offline: true, previous: later });
+        await findLastTime();
+        fireEvent.click(button('Keep estimate'));
+        fireEvent.click(button('Split'));
+        await keep();
+        await undone();
+        await waitFor(async () => expect((await stored()).split).toBe(false));
+        expect(lastTime()).toBeNull();
+      });
+
+      it('is offered again once the photo of a split entry is recognized as the whole', async () => {
+        await setup(withPhoto({ split: true }), { previous: later });
+        fireEvent.click(button('Recalculate'));
+        confirmWhole();
+        await screen.findByText('Porridge');
+        expect(await findLastTime()).toBeTruthy();
+      });
+
+      it('does not flash under the part while «Undo» brings the whole back', async () => {
+        // The later weight is the whole's own: the hint has nothing to say but for a moment under the part.
+        await setup(dinner(), {
+          offline: true,
+          previous: () => later(201, 250),
+        });
+        await waitFor(() => expect(previousCalls).toBe(1));
+        await act(async () => {}); // the answer renders
+        fireEvent.click(button('Split'));
+        await keep();
+        await undo();
+        let flashed = false;
+        const seen = new MutationObserver(() => {
+          flashed ||= !!lastTime();
+        });
+        seen.observe(document.body, { childList: true, subtree: true });
+        await undone();
+        seen.disconnect();
+        expect(flashed).toBe(false);
+      });
     });
 
     it('one dish from its sheet, then again; the others stay (AC-B.1, AC-B.10)', async () => {

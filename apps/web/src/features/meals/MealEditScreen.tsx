@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -720,18 +721,27 @@ export function MealEditScreen({
     isPart ? setWholeAsk(() => run) : run();
   const toSplit =
     splitting === 'meal' ? rows : rows.filter((r) => r.id === splitting);
-  /** Shows the dishes as stored; the rows keep their ids, so focus and an open sheet stay. */
+  /**
+   * Shows the dishes as stored; the rows keep their ids, so focus and an open sheet stay,
+   * and what the history found, so an undone split has its hint again.
+   */
   const showSaved = (saved: Meal) => {
     const next = saved.items.map(savedRow);
     setRows((rs) =>
       next.length === rs.length
-        ? next.map((r, i) => ({ ...r, id: rs[i]!.id }))
+        ? next.map((r, i) => {
+            const { id, original, previous } = rs[i]!;
+            return original.name === r.original.name
+              ? { ...r, id, previous }
+              : { ...r, id };
+          })
         : next,
     );
     setInitial({ itemsKey: keyOf(saved), mealType, when });
   };
   // The dishes changed under an unedited screen: the split's «Undo», or another device.
-  useEffect(() => {
+  // Before paint: the old weights without the split mark would flash the history hint.
+  useLayoutEffect(() => {
     if (meal && !dirty && keyOf(meal) !== initial.itemsKey) showSaved(meal);
   }, [meal]);
   const dismissToast = useDismissToast();
@@ -2092,6 +2102,8 @@ export function MealEditScreen({
                           onKeep={() => keepEstimate(row.id)}
                         />
                       ) : (
+                        // The whole's weight in a part would count the given food twice.
+                        !isPart &&
                         row.previous &&
                         !sameAsPrevious(row, row.previous) && (
                           <HistoryHint

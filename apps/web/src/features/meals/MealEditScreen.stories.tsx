@@ -977,6 +977,9 @@ export const SharedDesktop: Story = {
   args: shared,
   globals: { viewport: { value: 'desktop' } },
 };
+/** Eaten whole later: a split entry has no «Same as last time» (OCT-1356). */
+export const SharedLastTime: Story = { ...lastTime, args: shared };
+export const SharedLastTimeDark: Story = { ...SharedLastTime, globals: dark };
 /** «Withdraw» asks what stays in the diary. */
 export const SharedWithdraw: Story = {
   args: shared,
