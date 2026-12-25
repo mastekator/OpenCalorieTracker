@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  readyLeftG,
   uuid,
   type Meal,
   type MealItemInput,
+  type Micros,
   type NewPeopleInvite,
   type Offer,
   type Person,
@@ -16,6 +18,7 @@ import {
   type SplitResult,
   type SyncResponse,
 } from '@oct/shared';
+import { saveDayMicros, type DayDish } from '../ai/dayMicros.js';
 import { createSession } from '../auth/session.js';
 import { photoPath, savePhoto } from '../photos/store.js';
 import { sweepPhotos } from '../photos/sweep.js';
@@ -492,20 +495,7 @@ describe('getting the whole back', () => {
   ])('undoes two splits of a ready dish: %s', async (_, order) => {
     const t = await setup();
     const { recipeId, ready } = await cookStew(t);
-    const meal = await t.addMeal([
-      {
-        name: 'Stew',
-        grams: 400,
-        unit: 'g',
-        kcal: 600,
-        proteinG: 80,
-        fatG: 32,
-        carbsG: 0,
-        source: 'recipe',
-        recipeId,
-        readyDishId: ready.id,
-      },
-    ]);
+    const meal = await t.addMeal([stew(recipeId, ready.id)]);
     const taken = (m: Meal) =>
       m.items.reduce(
         (s, i) =>
@@ -525,6 +515,194 @@ describe('getting the whole back', () => {
     expect(total(now)).toBe(400);
     expect(now.kcal).toBeCloseTo(600, 6);
     expect(now.items.every((i) => i.givenG === null)).toBe(true);
+  });
+
+  type Setup = Awaited<ReturnType<typeof setup>>;
+  const aiTea: MealItemInput = { ...tea, source: 'ai' };
+  const stew = (recipeId: number, readyDishId: number): MealItemInput => ({
+    name: 'Stew',
+    grams: 400,
+    unit: 'g',
+    kcal: 600,
+    proteinG: 80,
+    fatG: 32,
+    carbsG: 0,
+    source: 'recipe',
+    recipeId,
+    readyDishId,
+  });
+  /** Saves an estimate for the first dish of the day; a recipe portion is never asked about, so all dishes are read here. */
+  const estimate = (t: Setup, micros: Micros) => {
+    const day = t.db
+      .prepare(
+        `SELECT i.id, i.meal_id AS mealId, m.edit_rev AS editRev, i.name, i.grams, i.unit, i.kcal, NULL AS micros
+         FROM meal_items i JOIN meals m ON m.id = i.meal_id ORDER BY i.position`,
+      )
+      .all() as DayDish[];
+    expect(
+      saveDayMicros(t.db, t.ann.id, day, new Map([[day[0]!.id, micros]]))
+        .estimated,
+    ).toBe(1);
+  };
+
+  it.each([
+    ['none before', undefined, { sodiumMg: 10, known: { sodiumMg: 0.5 } }],
+    ['fiber before', { fiberG: 2 }, { fiberG: 1, sodiumMg: 10 }],
+  ])(
+    'micros estimated since the split do not make the dish edited: %s',
+    async (_, micros, added) => {
+      const t = await setup();
+      const meal = await t.addMeal([{ ...aiTea, micros }]);
+      const { split } = await t.send(meal);
+      estimate(t, added);
+      const back = (await t.act(split.id, 'recall', { restore: true })).body
+        .meal!;
+      expect(dishes(back)).toEqual([
+        {
+          ...dishes(meal)[0]!,
+          micros: { ...added, ...micros, sodiumMg: 20 },
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    { grams: 90 },
+    { name: 'Green tea' },
+    { kcal: 5 },
+    { proteinG: 1 },
+    { fatG: 1 },
+    { carbsG: 1 },
+  ])('still counts %o as an edit', async (edit) => {
+    const t = await setup();
+    const { split, meal } = await t.send(await t.addMeal([aiTea]));
+    estimate(t, { sodiumMg: 10 });
+    const { name, grams, kcal, proteinG, fatG, carbsG } = meal.items[0]!;
+    const res = await t.ann.call('PATCH', `/meals/${meal.id}`, {
+      items: [
+        {
+          ...aiTea,
+          name,
+          grams,
+          kcal,
+          proteinG,
+          fatG,
+          carbsG,
+          givenG: 100,
+          micros: { sodiumMg: 10 },
+          ...edit,
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const back = (await t.act(split.id, 'recall', { restore: true })).body
+      .meal!;
+    expect(back.items).toHaveLength(2);
+    expect(back.items[0]).toMatchObject(edit);
+    expect(back.items[1]).toMatchObject({ name: 'Tea', grams: 100 });
+  });
+
+  it('two identical dishes, one of them estimated: both are whole, the estimate stays', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([aiTea, aiTea]));
+    estimate(t, { sodiumMg: 10 });
+    const back = (await t.act(split.id, 'recall', { restore: true })).body
+      .meal!;
+    expect(back.items.map((i) => [i.grams, i.givenG, i.micros])).toEqual([
+      [200, null, { sodiumMg: 20 }],
+      [200, null, null],
+    ]);
+  });
+
+  it.each([
+    ['between, second first', 'between', [1, 0]],
+    ['between, first first', 'between', [0, 1]],
+    ['after, second first', 'after', [1, 0]],
+    ['after, first first', 'after', [0, 1]],
+  ])(
+    'undoes two splits of a ready dish estimated %s',
+    async (_, when, order) => {
+      const t = await setup();
+      const { recipeId, ready } = await cookStew(t);
+      const a = await t.send(await t.addMeal([stew(recipeId, ready.id)]));
+      if (when === 'between') estimate(t, { sodiumMg: 100 });
+      const b = await t.send(await t.readMeal(a.meal.id));
+      if (when === 'after') estimate(t, { sodiumMg: 50 });
+      const left = async () =>
+        readyLeftG(ready, (await t.readMeal(a.meal.id)).items);
+      expect(await left()).toBe(600);
+      for (const n of order) {
+        const res = await t.act([a, b][n]!.split.id, 'recall', {
+          restore: true,
+        });
+        expect(res.status).toBe(200);
+        expect(await left()).toBe(600);
+      }
+      const now = await t.readMeal(a.meal.id);
+      expect(total(now)).toBe(400);
+      expect(now.kcal).toBeCloseTo(600, 6);
+      if (order[0] === 1) {
+        expect(now.items).toHaveLength(1);
+        expect(now.items[0]!.micros).toEqual({ sodiumMg: 200 });
+      }
+    },
+  );
+
+  it('refuses to grow the meal over 50 dishes and changes nothing', async () => {
+    const t = await setup();
+    const meal = await t.addMeal(Array(50).fill(tea), true);
+    const { split } = await t.send(meal);
+    const edited = { ...tea, grams: 90 };
+    const patch = (n: number) =>
+      t.ann.call('PATCH', `/meals/${meal.id}`, {
+        items: Array(n).fill(edited),
+      });
+    expect((await patch(50)).status).toBe(200);
+    const state = async () => ({
+      meal: await t.readMeal(meal.id),
+      row: t.db.prepare('SELECT * FROM splits').get(),
+      files: await t.bob.files(),
+    });
+    const refused = async (action: string, body?: object) => {
+      const before = await state();
+      expect(await t.act(split.id, action, body)).toMatchObject({
+        status: 409,
+        body: code('split_meal_full'),
+      });
+      expect(await state()).toEqual(before);
+    };
+    await refused('recall', { restore: true });
+    expect((await t.ann.sync()).splits![0]!.status).toBe('pending');
+    expect(await t.bob.files()).toHaveLength(2);
+    await t.act(split.id, 'recall', { restore: false });
+    await refused('restore');
+    // The 50 given parts need a place each, so no room is left for an edited dish.
+    await patch(1);
+    await refused('restore');
+  });
+
+  it('restores 50 untouched dishes, and an edited meal once there is room', async () => {
+    const t = await setup();
+    const meal = await t.addMeal(Array(50).fill(tea));
+    const { split } = await t.send(meal);
+    const res = await t.act(split.id, 'recall', { restore: true });
+    expect(dishes(res.body.meal!)).toEqual(dishes(meal));
+
+    const full = await t.addMeal([
+      pizza,
+      ...Array<MealItemInput>(49).fill(tea),
+    ]);
+    const one = await t.send(full, { dish: 0 });
+    const patch = (n: number) =>
+      t.ann.call('PATCH', `/meals/${full.id}`, { items: Array(n).fill(tea) });
+    await patch(50);
+    expect(
+      (await t.act(one.split.id, 'recall', { restore: true })).status,
+    ).toBe(409);
+    await patch(49);
+    const back = await t.act(one.split.id, 'recall', { restore: true });
+    expect(back.status).toBe(200);
+    expect(back.body.meal!.items).toHaveLength(50);
   });
 
   it('refuses without the meal and leaves the offer waiting', async () => {
