@@ -346,3 +346,33 @@ it('fridges opened to each other: a hint in «Mine» until «Got it», again for
   await act(() => storePerson(db, 2, mutual(BOB)));
   await screen.findByText(hint);
 });
+
+it('the only cooked dish is eaten up while its leftovers are edited: the choice still opens', async () => {
+  await db.put('readyDishes', dish(1, 2));
+  await show();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Recipes' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Actions: / }));
+  fireEvent.click(await screen.findByText('Change leftovers'));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Left' }), {
+    target: { value: '300' },
+  });
+  answer = (url) =>
+    url.includes('/ready-dishes/1')
+      ? Response.json(
+          {
+            error: {
+              code: 'fridge_conflict',
+              details: { ...dish(1, 2), poolG: 0 },
+            },
+          },
+          { status: 409 },
+        )
+      : undefined;
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('radio', { name: /^In the fridge now\s0\sg$/ });
+  expect(screen.queryByRole('button', { name: /^Actions: / })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' }).value,
+  ).toBe('300');
+});

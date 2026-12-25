@@ -233,7 +233,8 @@ export function KitchenScreen() {
         move: move || undefined,
       }}
       ready={
-        !!ready?.length && (
+        // Without dishes too: «Change leftovers» may be open when the last one is eaten up.
+        ready && (
           <ReadyBlock
             ready={ready}
             title={t('ready.block_kitchen')}
@@ -247,6 +248,7 @@ export function KitchenScreen() {
           />
         )
       }
+      hasReady={!!ready?.length}
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
       // The ideas from another person's fridge: OCT-1287.
       ideas={person === undefined ? ideas : { sheet: ideas?.sheet }}
@@ -332,6 +334,7 @@ export function KitchenView({
   ai = false,
   meals = [],
   ready,
+  hasReady = !!ready,
   fridge,
   ideas,
 }: {
@@ -340,6 +343,8 @@ export function KitchenView({
   fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
   ready?: ReactNode;
+  /** The block has dishes: then the recipes get their own heading. */
+  hasReady?: boolean;
   /** An AI provider is set up: the AI ways to add a recipe (OCT-160 §9). */
   ai?: boolean;
   /** Recent meals for «From a meal», newest first. */
@@ -693,7 +698,7 @@ export function KitchenView({
               !!recipes?.length && (
                 <List
                   // Under «Cooked» the recipes need their own heading (OCT-629 §2).
-                  title={ready ? t('recipes.title') : undefined}
+                  title={hasReady ? t('recipes.title') : undefined}
                   footer={t('recipes.sort_note')}
                 >
                   {recipes.map((r) => (

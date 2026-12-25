@@ -78,7 +78,7 @@ export function ReadyBlock({
   const [menu, setMenu] = useState<number | null>(null);
   // As opened: eaten up elsewhere, it leaves the list, not the sheet with the typed value.
   const [changing, setChanging] = useState<ReadyLeft | null>(null);
-  if (!ready.length) return null;
+  if (!ready.length && !changing) return null;
   const recipeOf = (r: ReadyLeft) =>
     recipes?.find((x) => x.id === r.dish.recipeId);
   const byId = (id: number | null) => ready.find((r) => r.dish.id === id);
@@ -109,21 +109,23 @@ export function ReadyBlock({
 
   return (
     <>
-      <List title={title}>
-        {ready.map((r) => (
-          <Row
-            key={r.dish.id}
-            ready={r}
-            recipe={recipeOf(r)}
-            today={today}
-            units={units}
-            now={now}
-            onLog={() => log(r)}
-            onMenu={() => setMenu(r.dish.id)}
-            onDiscard={online ? () => discard(r) : undefined}
-          />
-        ))}
-      </List>
+      {!!ready.length && (
+        <List title={title}>
+          {ready.map((r) => (
+            <Row
+              key={r.dish.id}
+              ready={r}
+              recipe={recipeOf(r)}
+              today={today}
+              units={units}
+              now={now}
+              onLog={() => log(r)}
+              onMenu={() => setMenu(r.dish.id)}
+              onDiscard={online ? () => discard(r) : undefined}
+            />
+          ))}
+        </List>
+      )}
       {acting && (
         <Sheet open title={acting.dish.name} onClose={() => setMenu(null)}>
           <List>
