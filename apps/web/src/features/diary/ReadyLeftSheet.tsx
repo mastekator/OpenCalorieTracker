@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { COOKED_G_MAX, readyDishSchema, type Units } from '@oct/shared';
-import { ApiError } from '../../api/client';
-import type { ReadyLeft } from '../../data/DataContext';
+import { useState } from 'react';
+import { COOKED_G_MAX, type Units } from '@oct/shared';
+import { readyConflict, type ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -9,6 +8,7 @@ import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
 import { List } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useWeight } from '../../ui/weightUnits';
+import { ChangedSheet } from '../kitchen/ChangedSheet';
 import { useLeftText } from '../kitchen/FinishSheet';
 import { useWeightFormat } from '../weight/format';
 import { SEP } from '../../i18n/translate';
@@ -42,12 +42,6 @@ export function ReadyLeftSheet({
   const [basePoolG, setBasePoolG] = useState(ready.dish.poolG);
   /** What is left by the server's pool when someone changed it meanwhile. */
   const [nowG, setNowG] = useState<number | null>(null);
-  const conflictRef = useRef<HTMLDivElement>(null);
-  // Above the field: in a scrolled sheet «Save» would seem to do nothing.
-  useLayoutEffect(() => {
-    if (nowG !== null)
-      conflictRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [nowG]);
   const valid = grams !== null && grams >= 0 && grams <= COOKED_G_MAX;
   const { name, cookedAt, servingG } = ready.dish;
 
@@ -55,13 +49,9 @@ export function ReadyLeftSheet({
     if (!valid || busy) return;
     setBusy(true);
     setFailed(false);
-    setNowG(null);
     onSave(Math.round(grams), basePoolG).catch((err: unknown) => {
       setBusy(false);
-      const now =
-        err instanceof ApiError && err.code === 'fridge_conflict'
-          ? readyDishSchema.safeParse(err.details).data
-          : undefined;
+      const now = readyConflict(err);
       if (!now) return setFailed(true);
       setBasePoolG(now.poolG);
       // The pool is without the user's own portions, unsent ones included.
@@ -74,6 +64,24 @@ export function ReadyLeftSheet({
   else if (!valid) footer = t('ready.edit.invalid');
   else if (grams > 0) footer = leftText(grams, servingG);
 
+  if (nowG !== null)
+    return (
+      <ChangedSheet
+        // Changed once more: the new value is chosen again.
+        key={basePoolG}
+        amount
+        name={name}
+        now={[w.text(nowG)]}
+        mine={[w.text(grams!)]}
+        error={failed ? t('ready.error') : undefined}
+        busy={busy}
+        onKeep={(side) => (side === 'now' ? onClose() : save())}
+        onBack={() => {
+          setFailed(false);
+          setNowG(null);
+        }}
+      />
+    );
   return (
     <Sheet
       open
@@ -85,13 +93,6 @@ export function ReadyLeftSheet({
         </Button>
       }
     >
-      {nowG !== null && (
-        <div ref={conflictRef}>
-          <Banner tone="warning" title={t('errors.fridge_conflict')}>
-            {t('ready.edit.conflict_now', { left: leftText(nowG, servingG) })}
-          </Banner>
-        </div>
-      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

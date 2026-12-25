@@ -665,3 +665,136 @@ test('cooking from another person’s fridge: a change on the way, who cooked, u
   expect(await riceLeft()).toBe(900);
   await other.close();
 });
+
+test('two fridges become one: moved, undone, and the same item edited by both at once (OCT-1370)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const add = async (page: Page, name: string) => {
+    const res = await page.request.post('/api/fridge/items', {
+      data: { items: [{ name, qty: 900, unit: 'g', source: 'manual' }] },
+    });
+    expect(res.ok()).toBe(true);
+  };
+  await add(anna, 'Milk');
+  await add(boris, 'Rice');
+  await add(boris, 'Oats');
+  const recipe = await boris.request.post('/api/recipes', {
+    data: {
+      name: 'Borscht',
+      cookedG: 800,
+      servings: 2,
+      note: null,
+      photoId: null,
+      steps: [],
+      per100: null,
+      servingG: null,
+      ingredients: [
+        {
+          name: 'Beetroot',
+          grams: 300,
+          kcal: 100,
+          proteinG: 1,
+          fatG: 1,
+          carbsG: 1,
+          source: 'manual',
+        },
+      ],
+    },
+  });
+  expect(recipe.ok(), await recipe.text()).toBe(true);
+  const dish = await boris.request.post('/api/ready-dishes', {
+    data: {
+      recipeId: ((await recipe.json()) as { id: number }).id,
+      cookedG: 800,
+    },
+  });
+  expect(dish.ok(), await dish.text()).toBe(true);
+  type Fridge = {
+    people: { id: number }[];
+    fridgeItems: {
+      id: number;
+      name: string;
+      qty: number;
+      deletedAt?: string;
+    }[];
+    readyDishes: { name: string; discardedAt: string | null }[];
+  };
+  const sync = async (page: Page) =>
+    (await (await page.request.get('/api/sync?since=0')).json()) as Fridge;
+  const has = async (page: Page) => {
+    const { fridgeItems, readyDishes } = await sync(page);
+    return [
+      ...fridgeItems.filter((i) => !i.deletedAt),
+      ...readyDishes.filter((d) => !d.discardedAt),
+    ]
+      .map((i) => i.name)
+      .sort();
+  };
+  for (const page of [anna, boris]) {
+    const shared = await page.request.patch(
+      `/api/people/${(await sync(page)).people[0]!.id}`,
+      { data: { shareFridge: true } },
+    );
+    expect(shared.ok()).toBe(true);
+  }
+  const row = (page: Page, name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name},`) });
+
+  await boris.goto('/kitchen');
+  await boris.getByRole('radio', { name: 'Fridge', exact: true }).click();
+  await expect(boris.getByText(/^You’ve shared your fridges/)).toBeVisible();
+  await boris.getByRole('button', { name: 'Got it' }).click();
+  await expect(boris.getByText(/^You’ve shared your fridges/)).toHaveCount(0);
+
+  await boris.getByRole('radio', { name: 'Anna' }).click();
+  const moveRow = boris.getByRole('button', { name: /^Move mine here/ });
+  await expect(moveRow).toContainText('2 items, 1 cooked dish');
+  const move = async () => {
+    await moveRow.click();
+    await boris.getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(
+      boris.getByText('Moved: 2 items, 1 cooked dish'),
+    ).toBeVisible();
+    await expect(row(boris, 'Rice')).toBeVisible();
+    await expect(moveRow).toHaveCount(0);
+  };
+  await move();
+  expect(await has(anna)).toEqual(['Borscht', 'Milk', 'Oats', 'Rice']);
+  expect(await has(boris)).toEqual([]);
+
+  await boris.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(
+    boris.getByText('Back in your fridge: 2 items, 1 cooked dish'),
+  ).toBeVisible();
+  await expect(moveRow).toBeVisible();
+  expect(await has(anna)).toEqual(['Milk']);
+  expect(await has(boris)).toEqual(['Borscht', 'Oats', 'Rice']);
+  await move();
+
+  // He has the milk open while she changes it.
+  await row(boris, 'Milk').click();
+  const left = boris.getByLabel('How much you have');
+  await left.fill('700');
+  await anna.goto('/kitchen');
+  await anna.getByRole('radio', { name: 'Fridge', exact: true }).click();
+  await row(anna, 'Milk').click();
+  await anna.getByLabel('How much you have').fill('500');
+  await anna.getByRole('button', { name: 'Save' }).click();
+  await expect(row(anna, 'Milk')).toContainText(/500\sg/);
+  await boris.getByRole('button', { name: 'Save' }).click();
+  await expect(boris.getByText('The amount has changed')).toBeVisible();
+  await expect(
+    boris.getByRole('radio', { name: /^In the fridge now\s+500\sg$/ }),
+  ).toBeChecked();
+  await boris.getByRole('button', { name: 'Back to editing' }).click();
+  await expect(left).toHaveValue('700');
+  await boris.getByRole('button', { name: 'Save' }).click();
+  await expect(row(boris, 'Milk')).toContainText(/700\sg/);
+  const milk = (await sync(anna)).fridgeItems.find((i) => i.name === 'Milk');
+  expect(milk!.qty).toBe(700);
+  await other.close();
+});

@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
   fridgeTransferSchema,
+  READY_SHARED_MS,
   readyLeftG,
   type FridgeTransferResult,
 } from '@oct/shared';
@@ -15,7 +16,6 @@ import { readyRows } from '../recipes/ready.js';
 import { bumpFridge, bumpRev } from '../sync/rev.js';
 import { relinkRecipes } from './end.js';
 import { COLS, fridgeStore, toItem, type FridgeRow } from './routes.js';
-import { READY_SHARED_MS } from './shared.js';
 
 /** Kept in `client_ops`: whose fridge it went to, one's own ids and the new ones in the same order. */
 type Transfer = {

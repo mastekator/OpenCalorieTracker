@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   chooseFridge,
+  closeMutual,
   cook,
   listCooks,
   refreshFridge,
@@ -65,6 +66,8 @@ export function useChosenFridge() {
     person,
     others: all?.others ?? [],
     together: all?.with ?? [],
+    mutual: !!all?.mutual,
+    onMutualSeen: () => void closeMutual(db),
     names: all?.names,
     failed: !!other?.failed,
     onRetry: () => void pullShared(db),

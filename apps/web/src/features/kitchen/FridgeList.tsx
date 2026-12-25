@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  ArrowRight,
   Camera,
   Ellipsis,
   History,
@@ -38,6 +39,8 @@ type Props = {
   onPhoto?: () => void;
   onOpen: (item: FridgeItem) => void;
   onDelete: (item: FridgeItem) => void;
+  /** «Move mine here» in another person's fridge, with what goes; none: nothing to move (AC-C.10). */
+  move?: { what: string; onOpen: () => void };
   /** «Cooking, last 7 days» at the bottom (OCT-791 M); none: no row. */
   onHistory?: () => void;
   /** «Ideas from what I have» → the ideas sheet; none: no AI, no button (OCT-791 B, D). */
@@ -124,6 +127,7 @@ export function FridgeList({
   onPhoto,
   onOpen,
   onDelete,
+  move,
   onHistory,
   ideas,
   syncedAt,
@@ -153,6 +157,18 @@ export function FridgeList({
     />
   );
 
+  const moveRow = move && (
+    <List>
+      <ListRow
+        icon={<ArrowRight />}
+        disabled={!online}
+        description={online ? move.what : t('fridge.move.offline')}
+        onClick={online ? move.onOpen : undefined}
+      >
+        {t('fridge.move.row')}
+      </ListRow>
+    </List>
+  );
   const history = onHistory && (
     <List>
       <ListRow
@@ -187,9 +203,16 @@ export function FridgeList({
             </>
           }
         >
-          {t(theirs ? 'fridge.empty.body_theirs' : 'fridge.empty.body')}
+          {t(
+            move
+              ? 'fridge.empty.body_move'
+              : theirs
+                ? 'fridge.empty.body_theirs'
+                : 'fridge.empty.body',
+          )}
         </ScreenState>
         <p className="fridge__note">{t('fridge.no_effect')}</p>
+        {moveRow}
         {theirs && history}
       </>
     );
@@ -244,6 +267,7 @@ export function FridgeList({
         >
           {out.map(row)}
         </List>
+        {moveRow}
         {history}
       </div>
       <Sheet

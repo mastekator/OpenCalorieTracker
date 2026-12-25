@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { ApiError } from '../../api/client';
 import { I18nProvider } from '../../i18n';
@@ -23,6 +23,7 @@ const open = async (p: {
 }) => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const onDelete = vi.fn();
+  const onClose = vi.fn();
   await renderLoaded(
     <I18nProvider>
       <FridgeItemSheet
@@ -30,12 +31,12 @@ const open = async (p: {
         {...p}
         onSave={onSave}
         onDelete={onDelete}
-        onClose={() => {}}
+        onClose={onClose}
       />
     </I18nProvider>,
   );
   await screen.findByText('How much you have');
-  return { onSave, onDelete };
+  return { onSave, onDelete, onClose };
 };
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -142,55 +143,96 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
     ).toBeTruthy();
   });
 
-  it('a conflict shows the value of now, keeps the typed one and takes over the rest', async () => {
+  const value = (label: string) =>
+    screen.getByLabelText<HTMLInputElement>(label).value;
+  const choice = (name: RegExp) => screen.findByRole('radio', { name });
+  const refuse = (onSave: Mock, now: object) =>
+    onSave.mockRejectedValueOnce(
+      new ApiError(409, 'fridge_conflict', { ...CHICKEN, ...now }),
+    );
+
+  it('the amount changed meanwhile: the new one is chosen, «Your value» goes from it, the rest is taken over', async () => {
     const { onSave } = await open({ item: CHICKEN });
-    const now = { ...CHICKEN, name: 'Chicken thigh', qty: 300, fridgeRev: 9 };
-    onSave.mockRejectedValueOnce(new ApiError(409, 'fridge_conflict', now));
+    refuse(onSave, { name: 'Chicken thigh', qty: 300, fridgeRev: 9 });
     type('How much you have', '450');
     save();
-    expect(
-      await screen.findByText('This changed while you were editing'),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        /^In the fridge now: 300\sg\. To keep your version, save again\.$/,
-      ),
-    ).toBeTruthy();
-    const value = (label: string) =>
-      screen.getByLabelText<HTMLInputElement>(label).value;
-    expect(value('How much you have')).toBe('450');
-    expect(value('Name')).toBe('Chicken thigh');
+    expect(await screen.findByText('The amount has changed')).toBeTruthy();
+    const now = await choice(/^In the fridge now\s300\sg$/);
+    expect(now.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(await choice(/^Your value\s450\sg$/));
+    // Changed once more: new numbers, the new value is chosen again.
+    refuse(onSave, { name: 'Chicken thigh', qty: 200, fridgeRev: 10 });
     save();
-    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
-    expect(onSave.mock.calls[1]![0]).toMatchObject({
+    const newer = await choice(/^In the fridge now\s200\sg$/);
+    expect(newer.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(await choice(/^Your value\s450\sg$/));
+    save();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(3));
+    expect(onSave.mock.calls[2]![0]).toMatchObject({
       name: 'Chicken thigh',
       qty: 450,
     });
-    expect(onSave.mock.calls[1]![1]).toEqual(now);
+    expect(onSave.mock.calls[2]![1]).toMatchObject({ qty: 200, fridgeRev: 10 });
   });
 
-  it('a conflict in the nutrition says that the numbers are per 100 g', async () => {
+  it('the new value: nothing is sent, unless something else was edited too', async () => {
+    const { onSave, onClose } = await open({ item: CHICKEN });
+    refuse(onSave, { qty: 300, fridgeRev: 9 });
+    type('How much you have', '450');
+    save();
+    await choice(/^In the fridge now/);
+    save();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const other = await open({ item: CHICKEN });
+    refuse(other.onSave, { qty: 300, fridgeRev: 9 });
+    type('How much you have', '450');
+    type('Name', 'Thigh');
+    save();
+    await choice(/^In the fridge now/);
+    save();
+    await vi.waitFor(() => expect(other.onSave).toHaveBeenCalledTimes(2));
+    const [sent, from] = other.onSave.mock.calls[1]!;
+    expect(sent).toMatchObject({ name: 'Thigh', qty: undefined });
+    expect(from).toMatchObject({ qty: 300, fridgeRev: 9 });
+    expect(other.onClose).not.toHaveBeenCalled();
+  });
+
+  it('«Back to editing» keeps what was typed; a failure keeps the choice open', async () => {
+    const { onSave } = await open({ item: CHICKEN });
+    refuse(onSave, { qty: 300, fridgeRev: 9 });
+    type('How much you have', '450');
+    save();
+    fireEvent.click(await choice(/^Your value/));
+    onSave.mockRejectedValueOnce(new ApiError(0, 'network'));
+    save();
+    expect(await screen.findByText(/^Couldn’t save the item/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+    expect(value('How much you have')).toBe('450');
+    expect(screen.queryByText(/^Couldn’t save the item/)).toBeNull();
+    save();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(3));
+    expect(onSave.mock.calls[2]![1]).toMatchObject({ qty: 300 });
+  });
+
+  it('not only the amount: «The item has changed» with pairs of values', async () => {
     const { onSave } = await open({ item: CHICKEN });
     const per100 = { kcal: 899, proteinG: 89, fatG: 78, carbsG: 67 };
-    const conflictWith = (now: object) =>
-      onSave.mockRejectedValueOnce(
-        new ApiError(409, 'fridge_conflict', { ...CHICKEN, ...now }),
-      );
-    conflictWith({ per100, fridgeRev: 9 });
+    refuse(onSave, { name: 'Chicken thigh', per100, fridgeRev: 9 });
     fireEvent.click(screen.getByText('Kcal and macros per 100 g'));
     type('Calories', '120');
+    type('Name', 'Hen');
     save();
+    expect(await screen.findByText('The item has changed')).toBeTruthy();
     expect(
-      await screen.findByText(
-        'In the fridge now: per 100 g — 899 kcal · P 89 · F 78 · C 67. To keep your version, save again.',
+      await choice(
+        /^In the fridge now Chicken thigh\s?per 100\sg\s— 899\skcal\s· P\s89\s· F\s78\s· C\s67$/,
       ),
     ).toBeTruthy();
-    conflictWith({ per100: null, fridgeRev: 10 });
-    save();
     expect(
-      await screen.findByText(
-        /^In the fridge now: calories and macros not set\./,
-      ),
+      await choice(/^Your value Hen\s?per 100\sg\s— 120\skcal/),
     ).toBeTruthy();
   });
 

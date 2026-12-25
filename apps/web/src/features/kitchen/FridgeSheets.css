@@ -1,0 +1,52 @@
+/* «The amount has changed» and «Move mine here?» (OCT-1233 B). */
+.fridge-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* A sheet is a surface itself: a card on it needs the next tone. */
+.fridge-sheet .list__rows {
+  background: var(--color-surface-2);
+}
+
+.fridge-sheet p {
+  margin: 0;
+}
+
+.fridge-sheet__name,
+.fridge-sheet__note {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.fridge-sheet__facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.fridge-sheet__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fridge-sheet__radio {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+
+[aria-checked='true'] > .fridge-sheet__radio {
+  border: calc(var(--icon-size-sm) / 3) solid var(--color-accent);
+}
+
+.fridge-sheet__value {
+  display: block;
+  overflow-wrap: anywhere;
+}

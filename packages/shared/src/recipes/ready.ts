@@ -76,6 +76,9 @@ export const readyVisible = (
   leftG: number,
 ) => dish.discardedAt === null && leftG > 0;
 
+/** Dishes cooked longer ago are not sent to others and stay behind in a transfer (ADR-0075 §2, §6). */
+export const READY_SHARED_MS = 30 * 86_400_000;
+
 /** Older than this many days: «Standing for n days — check it» (OCT-629 §6, AC-9). */
 export const READY_STALE_DAYS = 3;
 

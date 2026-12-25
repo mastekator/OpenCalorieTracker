@@ -68,7 +68,7 @@ export const ChangeLeft: Story = CHANGE;
 export const ChangeLeftDark: Story = { ...CHANGE, globals: dark };
 export const ChangeLeftDesktop: Story = { ...CHANGE, globals: desktop };
 
-/** OCT-1281: someone else changed the leftovers meanwhile — what is left now, the typed value stays. */
+/** OCT-1281: someone else changed the leftovers meanwhile — what is left now or the typed value. */
 const CONFLICT: Story = {
   args: {
     onSave: async () => {
@@ -85,7 +85,7 @@ const CONFLICT: Story = {
     fireEvent.click(
       await body.findByRole('button', { name: /^(Save|Сохранить)$/ }),
     );
-    await body.findByText(/^(Left now|Сейчас осталось)/);
+    await body.findByText(/^(In the fridge now|Сейчас в холодильнике)/);
   },
 };
 export const ChangeLeftConflict: Story = CONFLICT;

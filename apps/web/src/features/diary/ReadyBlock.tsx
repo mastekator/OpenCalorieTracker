@@ -76,14 +76,14 @@ export function ReadyBlock({
   const w = useWeight(units);
   const [open, setOpen] = useState<number | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
+  // As opened: eaten up elsewhere, it leaves the list, not the sheet with the typed value.
+  const [changing, setChanging] = useState<ReadyLeft | null>(null);
   if (!ready.length) return null;
   const recipeOf = (r: ReadyLeft) =>
     recipes?.find((x) => x.id === r.dish.recipeId);
   const byId = (id: number | null) => ready.find((r) => r.dish.id === id);
   const current = byId(open);
   const acting = byId(menu);
-  const changing = byId(editing);
 
   const log = (r: ReadyLeft) => (onOpen ? onOpen(r) : setOpen(r.dish.id));
 
@@ -147,7 +147,7 @@ export function ReadyBlock({
               onClick={() => {
                 if (!online) return; // aria-disabled rows still click
                 setMenu(null);
-                setEditing(acting.dish.id);
+                setChanging(acting);
               }}
             >
               {t('ready.act.edit')}
@@ -185,10 +185,10 @@ export function ReadyBlock({
           ready={changing}
           today={today}
           units={units}
-          onClose={() => setEditing(null)}
+          onClose={() => setChanging(null)}
           onSave={async (leftG, basePoolG) => {
             await onSave(changing.dish.id, { leftG, basePoolG });
-            setEditing(null);
+            setChanging(null);
           }}
         />
       )}
