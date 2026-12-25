@@ -100,6 +100,16 @@ function unlockScroll() {
   window.scrollTo({ top: y, behavior: 'instant' });
 }
 
+// Open dialogs in the order they opened: the last one is on top, wherever it is in the DOM.
+const opened: HTMLDialogElement[] = [];
+
+/** Asks the top dialog to close, as its own close would; false when none is open. */
+export function requestDialogClose() {
+  const top = opened.at(-1);
+  top?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  return top !== undefined;
+}
+
 /**
  * Native modal <dialog> driven by `open`: focus goes inside (an element with
  * data-autofocus, e.g. the title so a tap doesn't light a focus ring, else the first focusable), Tab cycles inside, Esc asks
@@ -109,6 +119,10 @@ function unlockScroll() {
  */
 export function useModalDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
+  const ask = useRef(onClose);
+  useLayoutEffect(() => {
+    ask.current = onClose;
+  });
 
   // Layout, not passive: the content and the open dialog land in one commit, so there is
   // no moment where the content is in the DOM inside a still-closed (display: none) dialog.
@@ -137,7 +151,16 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     };
     dialog.addEventListener('focusin', track);
     dialog.addEventListener('pointerdown', track);
+    // Chrome on Android closes it by itself on a repeated Back without a touch in between:
+    // open it again and ask. Still open means a late event of an earlier close.
+    const closed = () => {
+      if (dialog.open) return;
+      dialog.showModal();
+      ask.current();
+    };
+    dialog.addEventListener('close', closed);
     dialog.showModal();
+    opened.push(dialog);
     lockScroll();
     const back = from?.back?.dialog === dialog ? from.back.at : -1;
     const spot = dialog.querySelectorAll<HTMLElement>(SPOTS)[back];
@@ -152,8 +175,10 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     return () => {
       dialog.removeEventListener('focusin', track);
       dialog.removeEventListener('pointerdown', track);
+      dialog.removeEventListener('close', closed);
       const inner = at === -1 ? null : { dialog, at };
       dialog.close();
+      opened.splice(opened.indexOf(dialog), 1);
       unlockScroll();
       pass({ opener, inner, back: from?.inner ?? null });
       if (opener) restore(opener);
@@ -189,7 +214,8 @@ export function useModalDialog(open: boolean, onClose: () => void) {
   // Other close requests (Android back): keep the dialog open, ask the screen.
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
-    onClose();
+    // Not cancelable: the browser closes the dialog anyway, `close` asks.
+    if (event.cancelable) onClose();
   };
 
   return { ref, onKeyDown, onCancel };
