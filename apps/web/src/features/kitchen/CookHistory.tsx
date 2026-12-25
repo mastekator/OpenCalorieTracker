@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Users } from 'lucide-react';
 import type { Cook } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
@@ -6,11 +7,17 @@ import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
+import { useQtyText } from './FridgeList';
+import { isGone } from './useChosenFridge';
 import './FridgeList.css';
 
 type Props = {
   open: boolean;
   onClose: () => void;
+  /** The owner's name when it is another person's fridge. */
+  whose?: string;
+  /** Linked people by id: who cooked (AC-C.20). */
+  names?: Map<number, string>;
   /** GET /api/cooks?days=7, newest first. */
   load: () => Promise<Cook[]>;
   /** Resolves with the undone cook (undoneAt set). */
@@ -18,9 +25,17 @@ type Props = {
 };
 
 /** «Cooking, last 7 days» (OCT-791 M): undo a use-up without a confirmation. */
-export function CookHistory({ open, onClose, load, onUndo }: Props) {
+export function CookHistory({
+  open,
+  onClose,
+  whose,
+  names,
+  load,
+  onUndo,
+}: Props) {
   const { t, locale } = useT();
   const toast = useToast();
+  const qtyText = useQtyText();
   // undefined: loading, null: failed.
   const [cooks, setCooks] = useState<Cook[] | null>();
   const [busy, setBusy] = useState<number | null>(null);
@@ -46,7 +61,9 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
           toast({
             text: expired
               ? t('errors.cook_undo_expired')
-              : t('fridge.writeoff.undo_error'),
+              : whose !== undefined && isGone(err)
+                ? t('fridge.closed')
+                : t('fridge.writeoff.undo_error'),
           });
           if (expired) reload();
         },
@@ -62,6 +79,8 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
   });
   const times = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const name = (c: Cook) => c.name ?? t('fridge.history.unnamed');
+  const by = (c: Cook) =>
+    typeof c.by === 'number' ? names?.get(c.by) : undefined;
   let body;
   if (cooks === undefined) body = <p role="status">{t('common.loading')}</p>;
   else if (cooks === null)
@@ -74,27 +93,58 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
     );
   else
     body = (
-      <List footer={t('fridge.history.note')}>
+      <List
+        footer={t(
+          whose !== undefined || cooks.some((c) => c.by !== 'me')
+            ? 'fridge.history.note_shared'
+            : 'fridge.history.note',
+        )}
+      >
         {!cooks.length && <ListRow>{t('fridge.history.empty')}</ListRow>}
         {cooks.map((c) => (
           <ListRow
             key={c.id}
-            description={t('fridge.history.sub', {
-              n: times.format(c.times),
-              when: when.format(new Date(c.cookedAt)),
-              items: t('fridge.history.items', { count: c.writeoffs }),
-            })}
+            description={
+              <>
+                {by(c) && (
+                  <span className="fridge-row__by">
+                    <Users aria-hidden="true" />
+                    <span className="sr-only">
+                      {t('fridge.history.by')}
+                    </span>{' '}
+                    <span className="fridge-history__by">{by(c)}</span>
+                  </span>
+                )}
+                <span className="fridge-history__line">
+                  {t('fridge.history.sub', {
+                    n: times.format(c.times),
+                    when: when.format(new Date(c.cookedAt)),
+                    items: t('fridge.history.items', { count: c.writeoffs }),
+                  })}
+                </span>
+                {!!c.products.length && (
+                  <span className="fridge-history__line">
+                    {c.products
+                      .map((p) => `${p.name}\u00a0${qtyText(p)}`)
+                      .join(', ')}
+                  </span>
+                )}
+              </>
+            }
             value={c.undoneAt ? t('fridge.history.undone') : undefined}
             action={
-              !c.undoneAt && (
-                <Button
-                  variant="plain"
-                  small
-                  loading={busy === c.id}
-                  onClick={() => undo(c.id)}
-                >
-                  {t('fridge.writeoff.undo')}
-                </Button>
+              !c.undoneAt &&
+              c.by === 'me' && (
+                <span className="list-row__under">
+                  <Button
+                    variant="plain"
+                    small
+                    loading={busy === c.id}
+                    onClick={() => undo(c.id)}
+                  >
+                    {t('fridge.writeoff.undo')}
+                  </Button>
+                </span>
               )
             }
           >
@@ -109,6 +159,11 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
     );
   return (
     <Sheet open={open} title={t('fridge.history.title')} onClose={onClose}>
+      {whose !== undefined && (
+        <p className="fridge-history__whose">
+          {t('fridge.history.whose', { name: whose })}
+        </p>
+      )}
       {body}
     </Sheet>
   );

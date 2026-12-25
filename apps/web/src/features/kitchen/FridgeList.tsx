@@ -153,6 +153,19 @@ export function FridgeList({
     />
   );
 
+  const history = onHistory && (
+    <List>
+      <ListRow
+        icon={<History />}
+        disabled={!online}
+        // Offline: greyed, the banner above says why.
+        onClick={online ? onHistory : undefined}
+      >
+        {t('fridge.history.row')}
+      </ListRow>
+    </List>
+  );
+
   if (!items.length)
     return (
       <>
@@ -177,6 +190,7 @@ export function FridgeList({
           {t(theirs ? 'fridge.empty.body_theirs' : 'fridge.empty.body')}
         </ScreenState>
         <p className="fridge__note">{t('fridge.no_effect')}</p>
+        {theirs && history}
       </>
     );
   return (
@@ -230,18 +244,7 @@ export function FridgeList({
         >
           {out.map(row)}
         </List>
-        {onHistory && (
-          <List>
-            <ListRow
-              icon={<History />}
-              disabled={!online}
-              // Offline: greyed, the banner above says why.
-              onClick={online ? onHistory : undefined}
-            >
-              {t('fridge.history.row')}
-            </ListRow>
-          </List>
-        )}
+        {history}
       </div>
       <Sheet
         open={!!menu}

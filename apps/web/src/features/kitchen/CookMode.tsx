@@ -9,12 +9,9 @@ import { ChevronLeft, ChevronRight, ListOrdered, Sun, X } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
 import { recipeInputSchema, type Recipe, type Units } from '@oct/shared';
 import {
-  cook,
   saveReadyDish,
-  undoCook,
   saveRecipe,
   useDb,
-  useFridge,
   useReadyDishes,
   useRecipe,
 } from '../../data/DataContext';
@@ -31,6 +28,7 @@ import { useToast } from '../../ui/Toast/Toast';
 import { bottomBar } from '../../ui/Toast/bottomBar';
 import { useWeight } from '../../ui/weightUnits';
 import { FinishSheet } from './FinishSheet';
+import { useCookFridges } from './useChosenFridge';
 import { deleteMeal } from '../../data/outbox';
 import { logPortion } from './portion';
 import { useUnits } from './units';
@@ -108,7 +106,7 @@ export function CookScreen({ id }: { id: string }) {
   const { t } = useT();
   const toast = useToast();
   const ready = useReadyDishes(Number(id));
-  const fridge = useFridge();
+  const cooking = useCookFridges();
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
   const card = `/kitchen/${id}`;
@@ -132,9 +130,7 @@ export function CookScreen({ id }: { id: string }) {
         }
         onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
         ready={ready}
-        fridge={fridge}
-        onCook={(input) => cook(db, input)}
-        onUndoCook={(cookId) => undoCook(db, cookId)}
+        {...cooking}
       />
       {portion && (
         // Over «Done!»: logged, the cooking is over — back to the card.

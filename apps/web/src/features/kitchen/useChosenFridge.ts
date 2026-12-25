@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   chooseFridge,
+  cook,
+  listCooks,
+  refreshFridge,
+  undoCook,
   useDb,
   useFridges,
   type FridgeChoice,
 } from '../../data/DataContext';
+import type { Cook, CookInput, FridgeItem } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { pullShared, type FridgeReads } from '../../data/shared';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -56,6 +61,7 @@ export function useChosenFridge() {
 
   return {
     items: other ? other.items : all?.own,
+    own: all?.own,
     person,
     others: all?.others ?? [],
     together: all?.with ?? [],
@@ -65,5 +71,51 @@ export function useChosenFridge() {
     onChoose: (next: FridgeChoice) => void chooseFridge(db, next),
     online,
     syncedAt,
+  };
+}
+
+/** A fridge to use up from; no `person`: the user's own one, no `items`: not loaded yet. */
+export type CookFridge = {
+  person?: number;
+  name?: string;
+  items?: FridgeItem[];
+  failed?: boolean;
+};
+
+/** The fridges «Use up ingredients» can take from, the own one first. */
+export type CookFridges = {
+  list: CookFridge[];
+  /** Whose is chosen, everywhere in the app (AC-C.3). */
+  person?: number;
+  onChoose?: (choice: FridgeChoice) => void;
+  onRetry?: () => void;
+  /** Linked people by id, for who used up. */
+  names?: Map<number, string>;
+  /** The items as they are on the server now. */
+  refresh?: (person?: number) => Promise<FridgeItem[]>;
+  /** What was used up from it in the last day, for «already used up». */
+  cooks?: (person?: number) => Promise<Cook[]>;
+};
+
+/** What «Done!» needs to use up ingredients from the chosen fridge. */
+export function useCookFridges() {
+  const db = useDb();
+  const { own, others, person, names, onChoose, onRetry } = useChosenFridge();
+  const fridge: CookFridges = {
+    list: [
+      { items: own },
+      ...others.map(({ id, ...other }) => ({ ...other, person: id })),
+    ],
+    person,
+    onChoose,
+    onRetry,
+    names,
+    refresh: (from) => refreshFridge(db, from),
+    cooks: (from) => listCooks(from, 1),
+  };
+  return {
+    fridge,
+    onCook: (input: CookInput, from?: number) => cook(db, input, from),
+    onUndoCook: (id: number, from?: number) => undoCook(db, id, from),
   };
 }
