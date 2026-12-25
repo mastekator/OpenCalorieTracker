@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { Clock, Droplet, Info, Minus, Plus } from 'lucide-react';
+import { Clock, Droplet, Info, Minus, Plus, WifiOff } from 'lucide-react';
 import {
   DISH_GRAMS,
   DRINK_ML,
@@ -92,6 +92,10 @@ type Props = {
    * snapshot, grams only, «Left … → will be …» and a warning past what is left.
    */
   ready?: ReadyLeft;
+  /** Offline a serving from shared leftovers says that they are counted later (AC-C.35). */
+  online?: boolean;
+  /** `ready` is no longer there: eaten up, thrown out or the fridge was closed. */
+  gone?: boolean;
   /** Required without `ready`; from Today the leftovers' recipe may be gone (ADR-0047 §5). */
   recipe?: Recipe | null;
 };
@@ -108,6 +112,8 @@ export function PortionSheet({
   drink,
   startG = 100,
   ready,
+  online = true,
+  gone = false,
 }: Props) {
   const { t, num, locale } = useT();
   // English plural rules give "½ servings"; a half reads as one serving.
@@ -360,7 +366,9 @@ export function PortionSheet({
         {ready && after !== null && (
           // one persistent live region, so the switch to the over-banner is announced
           <div aria-live="polite">
-            {after < 0 ? (
+            {gone ? (
+              <Banner tone="warning">{t('ready.gone')}</Banner>
+            ) : after < 0 ? (
               <Banner tone="warning">
                 {t('ready.over', {
                   left: leftText(ready.leftG, serving),
@@ -383,6 +391,11 @@ export function PortionSheet({
               </p>
             )}
           </div>
+        )}
+        {ready?.shared && !online && !gone && (
+          <Banner icon={<WifiOff aria-hidden="true" />}>
+            {t('ready.offline_note')}
+          </Banner>
         )}
         {drink && item && (
           <p className={`portion__note${water ? ' portion__note--water' : ''}`}>

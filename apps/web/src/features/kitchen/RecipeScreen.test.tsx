@@ -375,7 +375,7 @@ describe('RecipeView', () => {
         name: 'Log a serving',
       }),
     );
-    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(2100));
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(2100, undefined));
     fireEvent.click(await screen.findByRole('button', { name: /^Log to / }));
     await waitFor(() => expect(onLog).toHaveBeenCalledOnce());
     expect(onLog.mock.calls[0]![0]).toMatchObject({

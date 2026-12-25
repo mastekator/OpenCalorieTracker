@@ -25,12 +25,10 @@ import {
 import {
   deleteRecipe,
   estimateRecipeMicros,
-  saveReadyDish,
   saveRecipe,
   useAiStatus,
   useDb,
   useDrinkEntries,
-  useReadyDishes,
   useRecipe,
   useSettings,
   type ReadyLeft,
@@ -63,7 +61,7 @@ import { useWeightFormat } from '../weight/format';
 import { useWeight } from '../../ui/weightUnits';
 import { withCookedG } from './CookMode';
 import { FinishSheet, useLeftText } from './FinishSheet';
-import { useCookFridges } from './useChosenFridge';
+import { useChosenReady, useCookFridges } from './useChosenFridge';
 import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
@@ -86,8 +84,8 @@ export function RecipeScreen({ id }: { id: string }) {
   const units = useUnits();
   const settings = useSettings();
   const entries = useDrinkEntries(addDays(today, -29), today);
-  const ready = useReadyDishes(Number(id));
-  const cooking = useCookFridges();
+  const ready = useChosenReady(Number(id));
+  const cooking = useCookFridges(Number(id));
   const withConsent = useAiConsent();
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
@@ -151,8 +149,6 @@ export function RecipeScreen({ id }: { id: string }) {
       onSaveWeight={async (cookedG) => {
         await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
       }}
-      onKeep={(cookedG) => saveReadyDish(db, { recipeId: recipe.id, cookedG })}
-      onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
       {...cooking}
       onDelete={async () => {
         try {
@@ -694,6 +690,7 @@ export function RecipeView({
           units={units}
           log
           ready={ready.find((r) => r.dish.id === portion)}
+          online={online}
           drink={isDrink ? (toWater ? 'water' : 'meal') : undefined}
           startG={
             isDrink ? (recipeDrinkEntry(recipe, lastMl)?.ml ?? 250) : undefined

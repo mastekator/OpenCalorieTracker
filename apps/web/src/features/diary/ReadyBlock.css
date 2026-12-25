@@ -24,6 +24,11 @@
   padding-inline-end: 0;
 }
 
+/* Who cooked: nothing after the name here, so it takes the whole line. */
+.ready-row .fridge-row__name {
+  max-width: calc(100% - var(--icon-size-xs) - var(--space-1));
+}
+
 .ready-row__more {
   display: grid;
   place-items: center;

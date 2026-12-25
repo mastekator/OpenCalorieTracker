@@ -271,7 +271,31 @@ const shared = (p: Partial<FridgeData> = {}) =>
     onRetry: fn(),
     ...p,
   });
-const SHARED: Story = { ...FRIDGE_TAB, args: { fridge: shared() } };
+/** OCT-1372: the cooked dishes come first; whose they are, the choice above says. */
+const sharedReady = (
+  <ReadyBlock
+    ready={READY_LEFT.map((r, i) => ({
+      ...r,
+      person: 1,
+      whose: 'Anna',
+      shared: true,
+      by: i ? undefined : 'Anna',
+    }))}
+    title="Cooked"
+    unnamed
+    recipes={[PILAF]}
+    today="2026-11-14"
+    now={new Date('2026-11-14T10:00:00')}
+    online
+    onSave={async () => {}}
+    onLog={async () => 'story'}
+    onUndoLog={async () => {}}
+  />
+);
+const SHARED: Story = {
+  ...FRIDGE_TAB,
+  args: { fridge: shared(), fridgeReady: sharedReady },
+};
 export const SharedFridge: Story = SHARED;
 export const SharedFridgeDark: Story = { ...SHARED, globals: dark };
 export const SharedFridgeRussian: Story = {

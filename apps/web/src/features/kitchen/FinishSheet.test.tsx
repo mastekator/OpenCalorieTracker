@@ -49,7 +49,7 @@ describe('FinishSheet «Keep leftovers»', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Log a serving' }));
     await waitFor(() => expect(onLog).toHaveBeenCalledWith(DISH.id));
-    expect(onKeep).toHaveBeenCalledWith(2100);
+    expect(onKeep).toHaveBeenCalledWith(2100, undefined);
   });
 
   it('«Save and close»: an edited weight is saved first, the toast undoes the dish', async () => {
@@ -67,9 +67,9 @@ describe('FinishSheet «Keep leftovers»', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and close' }));
     await waitFor(() => expect(onExit).toHaveBeenCalledOnce());
     expect(order).toEqual(['save', 'keep']);
-    expect(onKeep).toHaveBeenCalledWith(1800);
+    expect(onKeep).toHaveBeenCalledWith(1800, undefined);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    expect(onDiscard).toHaveBeenCalledWith(DISH.id);
+    expect(onDiscard).toHaveBeenCalledWith(DISH.id, undefined);
   });
 
   it('off: no dish, the buttons are as before', async () => {

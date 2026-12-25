@@ -32,6 +32,7 @@ import {
 } from '@oct/shared';
 import { CopyDay, CopyDayButton } from '../meals/CopyDay';
 import { logPortion } from '../kitchen/portion';
+import { useChosenReady } from '../kitchen/useChosenFridge';
 import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
@@ -46,7 +47,6 @@ import {
   usePeriod,
   useProfile,
   useEnergyDay,
-  useReadyDishes,
   useSettings,
   useSupplements,
   useWaterGoals,
@@ -371,7 +371,7 @@ export function TodayScreen() {
   const [deviceAi] = useDeviceAi(user?.id);
   const settings = useSettings();
   const units = settings?.units ?? user?.units ?? 'metric';
-  const readyDishes = useReadyDishes();
+  const readyDishes = useChosenReady();
   const allRecipes = useRecipes();
   const profile = useProfile();
   const weighings = useWeighings();
@@ -484,7 +484,9 @@ export function TodayScreen() {
               today={today}
               units={units}
               online={online}
-              onSave={(id, patch) => saveReadyDish(db, patch, id)}
+              onSave={(id, patch, person) =>
+                saveReadyDish(db, patch, id, person)
+              }
               onLog={(item, when, photoId) =>
                 logPortion(db, item, when, photoId)
               }
