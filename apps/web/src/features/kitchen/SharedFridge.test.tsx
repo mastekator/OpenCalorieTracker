@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { FridgeItem, MeResponse, Person } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb, type Db } from '../../data/db';
 import { storePerson } from '../../data/people';
@@ -17,6 +18,7 @@ import { loadDict } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { FRIDGE, READY_LEFT } from './fixtures';
 import { KitchenScreen } from './KitchenScreen';
+import { MoveSheet, type MoveCounts } from './MoveSheet';
 
 const USER = 43;
 const person = (id: number, name: string, theirs = true): Person => ({
@@ -247,8 +249,55 @@ it('«Move mine here»: what goes, then a message with «Undo», which says what
   move();
   await screen.findByText('Moved: 2 items, 1 cooked dish');
   expect(screen.queryByRole('dialog', { name: 'Move mine here?' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  // The row and then «Undo» go away: focus is on the chosen fridge.
+  const anna = screen.getByRole('radio', { name: 'Anna' });
+  expect(document.activeElement).toBe(anna);
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  undo.focus();
+  fireEvent.click(undo);
+  expect(document.activeElement).toBe(anna);
   await screen.findByText('Back in your fridge: 1 item');
+});
+
+it('«Undo» of a transfer is offered for 6 seconds', async () => {
+  answer = (url) =>
+    url.includes('/transfer')
+      ? Response.json({ items: 2, dishes: 1 })
+      : undefined;
+  await openMove();
+  const timer = vi.spyOn(globalThis, 'setTimeout');
+  move();
+  await screen.findByRole('button', { name: 'Undo' });
+  await waitFor(() =>
+    expect(timer.mock.calls.map(([, ms]) => ms)).toContain(6000),
+  );
+  timer.mockRestore();
+});
+
+it('the answer is lost: the counts stay as sent while the own list empties, dishes first', async () => {
+  const sheet = (counts: MoveCounts) => (
+    <I18nProvider>
+      <MoveSheet
+        name="Anna"
+        counts={counts}
+        free={2}
+        online
+        onMove={() => Promise.reject(new ApiError(0, 'network'))}
+        onMine={() => {}}
+        onClose={() => {}}
+      />
+    </I18nProvider>
+  );
+  const { rerender } = render(sheet({ items: 2, dishes: 1 }));
+  await act(() => loadDict('en'));
+  move();
+  await screen.findByText(/nothing is moved twice/);
+  for (const items of [2, 0]) {
+    rerender(sheet({ items, dishes: 0 }));
+    expect(screen.getByRole('dialog').textContent).toMatch(
+      /Items2.*Cooked dishes1/,
+    );
+  }
 });
 
 it.each([
@@ -314,6 +363,9 @@ it('it does not fit: how many places are left, and the way to the own fridge', a
   expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open my fridge' }));
   await chosen('Mine');
+  expect(document.activeElement).toBe(
+    screen.getByRole('radio', { name: 'Mine' }),
+  );
   expect(calls.some((c) => c.includes('/transfer'))).toBe(false);
 });
 

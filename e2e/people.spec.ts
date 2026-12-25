@@ -761,6 +761,7 @@ test('two fridges become one: moved, undone, and the same item edited by both at
     ).toBeVisible();
     await expect(row(boris, 'Rice')).toBeVisible();
     await expect(moveRow).toHaveCount(0);
+    await expect(boris.getByRole('radio', { name: 'Anna' })).toBeFocused();
   };
   await move();
   expect(await has(anna)).toEqual(['Borscht', 'Milk', 'Oats', 'Rice']);
@@ -771,6 +772,7 @@ test('two fridges become one: moved, undone, and the same item edited by both at
     boris.getByText('Back in your fridge: 2 items, 1 cooked dish'),
   ).toBeVisible();
   await expect(moveRow).toBeVisible();
+  await expect(boris.getByRole('radio', { name: 'Anna' })).toBeFocused();
   expect(await has(anna)).toEqual(['Milk']);
   expect(await has(boris)).toEqual(['Borscht', 'Oats', 'Rice']);
   await move();

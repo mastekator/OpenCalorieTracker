@@ -78,6 +78,7 @@ import { RecipeRow } from '../../ui/RecipeRow/RecipeRow';
 import { Segment } from '../../ui/Segment/Segment';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { restore } from '../../ui/useModalDialog';
 import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { UNDO_MS } from '../diary/undoDelete';
@@ -107,6 +108,9 @@ import './KitchenScreen.css';
 
 export const NEW_RECIPE_PATH = '/kitchen/new';
 export const PASTE_PATH = '/kitchen/paste';
+
+/** How long «Undo» of a transfer is offered (AC-C.11). */
+const MOVE_UNDO_MS = 6000;
 
 /** /kitchen: recipes from the local copy, works offline (ADR-0023 §4). */
 export function KitchenScreen() {
@@ -161,7 +165,9 @@ export function KitchenScreen() {
     });
   };
   const moveText = useMoveText();
-  const undoMove = async (to: number, clientId: string) => {
+  const undoMove = async (to: number, clientId: string, focus: () => void) => {
+    // The pressed button goes away with its message.
+    focus();
     try {
       const back = await undoTransfer(db, to, clientId);
       const what = moveText(back);
@@ -177,10 +183,10 @@ export function KitchenScreen() {
       else
         toast({
           text: t('fridge.move.undo_error'),
-          ms: UNDO_MS,
+          ms: MOVE_UNDO_MS,
           action: {
             label: t('common.retry'),
-            onClick: () => void undoMove(to, clientId),
+            onClick: () => void undoMove(to, clientId, focus),
           },
         });
     }
@@ -193,19 +199,20 @@ export function KitchenScreen() {
         ({ dish }) => Date.parse(dish.cookedAt) >= Date.now() - READY_SHARED_MS,
       ).length ?? 0,
     onOpen: () => void refreshBoth(db, person),
-    run: async (close: () => void) => {
+    run: async (close: () => void, focus: () => void) => {
       const { clientId, ...moved } = await transferFridge(db, person);
       // Closed first: a message shown under an open sheet would go with it.
       flushSync(close);
+      focus();
       const what = moveText(moved);
       toast({
         text: what
           ? t('fridge.move.done', { what })
           : t('fridge.move.undone_none'),
-        ms: UNDO_MS,
+        ms: MOVE_UNDO_MS,
         action: {
           label: t('fridge.writeoff.undo'),
-          onClick: () => void undoMove(person, clientId),
+          onClick: () => void undoMove(person, clientId, focus),
         },
       });
     },
@@ -277,10 +284,10 @@ export type FridgeData = {
   /** The hint for fridges opened to each other, until «Got it» (E-1). */
   mutual?: boolean;
   onMutualSeen?: () => void;
-  /** «Move mine here» (AC-C.10); `onOpen` brings fresh numbers, `run` closes the sheet when moved. */
+  /** «Move mine here» (AC-C.10); `onOpen` brings fresh numbers, `run` closes the sheet when moved; `focus`: to the choice of the fridge. */
   move?: MoveCounts & {
     onOpen: () => void;
-    run: (close: () => void) => Promise<unknown>;
+    run: (close: () => void, focus: () => void) => Promise<unknown>;
   };
   /** Linked people by id, for «Added by» (AC-C.6). */
   names?: Map<number, string>;
@@ -367,6 +374,11 @@ export function KitchenView({
   const [moving, setMoving] = useState(false);
   const moveText = useMoveText();
   const whoseRef = useRef<HTMLDivElement>(null);
+  /** For when the pressed button goes away: focus to the chosen fridge, or to «Mine», the first one. */
+  const focusWhose = (which = '[aria-checked="true"]') => {
+    const chip = whoseRef.current?.querySelector<HTMLElement>(which);
+    if (chip) restore(chip, true);
+  };
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
   const [edit, setEdit] = useState<{
@@ -503,10 +515,7 @@ export function KitchenView({
                 small
                 variant="plain"
                 onClick={() => {
-                  // The button goes away: focus stays on the choice above.
-                  whoseRef.current
-                    ?.querySelector<HTMLElement>('[aria-checked="true"]')
-                    ?.focus();
+                  focusWhose();
                   fridge.onMutualSeen?.();
                 }}
               >
@@ -850,12 +859,17 @@ export function KitchenView({
           counts={target.move}
           free={Math.max(0, FRIDGE_ITEMS_LIMIT - (target.items?.length ?? 0))}
           online={fridge.online}
-          onMove={() => target.move!.run(() => setMoving(false))}
+          onMove={() => target.move!.run(() => setMoving(false), focusWhose)}
           onMine={() => {
-            setMoving(false);
+            flushSync(() => setMoving(false));
+            focusWhose('button');
             fridge.onChoose?.('mine');
           }}
-          onClose={() => setMoving(false)}
+          onClose={() => {
+            flushSync(() => setMoving(false));
+            // The row that opened it is gone when all was moved or the fridge was closed.
+            if (document.activeElement === document.body) focusWhose();
+          }}
         />
       )}
       {edit && fridge && target && (

@@ -60,11 +60,13 @@ export function MoveSheet({
   const { t, num } = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Failed | null>(null);
-  // The own list may empty under the sheet: moved, with the answer lost. A retry is about the same.
+  // As they were on «Move», also while the answer is lost: the own list then empties in parts
+  // under the sheet, and a retry is about the same.
   const last = useRef(live);
-  if (live.items || live.dishes) last.current = live;
+  const frozen = busy || failed === 'lost';
+  if (!frozen && (live.items || live.dishes)) last.current = live;
   const counts = last.current;
-  const full = counts.items > free && failed !== 'lost' && failed !== 'closed';
+  const full = counts.items > free && !frozen && failed !== 'closed';
 
   const failedRef = useRef<HTMLDivElement>(null);
   // Above the counts: in a scrolled sheet «Move» would seem to do nothing.
