@@ -8,7 +8,8 @@ import {
   readConsents,
   refreshConsents,
   removeConsent,
-  setConsentBody,
+  saveExtra,
+  type ExtraData,
 } from '../../data/aiConsents';
 import { useDeviceAi } from '../../data/deviceAi';
 import { useT } from '../../i18n';
@@ -42,7 +43,7 @@ export function AiScreen({ user }: { user: MeResponse }) {
   const consentsCol = useRef<HTMLDivElement>(null);
   // Index of the revoked row: its button is gone, so focus moves on instead of falling to body.
   const focusAt = useRef<number | null>(null);
-  const bodyBusy = useRef(false);
+  const extraBusy = useRef(false);
 
   useEffect(() => {
     const i = focusAt.current;
@@ -97,29 +98,22 @@ export function AiScreen({ user }: { user: MeResponse }) {
   }
 
   /** The switch moves once the server has stored the answer. */
-  async function changeBody(providerKey: string, body: boolean) {
-    if (bodyBusy.current) return;
-    bodyBusy.current = true;
+  async function changeExtra(
+    providerKey: string,
+    extra: ExtraData,
+    allowed: boolean,
+  ) {
+    if (extraBusy.current) return;
+    extraBusy.current = true;
     try {
-      if (body) {
-        // `body: true` creates a missing consent, so first see that it was not revoked elsewhere.
-        const fresh = await refreshConsents(user.id);
-        setData(fresh);
-        const now = fresh.consents.find((c) => c.providerKey === providerKey);
-        if (now?.body == null) return;
-      }
-      await api('/api/ai/consents', z.unknown(), {
-        method: 'POST',
-        body: { providerKey, body },
-      });
-      setConsentBody(user.id, providerKey, body);
+      await saveExtra(user.id, [providerKey], extra, allowed);
       setData(readConsents(user.id));
     } catch (err) {
       toast({
         text: t(`errors.${err instanceof ApiError ? err.code : 'internal'}`),
       });
     } finally {
-      bodyBusy.current = false;
+      extraBusy.current = false;
     }
   }
 
@@ -176,8 +170,8 @@ export function AiScreen({ user }: { user: MeResponse }) {
           <ConsentsList
             {...data}
             onRevoke={(key) => requireOnline('ai', () => setRevoke(key))()}
-            onBody={(key, on) =>
-              requireOnline('ai', () => void changeBody(key, on))()
+            onExtra={(key, extra, on) =>
+              requireOnline('ai', () => void changeExtra(key, extra, on))()
             }
           />
         )}

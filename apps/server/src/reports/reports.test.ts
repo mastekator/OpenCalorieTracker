@@ -882,6 +882,22 @@ describe("the provider's limit gives the call back (ADR-0077)", () => {
     expect(t.count()).toBe(1);
   });
 
+  it('activity does not go to the provider yet, even when allowed (OCT-1341)', async () => {
+    const model = mockModel(TEXT);
+    const t = await start(model);
+    t.db.exec('UPDATE ai_consents SET activity = 1');
+    const days = Array.from({ length: 5 }, (_, i) => ({
+      date: addDays(TODAY, i - 6),
+      activeKcal: 1347,
+      final: true,
+    }));
+    await t.call('PUT', '/energy', { days });
+    const { data } = await t.settled(await t.create());
+    expect(data).toMatchObject({ activity: { averageKcal: 1347 } });
+    const request = JSON.stringify(model.doGenerateCalls[0]);
+    expect(request).not.toMatch(/1347|active (calories|energy)/i);
+  });
+
   it('503: counted', async () => {
     const t = await start(mockModel(apiError(503), apiError(503)));
     expect(await t.settled(await t.create())).toMatchObject({

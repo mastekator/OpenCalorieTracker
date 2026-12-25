@@ -71,7 +71,8 @@ App Store Connect:
 
 - [ ] **App Privacy → Data Not Collected.** Data goes only to the server the user runs; the developer collects
       nothing. The app's `PrivacyInfo.xcprivacy` says the same.
-- [ ] HealthKit: explain in the review notes that weight is read into the profile and meals are written back
+- [ ] HealthKit: explain in the review notes that weight is read into the profile and meals are written back,
+      and that active calories reach the AI provider set up on the server only after a separate permission
 - [ ] Export compliance: uses only standard encryption (HTTPS)
 
 Google Play Console:
@@ -85,5 +86,11 @@ Google Play Console:
 OpenCalorieTracker collects no data. The app has no analytics, ads or tracking and sends nothing to the
 developer. It talks only to the OpenCalorieTracker server whose address the user enters, and everything the
 user logs — meals, photos, weight, profile — is stored on that server, which the user or their administrator
-runs. Photos are sent for recognition only to the AI provider set up on that server. Health data from Apple
-Health or Health Connect is read and written only with the user's permission and goes only to that server.
+runs. Photos are sent for recognition only to the AI provider set up on that server.
+
+Health data from Apple Health or Health Connect is read and written only with the user's permission and goes to
+that server. From there it can reach only the AI provider set up on it, and only after the user consents to that
+provider: weigh-ins and body fat as part of a period report, the weight change in the explanation of the week
+(both can be turned off in Settings → Reports), body fat in the goal chat and active calories only if the user
+allows each separately. Steps, workouts and the device name are never sent to it. With a model running on the
+user's own server, or without AI, health data does not leave that server.

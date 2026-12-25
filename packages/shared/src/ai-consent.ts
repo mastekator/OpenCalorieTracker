@@ -96,6 +96,8 @@ export const aiConsentRequestSchema = z.object({
    * false only changes an existing consent, it never creates one.
    */
   body: z.boolean().optional(),
+  /** Active calories in the report and the weekly explanation (ADR-0079 §5), by the same rules. */
+  activity: z.boolean().optional(),
 });
 
 /** GET /api/ai/consents: the user's consents and the provider the server would use for them. */
@@ -105,6 +107,8 @@ export interface AiConsentsResponse {
     grantedAt: number;
     /** Body composition in the goal chat; null: not asked yet, absent in an older cached reply. */
     body?: boolean | null;
+    /** Active calories (ADR-0079 §5); null: not asked yet, absent from an older server. */
+    activity?: boolean | null;
   }[];
   server: {
     providerKey: string;

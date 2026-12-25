@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-- Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out. Nothing about activity is sent to the AI provider
+- Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out
+- Active calories go to the AI provider only if you allow it: «Include activity?» asks once before a report, and the answer can be changed in Settings → Reports and Settings → AI. Every existing consent starts as «not asked»
+- The AI consent for reports no longer says that meal times are not sent: they always were, the advice relies on them
 - Weekly check-in: average active calories for the week, how they compare with your usual level, and one step when there was less movement; works offline and without AI
 - Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
 - Fridge: «Undo» after deleting an item brings it back with the amount it had

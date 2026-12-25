@@ -19,7 +19,7 @@ const meta = {
     consents: [{ providerKey: 'google', grantedAt: Date.now() - 20 * DAY }],
     server,
     onRevoke: fn(),
-    onBody: fn(),
+    onExtra: fn(),
   },
 } satisfies Meta<typeof ConsentsList>;
 export default meta;
@@ -100,6 +100,30 @@ export const Body: Story = {
 };
 export const BodyDark: Story = { ...Body, ...dark };
 
+/** ADR-0079 §5: active calories, allowed for one and refused for another; under body composition. */
+export const ActiveCalories: Story = {
+  args: {
+    consents: [
+      {
+        providerKey: 'google',
+        grantedAt: Date.now() - 20 * DAY,
+        body: false,
+        activity: true,
+      },
+      {
+        providerKey: 'openai',
+        grantedAt: Date.now() - 2 * DAY,
+        activity: false,
+      },
+    ],
+  },
+};
+export const ActiveCaloriesDark: Story = { ...ActiveCalories, ...dark };
+export const ActiveCaloriesRussian: Story = {
+  ...ActiveCalories,
+  globals: { locale: 'ru' },
+};
+
 /** A provider with a very long host. */
 export const BodyLongName: Story = {
   args: {
@@ -109,6 +133,7 @@ export const BodyLongName: Story = {
           'openai-compatible:recognition-and-goal-chat-models.long-company-name.internal.example.com:8443',
         grantedAt: Date.now() - DAY,
         body: true,
+        activity: true,
       },
     ],
   },

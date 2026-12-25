@@ -51,6 +51,7 @@ let settings: Partial<AccountSettings> | undefined;
 let periodMeals: ReportMeal[] = [];
 let energy: { date: string; activeKcal: number; final: boolean }[] = [];
 let aiStatus: { recognition: string } | undefined;
+let sessionUser: { id: number } | null = null;
 let weighings: { date: string; weightKg: number }[] = [];
 const PROFILE = {
   profile: {
@@ -80,7 +81,7 @@ vi.mock('../../data/DataContext', () => ({
   useSettings: () => settings,
 }));
 vi.mock('../../app/SessionContext', () => ({
-  useSession: () => ({ user: null }),
+  useSession: () => ({ user: sessionUser }),
 }));
 
 const report = (status: ReportResponse['status']): ReportResponse => ({
@@ -829,6 +830,102 @@ describe('activity in a draft (OCT-1339)', () => {
     expect(await screen.findByText(TEXT)).toBeTruthy();
     expect(screen.queryByText(STEP)).toBeNull();
     expect(document.body.textContent).not.toMatch(/6[68]\s?kg/);
+  });
+});
+
+describe('«Include activity?» (OCT-1341)', () => {
+  const ASK = 'Include activity?';
+  const serve = (activity: boolean | null) => {
+    const copy = {
+      consents: [{ providerKey: 'google', grantedAt: 1, activity }],
+      server: {
+        providerKey: 'google',
+        provider: 'google',
+        host: null,
+        local: false,
+      },
+    };
+    localStorage.setItem('oct.aiConsents.5', JSON.stringify(copy));
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/ai/consents' && !init?.body
+        ? Promise.resolve(json(copy))
+        : fetch(url, init),
+    );
+  };
+  const day = (final = true) => [
+    { date: '2026-11-03', activeKcal: 300, final },
+  ];
+  const create = async () =>
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create report' }),
+    );
+  beforeEach(() => {
+    sessionUser = { id: 5 };
+    settings = {};
+    energy = day();
+    gets = ['ready'];
+  });
+  afterEach(() => {
+    sessionUser = null;
+  });
+
+  it('closed without an answer: no report and no error, the button works again', async () => {
+    serve(null);
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    await create();
+    await screen.findByText(ASK);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await vi.waitFor(() => expect(screen.queryByText(ASK)).toBeNull());
+    expect(calls('POST', '/api/reports')).toHaveLength(0);
+    expect(screen.queryByText(/went wrong|consent/i)).toBeNull();
+    await create();
+    fireEvent.click(await screen.findByRole('button', { name: 'Don’t send' }));
+    await vi.waitFor(() =>
+      expect(calls('POST', '/api/reports')).toHaveLength(1),
+    );
+  });
+
+  it.each<[string, () => void]>([
+    ['the switch off', () => (settings = { reportActivity: false })],
+    ['no finished day', () => (energy = day(false))],
+  ])('%s: not asked', async (_, given) => {
+    given();
+    serve(null);
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    await create();
+    await vi.waitFor(() =>
+      expect(calls('POST', '/api/reports')).toHaveLength(1),
+    );
+    expect(screen.queryByText(ASK)).toBeNull();
+  });
+
+  it('«Create again» asks too; closing leaves the text and no error', async () => {
+    serve(null);
+    patch = { stale: true };
+    await renderAt('/reports/7');
+    const again = async () =>
+      fireEvent.click(
+        (await screen.findAllByRole('button', { name: 'Create again' }))[0]!,
+      );
+    await again();
+    await screen.findByText(ASK);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await vi.waitFor(() => expect(screen.queryByText(ASK)).toBeNull());
+    expect(screen.getByText('What to try')).toBeTruthy();
+    expect(screen.queryByText(/went wrong/)).toBeNull();
+    await again();
+    expect(await screen.findByText(ASK)).toBeTruthy();
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+  ])('the line before the report, answer %s: names it %s', async (a, named) => {
+    serve(a);
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    const line = await screen.findByText(/^The provider gets your meals/);
+    expect(line.textContent!.includes('active calories')).toBe(named);
   });
 });
 

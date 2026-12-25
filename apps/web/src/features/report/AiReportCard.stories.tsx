@@ -31,6 +31,14 @@ const TEXT = {
 /** 1.2: before sending. */
 export const Idle: Story = {};
 export const IdleDark: Story = { globals: dark };
+/** Active calories are allowed: the line names them (OCT-1341). */
+export const IdleActivity: Story = {
+  args: { state: { kind: 'idle', withActivity: true } },
+};
+export const IdleActivityRussianDark: Story = {
+  ...IdleActivity,
+  globals: { ...dark, locale: 'ru' },
+};
 /** 1.4: being written. */
 export const Busy: Story = { args: { state: { kind: 'busy' } } };
 export const BusyDark: Story = { ...Busy, globals: dark };

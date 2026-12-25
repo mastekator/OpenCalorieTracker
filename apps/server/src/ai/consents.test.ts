@@ -200,7 +200,12 @@ describe('/api/ai/consents', () => {
     await t.call('POST', '/ai/consents', { providerKey: KEY });
     const { consents } = await t.consents();
     expect(consents).toEqual([
-      { providerKey: KEY, grantedAt: expect.any(Number), body: null },
+      {
+        providerKey: KEY,
+        grantedAt: expect.any(Number),
+        body: null,
+        activity: null,
+      },
     ]);
     const other = await t.signIn('b@example.com');
     expect((await t.consents(other)).consents).toEqual([]);
@@ -246,6 +251,41 @@ describe('/api/ai/consents', () => {
       (await t.call('POST', '/ai/consents', { providerKey: KEY, body: 1 }))
         .status,
     ).toBe(400);
+  });
+
+  it('activity: by the same rules, and neither answer touches the other (ADR-0079 §5)', async () => {
+    const t = await setup();
+    const post = async (answer: { body?: boolean; activity?: boolean }) => {
+      const res = await t.call('POST', '/ai/consents', {
+        providerKey: KEY,
+        ...answer,
+      });
+      expect(res.status).toBe(204);
+      return (await t.consents()).consents.map(({ body, activity }) => ({
+        body,
+        activity,
+      }));
+    };
+    expect(await post({ activity: false })).toEqual([]);
+    expect(await post({ body: true, activity: false })).toEqual([]);
+    expect(await post({ body: false, activity: true })).toEqual([]);
+    // An older client sends neither.
+    expect(await post({})).toEqual([{ body: null, activity: null }]);
+    expect(await post({ activity: true })).toEqual([
+      { body: null, activity: true },
+    ]);
+    expect(await post({ body: false })).toEqual([
+      { body: false, activity: true },
+    ]);
+    expect(await post({ body: true, activity: false })).toEqual([
+      { body: true, activity: false },
+    ]);
+    expect(await post({})).toEqual([{ body: true, activity: false }]);
+    await t.call('DELETE', `/ai/consents/${encodeURIComponent(KEY)}`);
+    // The first consent from the report allows both at once.
+    expect(await post({ activity: true })).toEqual([
+      { body: null, activity: true },
+    ]);
   });
 
   it('validates the key length', async () => {
@@ -313,74 +353,98 @@ describe('the server fallback needs consent to its provider (ADR-0052 §4)', () 
   });
 });
 
-describe('bodyAllowed: every model the request may reach must be allowed (ADR-0071 §2)', () => {
-  const LOCAL = 'http://ollama:11434/v1';
-  const OTHER = 'https://other.example.com/v1';
-  const OTHER_KEY = 'openai-compatible:other.example.com';
-  // main, fallback: the base URL; body: the stored answer per provider, absent: no consent.
-  it.each<
-    [string, string, string | null, Record<string, 0 | 1 | null>, boolean]
-  >([
-    ['allowed', CLOUD.AI_BASE_URL, null, { [KEY]: 1 }, true],
-    ['refused', CLOUD.AI_BASE_URL, null, { [KEY]: 0 }, false],
-    ['not asked', CLOUD.AI_BASE_URL, null, { [KEY]: null }, false],
-    ['local', LOCAL, null, {}, true],
-    [
-      'both allowed',
-      CLOUD.AI_BASE_URL,
-      OTHER,
-      { [KEY]: 1, [OTHER_KEY]: 1 },
-      true,
-    ],
-    [
-      'fallback refused',
-      CLOUD.AI_BASE_URL,
-      OTHER,
-      { [KEY]: 1, [OTHER_KEY]: 0 },
-      false,
-    ],
-    [
-      'fallback not asked',
-      CLOUD.AI_BASE_URL,
-      OTHER,
-      { [KEY]: 1, [OTHER_KEY]: null },
-      false,
-    ],
-    [
-      'only the fallback allowed',
-      CLOUD.AI_BASE_URL,
-      OTHER,
-      { [KEY]: 0, [OTHER_KEY]: 1 },
-      false,
-    ],
-    // Without a consent the fallback gets no request at all.
-    ['fallback without consent', CLOUD.AI_BASE_URL, OTHER, { [KEY]: 1 }, true],
-    ['same provider', CLOUD.AI_BASE_URL, CLOUD.AI_BASE_URL, { [KEY]: 1 }, true],
-    ['local fallback', CLOUD.AI_BASE_URL, LOCAL, { [KEY]: 1 }, true],
-    ['local main, fallback refused', LOCAL, OTHER, { [OTHER_KEY]: 0 }, false],
-  ])('%s', async (_, main, fallback, answers, allowed) => {
-    const t = await setup({ ...CLOUD, AI_BASE_URL: main });
-    if (fallback)
-      await t.ai.applyFallback(
-        {
-          provider: 'openai-compatible',
-          model: 'v2',
-          apiKey: 'k',
-          baseUrl: fallback,
-          source: 'admin',
-        },
-        mockModel(),
-      );
-    for (const [key, body] of Object.entries(answers))
-      t.db
-        .prepare(
-          'INSERT INTO ai_consents (user_id, provider_key, granted_at, body) SELECT id, ?, 0, ? FROM users',
-        )
-        .run(key, body);
-    const user = t.db.prepare('SELECT * FROM users LIMIT 1').get();
-    const c = { var: { user }, set: () => {} } as unknown as Parameters<
-      typeof userAi
-    >[0];
-    expect((await userAi(c, t.db, t.ai)).bodyAllowed).toBe(allowed);
-  });
-});
+describe.each([
+  ['body', 'bodyAllowed'],
+  ['activity', 'activityAllowed'],
+] as const)(
+  '%s: every model the request may reach must be allowed',
+  (column, flag) => {
+    const LOCAL = 'http://ollama:11434/v1';
+    const OTHER = 'https://other.example.com/v1';
+    const OTHER_KEY = 'openai-compatible:other.example.com';
+    // main, fallback: the base URL; answers: the stored answer per provider, absent: no consent.
+    it.each<
+      [string, string, string | null, Record<string, 0 | 1 | null>, boolean]
+    >([
+      ['allowed', CLOUD.AI_BASE_URL, null, { [KEY]: 1 }, true],
+      ['refused', CLOUD.AI_BASE_URL, null, { [KEY]: 0 }, false],
+      ['not asked', CLOUD.AI_BASE_URL, null, { [KEY]: null }, false],
+      ['local', LOCAL, null, {}, true],
+      [
+        'both allowed',
+        CLOUD.AI_BASE_URL,
+        OTHER,
+        { [KEY]: 1, [OTHER_KEY]: 1 },
+        true,
+      ],
+      [
+        'fallback refused',
+        CLOUD.AI_BASE_URL,
+        OTHER,
+        { [KEY]: 1, [OTHER_KEY]: 0 },
+        false,
+      ],
+      [
+        'fallback not asked',
+        CLOUD.AI_BASE_URL,
+        OTHER,
+        { [KEY]: 1, [OTHER_KEY]: null },
+        false,
+      ],
+      [
+        'only the fallback allowed',
+        CLOUD.AI_BASE_URL,
+        OTHER,
+        { [KEY]: 0, [OTHER_KEY]: 1 },
+        false,
+      ],
+      // Without a consent the fallback gets no request at all.
+      [
+        'fallback without consent',
+        CLOUD.AI_BASE_URL,
+        OTHER,
+        { [KEY]: 1 },
+        true,
+      ],
+      [
+        'same provider',
+        CLOUD.AI_BASE_URL,
+        CLOUD.AI_BASE_URL,
+        { [KEY]: 1 },
+        true,
+      ],
+      ['local fallback', CLOUD.AI_BASE_URL, LOCAL, { [KEY]: 1 }, true],
+      ['local main, fallback refused', LOCAL, OTHER, { [OTHER_KEY]: 0 }, false],
+    ])('%s', async (_, main, fallback, answers, allowed) => {
+      const t = await setup({ ...CLOUD, AI_BASE_URL: main });
+      if (fallback)
+        await t.ai.applyFallback(
+          {
+            provider: 'openai-compatible',
+            model: 'v2',
+            apiKey: 'k',
+            baseUrl: fallback,
+            source: 'admin',
+          },
+          mockModel(),
+        );
+      for (const [key, answer] of Object.entries(answers))
+        t.db
+          .prepare(
+            `INSERT INTO ai_consents (user_id, provider_key, granted_at, ${column}) SELECT id, ?, 0, ? FROM users`,
+          )
+          .run(key, answer);
+      const user = t.db.prepare('SELECT * FROM users LIMIT 1').get();
+      const c = { var: { user }, set: () => {} } as unknown as Parameters<
+        typeof userAi
+      >[0];
+      const got = await userAi(c, t.db, t.ai);
+      expect(got[flag]).toBe(allowed);
+      // The other data has its own answer.
+      if (Object.keys(answers).length)
+        expect(
+          got[flag === 'bodyAllowed' ? 'activityAllowed' : 'bodyAllowed'],
+        ).toBe(false);
+    });
+  },
+);

@@ -300,7 +300,7 @@ describe('the fallback model (ADR-0052 §7)', () => {
   });
 });
 
-describe('body composition in the goal chat (ADR-0071 §2)', () => {
+describe('data with an answer of its own: body composition (ADR-0071 §2)', () => {
   const google = {
     providerKey: 'google',
     provider: 'google',
@@ -357,7 +357,8 @@ describe('body composition in the goal chat (ADR-0071 §2)', () => {
           type="button"
           onClick={() =>
             withConsent('agent', () => api(AI, z.object({ ok: z.boolean() })), {
-              hasFat,
+              data: 'body',
+              ask: hasFat,
             }).then(
               () => add('ok'),
               (err: Error) => add(err.message),
@@ -377,6 +378,194 @@ describe('body composition in the goal chat (ADR-0071 §2)', () => {
   const noSheet = () => expect(screen.queryByRole('dialog')).toBeNull();
 
   beforeEach(() => resetBodyPostponed());
+
+  describe('activity in the report (ADR-0079 §5)', () => {
+    const ASK = 'Include activity?';
+    const DENIED = 'ai_consent_required';
+    const allowed = (key: string, activity?: boolean | null) => ({
+      ...granted(key, null),
+      activity,
+    });
+    const google1 = { server: google, consents: [allowed('google', null)] };
+
+    /** Creates one report; `ask`: there are counted days. */
+    function Report({ ask = true }: { ask?: boolean }) {
+      const withConsent = useAiConsent();
+      const [log, setLog] = useState<string[]>([]);
+      const add = (s: string) => setLog((l) => [...l, s]);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              withConsent(
+                'report',
+                () => api(AI, z.object({ ok: z.boolean() })),
+                { data: 'activity', ask },
+              ).then(
+                () => add('ok'),
+                (err: { code: string }) => add(err.code),
+              )
+            }
+          >
+            send
+          </button>
+          <output>{log.join(' ')}</output>
+        </>
+      );
+    }
+    const stored = () =>
+      readConsents(user.id)!.consents.map((c) => [c.providerKey, c.activity]);
+
+    it.each([
+      ['Send', true],
+      ['Don’t send', false],
+    ])('«%s» is stored for both, not asked again', async (name, activity) => {
+      const { posts, fetch } = serveBody({
+        copy: {
+          server: google,
+          fallback: openai,
+          consents: [allowed('google', null), allowed('openai', null)],
+        },
+      });
+      await wrap(<Report />);
+      send();
+      expect(await screen.findByText(ASK)).toBeTruthy();
+      expect(screen.getByText('OpenAI')).toBeTruthy();
+      expect(aiCalls(fetch)).toBe(0);
+      await click(name);
+      await sent('ok');
+      expect(posts).toEqual([
+        { providerKey: 'google', activity },
+        { providerKey: 'openai', activity },
+      ]);
+      expect(stored()).toEqual([
+        ['google', activity],
+        ['openai', activity],
+      ]);
+      send();
+      await sent('ok ok');
+      expect(posts).toHaveLength(2);
+    });
+
+    it('closing stores nothing and makes no call; the next try asks again', async () => {
+      const { posts, fetch } = serveBody({ copy: google1 });
+      await wrap(<Report />);
+      send();
+      await screen.findByText(ASK);
+      await click('Close');
+      await sent(DENIED);
+      noSheet();
+      send();
+      await screen.findByText(ASK);
+      expect(posts).toEqual([]);
+      expect(aiCalls(fetch)).toBe(0);
+    });
+
+    it.each<[string, object, boolean]>([
+      ['no counted days', google1, false],
+      [
+        'a local model',
+        { consents: [], server: { ...google, local: true } },
+        true,
+      ],
+      [
+        'the fallback refused',
+        {
+          server: google,
+          fallback: openai,
+          consents: [allowed('google', null), allowed('openai', false)],
+        },
+        true,
+      ],
+      [
+        'an older server',
+        { server: google, consents: [granted('google')] },
+        true,
+      ],
+    ])('%s: not asked', async (_, copy, ask) => {
+      const { posts } = serveBody({ copy });
+      await wrap(<Report ask={ask} />);
+      send();
+      await sent('ok');
+      noSheet();
+      expect(posts).toEqual([]);
+    });
+
+    it('the main model allowed it: only the fallback is asked about', async () => {
+      const { posts } = serveBody({
+        copy: {
+          server: google,
+          fallback: openai,
+          consents: [allowed('google', true), allowed('openai', null)],
+        },
+      });
+      await wrap(<Report />);
+      send();
+      await screen.findByText(ASK);
+      expect(screen.queryByText('Google Gemini')).toBeNull();
+      await click('Send');
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'openai', activity: true }]);
+    });
+
+    it('not stored: the report goes on, the next one asks again', async () => {
+      serveBody({ copy: google1, postFails: 'google' });
+      await wrap(<Report />);
+      send();
+      await click('Send');
+      await sent('ok');
+      expect(stored()).toEqual([['google', null]]);
+      send();
+      expect(await screen.findByText(ASK)).toBeTruthy();
+    });
+
+    it('revoked on another device while the sheet was open: «Send» does not bring it back', async () => {
+      const served = { copy: google1, fresh: { ...google1 } };
+      const { posts } = serveBody(served);
+      await wrap(<Report />);
+      send();
+      await screen.findByText(ASK);
+      served.fresh.consents = [];
+      await click('Send');
+      await sent('ok');
+      expect(posts).toEqual([]);
+    });
+
+    it('the first consent names it, even without counted days, and stores a yes', async () => {
+      const { posts } = serveBody({
+        copy: { consents: [], server: google },
+        ai: [denied],
+      });
+      await wrap(<Report ask={false} />);
+      send();
+      expect(
+        await screen.findByText(/goal and active calories by day/),
+      ).toBeTruthy();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'google', activity: true }]);
+      expect(stored()).toEqual([['google', true]]);
+    });
+
+    it('a refusal on the fallback: the first consent does not name it', async () => {
+      const { posts } = serveBody({
+        copy: {
+          server: google,
+          fallback: openai,
+          consents: [allowed('openai', false)],
+        },
+        ai: [denied],
+      });
+      await wrap(<Report />);
+      send();
+      await screen.findByText('Send data to Google Gemini?');
+      expect(screen.queryByText(/active calories/)).toBeNull();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'google' }]);
+    });
+  });
 
   describe('the first consent', () => {
     it('names body composition and the fallback, Allow stores both with body', async () => {

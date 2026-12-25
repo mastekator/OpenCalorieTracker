@@ -13,11 +13,13 @@ import { api, ApiError } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
 import {
   addConsent,
-  bodyToAsk,
+  extraToAsk,
   fallbackToAsk,
   readConsents,
   refreshConsents,
-  setConsentBody,
+  saveExtra,
+  setConsentExtra,
+  type ExtraData,
   type FallbackModel,
 } from '../../data/aiConsents';
 import { readDeviceAi } from '../../data/deviceAi';
@@ -26,11 +28,17 @@ import {
   type ConsentWhat,
 } from '../../ui/ConsentSheet/ConsentSheet';
 
+/**
+ * Data with an answer of its own: body composition in the goal chat (ADR-0071 §2), active calories
+ * in the report and the weekly explanation (ADR-0079 §5). The first consent names it; with `ask`
+ * those who already allow the provider get a sheet about it alone.
+ */
+type Extra = { data: ExtraData; ask: boolean };
+
 type WithConsent = <T>(
   what: ConsentWhat,
   call: () => Promise<T>,
-  /** Only the goal chat: it also asks about body composition (ADR-0071 §2). */
-  goalChat?: { hasFat: boolean },
+  extra?: Extra,
 ) => Promise<T>;
 
 /** Without the provider (stories, screen tests) a call runs as is. */
@@ -39,7 +47,8 @@ const Context = createContext<WithConsent>((_, call) => call());
 /**
  * Wraps one AI call (ADR-0031 §3): on 403 ai_consent_required asks the user, and after «Allow»
  * stores the consent and repeats the call once. «Not now» rethrows the 403, so every screen
- * goes on as after any other AI error.
+ * goes on as after any other AI error. Closing the activity sheet unanswered throws the same code:
+ * the report is not created and the next try asks again.
  */
 export const useAiConsent = () => useContext(Context);
 
@@ -60,9 +69,10 @@ type Ask = {
   fallback?: FallbackModel | null;
   /** The main model's name: the sheet asks about the fallback alone (`details`). */
   fallbackOnly?: string;
-  /** Body composition is asked about too ('with') or alone ('only'), for both models. */
-  body?: 'with' | 'only';
-  answer: (allowed: boolean) => void;
+  /** This data is asked about too ('with') or alone ('only'), for both models. */
+  extra?: { data: ExtraData; mode: 'with' | 'only' };
+  /** null: the sheet was closed. */
+  answer: (allowed: boolean | null) => void;
 };
 
 /** «Not now» on the fallback sheet (ADR-0052 §7): kept until the page reloads, never stored. */
@@ -85,24 +95,26 @@ const asDetails = (m: FallbackModel): AiConsentRequired => ({
 });
 
 /**
- * The first consent from the goal chat (ADR-0071 §2) names body composition and every model not
- * asked about it. null: the plain sheet, when one of them refused or the consents did not load.
+ * The first consent with this data names it and every model not asked about it. null: the plain
+ * sheet, when one of them refused or the consents did not load.
  */
-async function firstWithBody(
+async function firstWith(
+  data: ExtraData,
   userId: number,
   providerKey: string,
-): Promise<Pick<Ask, 'fallback' | 'body'> | null> {
+): Promise<Pick<Ask, 'fallback' | 'extra'> | null> {
   const fresh = await refreshConsents(userId).catch(() => null);
   if (!fresh) return null;
   const isMain = fresh.server?.providerKey === providerKey;
   const fb = isMain ? fresh.fallback : null;
-  const bodyOf = (key?: string) =>
-    fresh.consents.find((c) => c.providerKey === key)?.body;
-  if (bodyOf(providerKey) === false) return null;
+  const extra = { data, mode: 'with' } as const;
+  const answerOf = (key?: string) =>
+    fresh.consents.find((c) => c.providerKey === key)?.[data];
+  if (answerOf(providerKey) === false) return null;
   if (!fb || fb.local || fb.providerKey === providerKey)
-    return { fallback: null, body: 'with' };
-  if (bodyOf(fb.providerKey) === false) return null;
-  return { fallback: bodyOf(fb.providerKey) ? null : fb, body: 'with' };
+    return { fallback: null, extra };
+  if (answerOf(fb.providerKey) === false) return null;
+  return { fallback: answerOf(fb.providerKey) ? null : fb, extra };
 }
 
 /** One sheet for the whole app: calls that hit the 403 together wait for the same answer. */
@@ -110,8 +122,8 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
   const userId = useSession().user?.id;
   const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState(false);
-  const pending = useRef<Promise<boolean> | null>(null);
-  const fallbackPending = useRef<Promise<boolean> | null>(null);
+  const pending = useRef<Promise<boolean | null> | null>(null);
+  const fallbackPending = useRef<Promise<boolean | null> | null>(null);
 
   useEffect(() => {
     if (userId && navigator.onLine)
@@ -119,14 +131,14 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   const withConsent = useCallback<WithConsent>(
-    async (what, call, goalChat) => {
+    async (what, call, extra) => {
       // AI off on this device (ADR-0031 §6): nothing leaves it, every screen reads it as «no AI».
       if (!readDeviceAi(userId)) throw new ApiError(409, 'ai_not_configured');
       const copy = userId ? readConsents(userId) : null;
       const fb = fallbackToAsk(copy, true);
       if (fb && fb.provider in AI_PROVIDERS && !fallbackDeclined) {
         const main = copy!.server!;
-        fallbackPending.current ??= new Promise<boolean>((resolve) =>
+        fallbackPending.current ??= new Promise<boolean | null>((resolve) =>
           setAsk({
             details: asDetails(fb),
             what,
@@ -143,26 +155,31 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
       }
       if (
         userId &&
-        goalChat?.hasFat &&
-        !bodyPostponed &&
-        bodyToAsk(readConsents(userId)).length
+        extra?.ask &&
+        !(extra.data === 'body' && bodyPostponed) &&
+        extraToAsk(readConsents(userId), extra.data).length
       ) {
+        const { data } = extra;
         // The copy may be stale: «Allow» must not bring back a consent revoked on another device.
-        const [main, spare] = bodyToAsk(
-          await refreshConsents(userId).catch(() => null),
-        );
-        if (main && main.provider in AI_PROVIDERS) {
+        const fresh = await refreshConsents(userId).catch(() => null);
+        const [main, spare] = extraToAsk(fresh, data);
+        // An older server has no such answer to keep: asking would repeat every time.
+        const known =
+          data === 'body' || fresh?.consents.some((c) => c[data] !== undefined);
+        if (main && known && main.provider in AI_PROVIDERS) {
           // Any answer goes on with the action: the server decides what the model gets.
-          await new Promise<boolean>((resolve) =>
+          const answer = await new Promise<boolean | null>((resolve) =>
             setAsk({
               details: asDetails(main),
               what,
               fallback: spare,
-              body: 'only',
+              extra: { data, mode: 'only' },
               answer: resolve,
             }),
           );
           setAsk(null);
+          if (answer === null && data === 'activity')
+            throw new ApiError(403, 'ai_consent_required');
         }
       }
       try {
@@ -172,10 +189,10 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
         if (!details) throw err;
         pending.current ??= (async () => {
           const first =
-            userId && goalChat
-              ? await firstWithBody(userId, details.providerKey)
+            userId && extra
+              ? await firstWith(extra.data, userId, details.providerKey)
               : null;
-          return new Promise<boolean>((resolve) =>
+          return new Promise<boolean | null>((resolve) =>
             setAsk({
               details,
               what,
@@ -199,50 +216,50 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
     [userId],
   );
 
-  const post = async (providerKey: string, body?: boolean) => {
+  /** The first consent, with a yes to the data named on its sheet. */
+  const post = async (providerKey: string, data?: ExtraData) => {
     await api('/api/ai/consents', z.unknown(), {
       method: 'POST',
-      body: { providerKey, body },
+      body: { providerKey, ...(data && { [data]: true }) },
     });
     if (!userId) return;
-    // A refusal only changes an existing consent, here as on the server.
-    if (body !== false) addConsent(userId, providerKey);
-    if (body !== undefined) setConsentBody(userId, providerKey, body);
+    addConsent(userId, providerKey);
+    if (data) setConsentExtra(userId, providerKey, data, true);
   };
 
-  /** Body composition alone: the same answer for every provider named on the sheet. */
-  async function answerBody({ details, fallback, answer }: Ask, body: boolean) {
+  /** This data alone: the same answer for every provider named on the sheet. */
+  async function answerExtra(asked: Ask, data: ExtraData, allowed: boolean) {
+    const { details, fallback, answer } = asked;
     setBusy(true);
-    for (const m of [details, fallback])
-      if (m)
-        await post(m.providerKey, body).catch(() => {
-          bodyPostponed = true;
-        });
+    const keys = [details, fallback].flatMap((m) => (m ? [m.providerKey] : []));
+    // Not stored: the action goes on without the data, and the question comes back later.
+    await saveExtra(userId!, keys, data, allowed).catch(() => {
+      if (data === 'body') bodyPostponed = true;
+    });
     setBusy(false);
-    answer(body);
+    answer(allowed);
   }
 
-  function close({ body, answer }: Ask) {
+  function close({ extra, answer }: Ask) {
     // The answer is already being stored: closing does not change it.
-    if (body && busy) return;
-    if (body === 'only') bodyPostponed = true;
-    answer(false);
+    if (extra && busy) return;
+    if (extra?.mode === 'only' && extra.data === 'body') bodyPostponed = true;
+    answer(null);
   }
 
   async function allow(asked: Ask) {
-    if (asked.body === 'only') return answerBody(asked, true);
-    const { details, fallback, answer } = asked;
-    const body = asked.body && true;
+    const { details, fallback, extra, answer } = asked;
+    if (extra?.mode === 'only') return answerExtra(asked, extra.data, true);
     setBusy(true);
     try {
-      await post(details.providerKey, body);
+      await post(details.providerKey, extra?.data);
     } catch {
       // Not stored: the action ends as after «Not now» rather than asking again.
       setBusy(false);
       return answer(false);
     }
     // The fallback's consent is a bonus: failing it neither stops the action nor alarms.
-    if (fallback) await post(fallback.providerKey, body).catch(() => {});
+    if (fallback) await post(fallback.providerKey, extra?.data).catch(() => {});
     setBusy(false);
     answer(true);
   }
@@ -257,12 +274,14 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
           what={ask.what}
           fallback={ask.fallback}
           fallbackOnly={ask.fallbackOnly}
-          body={ask.body}
+          {...(ask.extra && { [ask.extra.data]: ask.extra.mode })}
           busy={busy}
           onAllow={() => void allow(ask)}
           onClose={() => close(ask)}
           onSkip={
-            ask.body === 'only' ? () => void answerBody(ask, false) : undefined
+            ask.extra?.mode === 'only'
+              ? () => void answerExtra(ask, ask.extra!.data, false)
+              : undefined
           }
         />
       )}

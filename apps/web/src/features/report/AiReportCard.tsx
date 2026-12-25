@@ -10,7 +10,7 @@ import './AiReportCard.css';
 
 export type AiCardState =
   /** Before sending (1.2): what goes to the provider. */
-  | { kind: 'idle' }
+  | { kind: 'idle'; withActivity?: boolean }
   /** Being written (1.4). */
   | { kind: 'busy' }
   /** The provider failed (1.7); `busy`: it answered 429. */
@@ -42,7 +42,11 @@ export function AiReportCard({ state }: { state: AiCardState }) {
           <p className="ai-report__lead">{t('report.ai.lead')}</p>
           <p className="ai-report__note">
             <Lock aria-hidden="true" />
-            {t('report.ai.sent_data')}
+            {t(
+              state.withActivity
+                ? 'report.ai.sent_data_activity'
+                : 'report.ai.sent_data',
+            )}
           </p>
         </>
       );

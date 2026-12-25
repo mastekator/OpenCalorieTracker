@@ -161,6 +161,10 @@ function quietestDay(days: readonly EnergyDay[], of: number): ActivityStep {
   };
 }
 
+/** A finished day before today: only such days count (AC-1.1). */
+export const isCountedDay = (day: EnergyDay, today: string) =>
+  !!day.final && day.date < today;
+
 /**
  * The only activity calculation, for the report and the weekly check-in (AC-2.1). A counted day is
  * finished, before today and has a number; null without one in the period. It never changes the norm.
@@ -169,7 +173,7 @@ export function activityOf(input: ActivityInput): ActivityResult | null {
   const { energy, from, to, today } = input;
   const countedIn = (first: string, last: string) =>
     energy.filter(
-      (d) => d.final && d.date < today && d.date >= first && d.date <= last,
+      (d) => isCountedDay(d, today) && d.date >= first && d.date <= last,
     );
   const counted = countedIn(from, to);
   if (!counted.length) return null;

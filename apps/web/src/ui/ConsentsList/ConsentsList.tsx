@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { House, Server, Weight } from 'lucide-react';
+import { Activity, House, Server, Weight } from 'lucide-react';
 import { AI_PROVIDERS, type AiConsentsResponse } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
@@ -15,20 +15,24 @@ export function consentName(providerKey: string) {
 
 type Props = AiConsentsResponse & {
   onRevoke: (providerKey: string) => void;
-  onBody: (providerKey: string, allowed: boolean) => void;
+  onExtra: (
+    providerKey: string,
+    data: 'body' | 'activity',
+    allowed: boolean,
+  ) => void;
 };
 
 /**
  * OCT-178 1.1, 1.9: the providers the user allowed, each with «Revoke»; a server's local model
- * needs no consent, so its row has no button (AC-C.6). «Body composition data» shows once the
- * goal chat has asked about it (ADR-0071 §2).
+ * needs no consent, so its row has no button (AC-C.6). «Body composition data» (ADR-0071 §2) and
+ * «Active calories» (ADR-0079 §5) show once they were asked about.
  */
 export function ConsentsList({
   consents,
   server,
   fallback,
   onRevoke,
-  onBody,
+  onExtra,
 }: Props) {
   const { t, locale } = useT();
   const date = new Intl.DateTimeFormat(locale, {
@@ -71,21 +75,27 @@ export function ConsentsList({
           >
             {consentName(c.providerKey)}
           </ListRow>
-          {c.body != null && (
-            <ListRow
-              icon={<Weight />}
-              description={t('ai_settings.body_sub')}
-              value={
-                <Switch
-                  checked={c.body}
-                  onChange={(on) => onBody(c.providerKey, on)}
-                  label={`${t('ai_settings.body')}: ${consentName(c.providerKey)}`}
-                />
-              }
-            >
-              {t('ai_settings.body')}
-            </ListRow>
-          )}
+          {(['body', 'activity'] as const).map((data) => {
+            const allowed = c[data];
+            return (
+              allowed != null && (
+                <ListRow
+                  key={data}
+                  icon={data === 'body' ? <Weight /> : <Activity />}
+                  description={t(`ai_settings.${data}_sub`)}
+                  value={
+                    <Switch
+                      checked={allowed}
+                      onChange={(on) => onExtra(c.providerKey, data, on)}
+                      label={`${t(`ai_settings.${data}`)}: ${consentName(c.providerKey)}`}
+                    />
+                  }
+                >
+                  {t(`ai_settings.${data}`)}
+                </ListRow>
+              )
+            );
+          })}
         </Fragment>
       ))}
       {local && (
