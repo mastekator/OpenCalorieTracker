@@ -185,6 +185,7 @@ export * from './barcodes/amount.js';
 export * from './foods/foods.js';
 export * from './illustrations/dictionary.js';
 export * from './energy.js';
+export * from './activity.js';
 export * from './people.js';
 export * from './splits.js';
 export * from './sync.js';
