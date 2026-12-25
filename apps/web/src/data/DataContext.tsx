@@ -35,6 +35,7 @@ import {
   type DrinkInput,
   type Integrations,
   type Meal,
+  type MealType,
   type MeResponse,
   type ProfileResponse,
   type DishUnit,
@@ -1414,11 +1415,19 @@ export type HistoryDish = Nutrients & {
   foodId?: string;
 };
 
+/** `times`: how many times in the window; `byMeal`: the same per meal type. */
+export type FrequentDish = HistoryDish & {
+  times: number;
+  byMeal: Partial<Record<MealType, number>>;
+};
+
 /**
  * Every reusable dish of the local diary, newest first: items with grams, no drink recipe
  * servings. Callers keep the first (latest) one per name.
  */
-async function diaryDishes(db: Db): Promise<HistoryDish[]> {
+async function diaryDishes(
+  db: Db,
+): Promise<(HistoryDish & { mealType: MealType })[]> {
   // shortcut: reads every local meal per call; add an index if long diaries get slow.
   const meals = (await db.getAll('meals')).sort((a, b) =>
     b.eatenAt.localeCompare(a.eatenAt),
@@ -1441,6 +1450,7 @@ async function diaryDishes(db: Db): Promise<HistoryDish[]> {
           fatG,
           carbsG,
           eatenAt: m.eatenAt,
+          mealType: m.mealType,
           ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
           ...(i.micros && { micros: i.micros }),
         },
@@ -1471,15 +1481,21 @@ export const FREQUENT_DAYS = 60;
 
 /**
  * Dishes eaten since `since` (ISO), the latest values per name, most often eaten first;
- * ties keep the newest first. `times`: how many times in the window.
+ * ties keep the newest first.
  */
-export async function frequentHistoryDishes(db: Db, since: string) {
-  const found = new Map<string, HistoryDish & { times: number }>();
-  for (const d of await diaryDishes(db)) {
+export async function frequentHistoryDishes(
+  db: Db,
+  since: string,
+): Promise<FrequentDish[]> {
+  const found = new Map<string, FrequentDish>();
+  for (const { mealType, ...d } of await diaryDishes(db)) {
     if (d.eatenAt < since) break;
     const seen = found.get(nameKey(d.name));
-    if (seen) seen.times++;
-    else found.set(nameKey(d.name), { ...d, times: 1 });
+    if (seen) {
+      seen.times++;
+      seen.byMeal[mealType] = (seen.byMeal[mealType] ?? 0) + 1;
+    } else
+      found.set(nameKey(d.name), { ...d, times: 1, byMeal: { [mealType]: 1 } });
   }
   return [...found.values()].sort((a, b) => b.times - a.times);
 }

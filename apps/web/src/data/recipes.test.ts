@@ -300,7 +300,7 @@ it('findHistoryDishes: a drink recipe’s serving logged as a meal stays out of 
   ]);
 });
 
-it('frequentHistoryDishes: most eaten first with the latest values, only since the window, no drink servings', async () => {
+it('frequentHistoryDishes: most eaten first with the latest values, only since the window, counted per meal, no drink servings', async () => {
   db = await openUserDb(7);
   await db.put('recipes', { ...SHAKE, isDrink: true });
   const dish = (name: string, grams: number, extra: object = {}) => ({
@@ -326,13 +326,14 @@ it('frequentHistoryDishes: most eaten first with the latest values, only since t
     await db.put('meals', {
       clientId,
       eatenAt,
+      mealType: clientId === 'b' ? 'dinner' : 'lunch',
       localDate: eatenAt.slice(0, 10),
       items,
     } as Meal);
   const found = await frequentHistoryDishes(db, '2026-10-01T00:00:00.000Z');
-  expect(found.map((d) => [d.name, d.grams, d.times])).toEqual([
-    ['rice', 150, 2],
-    ['Toast', 60, 1],
-    ['Soup', 300, 1],
+  expect(found.map((d) => [d.name, d.grams, d.times, d.byMeal])).toEqual([
+    ['rice', 150, 2, { dinner: 1, lunch: 1 }],
+    ['Toast', 60, 1, { dinner: 1 }],
+    ['Soup', 300, 1, { lunch: 1 }],
   ]);
 });
