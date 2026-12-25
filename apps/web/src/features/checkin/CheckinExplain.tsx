@@ -1,4 +1,10 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Info, RefreshCw, Sparkles, WifiOff } from 'lucide-react';
 import {
   checkinActivity,
@@ -30,6 +36,7 @@ import {
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
+import { restore } from '../../ui/useModalDialog';
 import { useAiConsent } from '../ai/AiConsent';
 import './CheckinExplain.css';
 
@@ -62,6 +69,14 @@ export type ExplainState =
 /** The «In words» card under the check-in's conclusion (OCT-923): every state of the AI explanation. */
 export function ExplainNote({ state }: { state: ExplainState }) {
   const { t } = useT();
+  const ref = useRef<HTMLElement>(null);
+  // Read while rendering: by the time an effect runs, the focused button is gone and focus is on <body>.
+  const held = !!ref.current?.contains(document.activeElement);
+  // After every render: «Include activity» goes away without a change of `kind` (OCT-1381).
+  useLayoutEffect(() => {
+    if (held && ref.current && document.activeElement === document.body)
+      restore(ref.current, true);
+  });
   const line = (icon: React.ReactNode, text: string) => (
     <p className="ain__line">
       {icon}
@@ -152,6 +167,8 @@ export function ExplainNote({ state }: { state: ExplainState }) {
     );
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       className="ain"
       aria-label={t('checkin.ai.aria')}
       aria-busy={state.kind === 'wait' || undefined}
