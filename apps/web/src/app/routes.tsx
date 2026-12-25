@@ -906,6 +906,9 @@ function SignedIn() {
       {/* Above the meal flow too: «Retake» opens the camera in the same tap (iOS). */}
       <CaptureProvider>
         {NATIVE && <ConnectLink />}
+        {/* Above the Switch: the meal screens and cooking mode are outside AppShell (OCT-1348). */}
+        {NATIVE && <HealthSync />}
+        {NATIVE && <RemindersSync />}
         <UndoDeleteProvider>
           <ConflictProvider>
             <Switch>
@@ -934,8 +937,6 @@ function SignedIn() {
               <Route>
                 <AppShell email={user?.email}>
                   <AwardCelebration />
-                  {NATIVE && <HealthSync />}
-                  {NATIVE && <RemindersSync />}
                   <AppScreens />
                 </AppShell>
               </Route>
