@@ -3,8 +3,10 @@ import {
   addDays,
   buildReport,
   toldByWeight,
+  type AiActivity,
   type ReportDataV2,
   type ReviewAnswerV2,
+  type WeightReason,
 } from '@oct/shared';
 import { apiError, mockModel } from '../test/ai.js';
 import {
@@ -491,7 +493,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=5 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=6 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -626,7 +628,7 @@ describe('reviewProblems v2', () => {
     ]));
 });
 
-describe('activity never reaches the provider (ADR-0079 §5)', () => {
+describe('activity in the review (ADR-0079 §5–6)', () => {
   const c = byName('owner-control-ru');
   const finding = {
     id: 'activity.dropped',
@@ -688,5 +690,117 @@ describe('activity never reaches the provider (ADR-0079 §5)', () => {
     expect(prompt(withIt).user).not.toMatch(/activit/);
     expect(JSON.stringify(out)).not.toMatch(/activity|Moved less/);
     expect(out.improve).toHaveLength(Math.min(good.improve.length, 2));
+  });
+
+  const sent = (step: AiActivity['step'] = { kind: 'any' }): AiActivity => ({
+    level: 'dropped',
+    averageKcal: 311,
+    usualKcal: 477,
+    days: 25,
+    byDay: [['2026-11-17', 305]],
+    step,
+  });
+  const reason = (id: WeightReason['id']): WeightReason => ({
+    id,
+    likelihood: 'medium',
+    values: finding.values,
+  });
+  /** The snapshot with these weight reasons, in order. */
+  const withReasons = (...ids: WeightReason['id'][]): ReportDataV2 => ({
+    ...data,
+    weightBlock: { verdict: 'slower', reasons: ids.map(reason) },
+  });
+  const ask = async (
+    report: ReportDataV2,
+    activity: AiActivity,
+    reply: Partial<ReviewAnswerV2> = {},
+  ) => {
+    const model = mockModel({ ...base, ...reply });
+    const out = await periodReview({ model }, report, {
+      ...caseOptions(c),
+      activity,
+    });
+    const { system, user } = prompt(model);
+    const input = JSON.parse(user.replace(/<\/?report_data>/g, ''));
+    return { out, system, user, input };
+  };
+
+  it('sends the allowed activity with its rules', async () => {
+    const { system, input } = await ask(withReasons('gaps'), sent());
+    expect(input.activity).toEqual(sent());
+    expect(input.findings).toContainEqual(
+      expect.objectContaining({ id: 'activity.dropped' }),
+    );
+    expect(system).toContain('add a 20–30 minute walk');
+    expect(system).toContain('Never tie movement to food');
+  });
+
+  it('never sends the movement of the profile, not even through a score', async () => {
+    const low = { ...finding, id: 'activity.profile_low', score: 0.55571 };
+    const { user, input } = await ask(
+      {
+        ...plain,
+        activity: {
+          ...data.activity!,
+          level: 'profile_low',
+          profileKcal: 1234,
+        },
+        findings: [low, ...plain.findings],
+        weightBlock: { verdict: 'on_plan', helped: [low] },
+      },
+      { ...sent(), level: 'profile_low' },
+    );
+    expect(user).not.toMatch(/profileKcal|1234|0\.55571/);
+    expect(input.weightBlock.helped[0].id).toBe('activity.profile_low');
+  });
+
+  it('gives one step: none when activity is a reason but not the first one (AC-4.6)', async () => {
+    const first = await ask(withReasons('activity_drop', 'gaps'), sent());
+    expect(first.input.activity.step).toEqual({ kind: 'any' });
+    const second = await ask(withReasons('gaps', 'activity_drop'), sent());
+    expect(second.input.activity.step).toBeNull();
+    expect(second.system).toContain('There is no step about it');
+    expect(second.system).not.toContain('walk');
+  });
+
+  it('forbids to write about a level without findings and reasons', async () => {
+    const { system, user, input } = await ask(plain, sent(null));
+    expect(input.activity.level).toBe('dropped');
+    expect(user).not.toMatch(/activity[._]/);
+    expect(system).toContain(
+      'If there is no such finding or reason, never mention activity or movement anywhere: not in "takeaway", not in your own observations.',
+    );
+  });
+
+  it('drops a step the request did not have; keeps the one it had', async () => {
+    const walk = 'Walk on Wednesday.';
+    const reply = (ref: string): Partial<ReviewAnswerV2> => ({
+      weight: {
+        items: [{ ...item(ref, walk), likelihood: 'medium' }],
+        step: walk,
+      },
+      improve: [item('macro.protein', 'Add eggs.')],
+    });
+    // The snapshot has a step in both cases: only the sent one decides.
+    const report = withReasons('activity_drop', 'gaps');
+    const no = (await ask(report, sent(null), reply('activity_drop'))).out;
+    expect(no.weight).toMatchObject({ step: null, items: [{ step: null }] });
+    expect(no.improve[0]!.step).toBe('Add eggs.');
+    const yes = (await ask(report, sent(), reply('activity_drop'))).out;
+    expect(yes.weight!.step).toBe(walk);
+    // Another first reason keeps its own step.
+    const other = (
+      await ask(withReasons('gaps', 'activity_drop'), sent(), reply('gaps'))
+    ).out;
+    expect(other.weight!.step).toBe(walk);
+
+    const improve = { improve: [item('activity.dropped', walk)] };
+    const alone = withReasons('gaps');
+    expect((await ask(alone, sent(null), improve)).out.improve).toEqual([
+      item('activity.dropped', null),
+    ]);
+    expect((await ask(alone, sent(), improve)).out.improve).toEqual(
+      improve.improve,
+    );
   });
 });
