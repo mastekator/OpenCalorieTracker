@@ -1703,6 +1703,9 @@ export const en = {
       stale_offline:
         'This week’s data has changed. You can update it when you’re online.',
       stale_limit: 'This week’s data has changed. No more updates this week.',
+      act_none: 'Written without activity',
+      act_add: 'Include activity',
+      act_next: 'We’ll include activity in the next explanation',
     },
     title: 'Weekly check-in',
     card_ok: 'Your target fits',

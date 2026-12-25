@@ -17,7 +17,6 @@ import {
   REPORT_MIN_DAYS,
   reportRegenerateSchema,
   reportRequestSchema,
-  type EnergyDay,
   type ErrorCode,
   type Locale,
   type ReportCreated,
@@ -37,6 +36,7 @@ import {
   type ReviewOptions,
 } from '../ai/report.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readEnergyDays } from '../energy/read.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readMeals } from '../meals/read.js';
@@ -127,17 +127,7 @@ export function reportInput(
     .get(userId) as number | undefined;
   // Not in the hash: days that arrive later never turn a report stale (ADR-0079 §3).
   const energy = flags.useActivity
-    ? (
-        db
-          .prepare(
-            'SELECT date, active_kcal AS activeKcal, final FROM energy_days WHERE user_id = ? AND date BETWEEN ? AND ? AND active_kcal IS NOT NULL ORDER BY date',
-          )
-          .all(userId, addDays(from, -ACTIVITY_BASELINE_DAYS), to) as {
-          date: string;
-          activeKcal: number;
-          final: 0 | 1;
-        }[]
-      ).map((d): EnergyDay => ({ ...d, final: d.final === 1 }))
+    ? readEnergyDays(db, userId, addDays(from, -ACTIVITY_BASELINE_DAYS), to)
     : null;
   const input: ReportInput = {
     from,

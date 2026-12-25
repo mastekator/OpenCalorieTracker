@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Info, RefreshCw, Sparkles, WifiOff } from 'lucide-react';
 import {
+  checkinActivity,
   checkinFingerprint,
   CHECKIN_EXPLAIN_WEEK_LIMIT,
   type CheckinText,
+  type Profile,
   type WeekCheckin,
 } from '@oct/shared';
 import { explainCheckin, getExplanation } from '../../api/checkin';
@@ -11,7 +13,13 @@ import { ApiError, type ClientErrorCode } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
 import { glueNumbers } from './glueNumbers';
 import { sentKey } from './sentKey';
-import { extraGoesOut, hasConsent, readConsents } from '../../data/aiConsents';
+import {
+  extraGoesOut,
+  extraToAsk,
+  hasConsent,
+  readConsents,
+  refreshConsents,
+} from '../../data/aiConsents';
 import {
   saveExplanation,
   useAiStatus,
@@ -40,11 +48,15 @@ export type ExplainState =
   | { kind: 'error'; quota?: boolean; onRetry?: () => void }
   | {
       kind: 'text';
+      /** With `move` the step under «Activity» is not shown: it would repeat it (AC-4.12). */
       text: CheckinText;
       /** «{date} · Text: provider, model»; null when the row has no answerer. */
       meta: string | null;
       stale: null | 'refresh' | 'offline' | 'limit';
       onRefresh: () => void;
+      /** Written without the activity that may go now: `add` offers it, `next` promises it. */
+      activity?: null | 'add' | 'next';
+      onAddActivity?: () => void;
     };
 
 /** The «In words» card under the check-in's conclusion (OCT-923): every state of the AI explanation. */
@@ -108,6 +120,7 @@ export function ExplainNote({ state }: { state: ExplainState }) {
         <div className="ain__txt">
           <p>{glueNumbers(state.text.happened)}</p>
           <p>{glueNumbers(state.text.toTry)}</p>
+          {state.text.move && <p>{glueNumbers(state.text.move)}</p>}
         </div>
         {state.meta && <p className="ain__meta">{state.meta}</p>}
         {state.stale === 'refresh' ? (
@@ -123,6 +136,17 @@ export function ExplainNote({ state }: { state: ExplainState }) {
         ) : (
           state.stale === 'limit' &&
           line(<Info aria-hidden="true" />, t('checkin.ai.stale_limit'))
+        )}
+        {state.activity === 'add' ? (
+          <div className="ain__bar">
+            {line(<Info aria-hidden="true" />, t('checkin.ai.act_none'))}
+            <Button variant="plain" small onClick={state.onAddActivity}>
+              {t('checkin.ai.act_add')}
+            </Button>
+          </div>
+        ) : (
+          state.activity === 'next' &&
+          line(<Info aria-hidden="true" />, t('checkin.ai.act_next'))
         )}
       </>
     );
@@ -153,17 +177,19 @@ export function ExplainNote({ state }: { state: ExplainState }) {
  * The explanation from the local copy (ADR-0058 §8): asked once a week on opening when the
  * setting is on, by the button when off; polled while pending. Null: no block, no requests.
  */
-export function CheckinExplain({
+export function useCheckinExplain({
   c,
   today,
+  sex,
   normKcal,
   online,
 }: {
   c: WeekCheckin;
   today: string;
+  sex: Profile['sex'];
   normKcal: number | null;
   online: boolean;
-}) {
+}): ExplainState | null {
   const { t, locale } = useT();
   const db = useDb();
   const { status } = useAiStatus(false);
@@ -185,6 +211,8 @@ export function CheckinExplain({
       !hasConsent(userId, server.providerKey));
   // One automatic request per opening; a failed one waits for «Try again».
   const asked = useRef(false);
+  const adding = useRef(false);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   // A row of another week is no row for this check-in (E-9).
   const mine = row?.week === c.from ? row : null;
   const pending = mine?.status === 'pending';
@@ -230,6 +258,25 @@ export function CheckinExplain({
     setSending(false);
   };
 
+  /** «Include activity»: a week's call is spent only when the activity really goes out. */
+  const addActivity = async () => {
+    if (!userId || adding.current) return;
+    adding.current = true;
+    try {
+      await withConsent('report', async () => {}, {
+        data: 'activity',
+        ask: true,
+      });
+      // The answer may be a no, not stored, or already given on another device.
+      if (extraGoesOut(await refreshConsents(userId), 'activity'))
+        await explain(true);
+    } catch {
+      // Closed unanswered or no network: nothing changes.
+    }
+    adding.current = false;
+    rerender(); // the consents are read while rendering
+  };
+
   useEffect(() => {
     if (
       shown &&
@@ -264,11 +311,37 @@ export function CheckinExplain({
   const limit =
     (mine?.calls ?? 0) >= CHECKIN_EXPLAIN_WEEK_LIMIT ||
     error === 'checkin_explain_limit';
+  const stale =
+    !mine || checkinFingerprint(c, mine.useActivity) === mine.fingerprint
+      ? null
+      : !online
+        ? 'offline'
+        : limit
+          ? 'limit'
+          : 'refresh';
+  const canUpdate = online && !limit;
+  let activity: 'add' | 'next' | null = null;
+  if (
+    mine?.useActivity === false &&
+    withActivity &&
+    // Only whether it may go matters here, so the days themselves are not read.
+    checkinActivity(c, { energy: [], profile: { sex }, today, useProfile })
+  ) {
+    if (extraGoesOut(consents, 'activity'))
+      // «Update» brings the activity too.
+      activity = !canUpdate ? 'next' : stale ? null : 'add';
+    else if (canUpdate && extraToAsk(consents, 'activity').length)
+      activity = 'add';
+  }
   const text =
     mine?.text && (mine.status === 'ready' || !online)
       ? ({
           kind: 'text',
-          text: mine.text,
+          text: {
+            ...mine.text,
+            // Old advice next to new numbers would mislead: the app's own step is shown instead.
+            move: !stale && c.activity?.step ? mine.text.move : null,
+          },
           meta:
             mine.provider && mine.model
               ? t('checkin.ai.meta', {
@@ -280,15 +353,10 @@ export function CheckinExplain({
                   }).format(mine.updatedAt),
                 })
               : null,
-          stale:
-            checkinFingerprint(c) === mine.fingerprint
-              ? null
-              : !online
-                ? 'offline'
-                : limit
-                  ? 'limit'
-                  : 'refresh',
+          stale,
           onRefresh: () => void explain(true),
+          activity,
+          onAddActivity: () => void addActivity(),
         } as const)
       : null;
   let state: ExplainState | null;
@@ -311,5 +379,5 @@ export function CheckinExplain({
       onAsk: () => void explain(false),
     };
   else state = { kind: 'wait' }; // the automatic request starts in this commit
-  return state && <ExplainNote state={state} />;
+  return state;
 }

@@ -7,8 +7,11 @@ import type { ReportMeal } from '../report/report.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weekCheckin, type CheckinSettings } from './checkin.js';
 import {
+  checkinActivity,
   checkinFingerprint,
   checkinInput,
+  checkinMoveTextSchema,
+  checkinStoredTextSchema,
   checkinTextSchema,
 } from './explain.js';
 
@@ -183,18 +186,105 @@ describe('checkinInput (ADR-0058 §3)', () => {
   });
 });
 
-describe('activity', () => {
-  it('is neither sent nor a change of the week (OCT-1342 sends it with consent)', () => {
-    const energy = Array.from({ length: 35 }, (_, i) => ({
+describe('activity (ADR-0079 §5–7)', () => {
+  const energyOf = (week: number, usual = 477) =>
+    Array.from({ length: 35 }, (_, i) => ({
       date: addDays(MONDAY, i - 28),
-      activeKcal: i < 28 ? 477 : 311,
+      activeKcal: i < 28 ? usual : week,
       final: true,
     }));
+  const activityOf = (energy = energyOf(311), useProfile = true, o = {}) => {
+    const c = run({ energy, ...o });
+    return checkinActivity(c, { energy, profile: PROFILE, today, useProfile });
+  };
+
+  it('is in the request only when given', () => {
+    const energy = energyOf(311);
     const c = run({ energy });
-    expect(c.activity?.level).toBe('dropped');
     expect(input(true, c)).toEqual(input(true));
     expect(JSON.stringify(input(true, c))).not.toMatch(/activ|477|311/i);
-    expect(checkinFingerprint(c)).toBe(checkinFingerprint(run()));
+    const activity = activityOf()!;
+    expect(activity).toMatchObject({
+      level: 'dropped',
+      averageKcal: 311,
+      usualKcal: 477,
+      days: 7,
+      step: { kind: 'any' },
+    });
+    expect(activity.byDay[0]).toEqual([MONDAY, 311]);
+    expect(
+      checkinInput(c, {
+        meals: MEALS,
+        profile: PROFILE,
+        locale: 'en',
+        useProfile: true,
+        activity,
+      }),
+    ).toEqual({ ...input(true), activity });
+  });
+
+  it('never the movement of the profile', () => {
+    const energy = energyOf(100, 100);
+    const c = run({ energy });
+    expect(c.activity).toMatchObject({
+      level: 'profile_low',
+      profileKcal: expect.any(Number),
+    });
+    expect(activityOf(energy)).not.toHaveProperty('profileKcal');
+  });
+
+  it('nothing for a gap, few days or a low intake', () => {
+    expect(activityOf(energyOf(47))).toBeNull();
+    expect(activityOf(energyOf(311).slice(0, 30))).toBeNull();
+    expect(activityOf(energyOf(311), true, { days: days(1000) })).toBeNull();
+  });
+
+  it('without the weight in the request: no steps `any` of «usual» and `food` (E-12)', () => {
+    const slow = {
+      weighings: WEIGHINGS.map((w) => ({ ...w, weightKg: 90 })),
+    };
+    const usual = energyOf(477);
+    expect(activityOf(usual, true, slow)?.step).toEqual({ kind: 'any' });
+    expect(activityOf(usual, false, slow)).toMatchObject({
+      level: 'usual',
+      step: null,
+    });
+    // The switch is on, but this conclusion keeps the weight back.
+    const c = run({ energy: usual, ...slow });
+    const insufficient = {
+      ...c,
+      conclusion: { kind: 'insufficient' },
+    } as const;
+    expect(
+      checkinActivity(insufficient, {
+        energy: usual,
+        profile: PROFILE,
+        today,
+        useProfile: true,
+      })?.step,
+    ).toBeNull();
+    const gain = {
+      ...slow,
+      profile: { ...PROFILE, goal: 'gain', targetWeightKg: 100 },
+    };
+    expect(activityOf(energyOf(700), true, gain)?.step).toEqual({
+      kind: 'food',
+    });
+    expect(activityOf(energyOf(700), false, gain)?.step).toBeNull();
+  });
+
+  it('the fingerprint takes the level only of a text written with it', () => {
+    const plain = checkinFingerprint(run());
+    // Written by the version before the activity: stored rows must not turn stale.
+    expect(plain).toBe('b08842db');
+    const at = (week: number) => run({ energy: energyOf(week) });
+    expect(checkinFingerprint(at(311))).toBe(plain);
+    const dropped = checkinFingerprint(at(311), true);
+    expect(dropped).not.toBe(plain);
+    // Another number at the same level is not a change; a gap or no data is.
+    expect(checkinFingerprint(at(320), true)).toBe(dropped);
+    expect(checkinFingerprint(at(47), true)).not.toBe(dropped);
+    expect(checkinFingerprint(run(), true)).not.toBe(dropped);
   });
 });
 
@@ -247,5 +337,17 @@ describe('checkinTextSchema', () => {
       { ...ok, happened: ' ' },
     ])
       expect(checkinTextSchema.safeParse(t).success).toBe(false);
+  });
+
+  it('`move`: asked for only with activity, up to 200 characters, kept in storage', () => {
+    const text = { happened: 'a', toTry: 'b' };
+    const move = 'x'.repeat(200);
+    expect(checkinTextSchema.parse({ ...text, move })).toEqual(text);
+    expect(checkinMoveTextSchema.safeParse(text).success).toBe(false);
+    expect(
+      checkinMoveTextSchema.safeParse({ ...text, move: `${move}x` }).success,
+    ).toBe(false);
+    for (const stored of [text, { ...text, move }, { ...text, move: null }])
+      expect(checkinStoredTextSchema.parse(stored)).toEqual(stored);
   });
 });

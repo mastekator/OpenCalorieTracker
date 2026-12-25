@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, weekOf, type CheckinExplanation } from '@oct/shared';
+import {
+  addDays,
+  checkinFingerprint,
+  weekOf,
+  type CheckinExplanation,
+} from '@oct/shared';
 import type { AiModel } from '../ai/model.js';
 import { serverToday } from '../profile/routes.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
-import { failPendingCheckins } from './routes.js';
+import { failPendingCheckins, serverCheckin } from './routes.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -57,6 +62,7 @@ describe('GET /api/checkin/explanation', () => {
       fingerprint: 'fp',
       locale: 'ru',
       useProfile: false,
+      useActivity: false,
       provider: 'google',
       model: 'm',
       calls: 2,
@@ -392,19 +398,150 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
     expect(prompt).toContain('\\"age\\":');
   });
 
-  it('activity does not go to the provider yet, even when allowed (OCT-1341)', async () => {
-    const model = mockModel(TEXT);
-    const t = await postSetup(model);
-    t.db.exec('UPDATE ai_consents SET activity = 1');
-    t.db
-      .prepare(
-        'INSERT INTO energy_days (user_id, date, active_kcal, updated_at, final, rev) SELECT ?, local_date, 1347, 0, 1, 1 FROM meals GROUP BY local_date',
-      )
-      .run(t.userId);
-    await t.post();
-    await t.settled();
-    const request = JSON.stringify(model.doGenerateCalls[0]);
-    expect(request).not.toMatch(/1347|active (calories|energy)/i);
+  describe('activity (ADR-0079 §5–7)', () => {
+    const MOVE = { ...TEXT, move: 'Walk on Wednesday.' };
+    /** `week` kcal a day on the first `n` days of the week, `usual` on the 28 before it. */
+    const start = async (
+      model: ReturnType<typeof mockModel>,
+      { week = 347, n = 7, usual = 477, kcal = 2000 } = {},
+    ) => {
+      const t = await postSetup(model);
+      t.db.prepare('UPDATE meal_items SET kcal = ?').run(kcal);
+      const add = t.db.prepare(
+        'INSERT INTO energy_days (user_id, date, active_kcal, updated_at, final, rev) VALUES (?, ?, ?, 0, 1, 1)',
+      );
+      for (let i = -28; i < n; i++)
+        add.run(t.userId, addDays(WEEK, i), i < 0 ? usual : week);
+      const allow = (activity: 0 | 1 | null) =>
+        t.db.prepare('UPDATE ai_consents SET activity = ?').run(activity);
+      const ask = async (body: Record<string, unknown> = {}) => {
+        expect((await t.post(body)).status).toBe(202);
+        return t.settled();
+      };
+      return { ...t, allow, ask };
+    };
+    const sent = (model: ReturnType<typeof mockModel>) => {
+      const { prompt, responseFormat } = model.doGenerateCalls.at(-1)!;
+      return JSON.stringify({ prompt, responseFormat });
+    };
+    /** The same week of a user without any activity data. */
+    const plain = async (kcal?: number) => {
+      const model = mockModel(TEXT);
+      const t = await start(model, { kcal });
+      t.db.exec('DELETE FROM energy_days');
+      await t.ask();
+      await t.cleanup();
+      return sent(model);
+    };
+
+    it('goes only when allowed; `useActivity` and the fingerprint follow', async () => {
+      const model = mockModel(MOVE, MOVE);
+      const t = await start(model);
+      t.allow(1);
+      const on = await t.ask();
+      expect(sent(model)).toMatch(/347/);
+      expect(sent(model)).toMatch(/477/);
+      expect(sent(model)).toContain('\\"level\\":\\"dropped\\"');
+      expect(on).toMatchObject({ useActivity: true, text: MOVE });
+      const { checkin } = serverCheckin(t.db, t.userId, TODAY);
+      expect(on.fingerprint).toBe(checkinFingerprint(checkin!, true));
+
+      t.allow(0);
+      const off = await t.ask({ refresh: true });
+      expect(sent(model)).not.toMatch(/347|477|activ|move/i);
+      expect(off).toMatchObject({ useActivity: false });
+      expect(off.text).toEqual(TEXT);
+      expect(off.fingerprint).toBe(checkinFingerprint(checkin!));
+      expect(off.fingerprint).not.toBe(on.fingerprint);
+    });
+
+    it.each([
+      ['no answer', null, {}],
+      ['a refusal', 0, {}],
+      ['few days', 1, { n: 3 }],
+      ['a gap', 1, { week: 47 }],
+      ['a low intake', 1, { kcal: 500 }],
+    ] as const)(
+      '%s: the request is the one without activity',
+      async (_, allowed, options) => {
+        const model = mockModel(MOVE);
+        const t = await start(model, options as Parameters<typeof start>[1]);
+        t.allow(allowed);
+        const row = await t.ask();
+        expect(row.useActivity).toBe(false);
+        expect(row.text).toEqual(TEXT);
+        // The check-in itself has it.
+        expect(
+          serverCheckin(t.db, t.userId, TODAY).checkin!.activity,
+        ).not.toBeNull();
+        await t.cleanup();
+        cleanup = undefined;
+        expect(sent(model)).not.toMatch(/activ/i);
+        expect(sent(model)).toBe(
+          await plain('kcal' in options ? options.kcal : undefined),
+        );
+        cleanup = undefined;
+      },
+    );
+
+    it('the switch of the report and a fallback without permission keep it back', async () => {
+      const model = mockModel(MOVE, MOVE);
+      const t = await start(model);
+      t.allow(1);
+      t.db.exec('UPDATE users SET report_activity = 0');
+      expect((await t.ask()).useActivity).toBe(false);
+      expect(sent(model)).not.toMatch(/347|activ/i);
+
+      t.db.exec('UPDATE users SET report_activity = 1');
+      await t.ai.applyFallback(
+        {
+          provider: 'openai',
+          model: 'spare-1',
+          apiKey: 'k',
+          baseUrl: undefined,
+          source: 'env',
+        },
+        mockModel(),
+      );
+      t.db.exec(
+        "INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT id, 'openai', 0 FROM users",
+      );
+      expect((await t.ask({ refresh: true })).useActivity).toBe(false);
+      expect(sent(model)).not.toMatch(/347|activ/i);
+    });
+
+    it('a forged `move` without the right to a step is dropped, a blank one is none (AC-4.13)', async () => {
+      const model = mockModel(MOVE, { ...TEXT, move: '  ' });
+      // Above usual: a level to tell, no step.
+      const t = await start(model, { week: 700 });
+      t.allow(1);
+      expect((await t.ask()).text).toEqual({ ...TEXT, move: null });
+      expect(sent(model)).toContain('never suggest moving more or less');
+      t.db.exec(
+        'UPDATE energy_days SET active_kcal = 347 WHERE active_kcal = 700',
+      );
+      expect((await t.ask({ refresh: true })).text).toEqual({
+        ...TEXT,
+        move: null,
+      });
+      expect(sent(model)).toContain('add a 20–30 minute walk');
+    });
+
+    it('reads the 28 days before the week and only finished days, as the device does', async () => {
+      const t = await start(mockModel());
+      t.db
+        .prepare('UPDATE energy_days SET final = 0 WHERE date = ?')
+        .run(addDays(WEEK, 6));
+      const { checkin, energy } = serverCheckin(t.db, t.userId, TODAY);
+      expect(energy).toHaveLength(35);
+      expect(checkin!.activity).toMatchObject({
+        level: 'dropped',
+        days: 6,
+        averageKcal: 347,
+        usualKcal: 477,
+        usualDays: 28,
+      });
+    });
   });
 
   it('fails pending rows at startup', async () => {
