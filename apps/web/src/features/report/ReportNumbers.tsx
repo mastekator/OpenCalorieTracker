@@ -13,11 +13,14 @@ import { ListRow } from '../../ui/List/List';
 import { MacroStat } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
+import { healthKey } from '../../native/health';
+import { activityView } from './activityView';
 import { DishesCard } from './DishesCard';
 import type { ReportTarget } from './RetroList';
 import { capital, dateFormat, utc } from './format';
 import type { ReportMode } from './period';
 import { useReviewFormat } from './templateReview';
+import { Compare } from './WeightWhyCard';
 import '../week/WeekCards.css';
 import './ReportNumbers.css';
 
@@ -44,7 +47,7 @@ type Props = {
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
-type Section = Exclude<ReportTarget, 'calendar' | 'activity'> | 'above';
+type Section = Exclude<ReportTarget, 'calendar'> | 'above';
 
 /** The sections there is something to show in. */
 export function reportSections(data: ReportData, weight: boolean) {
@@ -52,6 +55,7 @@ export function reportSections(data: ReportData, weight: boolean) {
   const has: Record<Section, boolean> = {
     calories: !!average,
     weight,
+    activity: data.v === 2 && !!data.activity,
     macros: !!average,
     above: !!data.norm && data.days.some((d) => d.state === 'above'),
     dishes: data.dishes.frequent.length > 0,
@@ -84,7 +88,7 @@ function Details({
   );
 }
 
-/** «Details» (OCT-925 §1): calories, weight, macros, days above, dishes, meals, all folded; the disclaimer. */
+/** «Details» (OCT-925 §1): calories, weight, activity, macros, days above, dishes, meals, all folded; the disclaimer. */
 export function ReportNumbers({
   data,
   mode,
@@ -111,6 +115,8 @@ export function ReportNumbers({
   const pct = (x: number) => num(Math.round(x * 100));
   const shares = sharesOf(mealTimes.byType);
   const sections = reportSections(data, !!weight);
+  const activity =
+    data.v === 2 && data.activity ? activityView(data.activity, f) : null;
 
   return (
     <div className="report-numbers">
@@ -190,6 +196,25 @@ export function ReportNumbers({
                 }
               >
                 {weight}
+              </Details>
+            )}
+            {activity && (
+              <Details
+                section="activity"
+                title={t('checkin.act')}
+                value={activity.value}
+              >
+                <p className="report-numbers__sum">{activity.sum}</p>
+                {activity.bars.length > 0 && (
+                  <div className="report-numbers__bars">
+                    <Compare rows={activity.bars} activity />
+                  </div>
+                )}
+                <p className="wcard__note">
+                  {[activity.days, t(healthKey('activity_how'))]
+                    .filter(Boolean)
+                    .join(' ')}
+                </p>
               </Details>
             )}
             {average && (

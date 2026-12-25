@@ -62,6 +62,14 @@ export const BodyOff: Story = {
   beforeEach: seed({ reportWeight: true, reportBody: false }),
 };
 export const BodyOffDark: Story = { ...BodyOff, globals: dark };
+/** OCT-1339: activity off by itself. */
+export const ActivityOff: Story = {
+  beforeEach: seed({ reportActivity: false }),
+};
+export const ActivityOffDark: Story = {
+  ...ActivityOff,
+  globals: { ...dark, ...ru },
+};
 /** Weight off: body composition is inert, its own position stays. */
 export const WeightOffNarrow: Story = {
   ...WeightOff,

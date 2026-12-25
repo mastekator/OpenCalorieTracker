@@ -102,6 +102,8 @@ describe('ReportSettingsScreen (OCT-938)', () => {
     await wrap(<ReportSettingsScreen />, true);
     const weight = await screen.findByRole('switch', { name: 'Weight' });
     const profile = screen.getByRole('switch', { name: 'Height, age and sex' });
+    const activity = screen.getByRole('switch', { name: 'Activity' });
+    expect(activity.getAttribute('aria-checked')).toBe('true');
     expect(weight.getAttribute('aria-checked')).toBe('true');
     expect(profile.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(weight);
@@ -112,7 +114,12 @@ describe('ReportSettingsScreen (OCT-938)', () => {
     await waitFor(() =>
       expect(profile.getAttribute('aria-checked')).toBe('false'),
     );
+    fireEvent.click(activity);
+    await waitFor(() =>
+      expect(activity.getAttribute('aria-checked')).toBe('false'),
+    );
     expect(await db.get('kv', 'settings')).toMatchObject({
+      reportActivity: false,
       reportWeight: false,
       reportProfile: false,
     });
@@ -120,6 +127,7 @@ describe('ReportSettingsScreen (OCT-938)', () => {
       (op) => 'body' in op && op.body,
     );
     expect(Object.assign({}, ...bodies)).toMatchObject({
+      reportActivity: false,
       reportWeight: false,
       reportProfile: false,
     });
@@ -141,7 +149,12 @@ describe('ReportSettingsScreen (OCT-938)', () => {
     const body = screen.getByRole('switch', { name: 'Body composition' });
     expect(
       screen.getAllByRole('switch').map((x) => x.getAttribute('aria-label')),
-    ).toEqual(['Weight', 'Body composition', 'Height, age and sex']);
+    ).toEqual([
+      'Weight',
+      'Body composition',
+      'Activity',
+      'Height, age and sex',
+    ]);
     expect(body.getAttribute('aria-checked')).toBe('false');
     expect(body.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(body);

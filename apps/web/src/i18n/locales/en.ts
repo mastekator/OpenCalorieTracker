@@ -243,10 +243,11 @@ export const en = {
       weight_hint: 'Weigh-ins of the period and why the weight moved',
       profile: 'Height, age and sex',
       body: 'Body composition',
+      activity: 'Activity',
       body_hint: 'Body fat from your scale',
       body_needs_weight: 'Works together with weight',
       profile_hint: 'The header line and the energy use estimate',
-      hint: 'This data is shown in the report and sent to the AI provider when a report is created. Your name, email, photos and notes never are.',
+      hint: 'This data is shown in the report and sent to the AI provider when a report is created. Activity is sent only if you allow it. Your name, email, photos and notes never are.',
     },
     title: 'Settings',
     group: {
@@ -384,6 +385,8 @@ export const en = {
     your_data: 'Your data',
     in_app: 'In the app',
     health: {
+      activity_hint:
+        'Active calories from Health and the reasons your weight moved',
       activity_how:
         'Active energy from Health on finished days. Your usual level is the average of the 4 weeks before this period. A phone without a watch misses some movement.',
       title: 'Apple Health and Health Connect',
@@ -492,6 +495,8 @@ export const en = {
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
+      activity_hint:
+        'Active calories from Health Connect and the reasons your weight moved',
       activity_how:
         'Active energy from Health Connect on finished days. Your usual level is the average of the 4 weeks before this period. A phone without a watch misses some movement.',
       screen_title: 'Health Connect',
@@ -4640,9 +4645,24 @@ export const en = {
           'Less movement than usual: {average}\u00a0kcal a day instead of {usual}.',
         profile_low:
           'Less movement than your target assumes: {average}\u00a0kcal a day.',
-        usual: 'About as much movement as usual: {average}\u00a0kcal a day.',
+        usual:
+          'About as much movement as usual: {average}\u00a0kcal a day. You could add a little more.',
         above:
           'You moved more than usual: {average}\u00a0kcal a day on average.',
+      },
+    },
+    activity: {
+      period: 'This period',
+      usual: 'Usual',
+      no_baseline:
+        'We’ll compare with your usual level once there are 2 weeks of data before this period',
+      days: {
+        one: 'based on {count} of {of} days',
+        other: 'based on {count} of {of} days',
+      },
+      few_days: {
+        one: '{count} of {of} days so far',
+        other: '{count} of {of} days so far',
       },
     },
     reason: {
@@ -5014,9 +5034,14 @@ export const en = {
         title: 'Weight and personal details',
         on: 'Weight card and the reasons your weight moved',
         on_me: 'Weight card, weight reasons and the line “{me}”',
+        on_act: 'Weight card, activity and the reasons your weight moved',
+        on_me_act: 'Weight card, activity, weight reasons and the line “{me}”',
+        on_me_body_act:
+          'Weight card, body composition, activity, weight reasons and the line “{me}”',
+        only_act: 'Active calories: the average and how it compares with usual',
         on_me_body:
           'Weight card, body composition, weight reasons and the line “{me}”',
-        off: 'Export without weight and personal details. Conclusions come from your diary numbers, without AI advice.',
+        off: 'Export without weight, activity and personal details. Conclusions come from your diary numbers, without AI advice.',
       },
       send: 'Send',
       download: 'Download',

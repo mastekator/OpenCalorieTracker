@@ -22,6 +22,7 @@ const COLORS = [
   'warning',
   'warning-soft',
   'protein',
+  'burned',
 ] as const;
 export type Palette = Record<(typeof COLORS)[number], string>;
 
@@ -428,6 +429,37 @@ export function drawBlock(
     ctx.textBaseline = 'top';
     y += 16;
   };
+  /** Bars on one scale; the last one is what the block is about. */
+  const compare = (
+    bars: { label: string; value: string; ratio: number }[],
+    x: number,
+    w: number,
+    color: keyof Palette,
+  ) => {
+    if (bars.length) y += 6;
+    const lw = 90;
+    const vw = 70;
+    bars.forEach((b, i) => {
+      const start = y;
+      text(b.label, x, lw, { size: 10.5, color: 'text-secondary' });
+      const under = y;
+      y = start;
+      text(b.value, x + w - vw, vw, {
+        size: 10.5,
+        weight: 600,
+        align: 'right',
+      });
+      const end = Math.max(y, under);
+      y = start + 5;
+      bar(
+        x + lw + 8,
+        w - lw - vw - 16,
+        b.ratio,
+        i === bars.length - 1 ? color : 'text-secondary',
+      );
+      y = end + 3;
+    });
+  };
   /** Up to three numbers side by side. */
   const tiles = (stats: Stat[], x: number, w: number) => {
     const start = y;
@@ -563,31 +595,7 @@ export function drawBlock(
         const w = inner - CARD * 2;
         y += CARD;
         text(block.title, x, w, { size: 14, weight: 700 });
-        if (block.bars.length) {
-          y += 6;
-          const lw = 90;
-          const vw = 70;
-          block.bars.forEach((b, i) => {
-            const start = y;
-            text(b.label, x, lw, { size: 10.5, color: 'text-secondary' });
-            const under = y;
-            y = start;
-            text(b.value, x + w - vw, vw, {
-              size: 10.5,
-              weight: 600,
-              align: 'right',
-            });
-            const end = Math.max(y, under);
-            y = start + 5;
-            bar(
-              x + lw + 8,
-              w - lw - vw - 16,
-              b.ratio,
-              i ? 'protein' : 'text-secondary',
-            );
-            y = end + 3;
-          });
-        }
+        compare(block.bars, x, w, 'protein');
         if (block.text) {
           y += 6;
           text(block.text, x, w);
@@ -619,6 +627,21 @@ export function drawBlock(
           text(it.text, x, w, { size: 11.5, color: 'text-secondary' });
         });
         if (block.step) step(block.step, x, w);
+        y += CARD;
+      });
+      break;
+
+    case 'activity':
+      card('surface', left, inner, () => {
+        const x = left + CARD;
+        const w = inner - CARD * 2;
+        y += CARD;
+        text(block.title, x, w, { size: 14, weight: 700 });
+        y += 6;
+        text(block.sum, x, w, { weight: 600 });
+        compare(block.bars, x, w, 'burned');
+        y += 6;
+        text(block.note, x, w, { size: 10.5, color: 'text-secondary' });
         y += CARD;
       });
       break;

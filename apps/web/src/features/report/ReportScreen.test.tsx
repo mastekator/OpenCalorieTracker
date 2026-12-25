@@ -16,12 +16,13 @@ import {
 } from '@testing-library/react';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import type {
-  AccountSettings,
-  AccountSettingsPatch,
-  ReportDataV1,
-  ReportMeal,
-  ReportResponse,
+import {
+  addDays,
+  type AccountSettings,
+  type AccountSettingsPatch,
+  type ReportDataV1,
+  type ReportMeal,
+  type ReportResponse,
 } from '@oct/shared';
 import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -48,6 +49,7 @@ const meal = (localDate: string): ReportMeal => ({
 
 let settings: Partial<AccountSettings> | undefined;
 let periodMeals: ReportMeal[] = [];
+let energy: { date: string; activeKcal: number; final: boolean }[] = [];
 let aiStatus: { recognition: string } | undefined;
 let weighings: { date: string; weightKg: number }[] = [];
 const PROFILE = {
@@ -71,6 +73,7 @@ vi.mock('../../data/DataContext', () => ({
   useDb: () => db,
   usePeriod: () => periodMeals,
   useWeighings: () => weighings,
+  useEnergyDays: () => energy,
   useProfile: () => PROFILE,
   useNorm: () => ({ kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 }),
   useAiStatus: () => ({ status: aiStatus, loading: false, off: false }),
@@ -145,6 +148,7 @@ beforeEach(() => {
   patch = {};
   settings = undefined;
   weighings = [];
+  energy = [];
   periodMeals = ['2026-11-02', '2026-11-03', '2026-11-05'].map(meal);
   aiStatus = undefined;
 });
@@ -464,7 +468,7 @@ describe('report v2 (OCT-953)', () => {
   const queue = (
     body: Pick<
       AccountSettingsPatch,
-      'reportWeight' | 'reportProfile' | 'theme'
+      'reportWeight' | 'reportProfile' | 'reportActivity' | 'theme'
     >,
   ) =>
     db.add('outbox', {
@@ -516,16 +520,19 @@ describe('report v2 (OCT-953)', () => {
     },
   );
 
-  it('a draft with an unsent switch: no report', async () => {
-    await queue({ reportProfile: false });
-    answer(500);
-    await renderAt(`/report?from=${FROM}&to=${TO}`);
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Create report' }),
-    );
-    expect(await screen.findByText(/connection|network/i)).toBeTruthy();
-    expect(calls('POST', '/api/reports')).toHaveLength(0);
-  });
+  it.each(['reportProfile', 'reportActivity'])(
+    'a draft with an unsent %s: no report',
+    async (key) => {
+      await queue({ [key]: false });
+      answer(500);
+      await renderAt(`/report?from=${FROM}&to=${TO}`);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create report' }),
+      );
+      expect(await screen.findByText(/connection|network/i)).toBeTruthy();
+      expect(calls('POST', '/api/reports')).toHaveLength(0);
+    },
+  );
 
   it('another unsent setting does not hold the report up', async () => {
     await queue({ theme: 'dark' });
@@ -776,6 +783,52 @@ describe('draft by the account settings (OCT-953)', () => {
     expect(
       screen.queryByText('Weight is turned off in report settings.'),
     ).toBeNull();
+  });
+});
+
+describe('activity in a draft (OCT-1339)', () => {
+  const STEP = /^Your quietest day is/;
+  const TEXT = /^Less movement than usual: 300/;
+  const draft = () => renderAt(`/report?from=${FROM}&to=${TO}`);
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+  beforeEach(() => {
+    settings = { reportWeight: false };
+    energy = Array.from({ length: 35 }, (_, i) => ({
+      date: addDays('2026-10-05', i),
+      activeKcal: i < 28 ? 400 : i === 30 ? 240 : 310,
+      final: true,
+    }));
+  });
+
+  it('the item, its step and the section; the switch takes all away', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await draft();
+    expect(await screen.findByText(TEXT)).toBeTruthy();
+    expect(screen.getByText(STEP)).toBeTruthy();
+    fireEvent.click(screen.getByText(TEXT));
+    expect(
+      document.querySelector<HTMLDetailsElement>('[data-section="activity"]')!
+        .open,
+    ).toBe(true);
+    cleanup();
+    settings = { reportWeight: false, reportActivity: false };
+    await draft();
+    expect(await screen.findByText('Key takeaway')).toBeTruthy();
+    expect(screen.queryByText(TEXT)).toBeNull();
+    expect(document.querySelector('[data-section="activity"]')).toBeNull();
+  });
+
+  it('E-12: with the weight off a fast loss still forbids the step, as on the server', async () => {
+    weighings = ['2026-10-30', '2026-11-03', '2026-11-08'].map((date, i) => ({
+      date,
+      weightKg: 70 - i * 2,
+    }));
+    await draft();
+    expect(await screen.findByText(TEXT)).toBeTruthy();
+    expect(screen.queryByText(STEP)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/6[68]\s?kg/);
   });
 });
 

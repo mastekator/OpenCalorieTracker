@@ -3,8 +3,13 @@ import type { Finding, ReportDataV2, ReviewTextV2, Units } from '@oct/shared';
 import { ArrowUpRight, Check, ChevronRight, Minus } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import { reviewLists, useReviewFormat } from './templateReview';
-import { StepNote } from './WeightWhyCard';
+import {
+  asksLevel,
+  isActivity,
+  reviewLists,
+  useReviewFormat,
+} from './templateReview';
+import { LevelLink, StepNote } from './WeightWhyCard';
 import './RetroList.css';
 
 type Props = {
@@ -17,6 +22,8 @@ type Props = {
   /** The sections a tap can lead to; without it the items are plain text. */
   targets?: ReadonlySet<ReportTarget>;
   onOpen?: (target: ReportTarget) => void;
+  /** «Check the level in your profile». */
+  onProfile?: () => void;
 };
 
 export type ReportTarget = Finding['details'];
@@ -29,11 +36,14 @@ function Part({
   kind,
   items,
   open,
+  onLevel,
 }: {
   kind: Kind;
   items: Item[];
   /** What a tap on the item does; null: it leads nowhere. */
   open: (item: Item) => (() => void) | null;
+  /** The step about movement also leads to the profile's level. */
+  onLevel?: () => void;
 }) {
   const { t } = useT();
   const titleId = useId();
@@ -49,6 +59,9 @@ function Part({
           {items.map((item, i) => {
             const { text, step } = item;
             const onOpen = open(item);
+            const level = onLevel && step && isActivity(item) && (
+              <LevelLink onClick={onLevel} />
+            );
             return (
               <li key={i} className="retro__item">
                 <span className={`retro__mark retro__mark--${kind}`}>
@@ -65,6 +78,7 @@ function Part({
                       <ChevronRight aria-hidden="true" />
                     </button>
                     {step && <StepNote>{step}</StepNote>}
+                    {level}
                   </div>
                 ) : step ? (
                   <div className="retro__body">
@@ -78,6 +92,7 @@ function Part({
                     <div aria-hidden="true">
                       <StepNote>{step}</StepNote>
                     </div>
+                    {level}
                   </div>
                 ) : (
                   <p className="retro__text">{text}</p>
@@ -104,6 +119,7 @@ export function RetroList({
   writing,
   targets,
   onOpen,
+  onProfile,
 }: Props) {
   const f = useReviewFormat(units);
   if (writing)
@@ -129,7 +145,12 @@ export function RetroList({
     <>
       {good.length > 0 && <Part kind="good" items={good} open={open} />}
       {(improve.length > 0 || even) && (
-        <Part kind="improve" items={improve} open={open} />
+        <Part
+          kind="improve"
+          items={improve}
+          open={open}
+          onLevel={asksLevel(data) ? onProfile : undefined}
+        />
       )}
       {gaps.length > 0 && <Part kind="gap" items={gaps} open={open} />}
     </>

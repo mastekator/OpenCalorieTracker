@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { BY_WEIGHT, REVIEW_V2 } from './fixtures';
+import {
+  activeMonth,
+  activityReason,
+  BY_WEIGHT,
+  LONG_DISH,
+  REVIEW_V2,
+} from './fixtures';
 import { WeightWhyCard } from './WeightWhyCard';
 
 const meta = {
@@ -90,4 +96,79 @@ export const NoPaceNarrow: Story = { ...NoPace, globals: w320 };
 export const NoPaceNarrowRussian: Story = {
   ...NoPace,
   globals: { ...w320, ...ru },
+};
+/** OCT-1339: less movement is the likeliest reason, its step is the card's. */
+export const Activity: Story = { args: { data: activityReason('dropped') } };
+export const ActivityDark: Story = { ...Activity, globals: dark };
+export const ActivityRussian: Story = { ...Activity, globals: ru };
+export const ActivityNarrow: Story = {
+  ...Activity,
+  globals: { ...w320, ...ru },
+};
+/** Behind other reasons: no step about movement. */
+export const ActivitySecond: Story = {
+  args: { data: activityReason('dropped', { first: false }) },
+};
+export const ActivitySecondDark: Story = { ...ActivitySecond, globals: dark };
+export const ActivitySecondRussian: Story = { ...ActivitySecond, globals: ru };
+export const ActivitySecondNarrow: Story = {
+  ...ActivitySecond,
+  globals: { ...w320, ...ru },
+};
+/** Below the profile's level: the link under the step. */
+export const ActivityProfileLow: Story = {
+  args: { data: activityReason('profile_low') },
+};
+export const ActivityProfileLowDark: Story = {
+  ...ActivityProfileLow,
+  globals: dark,
+};
+export const ActivityProfileLowRussian: Story = {
+  ...ActivityProfileLow,
+  globals: ru,
+};
+export const ActivityProfileLowNarrow: Story = {
+  ...ActivityProfileLow,
+  globals: { ...w320, ...ru },
+};
+/** Gaining: a step about food. */
+export const ActivityGain: Story = {
+  args: { data: activityReason('above', { goal: 'gain' }) },
+};
+export const ActivityGainDark: Story = { ...ActivityGain, globals: dark };
+export const ActivityGainRussian: Story = { ...ActivityGain, globals: ru };
+export const ActivityGainNarrow: Story = {
+  ...ActivityGain,
+  globals: { ...w320, ...ru },
+};
+/** On plan and more movement than usual: «What helped». */
+export const ActivityHelped: Story = {
+  args: { data: activeMonth('above', { perWeek: -0.4 }) },
+};
+export const ActivityHelpedDark: Story = { ...ActivityHelped, globals: dark };
+export const ActivityHelpedRussian: Story = { ...ActivityHelped, globals: ru };
+export const ActivityHelpedNarrow: Story = {
+  ...ActivityHelped,
+  globals: { ...w320, ...ru },
+};
+/** The AI's words about activity with the longest names. */
+export const ActivityLong: Story = {
+  args: {
+    data: activityReason('profile_low'),
+    text: {
+      ...REVIEW_V2,
+      weight: {
+        items: [
+          {
+            ref: { finding: 'activity_profile_low' },
+            text: `${LONG_DISH}: less movement than planned.`,
+            step: null,
+            likelihood: 'medium',
+          },
+        ],
+        step: `A walk after ${LONG_DISH}.`,
+      },
+    },
+  },
+  globals: w320,
 };

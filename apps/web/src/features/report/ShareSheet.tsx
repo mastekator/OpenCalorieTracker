@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { ReportData, Units } from '@oct/shared';
+import { withoutActivity, type ReportData, type Units } from '@oct/shared';
 import {
   Files,
   FileText,
@@ -215,6 +215,7 @@ export function ShareSheet({
     else void save();
   };
   const me = personalLine(data, units, f);
+  const v2 = data.v === 2 ? data : null;
 
   return (
     <>
@@ -297,16 +298,20 @@ export function ShareSheet({
               <span className="share-sheet__label">
                 {t('report.share.personal.title')}
                 <small id={hintId}>
-                  {on
-                    ? me
-                      ? t(
-                          data.v === 2 && data.weightBlock.body
-                            ? 'report.share.personal.on_me_body'
-                            : 'report.share.personal.on_me',
-                          { me },
-                        )
-                      : t('report.share.personal.on')
-                    : t('report.share.personal.off')}
+                  {!on
+                    ? t('report.share.personal.off')
+                    : !hasPersonal(withoutActivity(data), review)
+                      ? t('report.share.personal.only_act')
+                      : t(
+                          `report.share.personal.${
+                            !me
+                              ? 'on'
+                              : v2?.weightBlock.body
+                                ? 'on_me_body'
+                                : 'on_me'
+                          }${v2?.activity ? '_act' : ''}`,
+                          { me: me ?? '' },
+                        )}
                 </small>
               </span>
               <Switch

@@ -59,6 +59,7 @@ export function pdfPages(
     ...of('list'),
     ...pair([...table('kcal'), ...table('macros')]),
     ...pair([...table('meals'), ...table('weight')]),
+    ...of('activity'),
     ...table('above'),
     ...table('dishes'),
     ...of('note'),

@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out. Nothing about activity is sent to the AI provider
 - Weekly check-in: average active calories for the week, how they compare with your usual level, and one step when there was less movement; works offline and without AI
 - Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
 - Fridge: «Undo» after deleting an item brings it back with the amount it had

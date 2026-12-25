@@ -1,6 +1,7 @@
 import { useDb, useSettings } from '../../data/DataContext';
 import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
+import { healthKey } from '../../native/health';
 import { List, ListRow } from '../../ui/List/List';
 import { Switch } from '../../ui/Switch/Switch';
 import './settings.css';
@@ -33,6 +34,7 @@ export function ReportSettingsScreen() {
           [
             ['reportWeight', 'weight'],
             ['reportBody', 'body'],
+            ['reportActivity', 'activity'],
             ['reportProfile', 'profile'],
           ] as const
         ).map(([key, name]) => {
@@ -44,7 +46,9 @@ export function ReportSettingsScreen() {
               description={t(
                 inert
                   ? 'settings.report.body_needs_weight'
-                  : `settings.report.${name}_hint`,
+                  : name === 'activity'
+                    ? healthKey('activity_hint')
+                    : `settings.report.${name}_hint`,
               )}
               value={
                 <Switch
