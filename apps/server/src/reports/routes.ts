@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   ACTIVITY_BASELINE_DAYS,
+  activityForAi,
   addDays,
   ageYears,
   buildReport,
@@ -319,7 +320,16 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       throw new ApiError(422, 'report_too_few_days');
     // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
     data.lowIntake = isLowIntake(data.summary.average, rest.profile.sex);
-    return { data, hash, fingerprint, ...rest };
+    // What the provider would get; `generate` decides whether it may.
+    const activity = activityForAi(data.activity, {
+      energy: input.activity?.energy ?? [],
+      from,
+      to,
+      today,
+      lowIntake: data.lowIntake,
+      withWeight: rest.useWeight,
+    });
+    return { data, hash, fingerprint, ...rest, activity };
   };
 
   const ensureFree = (userId: number) => {
@@ -347,6 +357,8 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     running.add(userId);
     const ctrl = new AbortController();
     controllers.set(id, ctrl);
+    // One decision for the request, the check of the answer and the mark (ADR-0079 §5).
+    const activity = resolved.activityAllowed ? options.activity : null;
     const day = serverToday();
     const run = async () => {
       // Counted when the provider is asked, so a refused request costs nothing (AC-4.4).
@@ -355,6 +367,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       ).run(userId, day);
       return periodReview(resolved.call, data, {
         ...options,
+        activity,
         signal: ctrl.signal,
       });
     };
@@ -367,10 +380,11 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
           const by = resolved.answeredBy();
           return db
             .prepare(
-              "UPDATE reports SET status = 'ready', text = ?, data = ?, input_hash = ?, fingerprint = ?, stale = 0, provider = ?, model = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
+              "UPDATE reports SET status = 'ready', text = ?, use_activity = ?, data = ?, input_hash = ?, fingerprint = ?, stale = 0, provider = ?, model = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
             )
             .run(
               JSON.stringify(text),
+              Number(!!activity),
               JSON.stringify(data),
               hash,
               fingerprint,

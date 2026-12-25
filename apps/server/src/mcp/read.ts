@@ -567,9 +567,17 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
     run: (userId, { id }: { id?: number }, ctx: ToolCtx) => {
       if (id !== undefined) {
         const report = readReport(db, userId, id);
-        return ctx.diet
-          ? report
-          : { ...report, data: withoutActivity(report.data) };
+        if (ctx.diet) return report;
+        const told = db
+          .prepare('SELECT use_activity FROM reports WHERE id = ?')
+          .pluck()
+          .get(id);
+        return {
+          ...report,
+          data: withoutActivity(report.data),
+          // The AI text may tell the activity it was given (ADR-0079 §5).
+          text: told ? null : report.text,
+        };
       }
       const { items, ...rest } = cut(listReports(db, userId));
       return { reports: items, ...rest };

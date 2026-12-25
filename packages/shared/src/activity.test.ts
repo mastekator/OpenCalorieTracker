@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityAdvice,
+  activityForAi,
   activityOf,
   type ActivityContext,
   type ActivityInput,
@@ -369,4 +370,72 @@ it('does not change the norm or its input (AC-6.1)', () => {
   activityOf(input);
   expect(input).toEqual(copy);
   expect(effectiveNorm(profile, null, today)).toEqual(norm);
+});
+
+describe('activityForAi (ADR-0079 §5)', () => {
+  const send = (
+    week: readonly (number | null)[],
+    before: readonly EnergyDay[] = [],
+    over: Partial<ActivityInput> & { withWeight?: boolean } = {},
+  ) => {
+    const { withWeight = true, ...input } = over;
+    return activityForAi(calc(week, before, input), {
+      energy: [
+        ...before,
+        ...run(from, week),
+        // Unfinished: not counted, so not sent.
+        { date: addDays(to, -1), activeKcal: 9000 },
+      ],
+      from,
+      to,
+      today,
+      lowIntake: input.lowIntake ?? false,
+      withWeight,
+    });
+  };
+
+  it('gives an explicit list of fields, never the movement of the profile', () => {
+    const week = [200, 210.4, 200, 200, 200];
+    const result = calc(week, [], { norm: calculated })!;
+    expect(result).toMatchObject({ level: 'profile_low', profileKcal: 700 });
+    expect(send(week, [], { norm: calculated })).toEqual({
+      level: 'profile_low',
+      averageKcal: 202,
+      usualKcal: null,
+      days: 5,
+      byDay: [
+        ['2026-11-09', 200],
+        ['2026-11-10', 210],
+        ['2026-11-11', 200],
+        ['2026-11-12', 200],
+        ['2026-11-13', 200],
+      ],
+      step: { kind: 'any' },
+    });
+  });
+
+  it('gives nothing without data, on few days, a gap and a low intake', () => {
+    expect(send([])).toBeNull();
+    expect(send([300, 300, 300], usual(500))).toBeNull();
+    expect(send(flat(5, 100), usual(500))).toBeNull();
+    expect(send(flat(5, 300), usual(500), { lowIntake: true })).toBeNull();
+    expect(send(flat(5, 300), usual(500))).toMatchObject({ level: 'dropped' });
+  });
+
+  it('without the weight drops only the steps that rest on it (E-12)', () => {
+    const gain = { profile: { ...profile, goal: 'gain' as const } };
+    for (const [week, over, step] of [
+      [flat(5, 500), {}, 'any'],
+      [flat(5, 700), gain, 'food'],
+    ] as const) {
+      const input = { ...over, weight: slower };
+      expect(send(week, usual(500), input)!.step).toEqual({ kind: step });
+      expect(
+        send(week, usual(500), { ...input, withWeight: false })!.step,
+      ).toBeNull();
+    }
+    expect(send(flat(5, 300), usual(500), { withWeight: false })!.step).toEqual(
+      { kind: 'any' },
+    );
+  });
 });
