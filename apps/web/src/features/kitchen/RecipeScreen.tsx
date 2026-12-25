@@ -5,14 +5,17 @@ import {
   Droplet,
   Ellipsis,
   Feather,
+  Info,
   Play,
   Plus,
 } from 'lucide-react';
 import { Link, Redirect, useLocation } from 'wouter';
 import {
   addDays,
+  entryFrom,
   looksLikeDrink,
   matchIllustration,
+  per100,
   readyServings,
   recipeDrinkEntry,
   recipeTotals,
@@ -29,8 +32,11 @@ import {
   useAiStatus,
   useDb,
   useDrinkEntries,
+  useOtherRecipe,
+  useProfile,
   useRecipe,
   useSettings,
+  type OtherRecipe,
   type ReadyLeft,
 } from '../../data/DataContext';
 import {
@@ -50,7 +56,9 @@ import { List, ListRow } from '../../ui/List/List';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { NutritionCard } from '../../ui/NutritionCard/NutritionCard';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
+import { PersonMark } from '../../ui/PersonMark/PersonMark';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
+import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
@@ -162,6 +170,107 @@ export function RecipeScreen({ id }: { id: string }) {
   );
 }
 
+/** Address of another person's recipe: found only through the link to them (ADR-0075 §1). */
+export const otherRecipePath = (r: { personId: number; id: number }) =>
+  `/kitchen/people/${r.personId}/${r.id}`;
+
+/**
+ * Another person's recipe from the local copy: read and logged, never changed or sent to the AI.
+ * Gone, hidden and closed look the same. Mount it with a key per address.
+ */
+export function OtherRecipeScreen({
+  person,
+  id,
+}: {
+  person: string;
+  id: string;
+}) {
+  const db = useDb();
+  const read = useOtherRecipe(Number(person), Number(id));
+  const online = useOnline();
+  const today = useToday();
+  const units = useUnits();
+  const settings = useSettings();
+  const diet = useProfile()?.diet;
+  // The last one read: a serving being logged when the recipe goes is not lost (AC-B.10).
+  const last = useRef<OtherRecipe>(undefined);
+  if (read?.recipe) last.current = read.recipe;
+  if (!read) return null;
+  const kept = last.current;
+  if (!kept) return read.loading && online ? null : <RecipeGone />;
+  // Without the access there are no photos either, not even ones on the screen.
+  const recipe = read.recipe ?? {
+    ...kept,
+    photoId: null,
+    steps: kept.steps.map((s) => ({ ...s, photoId: null })),
+  };
+  return (
+    <RecipeView
+      recipe={recipe}
+      gone={!read.recipe}
+      unchecked={
+        !!diet &&
+        (diet.type !== 'none' || !!diet.avoid.length || !!diet.custom?.trim())
+      }
+      units={units}
+      today={today}
+      online={online}
+      water={!!settings?.waterEnabled}
+      onLogDrink={(ml, at) => {
+        // A snapshot without a key: `recipe:<id>` would tie the entry to the author's recipe.
+        const { ml: amount, ...photo } = entryFrom(
+          { name: recipe.name, illustration: 'drinks', per100: per100(recipe) },
+          ml,
+        );
+        return createDrinkEntry(db, {
+          photo: { ...photo, name: recipe.name },
+          ml: amount,
+          date: at.toLocaleDateString('sv'),
+          takenAt: at.toISOString(),
+        });
+      }}
+      onUndoDrink={(clientId) => void deleteDrinkEntry(db, clientId)}
+      onLog={(item, when) =>
+        logPortion(
+          db,
+          { ...item, recipeId: undefined },
+          when,
+          recipe.photoId,
+          recipe.personId,
+        )
+      }
+    />
+  );
+}
+
+/** An old address of another person's recipe: one text for deleted, hidden and closed (AC-D.2). */
+export function RecipeGone({ focusTitle }: { focusTitle?: boolean }) {
+  const { t } = useT();
+  const [, navigate] = useLocation();
+  return (
+    <div className="screen">
+      <NavBar
+        title={t('recipes.title')}
+        back={{ href: '/kitchen', label: t('kitchen.title') }}
+      />
+      <main className="screen__body">
+        <ScreenState
+          icon={<BookOpen />}
+          title={t('recipe.gone_title')}
+          focusTitle={focusTitle}
+          action={
+            <Button variant="tonal" onClick={() => navigate('/kitchen')}>
+              {t('recipe.gone_back')}
+            </Button>
+          }
+        >
+          {t('recipe.gone_body')}
+        </ScreenState>
+      </main>
+    </div>
+  );
+}
+
 /** ADR-0063 §3: a weighed ingredient without fiber; barcode ones keep the label's data. */
 export const missingFiber = (recipe: Recipe) =>
   !recipe.per100 &&
@@ -171,7 +280,12 @@ export const missingFiber = (recipe: Recipe) =>
   );
 
 type Props = {
-  recipe: Recipe;
+  /** With `author` it is another person's: read-only, without the menu (OCT-1233 A2). */
+  recipe: Recipe & Partial<Pick<OtherRecipe, 'personId' | 'author'>>;
+  /** Another person's recipe is no longer open: only a serving already being logged stays. */
+  gone?: boolean;
+  /** The user has food restrictions this recipe was not checked against (AC-B.12). */
+  unchecked?: boolean;
   /** `YYYY-MM-DD`, for «logged yesterday». */
   today: string;
   /** Offline the recipe is read-only: delete is disabled, the offline bar says why (OCT-25). */
@@ -179,10 +293,10 @@ type Props = {
   /** Weights in grams or ounces (AC-2.6). */
   units?: Units;
   /** «Make it lighter» entries: AI is set up and online (OCT-160 §9). */
-  lighter: boolean;
+  lighter?: boolean;
   /** «Estimate fiber and vitamins» (ADR-0063 §3): no link without it; online only. */
   onMicros?: () => Promise<void>;
-  onDelete: () => Promise<void>;
+  onDelete?: () => Promise<void>;
   /** Water tracking is on: a drink recipe's serving is a drink entry (ADR-0046 §2). */
   water?: boolean;
   /** ml of the latest entry of this recipe, for a drink recipe without servings. */
@@ -213,10 +327,12 @@ type Props = {
 /** The recipe card (OCT-160 2.1, 2.2, 2.7); desktop: three columns (§10). */
 export function RecipeView({
   recipe,
+  gone = false,
+  unchecked = false,
   today,
   online,
   units,
-  lighter,
+  lighter = false,
   onMicros,
   onDelete,
   onLog,
@@ -290,9 +406,11 @@ export function RecipeView({
   const [confirm, setConfirm] = useState(false);
   const [brokenHero, setBrokenHero] = useState(false);
   const [viewer, setViewer] = useState(false);
-  const heroSrc = usePhotoSrc(recipe.photoId);
+  const { personId, author } = recipe;
+  const theirs = author !== undefined;
+  const heroSrc = usePhotoSrc(recipe.photoId, undefined, personId);
   // The app build fetches the full photo only once the viewer opens (ADR-0048 §1).
-  const fullSrc = usePhotoSrc(viewer ? recipe.photoId : null, 'full');
+  const fullSrc = usePhotoSrc(viewer ? recipe.photoId : null, 'full', personId);
   const [brokenSteps, setBrokenSteps] = useState<ReadonlySet<number>>(
     new Set(),
   );
@@ -315,6 +433,7 @@ export function RecipeView({
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  if (gone && portion === false) return <RecipeGone focusTitle />;
   const serving = servingG(recipe);
   const totalKcal = recipeTotals(recipe.ingredients).kcal;
   const meta = [
@@ -346,11 +465,15 @@ export function RecipeView({
         title={recipe.name}
         titleHidden={!nameUnder}
         back={{ href: '/kitchen', label: t('kitchen.title') }}
-        action={{
-          icon: Ellipsis,
-          label: t('recipe.more'),
-          onClick: () => setMenu(true),
-        }}
+        action={
+          theirs
+            ? undefined
+            : {
+                icon: Ellipsis,
+                label: t('recipe.more'),
+                onClick: () => setMenu(true),
+              }
+        }
       />
       <main className="screen__body recipe">
         <div className="recipe__hero">
@@ -392,6 +515,18 @@ export function RecipeView({
             {recipe.name}
           </h2>
           {meta && <p className="recipe__meta">{meta}</p>}
+          {theirs && (
+            <div className="recipe__author">
+              <PersonMark name={author} />
+              <div>
+                <p className="sr-only">
+                  {t('recipes.author', { name: author })}
+                </p>
+                <p aria-hidden="true">{author}</p>
+                <p className="recipe__meta">{t('recipe.author_only')}</p>
+              </div>
+            </div>
+          )}
           {ready.length > 0 && (
             <List>
               <ListRow
@@ -497,7 +632,7 @@ export function RecipeView({
             {t('recipe.log')}
           </Button>
           <div className="recipe__cook">
-            {recipe.steps.length > 0 && (
+            {!theirs && recipe.steps.length > 0 && (
               <Link
                 href={`/kitchen/${recipe.id}/cook`}
                 className="button button--tonal"
@@ -533,6 +668,24 @@ export function RecipeView({
             </List>
           </div>
         )}
+        {theirs && (unchecked || recipe.note) && (
+          <div className="recipe__theirs">
+            {unchecked && (
+              <p className="recipe__unchecked">
+                <Info aria-hidden="true" />
+                <span>{t('recipe.unchecked')}</span>
+              </p>
+            )}
+            {recipe.note && (
+              // The own one is read in the editor, which another person's recipe does not have.
+              <List title={t('editor.note')}>
+                <li className="list__item">
+                  <p className="list-row recipe__note">{recipe.note}</p>
+                </li>
+              </List>
+            )}
+          </div>
+        )}
         <div className="recipe__ingredients">
           {recipe.per100 ? (
             <List>
@@ -547,17 +700,19 @@ export function RecipeView({
               >
                 {t('recipe.no_ingredients.title')}
               </ListRow>
-              <ListRow
-                accent
-                icon={<Plus aria-hidden="true" />}
-                onClick={() =>
-                  navigate(`/kitchen/${recipe.id}/edit`, {
-                    state: { compose: true } satisfies RecipeEditorState,
-                  })
-                }
-              >
-                {t('recipe.no_ingredients.add')}
-              </ListRow>
+              {!theirs && (
+                <ListRow
+                  accent
+                  icon={<Plus aria-hidden="true" />}
+                  onClick={() =>
+                    navigate(`/kitchen/${recipe.id}/edit`, {
+                      state: { compose: true } satisfies RecipeEditorState,
+                    })
+                  }
+                >
+                  {t('recipe.no_ingredients.add')}
+                </ListRow>
+              )}
             </List>
           ) : (
             <List
@@ -603,6 +758,7 @@ export function RecipeView({
                       {s.photoId && !brokenSteps.has(i) && (
                         <StepPhoto
                           photoId={s.photoId}
+                          personId={personId}
                           // A photo that is gone or offline is left out: the step text is enough.
                           onError={() =>
                             setBrokenSteps((b) => new Set(b).add(i))
@@ -691,6 +847,7 @@ export function RecipeView({
           log
           ready={ready.find((r) => r.dish.id === portion)}
           online={online}
+          gone={gone}
           drink={isDrink ? (toWater ? 'water' : 'meal') : undefined}
           startG={
             isDrink ? (recipeDrinkEntry(recipe, lastMl)?.ml ?? 250) : undefined
@@ -758,7 +915,7 @@ export function RecipeView({
         confirmLabel={t('recipe.delete.ok')}
         onConfirm={() => {
           setConfirm(false);
-          void onDelete();
+          void onDelete?.();
         }}
         onCancel={() => setConfirm(false)}
       />
@@ -769,12 +926,14 @@ export function RecipeView({
 /** A step's photo; a component so each photo in the list has its own `usePhotoSrc`. */
 function StepPhoto({
   photoId,
+  personId,
   onError,
 }: {
   photoId: string;
+  personId?: number;
   onError: () => void;
 }) {
-  const src = usePhotoSrc(photoId);
+  const src = usePhotoSrc(photoId, undefined, personId);
   return (
     src && (
       <img

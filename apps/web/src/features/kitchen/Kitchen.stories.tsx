@@ -7,7 +7,9 @@ import {
   CHEESECAKE,
   FRIDGE,
   FRIDGE_COOK,
+  LONG_OTHERS,
   MEALS,
+  OTHERS,
   PILAF,
   READY_LEFT,
   RECIPES,
@@ -451,3 +453,45 @@ const LONG_OWNER: Story = {
   },
 };
 export const SharedFridgeOwnerLong320: Story = LONG_OWNER;
+
+/** OCT-1233 A2: other people's recipes after the own ones, with the author; one filter for all. */
+export const Others: Story = { args: { others: OTHERS } };
+export const OthersDark: Story = { ...Others, globals: dark };
+export const OthersRussian: Story = { ...Others, globals: { locale: 'ru' } };
+export const OthersDesktop: Story = { ...Others, globals: desktop };
+/** One person's; the arrow keys move along the filter. */
+export const OthersByPerson: Story = {
+  ...Others,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    (await canvas.findByRole('radio', { name: /^(Mine|Мои)/ })).focus();
+    await userEvent.click(canvas.getByRole('radio', { name: /^(Mine|Мои)/ }));
+    await userEvent.keyboard('{ArrowRight}');
+    const anna = canvas.getByRole('radio', { name: /^Anna/ });
+    await expect(anna).toHaveFocus();
+    await expect(anna).toBeChecked();
+    await expect(
+      canvasElement.querySelectorAll('.recipe-row__name'),
+    ).toHaveLength(2);
+  },
+};
+export const OthersByPersonDark: Story = { ...OthersByPerson, globals: dark };
+/** 80 characters, a 40-letter word and a long author at 320 px with text at 175 %. */
+export const OthersLong320LargeText: Story = {
+  args: { others: LONG_OTHERS },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('radio', { name: /^Maximiliana/ });
+    await expect(
+      pastWindow(
+        canvasElement,
+        '.recipe-row__main, .recipe-row__author, .choice-chips *',
+      ),
+    ).toEqual([]);
+  },
+};
+export const OthersLong320LargeTextRussian: Story = {
+  ...OthersLong320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};

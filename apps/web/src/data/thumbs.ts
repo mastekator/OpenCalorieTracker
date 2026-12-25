@@ -28,11 +28,18 @@ export const photoIds = (
  */
 type PhotoSize = 'preview' | 'full' | 'offer';
 
-/** Photo URL; no size is the thumbnail the SW's CacheFirst route keeps (ADR-0008). */
-export const thumbUrl = (photoId: string, size?: PhotoSize) =>
+/**
+ * Photo URL; no size is the thumbnail the SW's CacheFirst route keeps (ADR-0008). `personId`: from a
+ * recipe of that person, an address no cache keeps, as the photo must be gone with the access (ADR-0075 §3).
+ */
+export const thumbUrl = (
+  photoId: string,
+  size?: PhotoSize,
+  personId?: number,
+) =>
   DEMO
     ? demoPhotoUrl(photoId)
-    : `/api/photos/${encodeURIComponent(photoId)}${size ? `?size=${size === 'offer' ? 'preview&offer=1' : size}` : ''}`;
+    : `/api/${personId === undefined ? '' : `people/${personId}/`}photos/${encodeURIComponent(photoId)}${size ? `?size=${size === 'offer' ? 'preview&offer=1' : size}` : ''}`;
 
 /**
  * Fetches missing thumbnails into the service worker's cache, one at a time, so the
@@ -59,11 +66,12 @@ export const BROKEN_SRC = 'data:,';
 
 /**
  * The app build's photo (ADR-0048 §1, §3): from `thumbs-v1`, else a Bearer fetch of the saved
- * server; everything but `size=full` and offers is kept for offline, as the SW keeps it in the web build.
+ * server; everything but `size=full`, offers and photos of other people's recipes is kept for offline, as the SW keeps it in the web build.
  */
 async function nativePhoto(path: string) {
   const cache =
-    /size=full$|offer=1$/.test(path) || typeof caches === 'undefined'
+    /^\/api\/people\/|size=full$|offer=1$/.test(path) ||
+    typeof caches === 'undefined'
       ? undefined
       : await caches.open(THUMBS_CACHE);
   const hit = await cache?.match(path);
@@ -86,10 +94,12 @@ async function nativePhoto(path: string) {
 export function usePhotoSrc(
   photoId: string | null | undefined,
   size?: PhotoSize,
+  personId?: number,
 ) {
+  const url = photoId ? thumbUrl(photoId, size, personId) : undefined;
   // NATIVE is a build constant: the hook order never changes, other builds drop the branch.
-  if (!NATIVE) return photoId ? thumbUrl(photoId, size) : undefined;
-  return useNativePhotoSrc(photoId ? thumbUrl(photoId, size) : undefined);
+  if (!NATIVE) return url;
+  return useNativePhotoSrc(url);
 }
 
 function useNativePhotoSrc(path: string | undefined) {

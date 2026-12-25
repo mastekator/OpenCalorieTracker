@@ -6,7 +6,15 @@ import {
   pastWindow,
 } from '../../../.storybook/largeText';
 import { RecipeView } from './RecipeScreen';
-import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
+import {
+  CHEESECAKE,
+  LONG_OTHERS,
+  OTHER_PILAF,
+  PILAF,
+  PILAF_READY,
+  SALAD,
+  SHAKE,
+} from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/RecipeScreen',
@@ -222,4 +230,39 @@ export const Cook320LargeText: Story = {
 export const Cook320LargeTextRussian: Story = {
   ...Cook320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1233 A2: another person's recipe — the author, no menu, nothing to change or to ask the AI. */
+const theirs: Story = {
+  args: {
+    recipe: { ...OTHER_PILAF, note: 'Better the next day.' },
+    unchecked: true,
+    lighter: undefined,
+    onDelete: undefined,
+    onSaveWeight: undefined,
+    onKeep: undefined,
+    onDiscard: undefined,
+  },
+};
+export const Theirs: Story = theirs;
+export const TheirsDark: Story = { ...theirs, globals: dark };
+export const TheirsRussian: Story = { ...theirs, globals: { locale: 'ru' } };
+export const TheirsDesktop: Story = { ...theirs, globals: desktop };
+export const TheirsLong320LargeText: Story = {
+  args: { ...theirs.args, recipe: LONG_OTHERS[0]! },
+  globals: phone320,
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.recipe__author')).not.toBeNull(),
+    );
+    await expect(pastWindow(canvasElement, '.recipe *')).toEqual([]);
+  },
+};
+/** AC-B.10: closed while on the screen, and an old address: one text for every reason. */
+export const TheirsGone: Story = { args: { ...theirs.args, gone: true } };
+export const TheirsGoneDark: Story = { ...TheirsGone, globals: dark };
+export const TheirsGoneRussian: Story = {
+  ...TheirsGone,
+  globals: { locale: 'ru' },
 };

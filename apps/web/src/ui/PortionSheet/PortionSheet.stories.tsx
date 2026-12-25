@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { largerText, pastBox } from '../../../.storybook/largeText';
 import {
+  OTHER_PILAF,
   PILAF,
   PILAF_READY,
   SALAD,
@@ -169,3 +170,13 @@ const stale = {
 } as const;
 export const FromCookedStale: Story = { args: stale };
 export const FromCookedStaleDark: Story = { args: stale, globals: dark };
+
+/** AC-B.10: another person's recipe is gone while its serving is being logged. */
+export const RecipeGone: Story = {
+  args: { recipe: OTHER_PILAF, log: true, gone: true },
+};
+export const RecipeGoneDark: Story = { ...RecipeGone, globals: dark };
+export const RecipeGoneRussian: Story = {
+  ...RecipeGone,
+  globals: { locale: 'ru' },
+};

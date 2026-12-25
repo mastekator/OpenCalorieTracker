@@ -1,4 +1,4 @@
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { ChevronRight, TriangleAlert, Users } from 'lucide-react';
 import { Link } from 'wouter';
 import { per100, servingG, fromPer100, type Recipe } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -8,7 +8,8 @@ import './RecipeRow.css';
 import { SEP } from '../../i18n/translate';
 
 type Props = {
-  recipe: Recipe;
+  /** `author`: whose it is, when not the user's own (OCT-1233 A2). */
+  recipe: Recipe & { personId?: number; author?: string };
   href: string;
   /** A line under the kcal: «Missing: …» in «Can cook» (OCT-791 N). */
   note?: string;
@@ -32,6 +33,17 @@ export function RecipeRow({ recipe, href, note }: Props) {
         <RecipeThumb recipe={recipe} />
         <span className="recipe-row__main">
           <span className="recipe-row__name">{recipe.name}</span>
+          {recipe.author !== undefined && (
+            <span className="recipe-row__author">
+              <Users aria-hidden="true" />
+              <span className="sr-only">
+                {t('recipes.author', { name: recipe.author })}
+              </span>
+              <span className="recipe-row__author-name" aria-hidden="true">
+                {recipe.author}
+              </span>
+            </span>
+          )}
           <span className="recipe-row__kcal">{kcal}</span>
           {note && (
             <span className="recipe-row__note">

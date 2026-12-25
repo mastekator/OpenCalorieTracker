@@ -8,11 +8,12 @@ import './RecipeThumb.css';
 export function RecipeThumb({
   recipe,
 }: {
-  recipe: Pick<Recipe, 'name' | 'photoId'>;
+  /** `personId`: whose recipe it is, when not the user's own. */
+  recipe: Pick<Recipe, 'name' | 'photoId'> & { personId?: number };
 }) {
   // A photo not in the cache offline falls back to the illustration, as in MealRow.
   const [broken, setBroken] = useState(false);
-  const src = usePhotoSrc(recipe.photoId);
+  const src = usePhotoSrc(recipe.photoId, undefined, recipe.personId);
   return src && !broken ? (
     <img
       className="recipe-thumb"
