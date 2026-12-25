@@ -264,5 +264,8 @@ jobs:
           run() { maestro --device "$UDID" test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e; }
           run && exit 0
           echo "::warning title=Maestro iOS repeated::The iOS flows failed and run once more."
+          # A system alert left open outlives a reinstall of the app and hides it from Maestro; a restart removes it (OCT-1374).
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
           run
       - *report

@@ -14,9 +14,7 @@ androidWebViewHierarchy: devtools
     # No access to Health Connect: the flow answers the system itself. Maestro never changes Apple Health access.
     permissions:
       all: deny
-- extendedWaitUntil:
-    visible: 'Connect your server'
-    timeout: 60000
+- runFlow: common/address-screen.yaml
 - runFlow: common/login.yaml
 - runFlow:
     file: common/health-seed.yaml
