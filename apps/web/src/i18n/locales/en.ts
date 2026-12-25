@@ -5093,6 +5093,10 @@ export const en = {
     closed: 'That didn’t work: this fridge is no longer open to you.',
     gone: 'That didn’t work: the item was removed or this fridge is no longer open to you.',
     history: {
+      note_shared:
+        'You can undo only your own cooking, once, within 7 days. Amounts are added to what’s there now.',
+      whose: 'Fridge: {name}',
+      by: 'Cooked by:',
       row: 'Cooking, last 7 days',
       title: 'Cooking, last 7 days',
       unnamed: 'Cooking',
@@ -5169,6 +5173,27 @@ export const en = {
       delete: 'Delete item',
     },
     writeoff: {
+      fridge: 'Fridge',
+      which: 'Which fridge?',
+      which_note: 'Applies in Kitchen too.',
+      changed: 'The fridge has changed, check the list.',
+      repeat:
+        'This recipe was already used up: {who}, {when}. It may be the same cooking.',
+      repeat_unnamed:
+        'This recipe was already used up {when}. It may be the same cooking.',
+      you: 'you',
+      at: '{day} at {time}',
+      removed: 'Already removed from the fridge',
+      now_unit: {
+        g: 'Now in grams: enter how many',
+        ml: 'Now in millilitres: enter how many',
+        pcs: 'Now in pieces: enter how many',
+      },
+      res_gone: '{name}: not used up, it was removed',
+      res_empty: '{name}: not used up, no amount entered',
+      res_unit:
+        '{name}: not used up, its unit changed. Adjust the amount in Kitchen.',
+      res_less: '{name}: used up {q}, there was no more',
       group: 'Fridge',
       row: 'Use up ingredients',
       sub: '{a} of {b} at home\u00a0· check and use up',

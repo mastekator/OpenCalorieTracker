@@ -14,9 +14,16 @@ import {
   type Recipe,
   type Units,
 } from '@oct/shared';
-import type { ReadyLeft } from '../../data/DataContext';
+import { RETRY_MS, type ReadyLeft } from '../../data/DataContext';
+import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
-import { Check, CookingPot, Package } from 'lucide-react';
+import {
+  Check,
+  CookingPot,
+  Package,
+  Refrigerator,
+  WifiOff,
+} from 'lucide-react';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
@@ -27,7 +34,21 @@ import { useToast } from '../../ui/Toast/Toast';
 import { useWeight } from '../../ui/weightUnits';
 import { useToday } from '../diary/useToday';
 import { useWeightFormat } from '../weight/format';
-import { MatchStep, planWithPicks, WriteOffStep } from './WriteOffStep';
+import { FridgeChoiceStep } from './FridgeChoiceStep';
+import { FridgeWait, useQtyText } from './FridgeList';
+import { useAlreadyUsed } from './useAlreadyUsed';
+import { isGone, type CookFridge, type CookFridges } from './useChosenFridge';
+import {
+  type Edits,
+  MatchStep,
+  planWithPicks,
+  recheckPlan,
+  type RowNotes,
+  WriteOffStep,
+} from './WriteOffStep';
+
+/** The list is read again before «Use up», but a slow answer must not hold it. */
+const REFRESH_MS = 5000;
 
 /** «≈ 6 servings · 2 100 g», «< ½ serving · 120 g» or just the weight without servings (ADR-0047 §5). */
 export function useLeftText(units?: Units, unit: DishUnit = 'g') {
@@ -47,7 +68,8 @@ export function useLeftText(units?: Units, unit: DishUnit = 'g') {
   };
 }
 
-type Done = { id: number; n: number; skipped: number };
+/** `notes`: a line per item that came out otherwise than asked (AC-C.16, C.19). */
+type Done = { id: number; n: number; person?: number; notes: string[] };
 
 type Props = {
   open: boolean;
@@ -70,12 +92,12 @@ type Props = {
   onKeep?: (cookedG: number) => Promise<ReadyDish>;
   /** «Undo» on «kept»: PATCH discarded. */
   onDiscard?: (id: number) => Promise<unknown>;
-  /** What is at home; the «Fridge» group shows when it isn't empty and `onCook` is there. */
-  fridge?: readonly FridgeItem[];
-  /** POST /api/cooks; throws on failure. */
-  onCook?: (input: CookInput) => Promise<Cook>;
+  /** What is at home; the «Fridge» group shows when some fridge isn't empty and `onCook` is there. */
+  fridge?: CookFridges;
+  /** POST /api/cooks, `person`: from whose fridge; throws on failure. */
+  onCook?: (input: CookInput, person?: number) => Promise<Cook>;
   /** «Undo» of a write-off; never touches the kept dish. */
-  onUndoCook?: (id: number) => Promise<unknown>;
+  onUndoCook?: (id: number, person?: number) => Promise<unknown>;
 };
 
 /**
@@ -96,11 +118,11 @@ export function FinishSheet({
   onLog,
   onKeep,
   onDiscard,
-  fridge = [],
+  fridge,
   onCook,
   onUndoCook,
 }: Props) {
-  const { t, num } = useT();
+  const { t, num, locale } = useT();
   // A drink recipe counts its yield in ml (1 ml = 1 g, ADR-0038).
   const drink = !!recipe.isDrink;
   const unit = drink ? 'ml' : 'g';
@@ -115,28 +137,89 @@ export function FinishSheet({
   const [busy, setBusy] = useState(false);
   // The local copy changed (saved here or synced): start from the new weight.
   useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
-  /** 'main', 'writeoff' or the ingredient index being matched. */
-  const [step, setStep] = useState<'main' | 'writeoff' | number>('main');
+  const qtyText = useQtyText();
+  /** 'main', 'writeoff', the choice of a fridge or the ingredient index being matched. */
+  const [step, setStep] = useState<'main' | 'writeoff' | 'fridge' | number>(
+    'main',
+  );
   const [times, setTimes] = useState(1);
   const [picks, setPicks] = useState<Map<number, FridgeItem | null>>(
     () => new Map(),
   );
-  const [edits, setEdits] = useState<Map<number, number | null>>(
-    () => new Map(),
-  );
+  const [edits, setEdits] = useState<Edits>(() => new Map());
   /** The write-off done in this opening: «Used up N items · Undo», and how many it had to skip. */
   const [done, setDone] = useState<Done | null>(null);
   const undone = useRef(new Set<number>());
+  /**
+   * The fridge the list was made from, as it was then: a sync must not change the amounts under the
+   * user's hands, and once its access is closed nothing may go into another one.
+   */
+  const [from, setFrom] = useState<CookFridge | null>(null);
+  const [notes, setNotes] = useState<RowNotes>(() => new Map());
+  /** Grows each time the list turned out to be out of date. */
+  const [changes, setChanges] = useState(0);
+  /** A request whose answer was lost: the same one goes again as it was. */
+  const lost = useRef<{ key: string; at: number } | null>(null);
+  const [losses, setLosses] = useState(0);
+  /** Another opening or another fridge: a «Use up» still reading the old list is dropped. */
+  const run = useRef(0);
+  const top = useRef<HTMLDivElement>(null);
+  const whose = useRef<HTMLButtonElement>(null);
+  const start = (next: CookFridge | null) => {
+    run.current++;
+    setFrom(next);
+    setPicks(new Map());
+    setEdits(new Map());
+    setNotes(new Map());
+    setChanges(0);
+    lost.current = null;
+  };
   // Each opening starts with «Keep leftovers» on (OCT-629 1.1) and on the first step.
   useEffect(() => {
     if (!open) return;
     setKeep(true);
     setStep('main');
     setTimes(1);
-    setPicks(new Map());
-    setEdits(new Map());
+    start(null);
     setDone(null);
+    return () => {
+      run.current++;
+    };
   }, [open]);
+  const list = fridge?.list ?? [];
+  const same = (a: CookFridge) => (b: CookFridge) => a.person === b.person;
+  const chosen = list.find((f) => f.person === fridge?.person) ?? list[0];
+  /** `from` as it is now; none: its access was closed. */
+  const live = from && list.find(same(from));
+  // Another person's fridge chosen before it was loaded.
+  const loaded = from && !from.items && live?.items ? live : null;
+  useEffect(() => {
+    if (loaded) setFrom(loaded);
+  }, [loaded]);
+  const items = from?.items ?? [];
+  // The tapped row is gone with its step: the focus must not fall out of the sheet.
+  const shownStep = useRef(step);
+  useEffect(() => {
+    const before = shownStep.current;
+    shownStep.current = step;
+    if (before === step) return;
+    const title = document.querySelector<HTMLElement>(
+      'dialog[open] [data-autofocus]',
+    );
+    const now = document.activeElement;
+    if (now === document.body || now === title)
+      (before === 'fridge' && whose.current ? whose.current : title)?.focus();
+  }, [step]);
+  useEffect(() => {
+    if (changes) top.current?.focus();
+  }, [changes]);
+  const already = useAlreadyUsed({
+    recipeId: recipe.id,
+    person: from?.person,
+    load: open && online && step === 'writeoff' ? fridge?.cooks : undefined,
+    again: losses,
+    skip: undone.current,
+  });
   const valid =
     cookedG !== null &&
     recipeInputSchema.shape.cookedG.safeParse(cookedG).success;
@@ -207,10 +290,13 @@ export function FinishSheet({
     onExit();
   };
 
-  const plan = planWithPicks(recipe, times, fridge, picks, edits);
+  const plan = planWithPicks(recipe, times, items, picks, edits);
   const n = plan.writeoffs.length;
   // Nothing to write off (only staples or 0 g): no «Use up ingredients» row (OCT-992).
-  const withFridge = !!onCook && fridge.length > 0 && plan.rows.length > 0;
+  const withFridge =
+    !!onCook &&
+    list.some((f) => (f.items ? f.items.length : f.person !== undefined)) &&
+    plan.rows.length > 0;
 
   const undoCook = (cook: Done) => {
     const { id } = cook;
@@ -218,42 +304,121 @@ export function FinishSheet({
     if (undone.current.has(id)) return;
     undone.current.add(id);
     setDone((d) => (d?.id === id ? null : d));
-    void Promise.resolve(onUndoCook?.(id)).catch(() => {
+    void Promise.resolve(onUndoCook?.(id, cook.person)).catch((err) => {
       undone.current.delete(id);
       // Failed: bring the row back so the undo can be tried again.
       setDone((d) => d ?? cook);
-      toast({ text: t('fridge.writeoff.undo_error') });
+      const closed = cook.person !== undefined && isGone(err);
+      toast({
+        text: t(closed ? 'fridge.closed' : 'fridge.writeoff.undo_error'),
+      });
     });
   };
 
+  /** The fridge as it is now; none: not read in time, the server has the last word. */
+  const refresh = async (person?: number) => {
+    let timer: number | undefined;
+    try {
+      return await Promise.race([
+        fridge?.refresh?.(person),
+        new Promise<undefined>((resolve) => {
+          timer = window.setTimeout(resolve, REFRESH_MS);
+        }),
+      ]);
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  /** True when the plan no longer holds: the list on screen is the new one then. */
+  const recheck = (now: readonly FridgeItem[]) => {
+    const next = recheckPlan(recipe, times, items, picks, edits, now);
+    if (!next.changed) return false;
+    setFrom((f) => f && { ...f, items: next.items });
+    setPicks(next.picks);
+    setEdits(next.edits);
+    setNotes(next.notes);
+    setChanges((c) => c + 1);
+    return true;
+  };
+
+  /** The amounts start over; an item in a new unit still waits for its own (E-9). */
+  const asking = (): Edits =>
+    new Map(
+      [...notes].flatMap(([i, note]) =>
+        note === 'unit' ? [[i, 'ask'] as const] : [],
+      ),
+    );
+
   const writeOff = async () => {
-    if (!onCook || !n || plan.invalid || busy) return;
+    if (!onCook || !from || !n || plan.invalid || busy || !online) return;
+    const { person } = from;
+    const input = { recipeId: recipe.id, times, writeoffs: plan.writeoffs };
+    const key = JSON.stringify(input);
+    const mine = run.current;
     setBusy(true);
     try {
-      const cook = await onCook({
-        recipeId: recipe.id,
-        times,
-        writeoffs: plan.writeoffs,
-      });
+      // The lost one may have been done: the fridge it left would look like someone's change.
+      const retry =
+        lost.current?.key === key && Date.now() - lost.current.at < RETRY_MS;
+      if (!retry) {
+        const now = await refresh(person);
+        if (run.current !== mine || (now && recheck(now))) return;
+      }
+      const cook = await onCook(input, person);
+      lost.current = null;
       // A server without the result by rows refuses the whole cook instead of skipping any.
       const used = cook.items
         ? cook.items.filter((i) => i.status === 'done').length
         : n;
       if (!used) {
+        const now = await refresh(person);
+        if (run.current !== mine || (now && recheck(now))) return;
         // The fridge is not what the list was made from: start it over.
         setPicks(new Map());
-        setEdits(new Map());
+        setEdits(asking());
         toast({ text: t('fridge.writeoff.error') });
         return;
       }
-      const result = { id: cook.id, n: used, skipped: n - used };
+      const result: Done = {
+        id: cook.id,
+        n: used,
+        person,
+        notes: [
+          ...plan.writeoffs.flatMap((w, i) => {
+            const got = cook.items?.[i];
+            const item = plan.rows.find(
+              (r) => r.item?.id === w.fridgeItemId,
+            )!.item!;
+            const { name } = item;
+            if (got?.status === 'gone')
+              return t('fridge.writeoff.res_gone', { name });
+            if (got?.status === 'unit_changed')
+              return t('fridge.writeoff.res_unit', { name });
+            if (got && got.qty < w.qty)
+              return t('fridge.writeoff.res_less', {
+                name,
+                q: qtyText({ qty: got.qty, unit: item.unit }),
+              });
+            return [];
+          }),
+          ...plan.rows.flatMap((r) =>
+            r.asks
+              ? [t('fridge.writeoff.res_empty', { name: r.item!.name })]
+              : [],
+          ),
+        ],
+      };
       setDone(result);
+      start(null);
       setStep('main');
       toast({
         text: [
           t('fridge.writeoff.done', { count: used }),
-          ...(result.skipped
-            ? [t('fridge.writeoff.skipped', { count: result.skipped })]
+          ...(used < n
+            ? [t('fridge.writeoff.skipped', { count: n - used })]
             : []),
         ].join('. '),
         ms: 6000,
@@ -262,29 +427,57 @@ export function FinishSheet({
           onClick: () => undoCook(result),
         },
       });
-    } catch {
-      toast({ text: t('fridge.writeoff.error') });
+    } catch (err) {
+      const refused =
+        err instanceof ApiError && err.status >= 400 && err.status < 500;
+      lost.current = refused ? null : { key, at: Date.now() };
+      // It may have been done after all: «already used up» will tell.
+      setLosses((l) => l + 1);
+      toast({
+        text: t(
+          person !== undefined && isGone(err)
+            ? 'fridge.closed'
+            : 'fridge.writeoff.error',
+        ),
+      });
     } finally {
       setBusy(false);
     }
   };
 
   if (step !== 'main') {
+    const alreadyBy =
+      already?.by === 'me'
+        ? t('fridge.writeoff.you')
+        : fridge?.names?.get(already?.by ?? -1);
+    const at = new Date(already?.cookedAt ?? 0);
+    const alreadyAt = t('fridge.writeoff.at', {
+      day: when(at.toLocaleDateString('sv'), today),
+      time: at.toLocaleTimeString(locale, {
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    });
     const matching = typeof step === 'number';
     const row = matching ? plan.rows.find((r) => r.index === step) : null;
     return (
       <Sheet
         open={open}
         title={t(
-          matching ? 'fridge.writeoff.match.title' : 'fridge.writeoff.row',
+          matching
+            ? 'fridge.writeoff.match.title'
+            : step === 'fridge'
+              ? 'fridge.writeoff.which'
+              : 'fridge.writeoff.row',
         )}
         onClose={onClose}
         back={{
           label: t('fridge.writeoff.back'),
-          onClick: () => setStep(matching ? 'writeoff' : 'main'),
+          onClick: () => setStep(step === 'writeoff' ? 'main' : 'writeoff'),
         }}
         footer={
-          !matching && (
+          step === 'writeoff' &&
+          from?.items && (
             <Button
               type="submit"
               form="writeoff-form"
@@ -300,7 +493,7 @@ export function FinishSheet({
           <MatchStep
             recipe={recipe}
             times={times}
-            fridge={fridge}
+            fridge={live?.items ?? items}
             index={step}
             current={row?.item ?? null}
             onPick={(item) => {
@@ -311,6 +504,24 @@ export function FinishSheet({
                 next.delete(step);
                 return next;
               });
+              setNotes((n) => {
+                const next = new Map(n);
+                next.delete(step);
+                return next;
+              });
+              setStep('writeoff');
+            }}
+          />
+        ) : step === 'fridge' ? (
+          <FridgeChoiceStep
+            list={list}
+            person={from?.person}
+            closed={!live}
+            onPick={(next) => {
+              if (!live || !same(next)(live)) {
+                start(next);
+                fridge?.onChoose?.(next.person ?? 'mine');
+              }
               setStep('writeoff');
             }}
           />
@@ -323,18 +534,59 @@ export function FinishSheet({
               void writeOff();
             }}
           >
-            <WriteOffStep
-              recipe={recipe}
-              times={times}
-              onTimes={(x) => {
-                // × ½ recounts every row, typed amounts too (OCT-874 AC-6).
-                setTimes(x);
-                setEdits(new Map());
-              }}
-              rows={plan.rows}
-              onRow={setStep}
-              onQty={(i, q) => setEdits((e) => new Map(e).set(i, q))}
-            />
+            {(!online || changes > 0 || already) && (
+              <div ref={top} tabIndex={-1} className="writeoff__top">
+                {!online && (
+                  <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
+                    {t('fridge.writeoff.offline')}
+                  </Banner>
+                )}
+                {changes > 0 && <Banner>{t('fridge.writeoff.changed')}</Banner>}
+                {already && (
+                  <Banner tone="warning">
+                    {t(
+                      !alreadyBy
+                        ? 'fridge.writeoff.repeat_unnamed'
+                        : 'fridge.writeoff.repeat',
+                      { who: alreadyBy ?? '', when: alreadyAt },
+                    )}
+                  </Banner>
+                )}
+              </div>
+            )}
+            {(list.length > 1 || (from && !live)) && (
+              <List>
+                <ListRow
+                  ref={whose}
+                  icon={<Refrigerator aria-hidden="true" />}
+                  description={from?.name ?? t('fridge.mine')}
+                  onClick={() => setStep('fridge')}
+                >
+                  {t('fridge.writeoff.fridge')}
+                </ListRow>
+              </List>
+            )}
+            {from?.items ? (
+              <WriteOffStep
+                notes={notes}
+                recipe={recipe}
+                times={times}
+                onTimes={(x) => {
+                  // × ½ recounts every row, typed amounts too (OCT-874 AC-6).
+                  setTimes(x);
+                  setEdits(asking());
+                }}
+                rows={plan.rows}
+                onRow={setStep}
+                onQty={(i, q) => setEdits((e) => new Map(e).set(i, q))}
+              />
+            ) : (
+              <FridgeWait
+                online={online}
+                failed={live?.failed}
+                onRetry={fridge?.onRetry}
+              />
+            )}
           </form>
         )}
       </Sheet>
@@ -347,14 +599,18 @@ export function FinishSheet({
       <ListRow
         icon={<Check aria-hidden="true" />}
         description={
-          done.skipped
-            ? t('fridge.writeoff.skipped', { count: done.skipped })
+          done.notes.length
+            ? done.notes.map((note, i) => (
+                <span key={i} className="writeoff__result">
+                  {note}
+                </span>
+              ))
             : t('fridge.writeoff.done_sub')
         }
         action={
           <button
             type="button"
-            className="list-row__action"
+            className="list-row__action list-row__under"
             onClick={() => undoCook(done)}
           >
             {t('fridge.writeoff.undo')}
@@ -375,15 +631,18 @@ export function FinishSheet({
       </ListRow>
     );
   else {
-    const all = writeOffPlan(recipe, 1, fridge);
+    const all = chosen?.items && writeOffPlan(recipe, 1, chosen.items);
     writeOffRow = (
       <ListRow
         icon={<Package aria-hidden="true" />}
-        description={t('fridge.writeoff.sub', {
-          a: num(all.have),
-          b: num(all.total),
-        })}
-        onClick={() => setStep('writeoff')}
+        description={
+          all &&
+          t('fridge.writeoff.sub', { a: num(all.have), b: num(all.total) })
+        }
+        onClick={() => {
+          if (chosen && (!from || !same(from)(chosen))) start(chosen);
+          setStep('writeoff');
+        }}
       >
         {t('fridge.writeoff.row')}
       </ListRow>

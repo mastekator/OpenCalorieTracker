@@ -561,3 +561,107 @@ test('a shared fridge is run by two: added, edited, removed and undone there, go
   await expect(boris.getByRole('radio', { name: 'Anna' })).toHaveCount(0);
   await other.close();
 });
+
+test('cooking from another person’s fridge: a change on the way, who cooked, undo by the cook only (OCT-1369)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const macros = { kcal: 100, proteinG: 1, fatG: 1, carbsG: 1 };
+  const post = async (page: Page, path: string, data: object) => {
+    const res = await page.request.post(path, { data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return (await res.json()) as unknown;
+  };
+  const [rice, milk] = (await post(anna, '/api/fridge/items', {
+    items: ['Rice', 'Milk'].map((name) => ({
+      name,
+      qty: 900,
+      unit: 'g',
+      source: 'manual',
+    })),
+  })) as { id: number }[];
+  await post(boris, '/api/recipes', {
+    name: 'Porridge',
+    cookedG: 500,
+    servings: 2,
+    note: null,
+    photoId: null,
+    steps: [],
+    per100: null,
+    servingG: null,
+    ingredients: ['Rice', 'Milk'].map((name) => ({
+      name,
+      grams: 300,
+      ...macros,
+      source: 'manual',
+    })),
+  });
+  const sync = async () =>
+    (await (await anna.request.get('/api/sync?since=0')).json()) as {
+      people: { id: number }[];
+      fridgeItems: { id: number; qty: number; deletedAt: string | null }[];
+    };
+  const shared = await anna.request.patch(
+    `/api/people/${(await sync()).people[0]!.id}`,
+    { data: { shareFridge: true } },
+  );
+  expect(shared.ok()).toBe(true);
+  const riceLeft = async () =>
+    (await sync()).fridgeItems.find((i) => i.id === rice!.id)!.qty;
+
+  // His own fridge is empty: hers is taken by itself, and the step says whose it is.
+  await boris.goto('/kitchen');
+  await boris.getByRole('link', { name: /Porridge/ }).click();
+  const openStep = async () => {
+    await boris.getByRole('button', { name: 'Cooked', exact: true }).click();
+    await boris.getByRole('button', { name: /Use up ingredients/ }).click();
+    await expect(
+      boris.getByRole('button', { name: /^Fridge\s*Anna/ }),
+    ).toBeVisible();
+  };
+  await openStep();
+  const removed = await anna.request.delete(`/api/fridge/items/${milk!.id}`, {
+    data: {},
+  });
+  expect(removed.ok()).toBe(true);
+  await boris.getByRole('button', { name: 'Use up 2 items' }).click();
+  await expect(boris.getByText(/^The fridge has changed/)).toBeVisible();
+  await expect(
+    boris.getByText('Already removed from the fridge'),
+  ).toBeVisible();
+  expect(await riceLeft()).toBe(900);
+  await boris.getByRole('button', { name: 'Use up 1 item' }).click();
+  await expect(boris.getByText('Fridge amounts went down')).toBeVisible();
+  expect(await riceLeft()).toBe(600);
+
+  await boris.getByRole('button', { name: 'Close', exact: true }).click();
+  await openStep();
+  await expect(boris.getByText(/already used up: you, today at/)).toBeVisible();
+
+  const history = async (page: Page) => {
+    await page.goto('/kitchen');
+    await page.getByRole('radio', { name: 'Fridge', exact: true }).click();
+    await page.getByRole('button', { name: 'Cooking, last 7 days' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Cooking, last 7 days' });
+    await expect(sheet.getByText(/^Rice\s300\sg$/)).toBeVisible();
+    return sheet;
+  };
+  const hers = await history(anna);
+  await expect(hers.getByText('Boris')).toBeVisible();
+  await expect(
+    hers.getByRole('listitem').filter({ hasText: /^Cooking/ }),
+  ).toHaveCount(1);
+  await expect(hers.getByText('Porridge')).toHaveCount(0);
+  await expect(hers.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+  const his = await history(boris);
+  await expect(his.getByText('Fridge: Anna')).toBeVisible();
+  await expect(his.getByText('Porridge')).toBeVisible();
+  await his.getByRole('button', { name: 'Undo' }).click();
+  await expect(his.getByText('Undone')).toBeVisible();
+  expect(await riceLeft()).toBe(900);
+  await other.close();
+});

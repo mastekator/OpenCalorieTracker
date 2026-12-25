@@ -107,7 +107,7 @@ it('the own one is empty and there is one other: it opens, with who added what; 
   await chosen('Anna');
   expect(await row(/^Milk, .*Added by: Anna$/)).toBeTruthy();
   expect(await row(/^Rice, .*per 100 g$/)).toBeTruthy();
-  expect(screen.queryByText('Cooking, last 7 days')).toBeNull();
+  expect(screen.getByText('Cooking, last 7 days')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
   await chosen('Mine');
   expect(await screen.findByText('Your fridge is empty')).toBeTruthy();

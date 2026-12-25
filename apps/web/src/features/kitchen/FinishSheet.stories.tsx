@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { LargeText, undoUnderText } from './LargeText';
+import { ApiError } from '../../api/client';
 import { FinishSheet } from './FinishSheet';
+import type { FridgeItem } from '@oct/shared';
 import { FRIDGE_PILAF, PILAF, PILAF_READY, SHAKE } from './fixtures';
 
 const meta = {
@@ -71,7 +74,7 @@ export const OfflineDark: Story = { ...Offline, globals: dark };
 /** OCT-791 H: a fridge at home: the «Fridge» group with «Use up ingredients». */
 const fridge = {
   args: {
-    fridge: FRIDGE_PILAF,
+    fridge: { list: [{ items: FRIDGE_PILAF }] },
     onCook: fn(async () => ({
       id: 1,
       recipeId: PILAF.id,
@@ -226,3 +229,238 @@ export const UsedUpPartRussian: Story = {
   ...UsedUpPart,
   globals: { locale: 'ru' },
 };
+
+/** OCT-1369: another person's fridge is chosen; its row leads to the choice. */
+const shared = {
+  args: {
+    ...fridge.args,
+    fridge: {
+      list: [
+        { items: FRIDGE_PILAF.slice(0, 2) },
+        { person: 1, name: 'Anna', items: FRIDGE_PILAF },
+      ],
+      person: 1,
+      names: new Map([[1, 'Anna']]),
+      onChoose: fn(),
+    },
+  },
+};
+const ru = { locale: 'ru' };
+const phone320 = { viewport: { value: 'phone320' } };
+export const SharedWriteOff: Story = { ...shared, play: WriteOff.play };
+export const SharedWriteOffDark: Story = { ...SharedWriteOff, globals: dark };
+export const SharedWriteOffRussian: Story = { ...SharedWriteOff, globals: ru };
+
+const openChoice: Story['play'] = async ({ canvasElement, userEvent }) => {
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await openWriteOff(canvasElement));
+  await userEvent.click(
+    await body.findByRole('button', { name: /^(Fridge|Холодильник)/ }),
+  );
+  await body.findAllByRole('radio');
+};
+export const WhichFridge: Story = { ...shared, play: openChoice };
+export const WhichFridgeDark: Story = { ...WhichFridge, globals: dark };
+export const WhichFridgeRussian: Story = { ...WhichFridge, globals: ru };
+
+/** The recipe was used up from this fridge an hour ago (AC-C.18). */
+const alreadyArgs = {
+  ...shared.args,
+  fridge: {
+    ...shared.args.fridge,
+    cooks: fn(async () => [
+      {
+        ...(await fridge.args.onCook()),
+        cookedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+        by: 1,
+      },
+    ]),
+  },
+};
+export const AlreadyUsed: Story = { args: alreadyArgs, play: WriteOff.play };
+export const AlreadyUsedDark: Story = { ...AlreadyUsed, globals: dark };
+export const AlreadyUsedRussian: Story = { ...AlreadyUsed, globals: ru };
+
+/** The fridge changed meanwhile: less rice, no carrots, the onion in grams (AC-C.16, C.19, E-9). */
+const changedItems = (items: FridgeItem[]) => [
+  { ...items[0]!, qty: 200 },
+  { ...items[2]!, unit: 'g' as const, qty: 500 },
+];
+const pressUseUp: Story['play'] = async ({ canvasElement, userEvent }) => {
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await openWriteOff(canvasElement));
+  await userEvent.click(
+    await body.findByRole('button', { name: /^(Use up|Списать) \d/ }),
+  );
+};
+export const Changed: Story = {
+  args: {
+    ...shared.args,
+    fridge: {
+      ...shared.args.fridge,
+      refresh: fn(async () => changedItems(FRIDGE_PILAF)),
+    },
+  },
+  play: async (context) => {
+    await pressUseUp(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await body.findByText(/The fridge has changed|Холодильник изменился/);
+  },
+};
+export const ChangedDark: Story = { ...Changed, globals: dark };
+export const ChangedRussian: Story = { ...Changed, globals: ru };
+
+/** Changed between the reading and the request: what came out, item by item. */
+export const PartResult: Story = {
+  args: {
+    ...shared.args,
+    onCook: fn(async () => ({
+      ...(await fridge.args.onCook()),
+      items: [
+        { fridgeItemId: 1, status: 'done' as const, qty: 150 },
+        { fridgeItemId: 2, status: 'gone' as const, qty: 0 },
+        { fridgeItemId: 3, status: 'unit_changed' as const, qty: 0 },
+      ],
+    })),
+  },
+  play: pressUseUp,
+};
+export const PartResultDark: Story = { ...PartResult, globals: dark };
+export const PartResultRussian: Story = { ...PartResult, globals: ru };
+
+/** Closed while cooking: the message, the list stays. */
+export const Closed: Story = {
+  args: {
+    ...shared.args,
+    onCook: fn(async () => Promise.reject(new ApiError(404, 'not_found'))),
+  },
+  play: pressUseUp,
+};
+export const ClosedDark: Story = { ...Closed, globals: dark };
+
+/** Another person's fridge is not on the device yet; the first load failed. */
+export const NotLoaded: Story = {
+  args: {
+    ...shared.args,
+    fridge: {
+      ...shared.args.fridge,
+      list: [{ items: [] }, { person: 1, name: 'Anna', failed: true }],
+    },
+  },
+  play: WriteOff.play,
+};
+export const NotLoadedDark: Story = { ...NotLoaded, globals: dark };
+
+/** 320 px: names of 80 characters and words of 40, everywhere at once. */
+const WORD40 = 'Unterwasserkameragehaeuseversicherungsab';
+const LONG80 = `${WORD40} ${'x'.repeat(39)}`;
+const longItems = FRIDGE_PILAF.map((i) => ({ ...i, name: `${LONG80}${i.id}` }));
+const longRecipe = {
+  ...PILAF,
+  name: LONG80,
+  ingredients: PILAF.ingredients.map((i, k) => ({
+    ...i,
+    name: longItems[k]?.name ?? i.name,
+  })),
+};
+const longArgs = {
+  ...alreadyArgs,
+  recipe: longRecipe,
+  fridge: {
+    ...alreadyArgs.fridge,
+    list: [{ items: [] }, { person: 1, name: LONG80, items: longItems }],
+    names: new Map([[1, LONG80]]),
+    refresh: fn(async () => changedItems(longItems)),
+  },
+};
+const noSideScroll = (canvasElement: HTMLElement) =>
+  waitFor(async () => {
+    const { documentElement, body } = canvasElement.ownerDocument;
+    const sheet = body.querySelector('dialog[open]')!;
+    const box = sheet.getBoundingClientRect();
+    await expect(documentElement.scrollWidth).toBeLessThanOrEqual(
+      documentElement.clientWidth,
+    );
+    const texts = sheet.querySelectorAll(
+      '.sheet__body span, .sheet__body p, .sheet__body input',
+    );
+    for (const el of texts)
+      if (!el.classList.contains('sr-only'))
+        await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+          box.right,
+        );
+  });
+export const LongPhone320: Story = {
+  args: longArgs,
+  globals: { ...phone320, ...ru },
+  play: async (context) => {
+    await pressUseUp(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await body.findByText(/Холодильник изменился|The fridge has changed/);
+    await noSideScroll(context.canvasElement);
+  },
+};
+export const LongChoicePhone320: Story = {
+  args: longArgs,
+  globals: { ...phone320, ...ru },
+  play: async (context) => {
+    await openChoice(context);
+    await noSideScroll(context.canvasElement);
+  },
+};
+export const LongResultPhone320: Story = {
+  args: {
+    ...longArgs,
+    fridge: { ...longArgs.fridge, refresh: undefined },
+    onCook: PartResult.args!.onCook,
+  },
+  globals: { ...phone320, ...ru },
+  play: async (context) => {
+    await pressUseUp(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await body.findByText(/продукт убрали|it was removed/);
+    await noSideScroll(context.canvasElement);
+  },
+};
+
+/** 320 px with large text: «Undo» goes under the result, which takes the whole width. */
+const largeResult = (size: '150%' | '175%', globals: object = {}): Story => ({
+  args: PartResult.args,
+  globals: { ...phone320, ...globals },
+  decorators: [(S) => <LargeText size={size}>{S()}</LargeText>],
+  play: async (context) => {
+    await pressUseUp(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await body.findByText(/продукт убрали|it was removed/);
+    await waitFor(() =>
+      undoUnderText(
+        context.canvasElement.ownerDocument.querySelector<HTMLElement>(
+          'dialog[open] .list-row__under',
+        )!,
+      ),
+    );
+    await noSideScroll(context.canvasElement);
+  },
+});
+export const ResultLargeText150 = largeResult('150%');
+export const ResultLargeText150Russian = largeResult('150%', ru);
+export const ResultLargeText175 = largeResult('175%');
+export const ResultLargeText175Russian = largeResult('175%', {
+  ...ru,
+  ...dark,
+});
+
+/** The onion's amount in the new unit was not entered: the rest is used up, the result names it. */
+export const NoAmountResult: Story = {
+  ...Changed,
+  play: async (context) => {
+    await Changed.play!(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await context.userEvent.click(
+      await body.findByRole('button', { name: /^(Use up|Списать) 1 / }),
+    );
+    await body.findByText(/no amount entered|количество не указано/);
+  },
+};
+export const NoAmountResultDark: Story = { ...NoAmountResult, globals: dark };
+export const NoAmountResultRussian: Story = { ...NoAmountResult, globals: ru };

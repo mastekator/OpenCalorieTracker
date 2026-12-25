@@ -51,3 +51,30 @@
 .writeoff__choose {
   color: var(--color-accent);
 }
+
+.writeoff__top {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+  outline: none;
+}
+
+.writeoff__result {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.writeoff__result + .writeoff__result {
+  margin-block-start: var(--space-1);
+}
+
+.writeoff__check {
+  flex: none;
+  width: var(--icon-size);
+  color: var(--color-accent);
+}
+
+.writeoff__check .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}

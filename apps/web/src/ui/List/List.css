@@ -174,6 +174,12 @@
   height: var(--icon-size);
 }
 
+/* A text action beside a long text («Undo»): goes under it when the list is narrow, see below. */
+.list-row__under {
+  display: flex;
+  flex: none;
+}
+
 /* The row's own end button: a full-height tap zone behind a separator. */
 .list-row__action {
   display: grid;
@@ -314,6 +320,23 @@
   /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
   .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
     flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
+  }
+
+  .list__item--action:has(> .list-row__under) {
+    flex-wrap: wrap;
+  }
+
+  .list__item--action:has(> .list-row__under) > .list-row {
+    flex-basis: 100%;
+  }
+
+  .list-row__under {
+    min-height: var(--tap-min);
+    margin-inline-start: auto;
+  }
+
+  .list-row__under::before {
+    content: none;
   }
 }
 

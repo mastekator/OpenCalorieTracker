@@ -171,6 +171,13 @@ async function pullPerson(db: Db, id: number) {
   }
 }
 
+/** This person's fridge as it is on the server now; throws when it could not be read or is closed. */
+export async function readFridge(db: Db, id: number) {
+  await pullPerson(db, id);
+  if (!(await readsOf(kvOf(db)))[id]) throw new ApiError(404, 'not_found');
+  return db.getAll('sharedFridge', ofPerson(id));
+}
+
 async function forget(db: Db, id: number, parts: Part[]) {
   const tx = begin(db);
   const people = ((await tx.objectStore('kv').get('people')) ?? []) as Person[];

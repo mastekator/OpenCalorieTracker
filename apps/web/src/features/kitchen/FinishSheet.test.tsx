@@ -215,7 +215,12 @@ const COOK: Cook = {
 const fridgeSheet = async (props: Parameters<typeof sheet>[0] = {}) => {
   const onCook = vi.fn(async () => COOK);
   const onUndoCook = vi.fn(async () => COOK);
-  const spies = await sheet({ fridge: FRIDGE, onCook, onUndoCook, ...props });
+  const spies = await sheet({
+    fridge: { list: [{ items: FRIDGE }] },
+    onCook,
+    onUndoCook,
+    ...props,
+  });
   return { ...spies, onCook, onUndoCook };
 };
 const openWriteOff = async () => {
@@ -251,15 +256,18 @@ describe('FinishSheet «Use up ingredients»', () => {
     expect(field('Onion, pcs').value).toBe('3');
     fireEvent.click(submit);
     await waitFor(() =>
-      expect(onCook).toHaveBeenCalledWith({
-        recipeId: PILAF.id,
-        times: 1.5,
-        writeoffs: [
-          { fridgeItemId: 1, qty: 600, unit: 'g' },
-          { fridgeItemId: 2, qty: 600, unit: 'g' },
-          { fridgeItemId: 3, qty: 3, unit: 'pcs' },
-        ],
-      }),
+      expect(onCook).toHaveBeenCalledWith(
+        {
+          recipeId: PILAF.id,
+          times: 1.5,
+          writeoffs: [
+            { fridgeItemId: 1, qty: 600, unit: 'g' },
+            { fridgeItemId: 2, qty: 600, unit: 'g' },
+            { fridgeItemId: 3, qty: 3, unit: 'pcs' },
+          ],
+        },
+        undefined,
+      ),
     );
     // Back on the first step: «Used up» with Undo; undo leaves the dish alone.
     await screen.findByText('Fridge amounts went down');
@@ -269,7 +277,9 @@ describe('FinishSheet «Use up ingredients»', () => {
       ),
     );
     fireEvent.click(document.querySelector('.list-row__action')!);
-    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+    await waitFor(() =>
+      expect(onUndoCook).toHaveBeenCalledWith(COOK.id, undefined),
+    );
     expect(await screen.findByText(/Use up ingredients/)).toBeTruthy();
     expect(onKeep).not.toHaveBeenCalled();
     expect(onDiscard).not.toHaveBeenCalled();
@@ -324,6 +334,7 @@ describe('FinishSheet «Use up ingredients»', () => {
           { fridgeItemId: 3, qty: 2, unit: 'pcs' },
         ],
       },
+      undefined,
     ]);
   });
 
@@ -347,9 +358,13 @@ describe('FinishSheet «Use up ingredients»', () => {
         `Used up 2 items. ${skipped}`,
       ),
     );
-    expect(screen.getByText(skipped)).toBeTruthy();
+    expect(
+      screen.getByText('Carrots: not used up, it was removed'),
+    ).toBeTruthy();
     fireEvent.click(document.querySelector('.list-row__action')!);
-    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+    await waitFor(() =>
+      expect(onUndoCook).toHaveBeenCalledWith(COOK.id, undefined),
+    );
   });
 
   it('nothing used up: the error, no «Undo», the list stays', async () => {
@@ -417,7 +432,7 @@ describe('FinishSheet «Use up ingredients»', () => {
   });
 
   it('an empty fridge: no «Fridge» group', async () => {
-    await fridgeSheet({ fridge: [] });
+    await fridgeSheet({ fridge: { list: [{ items: [] }] } });
     expect(screen.queryByText(/Use up ingredients/)).toBeNull();
   });
 
@@ -444,19 +459,24 @@ describe('FinishSheet «Use up ingredients»', () => {
     type('Onion, pcs', '1,5');
     fireEvent.click(screen.getByRole('button', { name: 'Use up 3 items' }));
     await waitFor(() =>
-      expect(onCook).toHaveBeenCalledWith({
-        recipeId: PILAF.id,
-        times: 1,
-        writeoffs: [
-          { fridgeItemId: 1, qty: 400, unit: 'g' },
-          { fridgeItemId: 2, qty: 250, unit: 'g' },
-          { fridgeItemId: 3, qty: 1.5, unit: 'pcs' },
-        ],
-      }),
+      expect(onCook).toHaveBeenCalledWith(
+        {
+          recipeId: PILAF.id,
+          times: 1,
+          writeoffs: [
+            { fridgeItemId: 1, qty: 400, unit: 'g' },
+            { fridgeItemId: 2, qty: 250, unit: 'g' },
+            { fridgeItemId: 3, qty: 1.5, unit: 'pcs' },
+          ],
+        },
+        undefined,
+      ),
     );
     await screen.findByText('Fridge amounts went down');
     fireEvent.click(document.querySelector('.list-row__action')!);
-    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+    await waitFor(() =>
+      expect(onUndoCook).toHaveBeenCalledWith(COOK.id, undefined),
+    );
   });
 
   it('empty or 0 shows the error and blocks «Use up», Enter too', async () => {

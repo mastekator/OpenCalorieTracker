@@ -171,9 +171,8 @@ export function KitchenScreen() {
             : saveFridgeItem(db, a[0], undefined, person),
         onAddMany: (creates, adds) => addFridgeItems(db, creates, adds, person),
         onDelete: remove,
-        // The history and the ideas of another person's fridge: OCT-1286, OCT-1287.
-        cooks: person === undefined ? () => listCooks() : undefined,
-        onUndoCook: (id) => undoCook(db, id),
+        cooks: () => listCooks(person),
+        onUndoCook: (id) => undoCook(db, id, person),
       }}
       ready={
         !!ready?.length && (
@@ -191,6 +190,7 @@ export function KitchenScreen() {
         )
       }
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
+      // The ideas from another person's fridge: OCT-1287.
       ideas={person === undefined ? ideas : { sheet: ideas?.sheet }}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
@@ -465,7 +465,13 @@ export function KitchenView({
                 setEdit({ item });
               }}
               onDelete={(item) => void fridge.onDelete(item)}
-              onHistory={fridge.cooks && (() => setCooks(true))}
+              onHistory={
+                fridge.cooks &&
+                (() => {
+                  start();
+                  setCooks(true);
+                })
+              }
               ideas={ideas?.card}
               syncedAt={fridge.syncedAt}
             />
@@ -720,12 +726,14 @@ export function KitchenView({
           onClose={() => setPhoto(null)}
         />
       )}
-      {fridge?.cooks && fridge.onUndoCook && (
+      {target?.cooks && target.onUndoCook && (
         <CookHistory
           open={cooks}
           onClose={() => setCooks(false)}
-          load={fridge.cooks}
-          onUndo={fridge.onUndoCook}
+          whose={target.others?.find((o) => o.id === target.person)?.name}
+          names={fridge?.names}
+          load={target.cooks}
+          onUndo={target.onUndoCook}
         />
       )}
       {edit && fridge && target && (

@@ -344,7 +344,7 @@ describe('RecipeView', () => {
   it('«Cooked» gets the fridge: the «Use up ingredients» row', async () => {
     const { result } = view({
       onSaveWeight: async () => {},
-      fridge: FRIDGE,
+      fridge: { list: [{ items: FRIDGE }] },
       onCook: vi.fn(),
     });
     await result;

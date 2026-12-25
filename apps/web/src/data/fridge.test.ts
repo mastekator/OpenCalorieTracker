@@ -4,6 +4,9 @@ import { FRIDGE } from '../features/kitchen/fixtures';
 import {
   addFridgeItems,
   cook,
+  listCooks,
+  refreshFridge,
+  undoCook,
   deleteFridgeItem,
   restoreFridgeItem,
   saveFridgeItem,
@@ -257,6 +260,51 @@ describe('fridge conflicts and retries (ADR-0075 §4)', () => {
     const ids = sent.map((b) => b.clientId);
     expect(ids[1]).toBe(ids[0]);
     expect(new Set(ids).size).toBe(3);
+  });
+
+  it('cooking, its undo and the history go to the chosen fridge; two fridges are two requests', async () => {
+    db = await openUserDb(7);
+    const input = {
+      recipeId: 1,
+      times: 1,
+      writeoffs: [{ fridgeItemId: 1, qty: 5, unit: 'g' as const }],
+    };
+    const calls: { url: string; clientId?: string }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.includes('/cooks'))
+        calls.push({
+          url,
+          clientId: (
+            JSON.parse((init?.body as string) ?? '{}') as { clientId?: string }
+          ).clientId,
+        });
+      throw new TypeError('offline');
+    });
+    for (const person of [undefined, 1, undefined, 1])
+      await expect(cook(db, input, person)).rejects.toThrow();
+    const [own, theirs, ownAgain, theirsAgain] = calls.map((c) => c.clientId);
+    expect(theirs).not.toBe(own);
+    expect([ownAgain, theirsAgain]).toEqual([own, theirs]);
+    await expect(undoCook(db, 3, 1)).rejects.toThrow();
+    await expect(listCooks(1)).rejects.toThrow();
+    await expect(listCooks()).rejects.toThrow();
+    expect(
+      calls
+        .slice(1, 2)
+        .concat(calls.slice(4))
+        .map((c) => c.url),
+    ).toEqual([
+      '/api/cooks?person=1',
+      '/api/cooks/3/undo?person=1',
+      '/api/cooks?days=7&person=1',
+      '/api/cooks?days=7',
+    ]);
+  });
+
+  it('a fridge that is closed is not read as an empty one', async () => {
+    db = await openUserDb(7);
+    vi.stubGlobal('fetch', async () => Response.json(page({ people: [] })));
+    await expect(refreshFridge(db, 1)).rejects.toMatchObject({ status: 404 });
   });
 
   it('each top-up from a photo has its own clientId', async () => {
