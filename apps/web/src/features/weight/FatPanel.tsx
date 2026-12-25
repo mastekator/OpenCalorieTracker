@@ -323,8 +323,11 @@ function FatHeadline({
               {onRemoveGoal && (
                 <button
                   type="button"
-                  disabled={!online || saving}
+                  // Not disabled: a failed save or a lost network keeps the focus here.
+                  aria-disabled={!online || saving || undefined}
+                  aria-busy={saving || undefined}
                   onClick={() => {
+                    if (!online || saving) return;
                     setSaving(true);
                     void onRemoveGoal().finally(() => setSaving(false));
                   }}

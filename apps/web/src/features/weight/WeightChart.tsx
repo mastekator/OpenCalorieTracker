@@ -1,13 +1,22 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { daysBetween, type Units, type Weighing } from '@oct/shared';
 import { useT } from '../../i18n';
 import { useWeightFormat } from './format';
-import { nearest, weightAxis, xTicks } from './weightScale';
+import {
+  goalLabelSpot,
+  nearest,
+  weightAxis,
+  xTicks,
+  type Stroke,
+} from './weightScale';
 import './WeightChart.css';
 import { SEP } from '../../i18n/translate';
 
@@ -44,6 +53,43 @@ type Props = {
    */
   fat?: boolean;
 };
+
+/** The goal label, its plot and the strokes around it in px, kept in step with their sizes. */
+function useLabelSizes(ref: RefObject<HTMLSpanElement | null>, on: boolean) {
+  const [sizes, setSizes] = useState<ReturnType<typeof labelSizes>>();
+  // Before paint, so the label does not jump on the first show.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setSizes(labelSizes(el));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(el.parentElement!);
+    return () => ro.disconnect();
+  }, [ref, on]);
+  return sizes;
+}
+
+function labelSizes(el: HTMLElement) {
+  const style = getComputedStyle(el);
+  const px = (token: string) => parseFloat(style.getPropertyValue(token)) || 0;
+  const plot = el.parentElement!.getBoundingClientRect();
+  const label = el.getBoundingClientRect();
+  const last = el.parentElement!.querySelector('.wchart__last')!;
+  return {
+    plot: { width: plot.width, height: plot.height },
+    label: {
+      width: label.width,
+      height: label.height,
+      gap: px('--space-1'),
+    },
+    pointR: px('--weight-point-r'),
+    ringWidth: px('--weight-ring-width'),
+    trendWidth: px('--weight-trend-width'),
+    lastR: last.getBoundingClientRect().width / 2,
+  };
+}
 
 /**
  * Weight over a period (OCT-189 §3): pale dots, the trend line, the dashed goal, values on the
@@ -87,6 +133,9 @@ export function WeightChart({
     return () => document.removeEventListener('pointerdown', onDown);
   }, [selected, onSelect]);
 
+  const goalLabel = useRef<HTMLSpanElement>(null);
+  const sizes = useLabelSizes(goalLabel, target !== null);
+
   const span = Math.max(daysBetween(start, today), 1);
   const days = points.map((p) => daysBetween(start, p.date));
   const xOf = (day: number) => day / span;
@@ -117,6 +166,25 @@ export function WeightChart({
     if (date !== selected) onSelect(date);
     return date;
   };
+
+  const labelSpot = () => {
+    // Not measured yet: nothing is painted before the layout effect.
+    if (goal === null || !sizes) return { side: 'left', below: false };
+    const { plot, label, pointR, ringWidth, trendWidth, lastR } = sizes;
+    const px = (i: number, v: number) =>
+      [xOf(days[i]!) * plot.width, yOf(v) * plot.height] as const;
+    const dots = values.map((v, i) => px(i, v));
+    const strokes: Stroke[] = [{ points: [dots[last]!], r: lastR }];
+    if (points.length <= MAX_DOTS)
+      for (const dot of dots)
+        strokes.push({ points: [dot], r: pointR + (fat ? ringWidth : 0) });
+    strokes.push({
+      points: trendValues.map((v, i) => px(i, v)),
+      r: trendWidth / 2,
+    });
+    return goalLabelSpot(plot, label, yOf(goal) * plot.height, strokes);
+  };
+  const spot = labelSpot();
 
   const formats = {
     day: { day: 'numeric' },
@@ -264,7 +332,12 @@ export function WeightChart({
             </div>
             {goal !== null && (
               <span
-                className="wchart__goal-label"
+                ref={goalLabel}
+                className={`wchart__goal-label wchart__goal-label--${
+                  spot
+                    ? `${spot.side} wchart__goal-label--${spot.below ? 'below' : 'above'}`
+                    : 'none'
+                }`}
                 aria-hidden="true"
                 style={{ top: pct(yOf(goal)) }}
               >
