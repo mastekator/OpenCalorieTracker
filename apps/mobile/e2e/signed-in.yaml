@@ -16,9 +16,7 @@ androidWebViewHierarchy: devtools
     permissions:
       all: allow
       location: never
-- extendedWaitUntil:
-    visible: 'Connect your server'
-    timeout: 60000
+- runFlow: common/address-screen.yaml
 - runFlow: common/login.yaml
 
 # The same server, cold start.
@@ -95,6 +93,14 @@ androidWebViewHierarchy: devtools
 # The «Camera» shortcut, cold start, then from the background.
 - runFlow: common/home.yaml
 - stopApp
+# iOS may clear the app's permissions a few seconds after `clearState` granted them, and the camera then asks (OCT-1374).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - setPermissions:
+          permissions:
+            camera: allow
 - runFlow: common/home-shortcut.yaml
 - runFlow: common/camera-once.yaml
 - runFlow: common/home.yaml
