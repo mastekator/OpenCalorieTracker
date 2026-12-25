@@ -1,0 +1,16 @@
+# After a launch with `clearState`: the address screen. On iOS a permission alert that a failed flow left open stays
+# over the reinstalled app and hides it from Maestro (OCT-1374), so it is closed first.
+appId: io.github.mastekator.opencalorietracker
+---
+- extendedWaitUntil:
+    visible: 'Connect your server|Don.t Allow'
+    timeout: 60000
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Don.t Allow'
+    commands:
+      - tapOn: 'Don.t Allow'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000

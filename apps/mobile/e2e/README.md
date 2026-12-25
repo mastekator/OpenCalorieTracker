@@ -77,6 +77,9 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
 - `split.yaml` splits dishes between two accounts. `scripts/split.js` makes both through the API, new ones each run, and
   acts for the other person.
 
+After its launch with `clearState` a flow runs `common/address-screen.yaml`: it closes an iOS permission alert that a failed
+flow left open, which hides the app even after a reinstall, and waits for the address screen.
+
 The flows share one server and run in any order, so a flow must not rely on what another one left there. To see Today,
 wait for «Eaten today»: it is at the top whatever modules are on, while the buttons below may be off the screen.
 It is there only without a daily norm, so no flow may set one.

@@ -12,9 +12,7 @@ androidWebViewHierarchy: devtools
     clearKeychain: true
     permissions:
       all: deny
-- extendedWaitUntil:
-    visible: 'Connect your server'
-    timeout: 60000
+- runFlow: common/address-screen.yaml
 - runFlow: common/login.yaml
 # A failed earlier attempt leaves its logs on the server (same user): they go first, or the counts below break.
 - extendedWaitUntil:
