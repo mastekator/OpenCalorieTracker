@@ -19,8 +19,11 @@ import { SEP } from '../../i18n/translate';
 /** The user's choice for an ingredient: another fridge item, or null for «Don't use up». */
 export type Picks = ReadonlyMap<number, FridgeItem | null>;
 
-/** Amounts typed in a row (OCT-875), by ingredient index; null while the field is empty. */
-export type Edits = ReadonlyMap<number, number | null>;
+/**
+ * Amounts typed in a row (OCT-875), by ingredient index; null once the field is cleared,
+ * 'ask' while an item in a new unit waits for its first amount (E-9).
+ */
+export type Edits = ReadonlyMap<number, number | null | 'ask'>;
 
 /**
  * `writeOffPlan` with the user's picks and typed amounts on top, and the `writeoffs` it sends
@@ -39,11 +42,16 @@ export function planWithPicks(
   const rows = writeOffPlan(recipe, times, fridge).rows.map((r) => {
     const picked = picks.has(r.index);
     const item = picked ? picks.get(r.index)! : r.item;
-    const edited = edits.has(r.index);
+    const edit = edits.get(r.index);
+    const edited = edit !== undefined;
+    /** Not used up until an amount is typed, the other rows are. */
+    const asks = !!item && edit === 'ask';
     let raw: number | null = null;
     if (item)
       raw = edited
-        ? edits.get(r.index)!
+        ? edit === 'ask'
+          ? null
+          : edit
         : picked
           ? toItemQty(recipe.ingredients[r.index]!.grams * times, item)
           : r.qty;
@@ -52,7 +60,7 @@ export function planWithPicks(
     // A pinch the rounding makes 0 still goes as the smallest step, not as an error.
     if (!edited && raw !== null && raw > 0 && qty === 0) qty = step;
     /** Empty, 0 or less: «Use up» waits for a fix (OCT-874 AC-3). */
-    const invalid = !!item && (qty === null ? edited : qty <= 0);
+    const invalid = !!item && !asks && (qty === null ? edited : qty <= 0);
     const have = item ? (left.get(item.id) ?? item.qty) : 0;
     if (item && qty !== null && !invalid)
       left.set(item.id, Math.max(0, have - qty));
@@ -63,6 +71,7 @@ export function planWithPicks(
       picked,
       less: !!item && qty !== null && qty > have + 1e-9,
       invalid,
+      asks,
     };
   });
   const writeoffs: CookInput['writeoffs'] = rows.flatMap((r) =>
@@ -113,8 +122,8 @@ export function recheckPlan(
       continue;
     }
     if (r.picked) next.picks.set(r.index, item);
-    if (item.unit !== r.item!.unit) {
-      next.edits.set(r.index, null);
+    if (r.asks || item.unit !== r.item!.unit) {
+      next.edits.set(r.index, 'ask');
       notes.set(r.index, 'unit');
     }
   }
@@ -205,7 +214,7 @@ export function WriteOffStep({
           const u = unitText(ing.unit === 'ml' ? 'ml' : 'g');
           const note = notes?.get(r.index);
           const unitNote = note === 'unit' && r.item && r.qty === null;
-          const skip = !r.item || (r.qty === null && !r.invalid);
+          const skip = !r.item || (r.qty === null && !r.invalid && !r.asks);
           return (
             <ListRow
               key={r.index}
@@ -287,7 +296,7 @@ export function WriteOffStep({
                       decimals={r.item!.unit === 'pcs' ? 1 : 0}
                       minDecimals={0}
                       unitAlways
-                      placeholder="0"
+                      placeholder={r.asks ? '—' : '0'}
                       error={r.invalid}
                     />
                   </label>

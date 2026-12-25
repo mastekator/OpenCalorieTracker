@@ -64,6 +64,10 @@
   overflow-wrap: anywhere;
 }
 
+.writeoff__result + .writeoff__result {
+  margin-block-start: var(--space-1);
+}
+
 .writeoff__check {
   flex: none;
   width: var(--icon-size);

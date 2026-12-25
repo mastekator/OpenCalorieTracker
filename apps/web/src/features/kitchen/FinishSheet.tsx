@@ -39,6 +39,7 @@ import { FridgeWait, useQtyText } from './FridgeList';
 import { useAlreadyUsed } from './useAlreadyUsed';
 import { isGone, type CookFridge, type CookFridges } from './useChosenFridge';
 import {
+  type Edits,
   MatchStep,
   planWithPicks,
   recheckPlan,
@@ -145,9 +146,7 @@ export function FinishSheet({
   const [picks, setPicks] = useState<Map<number, FridgeItem | null>>(
     () => new Map(),
   );
-  const [edits, setEdits] = useState<Map<number, number | null>>(
-    () => new Map(),
-  );
+  const [edits, setEdits] = useState<Edits>(() => new Map());
   /** The write-off done in this opening: «Used up N items · Undo», and how many it had to skip. */
   const [done, setDone] = useState<Done | null>(null);
   const undone = useRef(new Set<number>());
@@ -345,6 +344,14 @@ export function FinishSheet({
     return true;
   };
 
+  /** The amounts start over; an item in a new unit still waits for its own (E-9). */
+  const asking = (): Edits =>
+    new Map(
+      [...notes].flatMap(([i, note]) =>
+        note === 'unit' ? [[i, 'ask'] as const] : [],
+      ),
+    );
+
   const writeOff = async () => {
     if (!onCook || !from || !n || plan.invalid || busy || !online) return;
     const { person } = from;
@@ -371,7 +378,7 @@ export function FinishSheet({
         if (run.current !== mine || (now && recheck(now))) return;
         // The fridge is not what the list was made from: start it over.
         setPicks(new Map());
-        setEdits(new Map());
+        setEdits(asking());
         toast({ text: t('fridge.writeoff.error') });
         return;
       }
@@ -379,23 +386,30 @@ export function FinishSheet({
         id: cook.id,
         n: used,
         person,
-        notes: plan.writeoffs.flatMap((w, i) => {
-          const got = cook.items?.[i];
-          const item = plan.rows.find(
-            (r) => r.item?.id === w.fridgeItemId,
-          )!.item!;
-          const { name } = item;
-          if (got?.status === 'gone')
-            return t('fridge.writeoff.res_gone', { name });
-          if (got?.status === 'unit_changed')
-            return t('fridge.writeoff.res_unit', { name });
-          if (got && got.qty < w.qty)
-            return t('fridge.writeoff.res_less', {
-              name,
-              q: qtyText({ qty: got.qty, unit: item.unit }),
-            });
-          return [];
-        }),
+        notes: [
+          ...plan.writeoffs.flatMap((w, i) => {
+            const got = cook.items?.[i];
+            const item = plan.rows.find(
+              (r) => r.item?.id === w.fridgeItemId,
+            )!.item!;
+            const { name } = item;
+            if (got?.status === 'gone')
+              return t('fridge.writeoff.res_gone', { name });
+            if (got?.status === 'unit_changed')
+              return t('fridge.writeoff.res_unit', { name });
+            if (got && got.qty < w.qty)
+              return t('fridge.writeoff.res_less', {
+                name,
+                q: qtyText({ qty: got.qty, unit: item.unit }),
+              });
+            return [];
+          }),
+          ...plan.rows.flatMap((r) =>
+            r.asks
+              ? [t('fridge.writeoff.res_empty', { name: r.item!.name })]
+              : [],
+          ),
+        ],
       };
       setDone(result);
       start(null);
@@ -560,14 +574,7 @@ export function FinishSheet({
                 onTimes={(x) => {
                   // × ½ recounts every row, typed amounts too (OCT-874 AC-6).
                   setTimes(x);
-                  // An item in a new unit still waits for its amount (E-9).
-                  setEdits(
-                    new Map(
-                      [...notes].flatMap(([i, note]) =>
-                        note === 'unit' ? [[i, null] as const] : [],
-                      ),
-                    ),
-                  );
+                  setEdits(asking());
                 }}
                 rows={plan.rows}
                 onRow={setStep}
@@ -603,7 +610,7 @@ export function FinishSheet({
         action={
           <button
             type="button"
-            className="list-row__action"
+            className="list-row__action list-row__under"
             onClick={() => undoCook(done)}
           >
             {t('fridge.writeoff.undo')}

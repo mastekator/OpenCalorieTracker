@@ -5190,6 +5190,7 @@ export const en = {
         pcs: 'Now in pieces: enter how many',
       },
       res_gone: '{name}: not used up, it was removed',
+      res_empty: '{name}: not used up, no amount entered',
       res_unit:
         '{name}: not used up, its unit changed. Adjust the amount in Kitchen.',
       res_less: '{name}: used up {q}, there was no more',

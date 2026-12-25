@@ -135,14 +135,16 @@ export function CookHistory({
             action={
               !c.undoneAt &&
               c.by === 'me' && (
-                <Button
-                  variant="plain"
-                  small
-                  loading={busy === c.id}
-                  onClick={() => undo(c.id)}
-                >
-                  {t('fridge.writeoff.undo')}
-                </Button>
+                <span className="list-row__under">
+                  <Button
+                    variant="plain"
+                    small
+                    loading={busy === c.id}
+                    onClick={() => undo(c.id)}
+                  >
+                    {t('fridge.writeoff.undo')}
+                  </Button>
+                </span>
               )
             }
           >

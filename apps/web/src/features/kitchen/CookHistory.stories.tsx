@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { CookHistory } from './CookHistory';
+import { LargeText, undoUnderText } from './LargeText';
 import { COOKS } from './fixtures';
 
 const meta = {
@@ -106,3 +107,27 @@ export const LongPhone320: Story = {
     });
   },
 };
+
+/** 320 px with large text: «Undo» goes under the text, which takes the whole width. */
+const large = (size: '150%' | '175%', globals: object = {}): Story => ({
+  ...shared,
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: [(S) => <LargeText size={size}>{S()}</LargeText>],
+  play: async ({ canvasElement }) => {
+    const { body, documentElement } = canvasElement.ownerDocument;
+    const undo = await within(body).findByRole('button', {
+      name: /^(Отменить|Undo)$/,
+    });
+    await waitFor(() => undoUnderText(undo));
+    await expect(documentElement.scrollWidth).toBeLessThanOrEqual(
+      documentElement.clientWidth,
+    );
+  },
+});
+export const LargeText150 = large('150%');
+export const LargeText150Russian = large('150%', { locale: 'ru' });
+export const LargeText175 = large('175%');
+export const LargeText175Russian = large('175%', {
+  locale: 'ru',
+  theme: 'dark',
+});

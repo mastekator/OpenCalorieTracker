@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { LargeText, undoUnderText } from './LargeText';
 import { ApiError } from '../../api/client';
 import { FinishSheet } from './FinishSheet';
 import type { FridgeItem } from '@oct/shared';
@@ -421,3 +422,45 @@ export const LongResultPhone320: Story = {
     await noSideScroll(context.canvasElement);
   },
 };
+
+/** 320 px with large text: «Undo» goes under the result, which takes the whole width. */
+const largeResult = (size: '150%' | '175%', globals: object = {}): Story => ({
+  args: PartResult.args,
+  globals: { ...phone320, ...globals },
+  decorators: [(S) => <LargeText size={size}>{S()}</LargeText>],
+  play: async (context) => {
+    await pressUseUp(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await body.findByText(/продукт убрали|it was removed/);
+    await waitFor(() =>
+      undoUnderText(
+        context.canvasElement.ownerDocument.querySelector<HTMLElement>(
+          'dialog[open] .list-row__under',
+        )!,
+      ),
+    );
+    await noSideScroll(context.canvasElement);
+  },
+});
+export const ResultLargeText150 = largeResult('150%');
+export const ResultLargeText150Russian = largeResult('150%', ru);
+export const ResultLargeText175 = largeResult('175%');
+export const ResultLargeText175Russian = largeResult('175%', {
+  ...ru,
+  ...dark,
+});
+
+/** The onion's amount in the new unit was not entered: the rest is used up, the result names it. */
+export const NoAmountResult: Story = {
+  ...Changed,
+  play: async (context) => {
+    await Changed.play!(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await context.userEvent.click(
+      await body.findByRole('button', { name: /^(Use up|Списать) 1 / }),
+    );
+    await body.findByText(/no amount entered|количество не указано/);
+  },
+};
+export const NoAmountResultDark: Story = { ...NoAmountResult, globals: dark };
+export const NoAmountResultRussian: Story = { ...NoAmountResult, globals: ru };

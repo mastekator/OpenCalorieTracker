@@ -219,6 +219,13 @@ describe('the fridge changed while the list was open', () => {
     fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
     fireEvent.click(screen.getByRole('button', { name: '½ recipe less' }));
     expect(field('Onion, g').value).toBe('');
+    // The onion waits, the rice does not; a cleared amount is an error as before.
+    expect(field('Onion, g').placeholder).toBe('—');
+    expect(field('Onion, g').getAttribute('aria-invalid')).toBeNull();
+    expect((await submit(1)).disabled).toBe(false);
+    type('Onion, g', '180');
+    type('Onion, g', '');
+    expect(field('Onion, g').getAttribute('aria-invalid')).toBe('true');
     expect((await submit(1)).disabled).toBe(true);
     type('Onion, g', '180');
     fireEvent.click(await submit(2));
@@ -226,6 +233,29 @@ describe('the fridge changed while the list was open', () => {
     expect(onCook.mock.calls[0]![0].writeoffs).toEqual([
       { fridgeItemId: 1, qty: 400, unit: 'g' },
       { fridgeItemId: 3, qty: 180, unit: 'g' },
+    ]);
+  });
+
+  it('no amount in the new unit: the rest goes out, the result names it', async () => {
+    const onion = { ...ONION, unit: 'g' as const, qty: 500 };
+    const refresh = vi
+      .fn<() => Promise<FridgeItem[]>>()
+      .mockResolvedValueOnce([RICE, CARROTS, onion])
+      // Another change while the onion waits: it still does.
+      .mockResolvedValue([RICE, onion]);
+    const { onCook } = await show({ refresh });
+    await open();
+    fireEvent.click(await submit());
+    await screen.findByText(CHANGED);
+    fireEvent.click(await submit(2));
+    await screen.findByText('Already removed from the fridge');
+    expect(onCook).not.toHaveBeenCalled();
+    expect(field('Onion, g').value).toBe('');
+    expect(screen.getByText('Now in grams: enter how many')).toBeTruthy();
+    fireEvent.click(await submit(1));
+    await screen.findByText('Onion: not used up, no amount entered');
+    expect(onCook.mock.calls[0]![0].writeoffs).toEqual([
+      { fridgeItemId: 1, qty: 400, unit: 'g' },
     ]);
   });
 
