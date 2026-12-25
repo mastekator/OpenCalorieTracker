@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Weekly check-in: average active calories for the week, how they compare with your usual level, and one step when there was less movement; works offline and without AI
 - Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
 - Fridge: «Undo» after deleting an item brings it back with the amount it had
 - Adding a dish: a tap on a search result, «Fill in yourself» or, for an ingredient, «Enter manually» is no longer lost when new results arrive during the tap
