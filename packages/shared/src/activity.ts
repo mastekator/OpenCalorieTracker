@@ -57,7 +57,8 @@ export interface ActivityInput extends ActivityContext, Period {
 }
 
 const MIN_DAYS = 4;
-const BASELINE_DAYS = 28;
+/** The usual level is the average of this many days before the period. */
+export const ACTIVITY_BASELINE_DAYS = 28;
 const MIN_BASELINE_DAYS = 14;
 const GAP_SHARE = 0.4;
 const CHANGE_SHARE = 0.2;
@@ -173,7 +174,10 @@ export function activityOf(input: ActivityInput): ActivityResult | null {
 
   const yesterday = addDays(today, -1);
   const of = daysBetween(from, to < yesterday ? to : yesterday) + 1;
-  const before = countedIn(addDays(from, -BASELINE_DAYS), addDays(from, -1));
+  const before = countedIn(
+    addDays(from, -ACTIVITY_BASELINE_DAYS),
+    addDays(from, -1),
+  );
   const usual = before.length >= MIN_BASELINE_DAYS ? averageOf(before) : null;
   const average = averageOf(counted);
   const assumed = assumedKcal(input);

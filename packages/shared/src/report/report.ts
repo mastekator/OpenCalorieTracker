@@ -1,3 +1,4 @@
+import { activityOf, type ActivityResult } from '../activity.js';
 import { addDays } from '../dates.js';
 import {
   sumDay,
@@ -6,8 +7,9 @@ import {
   type Summary,
 } from '../diary/summarize.js';
 import { nameKey, type Meal, type MealItem, type MealType } from '../meals.js';
-import type { Macros } from '../norm/calculate.js';
-import { KCAL_FLOOR, type Sex } from '../norm/schemas.js';
+import type { EnergyDay } from '../energy.js';
+import type { EffectiveNorm, Macros } from '../norm/calculate.js';
+import { KCAL_FLOOR, type Profile, type Sex } from '../norm/schemas.js';
 import type { Weighing } from '../weight/schemas.js';
 import {
   buildFindings,
@@ -51,6 +53,15 @@ export interface ReportInput {
   body?: boolean;
   /** For `personal` and the `stale_norm` reason; null or absent without a profile. */
   person?: ReportPerson | null;
+  /** "Activity" (ADR-0079 §3); null or absent when off. */
+  activity?: {
+    /** The period and the 28 days before it. */
+    energy: readonly EnergyDay[];
+    profile: Profile;
+    norm: Pick<EffectiveNorm, 'source'> | null;
+    /** The real weighings even with "Weight" off (E-12): they only forbid advice and never reach the snapshot. */
+    weighings: readonly Weighing[];
+  } | null;
 }
 
 /** ±10 % of the norm (AC-2.10); `has` / `none` without a norm (E-2.1). */
@@ -158,6 +169,8 @@ export interface ReportDataV2 extends ReportDataBase {
   /** The main finding (AC-1.6): a finding id, 'weight' for the weight block, or null. */
   takeaway: string | null;
   personal: ReportPersonal | null;
+  /** Null without counted days or with "Activity" off; absent before ADR-0079. */
+  activity?: ActivityResult | null;
 }
 
 export type ReportData = ReportDataV1 | ReportDataV2;
@@ -190,6 +203,29 @@ export function withoutFalsePace(data: ReportData): ReportData {
   return {
     ...data,
     weight: clean,
+    findings,
+    weightBlock,
+    takeaway: takeawayOf(findings, weightBlock),
+  };
+}
+
+/** The report as if there were no activity: for the AI provider, MCP without the switch and an impersonal share (ADR-0079 §5, §8). */
+export function withoutActivity<T extends ReportData>(data: T): T;
+export function withoutActivity(data: ReportData): ReportData {
+  if (data.v === 1 || !data.activity) return data;
+  const findings = data.findings.filter((f) => f.topic !== 'activity');
+  const weightBlock = { ...data.weightBlock };
+  if ('helped' in weightBlock)
+    weightBlock.helped = weightBlock.helped.filter(
+      (f) => f.topic !== 'activity',
+    );
+  if ('reasons' in weightBlock && weightBlock.reasons)
+    weightBlock.reasons = weightBlock.reasons.filter(
+      (r) => !r.id.startsWith('activity_'),
+    );
+  return {
+    ...data,
+    activity: null,
     findings,
     weightBlock,
     takeaway: takeawayOf(findings, weightBlock),
@@ -349,6 +385,35 @@ export function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
   return { byType, peakHour: meals.length ? peak : null, late };
 }
 
+/** Activity of the period and what decides its findings; null without counted days. */
+function reportActivity(
+  { activity, from, to, today, norm, plan }: ReportInput,
+  { days, summary, weight }: ReportDataBase,
+  useWeight: boolean,
+) {
+  if (!activity) return null;
+  const { energy, profile, weighings } = activity;
+  const pace = useWeight
+    ? weight
+    : weightOf(weighings, from, to < today ? to : today, days, norm, plan);
+  const lowIntake = isLowIntake(summary.average, profile.sex);
+  const result = activityOf({
+    energy,
+    from,
+    to,
+    today,
+    profile,
+    norm: activity.norm,
+    lowIntake,
+    weight: pace,
+  });
+  if (!result) return null;
+  // With "Weight" off a step that rests on the weight would tell its pace (E-12).
+  if (!useWeight && (result.level === 'usual' || result.step?.kind === 'food'))
+    result.step = null;
+  return { result, pace, lowIntake };
+}
+
 /** Every number of the period report, unrounded (ADR-0030 §1); the client's draft and the server's snapshot. */
 export function buildReport(input: ReportInput): ReportDataV2 {
   const { from, to, today, norm } = input;
@@ -388,9 +453,11 @@ export function buildReport(input: ReportInput): ReportDataV2 {
       ? weightOf(input.weighings, from, last, days, norm, input.plan)
       : null,
   };
+  const activity = reportActivity(input, base, useWeight);
   return {
     v: 2,
     ...base,
+    activity: activity?.result ?? null,
     ...buildFindings(base, {
       meals,
       weighings: useWeight ? input.weighings : [],
@@ -399,6 +466,7 @@ export function buildReport(input: ReportInput): ReportDataV2 {
       body: useWeight && (input.body ?? true),
       profile: input.profile ?? true,
       person: input.person ?? null,
+      activity,
     }),
   };
 }

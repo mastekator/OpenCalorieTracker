@@ -47,6 +47,7 @@ describe('PATCH /api/account/settings', () => {
       microsEnabled: false,
       reportWeight: true,
       reportBody: true,
+      reportActivity: true,
       reportProfile: true,
       hiddenDrinks: [],
       favoriteDrinks: [],
@@ -81,6 +82,7 @@ describe('PATCH /api/account/settings', () => {
       microsEnabled: false,
       reportWeight: true,
       reportBody: true,
+      reportActivity: true,
       reportProfile: true,
       hiddenDrinks: [],
       favoriteDrinks: [],
@@ -282,12 +284,14 @@ describe('PATCH /api/account/settings', () => {
         await patch({
           reportWeight: false,
           reportBody: false,
+          reportActivity: false,
           reportProfile: false,
         })
       ).json(),
     ).toMatchObject({
       reportWeight: false,
       reportBody: false,
+      reportActivity: false,
       reportProfile: false,
       settingsRev: 1,
     });
@@ -297,10 +301,12 @@ describe('PATCH /api/account/settings', () => {
     ).toMatchObject({
       reportWeight: false,
       reportBody: false,
+      reportActivity: false,
       reportProfile: false,
     });
     expect((await patch({ reportWeight: 0 })).status).toBe(400);
     expect((await patch({ reportBody: 1 })).status).toBe(400);
+    expect((await patch({ reportActivity: 1 })).status).toBe(400);
   });
 
   it('is 401 without a session', async () => {

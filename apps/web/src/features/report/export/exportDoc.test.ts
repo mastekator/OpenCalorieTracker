@@ -10,6 +10,7 @@ import {
   REVIEW_V2,
   WEEK,
 } from '../fixtures';
+import { reportSections } from '../ReportNumbers';
 import { seriesItems } from '../SeriesList';
 import { templateReview } from '../templateReview';
 import {
@@ -52,6 +53,36 @@ const OLD_TEXT = {
 };
 
 describe('exportDoc (ADR-0059 §6)', () => {
+  it('an impersonal share has no activity (ADR-0079 §8)', () => {
+    const data: ReportData = {
+      ...BY_WEIGHT.off,
+      activity: {
+        level: 'dropped',
+        days: 6,
+        of: 7,
+        averageKcal: 311,
+        usualKcal: 477,
+        profileKcal: null,
+        step: { kind: 'any' },
+      },
+      findings: [
+        {
+          id: 'activity.dropped',
+          kind: 'improve',
+          topic: 'activity',
+          values: { average: 311, usual: 477 },
+          score: 0.3,
+          details: 'activity',
+        },
+      ],
+      takeaway: 'activity.dropped',
+    };
+    expect(plain(data, null)).toContain('Less movement than usual');
+    expect(plain(data, null, false)).not.toMatch(/movement|311|477/);
+    // No section to open before OCT-1339, so the item is not a button.
+    expect(reportSections(data, true)).not.toContain('activity');
+  });
+
   it('has the weight and the personal line by default, in the screen order', () => {
     const blocks = doc(slower, AI);
     expect(blocks.map((b) => (b.type === 'table' ? b.id : b.type))).toEqual([

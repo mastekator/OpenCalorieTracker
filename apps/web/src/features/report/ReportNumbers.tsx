@@ -44,7 +44,7 @@ type Props = {
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
-type Section = Exclude<ReportTarget, 'calendar'> | 'above';
+type Section = Exclude<ReportTarget, 'calendar' | 'activity'> | 'above';
 
 /** The sections there is something to show in. */
 export function reportSections(data: ReportData, weight: boolean) {
