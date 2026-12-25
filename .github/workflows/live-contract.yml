@@ -6,9 +6,16 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: check-model runs the whole photo test set, check-interview thirteen goal chats, check-ideas the meal-ideas cases (paid calls)
+        description: check-model runs the whole photo test set, check-interview thirteen goal chats, check-ideas the meal-ideas cases, check-report the six activity cases (paid calls)
         type: choice
-        options: [live-contract, check-model, check-interview, check-ideas]
+        options:
+          [
+            live-contract,
+            check-model,
+            check-interview,
+            check-ideas,
+            check-report,
+          ]
         default: live-contract
   push:
     branches: ['release/**']
@@ -52,7 +59,7 @@ jobs:
         env:
           SCRIPT: ${{ inputs.script || 'live-contract' }}
           # The answers are read by eye; the cases hold made-up data only.
-          ARGS: ${{ inputs.script == 'check-ideas' && '--text' || '' }}
+          ARGS: ${{ inputs.script == 'check-ideas' && '--text' || inputs.script == 'check-report' && '--activity --text' || '' }}
           AI_PROVIDER: google
           AI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

@@ -231,11 +231,14 @@ export function reviewInput(
 }
 export type ReviewInput = ReturnType<typeof reviewInput>;
 
-const ACTIVITY_STEPS: Record<ActivityStep['kind'], string> = {
+export const ACTIVITY_STEPS: Record<ActivityStep['kind'], string> = {
   day: 'on the weekday in "activity.step" ("weekday": 1 = Monday, 7 = Sunday), their quietest day, about "kcal" kcal, add a 20–30 minute walk or any movement that suits them. Take the day and the number only from there',
   any: 'pick two days this week and add a 20–30 minute walk or any movement that suits them',
   food: 'add food to one of their own meals. Never suggest moving more or less',
 };
+/** The last rules about activity in every prompt (AC-3.5–3.7). */
+export const ACTIVITY_TONE = `- Word it neutrally: "less movement than usual", never "you move too little", "lazy" or "bad". No intensity, heart rate, kinds of workouts, longer times or general targets for active kcal.
+- Never tie movement to food ("burn off", "work off", "then you can eat more") and never promise kg. "norm" already includes movement: never add active kcal to it.`;
 /** Only when activity goes to the model (ADR-0079 §6, AC-3.5–3.7). */
 const activityPrompt = (step: ActivityStep | null) => `
 "activity" is the active energy the person burned, kcal a day: "level" against their usual level or their profile, "averageKcal", "usualKcal" (null: not known yet), "days" (days with data) and "byDay" [date, kcal]. Its numbers come only from "activity" and from the findings and reasons about it. Rules for it:
@@ -246,8 +249,7 @@ const activityPrompt = (step: ActivityStep | null) => `
     ? `The only step about it: ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" when the first reason in "weightBlock" is about activity, else as the "step" of the item about activity. No other step mentions movement.`
     : 'There is no step about it: never suggest moving more or less, in any item or step. An item about activity has "step" null; in "improve", where a step is required, write "-". When the first reason in "weightBlock" is about activity, the "step" of "weight" is null.'
 }
-- Word it neutrally: "less movement than usual", never "you move too little", "lazy" or "bad". No intensity, heart rate, kinds of workouts, longer times or general targets for active kcal.
-- Never tie movement to food ("burn off", "work off", "then you can eat more") and never promise kg. "norm" already includes movement: never add active kcal to it.`;
+${ACTIVITY_TONE}`;
 
 /** System prompt: rules only, never user data (ADR-0015). */
 export function reportPrompt(

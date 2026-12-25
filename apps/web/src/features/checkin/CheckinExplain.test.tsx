@@ -22,8 +22,13 @@ import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { AiConsentProvider } from '../ai/AiConsent';
-import { CheckinExplain } from './CheckinExplain';
-import { CHECKIN_TODAY, checkinDays, checkinOf } from './checkinFixtures';
+import { ExplainNote, useCheckinExplain } from './CheckinExplain';
+import {
+  CHECKIN_ENERGY,
+  CHECKIN_TODAY,
+  checkinDays,
+  checkinOf,
+} from './checkinFixtures';
 
 const USER = { id: 11, units: 'metric' } as MeResponse;
 const c = checkinOf();
@@ -173,6 +178,12 @@ const mount = async ({
     </I18nProvider>,
   );
 };
+function CheckinExplain(
+  p: Omit<Parameters<typeof useCheckinExplain>[0], 'sex'>,
+) {
+  const state = useCheckinExplain({ ...p, sex: 'male' });
+  return state && <ExplainNote state={state} />;
+}
 const block = () => screen.queryByRole('region', { name: 'AI explanation' });
 // Lets the local reads and a would-be request settle before asserting nothing happened.
 const settle = () => act(() => new Promise((r) => setTimeout(r, 50)));
@@ -306,6 +317,240 @@ describe('CheckinExplain (OCT-1128)', () => {
       expect(sent.map(([, init]) => JSON.parse(init!.body as string))).toEqual([
         { providerKey: 'google', activity },
       ]);
+    });
+  });
+
+  describe('«Include activity» (OCT-1378)', () => {
+    const week = checkinOf({ energy: CHECKIN_ENERGY.dropped });
+    const MOVE = 'Add a walk on Wednesday.';
+    const withoutIt = (o: Partial<CheckinExplanation> = {}) =>
+      row({ useActivity: false, ...o });
+    const withIt = (o: Partial<CheckinExplanation> = {}) =>
+      row({
+        useActivity: true,
+        fingerprint: checkinFingerprint(week, true),
+        text: { ...TEXT, move: MOVE },
+        ...o,
+      });
+    const consent = (activity: boolean | null) => ({
+      ...NO_CONSENT,
+      consents: [{ providerKey: 'google', grantedAt: 1, activity }],
+    });
+    /** The copy on the device and, when it differs, the server's own. */
+    const allow = (activity: boolean | null, server = activity) => {
+      consents = consent(server);
+      localStorage.setItem(
+        `oct.aiConsents.${USER.id}`,
+        JSON.stringify(consent(activity)),
+      );
+    };
+    const LINE = 'Written without activity';
+    const NEXT = 'We’ll include activity in the next explanation';
+    const button = () =>
+      screen.findByRole('button', { name: 'Include activity' });
+    const shows = async () => {
+      await screen.findByText(TEXT.happened);
+      await settle();
+      const text = block()!.textContent!;
+      return text.includes(LINE) ? 'add' : text.includes(NEXT) ? 'next' : null;
+    };
+
+    beforeEach(() => {
+      answer = () => Response.json(withIt({ calls: 2 }), { status: 202 });
+    });
+
+    it('not asked: the sheet, then one refresh; `move` is a paragraph', async () => {
+      allow(null);
+      await mount({ week, kept: withoutIt() });
+      const add = await button();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(posts).toHaveLength(0);
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (url === '/api/ai/consents' && init?.method === 'POST')
+          consents = consent(true);
+        return inner(url, init);
+      });
+      fireEvent.click(add);
+      fireEvent.click(await screen.findByRole('button', { name: 'Send' }));
+      expect(await screen.findByText(MOVE)).toBeTruthy();
+      expect(posts).toHaveLength(1);
+      expect(posts[0]!.refresh).toBe(true);
+      expect(await shows()).toBeNull();
+    });
+
+    it('«Don’t send»: no request and no line', async () => {
+      allow(null);
+      await mount({ week, kept: withoutIt() });
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (url === '/api/ai/consents' && init?.method === 'POST')
+          consents = consent(false);
+        return inner(url, init);
+      });
+      fireEvent.click(await button());
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Don’t send' }),
+      );
+      await waitFor(() => expect(block()!.textContent).not.toContain(LINE));
+      expect(await shows()).toBeNull();
+      expect(posts).toHaveLength(0);
+    });
+
+    it('the sheet closed unanswered: nothing changes', async () => {
+      allow(null);
+      await mount({ week, kept: withoutIt() });
+      fireEvent.click(await button());
+      fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      expect(await shows()).toBe('add');
+      expect(posts).toHaveLength(0);
+    });
+
+    it('the answer was not stored: no request, the line stays', async () => {
+      allow(null);
+      await mount({ week, kept: withoutIt() });
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) =>
+        url === '/api/ai/consents' && init?.method === 'POST'
+          ? Response.json({ error: { code: 'internal' } }, { status: 500 })
+          : inner(url, init),
+      );
+      fireEvent.click(await button());
+      fireEvent.click(await screen.findByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await shows()).toBe('add');
+      expect(posts).toHaveLength(0);
+    });
+
+    it.each([null, true])(
+      'refused on another device, the copy says %s: no sheet, no request, no line',
+      async (copy) => {
+        // Before the tap the background refresh has not brought the refusal.
+        allow(copy);
+        await mount({ week, kept: withoutIt() });
+        const add = await button();
+        await settle();
+        consents = consent(false);
+        fireEvent.click(add);
+        await waitFor(() => expect(block()!.textContent).not.toContain(LINE));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(posts).toHaveLength(0);
+      },
+    );
+
+    it('allowed: one tap refreshes without a sheet, a double tap once', async () => {
+      allow(true);
+      await mount({ week, kept: withoutIt() });
+      const add = await button();
+      fireEvent.click(add);
+      fireEvent.click(add);
+      expect(await screen.findByText(MOVE)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(posts).toHaveLength(1);
+    });
+
+    it.each<
+      [string, boolean | null, Parameters<typeof mount>[0], 'next' | null]
+    >([
+      ['allowed, offline', true, { online: false }, 'next'],
+      [
+        'allowed, no updates left',
+        true,
+        { kept: withoutIt({ calls: 3 }) },
+        'next',
+      ],
+      ['not asked, offline', null, { online: false }, null],
+      [
+        'not asked, no updates left',
+        null,
+        { kept: withoutIt({ calls: 3 }) },
+        null,
+      ],
+      ['refused', false, {}, null],
+      [
+        'the report’s switch is off',
+        true,
+        { settings: { reportActivity: false } },
+        null,
+      ],
+      [
+        'a gap',
+        true,
+        { week: checkinOf({ energy: CHECKIN_ENERGY.gap }) },
+        null,
+      ],
+      [
+        'few days',
+        true,
+        { week: checkinOf({ energy: CHECKIN_ENERGY.few }) },
+        null,
+      ],
+      ['no activity', true, { week: c }, null],
+      [
+        'a low intake',
+        true,
+        {
+          week: checkinOf({
+            energy: CHECKIN_ENERGY.dropped,
+            days: checkinDays(1400),
+          }),
+          online: false,
+        },
+        null,
+      ],
+      ['an old row without the mark', true, { kept: row() }, null],
+      ['written with it', true, { kept: withIt() }, null],
+    ])('%s: %s', async (_, activity, options, expected) => {
+      allow(activity);
+      await mount({ week, kept: withoutIt(), ...options });
+      expect(await shows()).toBe(expected);
+      expect(posts).toHaveLength(0);
+    });
+
+    it('a changed week: «Update» alone when allowed, both when not asked', async () => {
+      allow(true);
+      await mount({ week, kept: withoutIt({ fingerprint: 'changed' }) });
+      expect(await shows()).toBeNull();
+      expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy();
+      cleanup();
+      await clearLocal(USER.id);
+      allow(null);
+      await mount({ week, kept: withoutIt({ fingerprint: 'changed' }) });
+      expect(await shows()).toBe('add');
+      expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy();
+    });
+
+    it('a model of one’s own server needs no answer (AC-7.5)', async () => {
+      consents = {
+        consents: [],
+        server: { ...NO_CONSENT.server, local: true },
+      };
+      localStorage.setItem(
+        `oct.aiConsents.${USER.id}`,
+        JSON.stringify(consents),
+      );
+      await mount({ week, kept: withoutIt() });
+      fireEvent.click(await button());
+      expect(await screen.findByText(MOVE)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('`move` goes away when the level changed or no step is allowed now', async () => {
+      allow(true);
+      await mount({
+        week: checkinOf({ energy: CHECKIN_ENERGY.gap }),
+        kept: withIt(),
+      });
+      await screen.findByText('This week’s data has changed');
+      expect(screen.queryByText(MOVE)).toBeNull();
+      cleanup();
+      await clearLocal(USER.id);
+      await mount({
+        week: { ...week, activity: { ...week.activity!, step: null } },
+        kept: withIt(),
+      });
+      await screen.findByText(TEXT.happened);
+      expect(screen.queryByText(MOVE)).toBeNull();
     });
   });
 

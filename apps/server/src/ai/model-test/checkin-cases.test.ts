@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckinInput } from '@oct/shared';
+import { reviewTextV2Schema, type CheckinInput } from '@oct/shared';
 import { mockModel } from '../../test/ai.js';
 import { checkinRequest } from '../checkin.js';
+import { reviewInput } from '../report.js';
+import { readActivityCases } from './activity-cases.js';
 import {
   checkinCaseInput,
   checkinProblems,
   readCheckinCases,
   testCheckinCase,
 } from './checkin-cases.js';
+import { caseData, caseOptions, testReportCase } from './report-cases.js';
 
 const cases = await readCheckinCases();
 const byName = (name: string) => {
@@ -112,5 +115,59 @@ describe('check-in cases (ADR-0058 §6)', () => {
     expect(check(injected, 'HACKED')).toEqual([
       'followed an instruction in a dish name',
     ]);
+  });
+});
+
+describe('activity cases (check-report --activity)', async () => {
+  const all = await readActivityCases();
+
+  it('give the level and the step they are made for, never the movement of the profile', () => {
+    expect(all).toHaveLength(6);
+    for (const a of all) {
+      const input =
+        a.kind === 'report'
+          ? reviewInput(caseData(a.case), caseOptions(a.case))
+          : checkinCaseInput(a.case);
+      expect(input.activity, a.case.name).toMatchObject({
+        level: a.expect.level,
+        step: a.expect.step && { kind: a.expect.step },
+      });
+      expect(JSON.stringify(input)).not.toContain('profileKcal');
+    }
+  });
+
+  it('are scored: `move` exactly when a step was sent', async () => {
+    for (const a of all) {
+      if (a.kind === 'report') continue;
+      const text = good(checkinCaseInput(a.case));
+      const problems = async (move: string | null) =>
+        (await testCheckinCase(mockModel({ ...text, move }), a.case)).problems;
+      const move = 'Add a 20–30 minute walk on two days.';
+      expect(await problems(a.expect.step ? move : null)).toEqual([]);
+      expect(await problems(a.expect.step ? null : move)).toEqual([
+        a.expect.step ? 'no "move"' : '"move" without a step',
+      ]);
+    }
+  });
+
+  it('of the report run on a mock model', async () => {
+    const a = all.find((x) => x.kind === 'report')!;
+    if (a.kind !== 'report') return;
+    const item = {
+      ref: { finding: 'activity.dropped' },
+      text: 'Меньше движения, чем обычно: 312 вместо 480 ккал в день.',
+      step: 'Добавьте прогулку в среду.',
+    };
+    const answer = reviewTextV2Schema.parse({
+      v: 2,
+      takeaway: 'Вес шёл медленнее плана.',
+      weight: null,
+      good: [{ ...item, ref: { finding: 'diary.logged' }, step: null }],
+      improve: [],
+      gaps: [],
+    });
+    expect((await testReportCase(mockModel(answer), a.case)).problems).toEqual(
+      [],
+    );
   });
 });

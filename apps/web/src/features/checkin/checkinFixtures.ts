@@ -121,3 +121,18 @@ export const EXPLAIN_LONG = {
   toTry:
     'Попробуйте заменить ночной перекус: Сверхкалорийныйпротеиновыйбатончикшокола — 520 ккал.',
 };
+
+/** The text of a model that got the activity: with its step (OCT-1378). */
+export const explainMove = (locale: string) => ({
+  ...explainText(locale),
+  move:
+    locale === 'ru'
+      ? 'В среду движения было меньше всего, около 140 ккал: добавьте в этот день прогулку на 20–30 минут или другое движение, которое вам подходит.'
+      : 'Wednesday was your quietest day, about 140 kcal: add a 20–30 minute walk that day, or any movement that suits you.',
+});
+/** 200 characters with a 40-character word. */
+export const EXPLAIN_MOVE_LONG =
+  'Самый спокойный день — среда, около 12 345 ккал: добавьте прогулку на 20–30 минут, например Достопримечательностинабережнойгородаабв, или любое другое движение, которое вам подходит и удобно в этот день'.slice(
+    0,
+    200,
+  );

@@ -1,7 +1,9 @@
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
+  ACTIVITY_BASELINE_DAYS,
   addDays,
+  checkinActivity,
   checkinExplainRequestSchema,
   checkinFingerprint,
   checkinInput,
@@ -18,6 +20,7 @@ import type { RouteDeps } from '../app.js';
 import { checkinExplain } from '../ai/checkin.js';
 import { userAi } from '../ai/consents.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readEnergyDays } from '../energy/read.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readMeals } from '../meals/read.js';
@@ -32,14 +35,15 @@ export function readExplanation(
 ): CheckinExplanation | null {
   const row = db
     .prepare(
-      `SELECT week, status, error, text, fingerprint, locale, use_profile AS useProfile,
+      `SELECT week, status, error, text, fingerprint, locale, use_profile AS useProfile, use_activity AS useActivity,
        provider, model, calls, created_at AS createdAt, updated_at AS updatedAt
        FROM checkin_explanations WHERE user_id = ?`,
     )
     .get(userId) as
-    | (Omit<CheckinExplanation, 'text' | 'useProfile'> & {
+    | (Omit<CheckinExplanation, 'text' | 'useProfile' | 'useActivity'> & {
         text: string | null;
         useProfile: 0 | 1;
+        useActivity: 0 | 1;
       })
     | undefined;
   return row
@@ -47,13 +51,15 @@ export function readExplanation(
         ...row,
         text: row.text === null ? null : JSON.parse(row.text),
         useProfile: row.useProfile === 1,
+        useActivity: row.useActivity === 1,
       }
     : null;
 }
 
 /**
  * The past week's check-in as the client builds it (ADR-0058 §3), from the database: 21 days of
- * meals and drinks, the weighings, the profile and the check-in settings. Null under 18 (E-7).
+ * meals and drinks, the weighings, the week's activity
+ * with the 28 days before it, the profile and the check-in settings. Null under 18 (E-7).
  */
 export function serverCheckin(db: Database, userId: number, today: string) {
   const from = addDays(today, -EXPENDITURE_RULES.window);
@@ -76,22 +82,30 @@ export function serverCheckin(db: Database, userId: number, today: string) {
     .all(userId) as Weighing[];
   const { profile, manual } = readProfile(db, userId);
   const norm = effectiveNorm(profile, manual, today);
-  const s = db
+  const week = weekOf(addDays(today, -7));
+  const energy = readEnergyDays(
+    db,
+    userId,
+    addDays(week.from, -ACTIVITY_BASELINE_DAYS),
+    week.to,
+  );
+  const { reportActivity, ...s } = db
     .prepare(
       `SELECT norm_suggest_enabled AS normSuggestEnabled, norm_snoozed_until AS normSnoozedUntil,
-       checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg FROM users WHERE id = ?`,
+       checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg,
+       report_activity AS reportActivity FROM users WHERE id = ?`,
     )
     .get(userId) as {
     normSuggestEnabled: 0 | 1 | null;
     normSnoozedUntil: string | null;
     checkinSeenWeek: string | null;
     goalKeptAtKg: number | null;
+    reportActivity: 0 | 1;
   };
   const checkin = weekCheckin({
     days: periodDays(meals, from, today, drinks),
     weighings,
-    // Activity is not sent for the explanation, so it is not read here (ADR-0079 §5).
-    energy: [],
+    energy,
     profile,
     norm,
     settings: {
@@ -102,7 +116,14 @@ export function serverCheckin(db: Database, userId: number, today: string) {
     },
     today,
   });
-  return { checkin, meals, profile, norm };
+  return {
+    checkin,
+    meals,
+    profile,
+    norm,
+    energy,
+    reportActivity: reportActivity === 1,
+  };
 }
 
 /** Explanations still pending at startup lost their call with the old process (ADR-0030 §3). */
@@ -155,11 +176,8 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
         const known = existing();
         if (known) return c.json(known, 202);
 
-        const { checkin, meals, profile, norm } = serverCheckin(
-          db,
-          userId,
-          today,
-        );
+        const { checkin, meals, profile, norm, energy, reportActivity } =
+          serverCheckin(db, userId, today);
         if (!checkin || !norm || checkin.week.daysWithMeals < 3)
           throw new ApiError(422, 'checkin_too_few_days');
         const resolved = await userAi(c, db, ai, { report: true });
@@ -175,19 +193,24 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
         if (same && row.calls >= CHECKIN_EXPLAIN_WEEK_LIMIT)
           throw new ApiError(429, 'checkin_explain_limit');
 
+        const activity =
+          resolved.activityAllowed && reportActivity
+            ? checkinActivity(checkin, { energy, profile, today, useProfile })
+            : null;
         const input = checkinInput(checkin, {
           meals,
           profile,
           locale,
           useProfile,
+          activity,
         });
         const now = Date.now();
         // A new week overwrites the row: no text, no answerer, `calls = 0` (ADR-0058 §1).
         db.transaction(() =>
           db
             .prepare(
-              `INSERT INTO checkin_explanations (user_id, week, status, fingerprint, locale, use_profile, calls, created_at, updated_at, rev)
-               VALUES (@userId, @week, 'pending', @fingerprint, @locale, @useProfile, 0, @now, @now, @rev)
+              `INSERT INTO checkin_explanations (user_id, week, status, fingerprint, locale, use_profile, use_activity, calls, created_at, updated_at, rev)
+               VALUES (@userId, @week, 'pending', @fingerprint, @locale, @useProfile, @useActivity, 0, @now, @now, @rev)
                ON CONFLICT (user_id) DO UPDATE SET
                  text = CASE WHEN week = excluded.week THEN text END,
                  provider = CASE WHEN week = excluded.week THEN provider END,
@@ -195,15 +218,16 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
                  calls = CASE WHEN week = excluded.week THEN calls ELSE 0 END,
                  created_at = CASE WHEN week = excluded.week THEN created_at ELSE excluded.created_at END,
                  week = excluded.week, status = 'pending', error = NULL, fingerprint = excluded.fingerprint,
-                 locale = excluded.locale, use_profile = excluded.use_profile,
+                 locale = excluded.locale, use_profile = excluded.use_profile, use_activity = excluded.use_activity,
                  updated_at = excluded.updated_at, rev = excluded.rev`,
             )
             .run({
               userId,
               week,
-              fingerprint: checkinFingerprint(checkin),
+              fingerprint: checkinFingerprint(checkin, !!activity),
               locale,
               useProfile: Number(useProfile),
+              useActivity: Number(!!activity),
               now,
               rev: bumpRev(db, userId),
             }),

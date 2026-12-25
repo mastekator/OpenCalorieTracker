@@ -1,10 +1,17 @@
 import { z } from 'zod';
+import { activityForAi, type AiActivity } from '../activity.js';
 import { ageYears } from '../dates.js';
+import type { EnergyDay } from '../energy.js';
 import type { Macros } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
 import type { ErrorCode } from '../index.js';
 import { LOCALES, type Locale } from '../locales.js';
-import { dishesOf, mealTimesOf, type ReportMeal } from '../report/report.js';
+import {
+  dishesOf,
+  isLowIntake,
+  mealTimesOf,
+  type ReportMeal,
+} from '../report/report.js';
 import type { WeekCheckin } from './checkin.js';
 
 /** Provider calls for one week's explanation (ADR-0058 §5). */
@@ -22,15 +29,27 @@ export const checkinExplainRequestSchema = z.object({
 export type CheckinExplainRequest = z.infer<typeof checkinExplainRequestSchema>;
 
 /** The model's answer (ADR-0058 §6): two short paragraphs, 500 characters together. */
-export const checkinTextSchema = z
-  .object({
-    happened: z.string().trim().min(1).max(300),
-    toTry: z.string().trim().min(1).max(250),
-  })
-  .refine((t) => t.happened.length + t.toTry.length <= 500, {
-    message: 'too_long',
-  });
-export type CheckinText = z.infer<typeof checkinTextSchema>;
+const paragraphs = z.object({
+  happened: z.string().trim().min(1).max(300),
+  toTry: z.string().trim().min(1).max(250),
+});
+const fits = (t: z.infer<typeof paragraphs>) =>
+  t.happened.length + t.toTry.length <= 500;
+export const checkinTextSchema = paragraphs.refine(fits, {
+  message: 'too_long',
+});
+/** The answer when activity went out (ADR-0079 §6): `move` words the step, null without one. */
+export const checkinMoveTextSchema = paragraphs
+  .extend({ move: z.string().trim().max(200).nullable() })
+  .refine(fits, { message: 'too_long' });
+/** The stored text of either kind. */
+export const checkinStoredTextSchema = z.union([
+  checkinMoveTextSchema,
+  checkinTextSchema,
+]);
+export type CheckinText = z.infer<typeof checkinTextSchema> & {
+  move?: string | null;
+};
 
 /** The user's one explanation row (ADR-0058 §1): `GET /api/checkin/explanation` and `/api/sync`. */
 export interface CheckinExplanation {
@@ -43,6 +62,8 @@ export interface CheckinExplanation {
   fingerprint: string;
   locale: Locale;
   useProfile: boolean;
+  /** The model got the activity; absent in a copy kept by an older app or from an older server. */
+  useActivity?: boolean;
   /** Who answered; null before the provider is asked. */
   provider: string | null;
   model: string | null;
@@ -65,6 +86,37 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekday = (date: string) =>
   WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
 
+/** Weight goes with the switch, `ok` weighings and pace, and a real conclusion (E-2, E-3). */
+const sendsWeight = (c: WeekCheckin, useProfile: boolean) =>
+  useProfile &&
+  c.conclusion?.kind !== 'insufficient' &&
+  c.weight.status === 'ok' &&
+  c.pace.status === 'ok';
+
+/** `activityForAi` for the week: what may go out, null when there is nothing to say; permission is the caller's. */
+export const checkinActivity = (
+  c: WeekCheckin,
+  {
+    energy,
+    profile,
+    today,
+    useProfile,
+  }: {
+    energy: readonly EnergyDay[];
+    profile: Pick<Profile, 'sex'> | null;
+    today: string;
+    useProfile: boolean;
+  },
+) =>
+  activityForAi(c.activity, {
+    energy,
+    from: c.from,
+    to: c.to,
+    today,
+    lowIntake: isLowIntake(c.week.average, profile?.sex ?? null),
+    withWeight: sendsWeight(c, useProfile),
+  });
+
 /**
  * What the provider gets for the week's explanation (ADR-0058 §3). Never photos, name, email,
  * birth date or the time of a meal. Weight, the goal and the profile only with `useProfile`; weight also
@@ -77,12 +129,15 @@ export function checkinInput(
     profile,
     locale,
     useProfile,
+    activity,
   }: {
     /** Meals of any dates; only the week's are read. */
     meals: readonly ReportMeal[];
     profile: Profile | null;
     locale: Locale;
     useProfile: boolean;
+    /** `checkinActivity`, when the user allows it; null or absent: not a word about activity goes. */
+    activity?: AiActivity | null;
   },
 ) {
   const week = meals.filter(
@@ -120,7 +175,9 @@ export function checkinInput(
     suggestedKcal:
       c.conclusion?.kind === 'suggestion' ? c.conclusion.suggestion.kcal : null,
     weight:
-      useProfile && !food && weight.status === 'ok' && pace.status === 'ok'
+      sendsWeight(c, useProfile) &&
+      weight.status === 'ok' &&
+      pace.status === 'ok'
         ? {
             changeKg: r1(weight.changeKg),
             kgPerWeek: r1(pace.kgPerWeek),
@@ -138,6 +195,8 @@ export function checkinInput(
             heightCm: profile.heightCm,
           }
         : null,
+    // No key at all without activity: the request says nothing about it.
+    ...(activity && { activity }),
   };
 }
 export type CheckinInput = ReturnType<typeof checkinInput>;
@@ -145,12 +204,17 @@ export type CheckinInput = ReturnType<typeof checkinInput>;
 /**
  * "The week's data changed" (ADR-0058 §4): FNV-1a of the week's rounded kcal, its weighings and
  * the conclusion's kind. Not the expenditure, today's pace or the suggested number: they move daily.
+ * With `useActivity`, when the model got it, also the activity level as it is now (ADR-0079 §7).
  */
-export function checkinFingerprint(c: WeekCheckin): string {
+export function checkinFingerprint(
+  c: WeekCheckin,
+  useActivity = false,
+): string {
   const s = [
     c.days.map((d) => `${d.date}:${d.meals ? r0(d.kcal) : '-'}`).join(','),
     c.weighings.map((w) => `${w.date}:${r1(w.weightKg)}`).join(','),
     c.conclusion?.kind ?? 'none',
+    ...(useActivity ? [c.activity?.level ?? 'none'] : []),
   ].join('|');
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++)

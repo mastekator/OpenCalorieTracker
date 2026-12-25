@@ -21,6 +21,7 @@ import {
   checkinOf,
   checkinWeighings,
   EXPLAIN_LONG,
+  explainMove,
   explainText,
 } from './checkinFixtures';
 
@@ -431,6 +432,34 @@ export const ActivityHowNoBaseline: Story = {
 export const ActivityHowNoBaselineRussianDark: Story = {
   ...ActivityHowNoBaseline,
   globals: { ...ru, ...dark },
+};
+
+/** The explanation words the step itself: the row has none; «Check the level» stays (OCT-1378). */
+export const ActivityMove: Story = {
+  args: { ...active('profile_low'), stepTold: true },
+  render: (args, { globals }) => (
+    <CheckinView
+      {...args}
+      explain={
+        <Note
+          state={{
+            kind: 'text',
+            text: explainMove(globals.locale),
+            stale: null,
+            onRefresh: () => {},
+          }}
+          provider="Google Gemini"
+          model="gemini-2.5-flash"
+        />
+      }
+    />
+  ),
+};
+export const ActivityMoveDark: Story = { ...ActivityMove, globals: dark };
+export const ActivityMove320Russian: Story = {
+  ...ActivityMove,
+  globals: { ...ru, viewport: { value: 'phone320' } },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 
 const narrow: Story['decorators'] = [

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  checkinTextSchema,
+  checkinStoredTextSchema,
   LOCALES,
   type CheckinExplainRequest,
   type CheckinExplanation,
@@ -12,10 +12,11 @@ const explanationSchema: z.ZodType<CheckinExplanation> = z.object({
   week: z.string(),
   status: z.enum(['pending', 'ready', 'failed']),
   error: z.custom<ErrorCode>((v) => typeof v === 'string').nullable(),
-  text: checkinTextSchema.nullable(),
+  text: checkinStoredTextSchema.nullable(),
   fingerprint: z.string(),
   locale: z.enum(LOCALES),
   useProfile: z.boolean(),
+  useActivity: z.boolean().optional(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
   calls: z.number().int(),

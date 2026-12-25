@@ -1596,7 +1596,7 @@ async function explainCheckin(db: ServerDb, body: unknown) {
   const checkin = weekCheckin({
     days: periodDays(meals, from, today, drinks),
     weighings,
-    // Activity is not sent for the explanation, so it is not read here (ADR-0079 §5).
+    // The demo has only today's activity, never a finished day of the past week.
     energy: [],
     profile,
     norm,
@@ -1620,6 +1620,7 @@ async function explainCheckin(db: ServerDb, body: unknown) {
     fingerprint: checkinFingerprint(checkin),
     locale,
     useProfile,
+    useActivity: false,
     provider: 'Demo',
     model: 'demo',
     calls: (same ? kept.calls : 0) + 1,

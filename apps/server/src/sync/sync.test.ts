@@ -346,6 +346,7 @@ describe('GET /api/sync', () => {
       fingerprint: 'fp',
       locale: 'en',
       useProfile: true,
+      useActivity: false,
       provider: null,
       model: null,
       calls: 1,

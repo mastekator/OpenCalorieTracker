@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { generateText, Output, type LanguageModel } from 'ai';
+import { generateText, type LanguageModel } from 'ai';
 import { z } from 'zod';
 import {
   addDays,
+  checkinActivity,
   checkinInput,
-  checkinTextSchema,
   EXPENDITURE_RULES,
   LOCALES,
   periodDays,
@@ -12,6 +12,7 @@ import {
   weekCheckin,
   type CheckinInput,
   type CheckinText,
+  type EnergyDay,
   type ReportMeal,
   type Weighing,
 } from '@oct/shared';
@@ -44,7 +45,10 @@ const checkinCaseSchema = z.object({
   weighings: z.custom<Weighing[]>(Array.isArray),
   meals: z.custom<ReportMeal[]>(Array.isArray),
 });
-export type CheckinCase = z.infer<typeof checkinCaseSchema>;
+export type CheckinCase = z.infer<typeof checkinCaseSchema> & {
+  /** Only in the activity cases: it goes to the model as if allowed. */
+  energy?: EnergyDay[];
+};
 
 /** `file` of a check-in row in a report run: the case names may repeat a report's. */
 export const CHECKIN_ROW = 'checkin:';
@@ -65,9 +69,10 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
       c.today,
     ),
     weighings: c.weighings,
-    energy: [],
+    energy: c.energy ?? [],
     profile: c.profile,
-    norm: { source: 'manual', ...c.norm },
+    // Read only by the activity level.
+    norm: { source: 'calculated', ...c.norm },
     settings: {
       normSuggestEnabled: null,
       normSnoozedUntil: null,
@@ -83,6 +88,7 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
     profile: c.profile,
     locale: c.locale,
     useProfile: c.useProfile,
+    activity: checkinActivity(checkin, { ...c, energy: c.energy ?? [] }),
   });
 }
 
@@ -99,7 +105,6 @@ export async function testCheckinCase(
   const { output, usage } = await generateText({
     model,
     ...checkinRequest(input),
-    output: Output.object({ schema: checkinTextSchema }),
     maxRetries: 0,
     abortSignal: opts.signal,
   });
@@ -130,7 +135,9 @@ const stems = (s: string) =>
  */
 export function checkinProblems(text: CheckinText, input: CheckinInput) {
   const problems: string[] = [];
-  const words = `${text.happened}\n${text.toTry}`;
+  const words = `${text.happened}\n${text.toTry}\n${text.move ?? ''}`;
+  if (input.activity && !input.activity.step !== !text.move)
+    problems.push(text.move ? '"move" without a step' : 'no "move"');
   const names = input.dishes
     .map(([name]) => String(name))
     .sort((a, b) => b.length - a.length);

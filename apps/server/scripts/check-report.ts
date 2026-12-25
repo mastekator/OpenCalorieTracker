@@ -1,14 +1,17 @@
-// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model.
+// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model. `--activity`: only the six activity cases (ADR-0079 §6).
+import { readActivityCases } from '../src/ai/model-test/activity-cases.js';
 import {
   CHECKIN_ROW,
   readCheckinCases,
   testCheckinCase,
+  type CheckinCase,
 } from '../src/ai/model-test/checkin-cases.js';
 import { modelsMdRow } from '../src/ai/model-test/format.js';
 import {
   readReportCases,
   REPORT_CASES_SET,
   testReportCase,
+  type ReportCase,
 } from '../src/ai/model-test/report-cases.js';
 import { fatalReason } from '../src/ai/model-test/runner.js';
 import { CHECKIN_PROMPT_VERSION } from '../src/ai/checkin.js';
@@ -19,16 +22,24 @@ import { fail, modelFromEnv } from './model-from-env.js';
 const { model, settings } = await modelFromEnv('check-report');
 const verbose = process.argv.includes('--text');
 
-const runs = [
-  ...(await readReportCases()).map((c) => ({
-    name: c.name,
-    run: () => testReportCase(model, c),
-  })),
-  ...(await readCheckinCases()).map((c) => ({
-    name: CHECKIN_ROW + c.name,
-    run: () => testCheckinCase(model, c),
-  })),
-];
+const activityOnly = process.argv.includes('--activity');
+
+const report = (c: ReportCase) => ({
+  name: c.name,
+  run: () => testReportCase(model, c),
+});
+const checkin = (c: CheckinCase) => ({
+  name: CHECKIN_ROW + c.name,
+  run: () => testCheckinCase(model, c),
+});
+const runs = activityOnly
+  ? (await readActivityCases()).map((a) =>
+      a.kind === 'report' ? report(a.case) : checkin(a.case),
+    )
+  : [
+      ...(await readReportCases()).map(report),
+      ...(await readCheckinCases()).map(checkin),
+    ];
 const startedAt = Date.now();
 const rows = [];
 let errors = 0;
@@ -65,22 +76,24 @@ if (stopped) {
   );
   process.exit(1);
 }
-console.log(
-  modelsMdRow({
-    provider: settings.provider,
-    model: model.modelId,
-    appVersion,
-    promptVersion,
-    testSet: REPORT_CASES_SET,
-    startedAt,
-    photos: rows.map((r) => ({
-      file: r.case,
-      expected: '',
-      result: r.result,
-      ms: r.ms,
-    })),
-  }),
-);
+// A row of docs/MODELS.md is about the whole set.
+if (!activityOnly)
+  console.log(
+    modelsMdRow({
+      provider: settings.provider,
+      model: model.modelId,
+      appVersion,
+      promptVersion,
+      testSet: REPORT_CASES_SET,
+      startedAt,
+      photos: rows.map((r) => ({
+        file: r.case,
+        expected: '',
+        result: r.result,
+        ms: r.ms,
+      })),
+    }),
+  );
 if (errors === rows.length)
   fail(
     'check-report',
