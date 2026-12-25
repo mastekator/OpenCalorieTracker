@@ -3270,9 +3270,9 @@ export const en = {
         'The list of your fridge items, dietary restrictions and your wish',
       what_fridge_sub: 'No photos, dates or diary',
       what_report:
-        'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height and goal if included',
+        'Meals by day: dishes, grams and times, daily totals and your norm; weight, age, sex, height and goal if included',
       what_report_activity:
-        'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height, goal and active calories by day if included',
+        'Meals by day: dishes, grams and times, daily totals and your norm; weight, age, sex, height, goal and active calories by day if included',
       what_report_sub: 'No photos or name',
       body: 'Body composition data',
       body_sub: 'Body fat and lean mass, if logged',
