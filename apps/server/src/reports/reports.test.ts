@@ -6,6 +6,7 @@ import {
   type Meal,
   type ReportListItem,
   type ReportResponse,
+  type ReviewAnswerV2,
   type ReviewText,
 } from '@oct/shared';
 import { callModel, type AiCall } from '../ai/common.js';
@@ -150,6 +151,7 @@ describe('reports (ADR-0030 §2–3)', () => {
         }),
       ]),
       weighings: expect.any(Array),
+      activity: null,
       signal: expect.any(AbortSignal),
     });
     // The report names who wrote the text (OCT-153 2.2).
@@ -882,22 +884,6 @@ describe("the provider's limit gives the call back (ADR-0077)", () => {
     expect(t.count()).toBe(1);
   });
 
-  it('activity does not go to the provider yet, even when allowed (OCT-1341)', async () => {
-    const model = mockModel(TEXT);
-    const t = await start(model);
-    t.db.exec('UPDATE ai_consents SET activity = 1');
-    const days = Array.from({ length: 5 }, (_, i) => ({
-      date: addDays(TODAY, i - 6),
-      activeKcal: 1347,
-      final: true,
-    }));
-    await t.call('PUT', '/energy', { days });
-    const { data } = await t.settled(await t.create());
-    expect(data).toMatchObject({ activity: { averageKcal: 1347 } });
-    const request = JSON.stringify(model.doGenerateCalls[0]);
-    expect(request).not.toMatch(/1347|active (calories|energy)/i);
-  });
-
   it('503: counted', async () => {
     const t = await start(mockModel(apiError(503), apiError(503)));
     expect(await t.settled(await t.create())).toMatchObject({
@@ -960,5 +946,173 @@ describe("the provider's limit gives the call back (ADR-0077)", () => {
     await t.flush();
     expect(t.count()).toBe(0);
     expect(t.count(tomorrow)).toBe(4);
+  });
+});
+
+describe('activity in the request (ADR-0079 §5)', () => {
+  beforeEach(async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const real =
+      await vi.importActual<typeof import('../ai/report.js')>(
+        '../ai/report.js',
+      );
+    review.fn.mockImplementation(real.periodReview);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const ANSWER: ReviewAnswerV2 = {
+    v: 2,
+    takeaway: 'Logged.',
+    weight: null,
+    good: [
+      { ref: { days: [addDays(TODAY, -2)] }, text: 'Logged.', step: null },
+    ],
+    improve: [],
+    gaps: [],
+  };
+  const energy = (start: number, n: number, activeKcal: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      date: addDays(TODAY, start + i),
+      activeKcal,
+      final: true,
+    }));
+
+  const start = async (
+    model: ReturnType<typeof mockModel>,
+    { days = energy(-6, 5, 347), extraMeals = 3 } = {},
+  ) => {
+    const t = await setup(model);
+    // Above the safe floor: 2000 kcal on each day with meals.
+    for (let i = 0; i < extraMeals; i++)
+      for (const d of [-6, -4, -2]) await t.addMeal(addDays(TODAY, d));
+    // At most 31 days a request.
+    for (const part of [energy(-34, 28, 477), days])
+      await t.call('PUT', '/energy', { days: part });
+    const allow = (activity: 0 | 1 | null) =>
+      t.db.prepare('UPDATE ai_consents SET activity = ?').run(activity);
+    const settled = async (id: number) => {
+      await vi.waitFor(async () =>
+        expect((await t.read(id)).status).not.toBe('pending'),
+      );
+      return t.read(id);
+    };
+    const make = async () => {
+      const { id } = (await (await t.create()).json()) as { id: number };
+      await settled(id);
+      return id;
+    };
+    const again = async (id: number) => {
+      await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+      return settled(id);
+    };
+    const mark = (id: number) =>
+      t.db
+        .prepare('SELECT use_activity FROM reports WHERE id = ?')
+        .pluck()
+        .get(id);
+    return { ...t, allow, make, again, mark };
+  };
+  /** Everything of the last call that goes to the provider: system, message and answer schema. */
+  const request = (model: ReturnType<typeof mockModel>) => {
+    const { prompt, responseFormat } = model.doGenerateCalls.at(-1)!;
+    return JSON.stringify({ prompt, responseFormat });
+  };
+  /** The same report of a user without any activity data. */
+  const plainRequest = async (extraMeals = 3) => {
+    const model = mockModel(ANSWER);
+    const t = await start(model, { extraMeals });
+    t.db.exec('DELETE FROM energy_days');
+    await t.make();
+    await t.cleanup();
+    return request(model);
+  };
+
+  it('goes only when allowed; the mark follows the text that was written', async () => {
+    const model = mockModel(ANSWER, apiError(429), ANSWER, ANSWER);
+    const t = await start(model);
+    t.allow(1);
+    const id = await t.make();
+    expect(request(model)).toMatch(/347/);
+    expect(request(model)).toMatch(/477/);
+    expect(t.mark(id)).toBe(1);
+
+    // A failed regeneration keeps the old text and its mark.
+    t.allow(0);
+    expect(await t.again(id)).toMatchObject({ error: 'ai_quota_exceeded' });
+    expect(t.mark(id)).toBe(1);
+
+    expect(await t.again(id)).toMatchObject({ status: 'ready', error: null });
+    expect(request(model)).not.toMatch(/347|477|activ/i);
+    expect(t.mark(id)).toBe(0);
+
+    t.allow(1);
+    await t.again(id);
+    expect(t.mark(id)).toBe(1);
+  });
+
+  it.each([
+    ['no answer', null, {}],
+    ['a refusal', 0, {}],
+    ['few days', 1, { days: energy(-6, 2, 347) }],
+    ['a gap', 1, { days: energy(-6, 5, 47) }],
+    ['a low intake', 1, { extraMeals: 0 }],
+  ] as const)(
+    '%s: the request is the one without activity',
+    async (_, allowed, options) => {
+      const model = mockModel(ANSWER);
+      const t = await start(model, options as Parameters<typeof start>[1]);
+      t.allow(allowed);
+      const id = await t.make();
+      // The report itself has it.
+      expect((await t.read(id)).data).toMatchObject({
+        activity: { days: expect.any(Number) },
+      });
+      expect(t.mark(id)).toBe(0);
+      await t.cleanup();
+      cleanup = undefined;
+      const got = request(model);
+      expect(got).not.toMatch(/activ/i);
+      expect(got).toBe(
+        await plainRequest('extraMeals' in options ? options.extraMeals : 3),
+      );
+      cleanup = undefined;
+    },
+  );
+
+  it('the switch of the report and a fallback without permission keep it back', async () => {
+    const model = mockModel(ANSWER, ANSWER, ANSWER);
+    const t = await start(model);
+    t.allow(1);
+    await t.call('PATCH', '/account/settings', { reportActivity: false });
+    const id = await t.make();
+    expect(request(model)).not.toMatch(/347|activ/i);
+    expect(t.mark(id)).toBe(0);
+
+    await t.call('PATCH', '/account/settings', { reportActivity: true });
+    await t.ai.applyFallback(
+      {
+        provider: 'openai',
+        model: 'spare-1',
+        apiKey: 'k',
+        baseUrl: undefined,
+        source: 'env',
+      },
+      mockModel(),
+    );
+    // The spare model may be asked, but activity was not allowed for it.
+    t.db.exec(
+      "INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT id, 'openai', 0 FROM users",
+    );
+    await t.again(id);
+    expect(model.doGenerateCalls).toHaveLength(2);
+    expect(request(model)).not.toMatch(/347|activ/i);
+    expect(t.mark(id)).toBe(0);
+
+    t.allow(1);
+    await t.again(id);
+    expect(request(model)).toMatch(/347/);
+    expect(t.mark(id)).toBe(1);
   });
 });

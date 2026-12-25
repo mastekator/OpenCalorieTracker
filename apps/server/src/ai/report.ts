@@ -1,10 +1,13 @@
 import { generateText, Output, TypeValidationError } from 'ai';
 import {
+  type ActivityStep,
   addDays,
   ageYears,
+  type AiActivity,
   nameKey,
   reviewTextV2Schema,
   toldByWeight,
+  type Finding,
   type Locale,
   type Macros,
   type MealItem,
@@ -24,7 +27,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 5;
+export const REPORT_PROMPT_VERSION = 6;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -46,6 +49,8 @@ export interface ReviewOptions {
   useWeight: boolean;
   /** "Body composition": the fat of the weighings and `weightBlock.body`; only with `useWeight`. */
   useBody?: boolean;
+  /** `activityForAi`, when the user allows it; null or absent: not a word about activity goes. */
+  activity?: AiActivity | null;
   /** The profile on the server; only the goal leaves it without the flags. */
   profile: Profile;
   /** The period's meals with the macros of each dish (AC-2.10). */
@@ -80,6 +85,14 @@ const localTime = (m: Pick<ReportMeal, 'eatenAt' | 'tzOffsetMin'>) =>
     .toISOString()
     .slice(11, 16);
 
+const isActivityId = (id: string) => /^activity[._]/.test(id);
+const reasonsOf = (block: ReportDataV2['weightBlock']) =>
+  ('reasons' in block && block.reasons) || [];
+
+/** Without the score of an activity finding: with the average it gives `profileKcal`, which never goes (ADR-0079 §5). */
+const forModel = (f: Finding) =>
+  f.topic === 'activity' ? { ...f, score: undefined } : f;
+
 /**
  * What the provider gets (ADR-0059 §3): the findings, the weight block, the totals and the diary by
  * day as compact arrays. Never name, email, birth date, photos, notes or ids; weighings only with
@@ -94,9 +107,16 @@ export function reviewInput(
     useProfile,
     useWeight,
     useBody = false,
+    activity,
   }: Pick<
     ReviewOptions,
-    'profile' | 'meals' | 'weighings' | 'useProfile' | 'useWeight' | 'useBody'
+    | 'profile'
+    | 'meals'
+    | 'weighings'
+    | 'useProfile'
+    | 'useWeight'
+    | 'useBody'
+    | 'activity'
   >,
 ) {
   const byDay = new Map<string, ReviewMeal[]>();
@@ -141,7 +161,12 @@ export function reviewInput(
   const told = useWeight ? null : toldByWeight(data.weightBlock);
   // Not `why`: «minor» tells the age, which may be switched off. The body goes rounded in `body`.
   const { body, fatDown, ...rest } = data.weightBlock;
-  const block = rest.verdict === 'none' ? { verdict: 'none' as const } : rest;
+  const block =
+    rest.verdict === 'none'
+      ? { verdict: 'none' as const }
+      : rest.verdict === 'on_plan'
+        ? { ...rest, helped: rest.helped.map(forModel) }
+        : rest;
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const base = {
     period: { from: data.from, to: data.to },
@@ -152,7 +177,7 @@ export function reviewInput(
     daysWithMeals: data.summary.daysWithMeals,
     average: macros(data.summary.average),
     takeaway: data.takeaway,
-    findings: data.findings.filter((f) => !told?.has(f.id)),
+    findings: data.findings.filter((f) => !told?.has(f.id)).map(forModel),
     weightBlock: useWeight ? block : null,
     dishes: data.dishes.frequent.map((d) => [d.name, d.times]),
     days: days(0),
@@ -185,6 +210,17 @@ export function reviewInput(
           heightCm: profile.heightCm,
         }
       : null,
+    // No key at all without activity: the request says nothing about it.
+    ...(activity && {
+      activity: {
+        ...activity,
+        // One step a report: a reason that is not the first one brings none (AC-4.6).
+        step:
+          reasonsOf(data.weightBlock).findIndex((r) => isActivityId(r.id)) > 0
+            ? null
+            : activity.step,
+      },
+    }),
   };
   // E-2.4: drop the dishes' macros, then the dishes of the older days; the findings stay whole.
   for (const step of [1, 2] as const) {
@@ -195,11 +231,31 @@ export function reviewInput(
 }
 export type ReviewInput = ReturnType<typeof reviewInput>;
 
+const ACTIVITY_STEPS: Record<ActivityStep['kind'], string> = {
+  day: 'on the weekday in "activity.step" ("weekday": 1 = Monday, 7 = Sunday), their quietest day, about "kcal" kcal, add a 20–30 minute walk or any movement that suits them. Take the day and the number only from there',
+  any: 'pick two days this week and add a 20–30 minute walk or any movement that suits them',
+  food: 'add food to one of their own meals. Never suggest moving more or less',
+};
+/** Only when activity goes to the model (ADR-0079 §6, AC-3.5–3.7). */
+const activityPrompt = (step: ActivityStep | null) => `
+"activity" is the active energy the person burned, kcal a day: "level" against their usual level or their profile, "averageKcal", "usualKcal" (null: not known yet), "days" (days with data) and "byDay" [date, kcal]. Its numbers come only from "activity" and from the findings and reasons about it. Rules for it:
+- Write about activity or movement only for a finding or a reason whose id starts with "activity", in the item with that "ref"; "takeaway" may name it only when that is the main finding or the first reason. If there is no such finding or reason, never mention activity or movement anywhere: not in "takeaway", not in your own observations. Your own observations are never about activity.
+- Level "usual" is not a cause of anything: with it, movement is only one more way to help.
+- ${
+  step
+    ? `The only step about it: ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" when the first reason in "weightBlock" is about activity, else as the "step" of the item about activity. No other step mentions movement.`
+    : 'There is no step about it: never suggest moving more or less, in any item or step. An item about activity has "step" null; in "improve", where a step is required, write "-". When the first reason in "weightBlock" is about activity, the "step" of "weight" is null.'
+}
+- Word it neutrally: "less movement than usual", never "you move too little", "lazy" or "bad". No intensity, heart rate, kinds of workouts, longer times or general targets for active kcal.
+- Never tie movement to food ("burn off", "work off", "then you can eat more") and never promise kg. "norm" already includes movement: never add active kcal to it.`;
+
 /** System prompt: rules only, never user data (ADR-0015). */
 export function reportPrompt(
   locale: string,
   withWeight: boolean,
   low: boolean,
+  /** Its step decides the rules; absent: activity is not in the data. */
+  activity?: Pick<AiActivity, 'step'>,
 ) {
   return `You write a short review of a person's food diary for a period. The data is in <report_data> in the user message.
 The code already found what matters: "findings" (each with "id", "kind" good / improve / gap, and ready numbers in "values") and "weightBlock" (the verdict on weight and the likely reasons, each with "id" and "likelihood"). "takeaway" is the id of the main finding, or "weight" for the weight block.
@@ -219,7 +275,7 @@ Answer:
       ? `
 "body", when not null, is the body composition by trend over the period: "fatPp" (body fat change in percentage points), "fatMassKg" and "leanMassKg" (fat and lean mass change), "significant" and "fatDown" (the weight barely moved or was slower than planned, but the body fat went down: "takeaway" says so). Body numbers come only from "body", never computed from "weighings". Never judge the body or its fat percent: no "high", "low", "normal", "too much" or "healthy". What lean mass changes mean (water or muscle) is a hypothesis: "probably", "may", never a certainty.`
       : ''
-  }
+  }${activity ? activityPrompt(activity.step) : ''}
 Tone: calm, supportive and factual, like a coach who respects the person. No blame, no praise of the body, no exclamation marks.
 Never: suggest eating under 1200 kcal (women) or 1500 kcal (men) a day, fasting, skipping meals, medicines or supplements, diagnoses, or judgements about the body or appearance.${
     low
@@ -240,20 +296,23 @@ const OWN_WEIGHT_MAX = 1;
  * The server's check of a v2 answer (ADR-0059 §4): drops items with a ref to no finding, a date
  * out of the period or an unknown dish, caps own observations, takes the likelihood of a reason
  * from the report, drops repeats of the weight block (AC-W.6) and the weight without the block,
- * and the model's step on a low intake. Null when nothing is left.
+ * and the model's step on a low intake. Without `step`, the activity step sent in the request, the
+ * steps about activity go too (ADR-0079 §6). Null when nothing is left.
  */
 export function sanitizeReview(
   text: ReviewAnswerV2,
   data: ReportDataV2,
   meals: readonly Pick<ReviewMeal, 'items'>[],
   useWeight: boolean,
+  step: ActivityStep | null = null,
 ): ReviewTextV2 | null {
   const findings = new Set(data.findings.map((f) => f.id));
-  const reasons = new Map(
-    'reasons' in data.weightBlock && data.weightBlock.reasons
-      ? data.weightBlock.reasons.map((r) => [r.id as string, r.likelihood])
-      : [],
-  );
+  const found = reasonsOf(data.weightBlock);
+  const reasons = new Map(found.map((r) => [r.id as string, r.likelihood]));
+  const allowed = <T extends ReviewTextV2['good'][number]>(it: T): T =>
+    !step && 'finding' in it.ref && isActivityId(it.ref.finding)
+      ? { ...it, step: null }
+      : it;
   const dishes = new Set(
     [
       ...meals.flatMap((m) => m.items.map((i) => i.name)),
@@ -270,12 +329,15 @@ export function sanitizeReview(
   const weight =
     useWeight && data.weight && block !== 'none' && text.weight
       ? {
-          step: text.weight.step,
+          step:
+            !step && found[0] && isActivityId(found[0].id)
+              ? null
+              : text.weight.step,
           items: text.weight.items.flatMap((it) => {
             if ('finding' in it.ref) {
               const likelihood = reasons.get(it.ref.finding);
-              if (likelihood) return [{ ...it, likelihood }];
-              return findings.has(it.ref.finding) ? [it] : [];
+              if (likelihood) return [{ ...allowed(it), likelihood }];
+              return findings.has(it.ref.finding) ? [allowed(it)] : [];
             }
             if (!own(it.ref) || ownWeight++ >= OWN_WEIGHT_MAX) return [];
             return [
@@ -297,7 +359,7 @@ export function sanitizeReview(
         if (!findings.has(id) || told.has(id)) return [];
         return data.lowIntake && LOW_INTAKE_IDS.has(id)
           ? [{ ...it, step: null }]
-          : [it];
+          : [allowed(it)];
       }
       return own(it.ref) && owned++ < OWN_MAX ? [it] : [];
     });
@@ -321,7 +383,7 @@ export function reviewRequest(locale: string, input: ReviewInput) {
     input.weightBlock !== null && input.weightBlock.verdict !== 'none';
   return {
     withWeight,
-    system: reportPrompt(locale, withWeight, input.lowIntake),
+    system: reportPrompt(locale, withWeight, input.lowIntake, input.activity),
     // `<` and `>` are cut from names, so a name cannot close the tag.
     messages: [
       {
@@ -333,9 +395,9 @@ export function reviewRequest(locale: string, input: ReviewInput) {
 }
 
 export const periodReview: PeriodReview = (ai, report, options) => {
-  // The provider gets nothing about activity, and a ref to it in the answer is unknown (ADR-0079 §5).
-  const data = withoutActivity(report);
-  const { locale, useWeight, signal } = options;
+  const { locale, useWeight, signal, activity } = options;
+  // Not sent: the provider gets nothing about activity, and a ref to it in the answer is unknown (ADR-0079 §5).
+  const data = activity ? report : withoutActivity(report);
   const input = reviewInput(data, options);
   const { withWeight, system, messages } = reviewRequest(locale, input);
   return callModel(
@@ -346,7 +408,7 @@ export const periodReview: PeriodReview = (ai, report, options) => {
       timeoutMs: REPORT_TIMEOUT_MS,
       signal,
       logExtra: (out) =>
-        `days=${data.days.length} chars=${JSON.stringify(input).length} profile=${options.useProfile ? 1 : 0} weight=${useWeight ? 1 : 0} low=${input.lowIntake ? 1 : 0} good=${out?.good.length ?? 0} improve=${out?.improve.length ?? 0} gaps=${out?.gaps.length ?? 0}`,
+        `days=${data.days.length} chars=${JSON.stringify(input).length} profile=${options.useProfile ? 1 : 0} weight=${useWeight ? 1 : 0} activity=${activity ? 1 : 0} low=${input.lowIntake ? 1 : 0} good=${out?.good.length ?? 0} improve=${out?.improve.length ?? 0} gaps=${out?.gaps.length ?? 0}`,
     },
     async (abortSignal, model) => {
       const { output } = await generateText({
@@ -358,7 +420,13 @@ export const periodReview: PeriodReview = (ai, report, options) => {
         reasoning: quickReasoning(model),
         abortSignal,
       });
-      const clean = sanitizeReview(output, data, options.meals, withWeight);
+      const clean = sanitizeReview(
+        output,
+        data,
+        options.meals,
+        withWeight,
+        input.activity?.step,
+      );
       // Nothing valid left: retried once like a schema mismatch, then ai_invalid_response (ADR-0059 §4).
       if (!clean)
         throw new TypeValidationError({

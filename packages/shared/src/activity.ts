@@ -210,3 +210,51 @@ export function activityOf(input: ActivityInput): ActivityResult | null {
     step,
   };
 }
+
+/** What an AI provider gets about activity (ADR-0079 §5): these fields and nothing else, never `profileKcal`. */
+export interface AiActivity {
+  level: ActivityStatus;
+  averageKcal: number;
+  usualKcal: number | null;
+  /** Counted days of the period. */
+  days: number;
+  /** [date, kcal] of those days, in order. */
+  byDay: [string, number][];
+  step: ActivityStep | null;
+}
+
+/**
+ * The only choice of what the provider gets, for the report and the weekly check-in; permission is
+ * checked by the caller. Null when there is nothing to say: `few`, `gap` or a low intake.
+ */
+export function activityForAi(
+  result: ActivityResult | null | undefined,
+  {
+    energy,
+    from,
+    to,
+    today,
+    lowIntake,
+    withWeight,
+  }: Pick<ActivityInput, 'energy' | 'from' | 'to' | 'today' | 'lowIntake'> & {
+    /** The weight goes in the same request. */
+    withWeight: boolean;
+  },
+): AiActivity | null {
+  if (!result || result.averageKcal === null || lowIntake) return null;
+  const { level, averageKcal, usualKcal, days, step } = result;
+  if (level === 'few' || level === 'gap') return null;
+  return {
+    level,
+    averageKcal,
+    usualKcal,
+    days,
+    byDay: energy
+      .filter((d) => isCountedDay(d, today) && d.date >= from && d.date <= to)
+      .map((d): [string, number] => [d.date, Math.round(d.activeKcal)])
+      .sort(([a], [b]) => a.localeCompare(b)),
+    // These steps rest on the weight and would tell its pace (E-12).
+    step:
+      !withWeight && (level === 'usual' || step?.kind === 'food') ? null : step,
+  };
+}

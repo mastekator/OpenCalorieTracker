@@ -629,12 +629,18 @@ describe('MCP read tools (ADR-0062 §2)', () => {
       weightBlock: { verdict: 'slower', reasons: [] },
     });
     expect(off.text).toEqual({ v: 2 });
+    // A text of a model that got the activity is hidden, also while a new one is written.
+    t.db.exec(`UPDATE reports SET use_activity = 1 WHERE id = ${id}`);
+    expect(await read(id)).toEqual({ ...off, text: null });
+    t.db.exec(`UPDATE reports SET status = 'pending' WHERE id = ${id}`);
+    expect((await read(id)).text).toBeNull();
+    t.db.exec(`UPDATE reports SET status = 'ready' WHERE id = ${id}`);
     // Snapshots from before ADR-0079 come as they are.
     expect((await read(add(old))).data).toEqual(old);
     expect((await read(add(v1))).data).toEqual(JSON.parse(JSON.stringify(v1)));
 
     await t.call('PATCH', '/api/account/settings', { mcpDiet: true });
-    expect((await read(id)).data).toEqual(data);
+    expect(await read(id)).toMatchObject({ data, text: { v: 2 } });
   });
 
   it('searches own products first, then the built-in base, without AI', async () => {
