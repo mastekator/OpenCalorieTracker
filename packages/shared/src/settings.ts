@@ -103,6 +103,8 @@ export const accountSettingsSchema = z.object({
   reportWeight: z.boolean().optional(),
   /** "Data in the report" (ADR-0065 §5): body fat % and body composition go to the report; on by default. Absent in settings stored by older clients. */
   reportBody: z.boolean().optional(),
+  /** "Data in the report" (ADR-0079 §3): active calories go to the report; on by default. Absent in settings stored by older clients. */
+  reportActivity: z.boolean().optional(),
   /** "Data in the report": height, age and sex go to the report model; on by default. Absent in settings stored by older clients. */
   reportProfile: z.boolean().optional(),
   /** Built-in drinks hidden from the row; water cannot be hidden. Absent in settings stored by older clients. */
@@ -147,6 +149,7 @@ export const accountSettingsPatchSchema = z.object({
   microsEnabled: z.boolean().optional(),
   reportWeight: z.boolean().optional(),
   reportBody: z.boolean().optional(),
+  reportActivity: z.boolean().optional(),
   reportProfile: z.boolean().optional(),
   hiddenDrinks: z
     .array(builtinDrinkKeySchema.exclude(['water']))

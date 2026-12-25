@@ -3,6 +3,7 @@ import {
   addDays,
   buildReport,
   LOCALES,
+  type Finding,
   type Locale,
   type MealType,
   type ReportDataV2,
@@ -139,6 +140,21 @@ const REASONS: WeightReason[] = [
     values: { fatPp: -0.3, fatKg: -0.1, leanKg: 0.9, totalKg: 0.8 },
   },
 ];
+/** Activity reasons and findings (ADR-0079 §3). */
+const MOVED = { average: 310, usual: 400 };
+const ACTIVITY_REASONS = (
+  ['activity_drop', 'activity_profile_low', 'activity_gain'] as const
+).map((id): WeightReason => ({ id, likelihood: 'medium', values: MOVED }));
+const ACTIVITY_FINDINGS = ['dropped', 'profile_low', 'usual', 'above'].map(
+  (level): Finding => ({
+    id: `activity.${level}`,
+    kind: level === 'above' ? 'good' : 'improve',
+    topic: 'activity',
+    values: MOVED,
+    score: 0.2,
+    details: 'activity',
+  }),
+);
 
 /** The report with only these reasons in its weight block. */
 const withReasons = (reasons: WeightReason[]): ReportDataV2 => ({
@@ -171,9 +187,16 @@ describe('templateReview: every id has its words', () => {
           ...r.findings.map((x) => ({ ...r, findings: [x], takeaway: x.id })),
         ],
       ),
-      ...REASONS.map((r) => withReasons([r])),
+      ...[...REASONS, ...ACTIVITY_REASONS].map((r) => withReasons([r])),
+      ...ACTIVITY_FINDINGS.map((x) => ({
+        ...REPORTS[0]!,
+        findings: [x],
+        takeaway: x.id,
+      })),
     ].flatMap((r) => texts(r, f));
-    all.push(...REASONS.map((r) => reasonTitle(r, f)));
+    all.push(
+      ...[...REASONS, ...ACTIVITY_REASONS].map((r) => reasonTitle(r, f)),
+    );
     // Body composition (ADR-0065 §5): the good finding of a lean gain.
     const lean = {
       id: 'body.lean_gain',

@@ -4596,6 +4596,15 @@ export const en = {
       body: {
         lean_gain: 'The gain is mostly lean: {lean} of {total} by trend.',
       },
+      activity: {
+        dropped:
+          'Less movement than usual: {average}\u00a0kcal a day instead of {usual}.',
+        profile_low:
+          'Less movement than your target assumes: {average}\u00a0kcal a day.',
+        usual: 'About as much movement as usual: {average}\u00a0kcal a day.',
+        above:
+          'You moved more than usual: {average}\u00a0kcal a day on average.',
+      },
     },
     reason: {
       undercount: {
@@ -4635,6 +4644,18 @@ export const en = {
       lean_gain: {
         title: 'The gain is lean mass: water or muscle',
         text: 'Weight {weight} by trend while body fat {pp}\u00a0pts: fat mass did not grow.',
+      },
+      activity_drop: {
+        title: 'Less movement than usual',
+        text: '{average}\u00a0kcal a day instead of {usual}.',
+      },
+      activity_profile_low: {
+        title: 'Less movement than your target assumes',
+        text: 'You averaged {average}\u00a0kcal a day, so the target may be too high.',
+      },
+      activity_gain: {
+        title: 'You moved more than usual',
+        text: '{average}\u00a0kcal a day instead of {usual}, so less may have been left for gaining.',
       },
     },
     why: {

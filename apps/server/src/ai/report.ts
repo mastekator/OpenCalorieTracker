@@ -14,6 +14,7 @@ import {
   type ReviewAnswerV2,
   type ReviewTextV2,
   type Weighing,
+  withoutActivity,
 } from '@oct/shared';
 import {
   callModel,
@@ -331,7 +332,9 @@ export function reviewRequest(locale: string, input: ReviewInput) {
   };
 }
 
-export const periodReview: PeriodReview = (ai, data, options) => {
+export const periodReview: PeriodReview = (ai, report, options) => {
+  // The provider gets nothing about activity, and a ref to it in the answer is unknown (ADR-0079 §5).
+  const data = withoutActivity(report);
   const { locale, useWeight, signal } = options;
   const input = reviewInput(data, options);
   const { withWeight, system, messages } = reviewRequest(locale, input);

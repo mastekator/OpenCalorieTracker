@@ -625,3 +625,68 @@ describe('reviewProblems v2', () => {
       1850, 1850, 0.8, 2.5,
     ]));
 });
+
+describe('activity never reaches the provider (ADR-0079 §5)', () => {
+  const c = byName('owner-control-ru');
+  const finding = {
+    id: 'activity.dropped',
+    kind: 'improve',
+    topic: 'activity',
+    values: { average: 311, usual: 477 },
+    score: 0.35,
+    details: 'activity',
+  } as const;
+  const plain = caseData(c);
+  const block = plain.weightBlock;
+  const data: ReportDataV2 = {
+    ...plain,
+    activity: {
+      level: 'dropped',
+      days: 25,
+      of: 30,
+      averageKcal: 311,
+      usualKcal: 477,
+      profileKcal: null,
+      step: { kind: 'any' },
+    },
+    findings: [finding, ...plain.findings],
+    weightBlock:
+      block.verdict === 'slower' || block.verdict === 'against'
+        ? {
+            ...block,
+            reasons: [
+              {
+                id: 'activity_drop',
+                likelihood: 'medium',
+                values: finding.values,
+              },
+              ...block.reasons,
+            ],
+          }
+        : block,
+  };
+
+  it('sends the same request as without activity and drops a ref to it', async () => {
+    const good = answer(c);
+    const model = () =>
+      mockModel({
+        ...good,
+        improve: [
+          {
+            ref: { finding: 'activity.dropped' },
+            text: 'Moved less.',
+            step: 'Walk.',
+          },
+          ...good.improve.slice(0, 2),
+        ],
+      });
+    const withIt = model();
+    const without = model();
+    const out = await periodReview({ model: withIt }, data, caseOptions(c));
+    await periodReview({ model: without }, plain, caseOptions(c));
+    expect(prompt(withIt)).toEqual(prompt(without));
+    expect(prompt(withIt).user).not.toMatch(/activit/);
+    expect(JSON.stringify(out)).not.toMatch(/activity|Moved less/);
+    expect(out.improve).toHaveLength(Math.min(good.improve.length, 2));
+  });
+});

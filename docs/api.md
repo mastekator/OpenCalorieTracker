@@ -215,7 +215,7 @@ Tools:
 | `find_recipes`    | `query` or `id` (both optional) | Without `id` a short list with kcal per serving and ready dishes left; with `id` the whole recipe: ingredients in grams, steps, servings, kcal per 100 g and per serving |
 | `get_kitchen`     | none                            | Fridge items (quantity, kcal and macros per 100 g, `finished`) and ready dishes in leftovers                                                                             |
 | `get_weight`      | `from`, `to`                    | Weighings of a period of up to 366 days in the user's units, with body fat %                                                                                             |
-| `get_reports`     | `id` (optional)                 | Without `id` a short list of period reports, newest first; with `id` the whole report                                                                                    |
+| `get_reports`     | `id` (optional)                 | Without `id` a short list of period reports, newest first; with `id` the whole report, its activity only with the switch                                                 |
 | `search_foods`    | `query`                         | Up to 10 products: the user's own first (`own: true`), then the built-in base; kcal and macros per 100 g or ml, portions. Uses no AI key                                 |
 
 Food amounts are metric, as in the API. `list_meals` gives at most 31 days from `from` and 200 meals; a longer
@@ -227,7 +227,8 @@ period comes back as a tool result with `isError: true` and the error in the tex
 key; `null` means no data, not zero; `estimated: true`, here and in `list_meals`, means at least part of the value is
 estimated from a photo, for a composite dish by summing its likely ingredients; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and best).
 With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
-(`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
+(`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. The same switch keeps
+the activity in `get_reports`: without it the report comes with `activity: null` and no findings or weight reasons about it. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly. Recipes, the fridge and ready
 dishes are the user's own only: what other people opened to them is not available through MCP or `/api/v1`.
 
