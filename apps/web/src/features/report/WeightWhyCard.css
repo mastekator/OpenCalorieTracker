@@ -248,3 +248,21 @@
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
 }
+
+/* A long label wraps before the bar gets too short to compare (large text). */
+.weight-why__compare--activity {
+  grid-template-columns: auto minmax(18%, 1fr) auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.weight-why__compare--activity > div:last-child i {
+  background: var(--color-burned);
+}
+
+/* The label starts at the step's edge and wraps in large text. */
+.weight-why__level .button {
+  height: auto;
+  min-height: var(--tap-min);
+  margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4));
+  text-align: start;
+}

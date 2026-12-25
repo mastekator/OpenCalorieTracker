@@ -2,8 +2,10 @@ import {
   HELPED_MAX,
   REPORT_MIN_DAYS,
   toldByWeight,
+  type ActivityResult,
   type Finding,
   type ReportDataV2,
+  type ReviewRef,
   type ReviewTextV2,
   type Units,
   type WeightReason,
@@ -46,6 +48,55 @@ const ppOf = (pp: number, locale: string) =>
 /** «−1.4»: body fat percentage points with a sign. */
 export const signedPp = (pp: number, locale: string) =>
   `${pp > 0 ? '+' : pp < 0 ? '\u2212' : ''}${ppOf(Math.abs(pp), locale)}`;
+
+/** The step the code picked (ADR-0079 §2) in words, for the report and the weekly check-in. */
+export function activityStep(
+  step: ActivityResult['step'] | undefined,
+  { t, num, locale }: Pick<ReviewFormat, 't' | 'num' | 'locale'>,
+) {
+  if (!step) return null;
+  if (step.kind === 'day')
+    return t('checkin.act_step_day', {
+      // 2024-01-01 is a Monday.
+      day: dateFormat(locale, { weekday: 'long' }).format(
+        Date.UTC(2024, 0, step.weekday),
+      ),
+      n: num(step.kcal),
+    });
+  return t(
+    step.kind === 'food' ? 'checkin.act_step_gain' : 'checkin.act_step_any',
+  );
+}
+
+type Referring = { ref: ReviewRef };
+/** An item about activity: a finding `activity.*` or a weight reason `activity_*`. */
+export const isActivity = ({ ref }: Referring) =>
+  'finding' in ref && ref.finding.startsWith('activity');
+
+/** Movement under half of what the target assumes: the level in the profile may be wrong (AC-3.8). */
+export const asksLevel = (data: ReportDataV2) =>
+  data.activity?.level === 'profile_low';
+
+/** Where activity stands among the items when the AI did not name it (ADR-0079 §3). */
+const ACTIVITY_INDEX = 2;
+
+/**
+ * The items with exactly one about activity, or none when `own` is null. `own` is the template's:
+ * the AI's words and step win, but a step is shown only when the code allows one (AC-4.13).
+ */
+export function withActivityItem<
+  T extends Referring & { text: string; step: string | null },
+>(items: readonly T[], own: T | null | undefined): T[] {
+  const rest = items.filter((x) => !isActivity(x));
+  if (!own) return rest;
+  const at = items.findIndex(isActivity);
+  const named = items[at];
+  return rest.toSpliced(at < 0 ? ACTIVITY_INDEX : at, 0, {
+    ...own,
+    text: named?.text ?? own.text,
+    step: own.step && (named?.step ?? own.step),
+  });
+}
 
 /** On a low intake these never come without the fixed warning (ADR-0059 §1). */
 const LOW_INTAKE_IDS = new Set(['kcal.below', 'days.below']);
@@ -214,7 +265,7 @@ function takeawayText(data: ReportDataV2, f: ReviewFormat) {
 }
 
 /**
- * The report's text without AI (ADR-0059 §4): the findings in words, no steps. Never stored.
+ * The report's text without AI (ADR-0059 §4): the findings in words; only activity has a step. Never stored.
  * `ai`: the text these words stand in for; what its weight block names is left out too.
  */
 export function templateReview(
@@ -226,7 +277,7 @@ export function templateReview(
   const item = (x: Finding) => ({
     ref: { finding: x.id },
     text: itemText(x, data, f),
-    step: null,
+    step: x.topic === 'activity' ? activityStep(data.activity?.step, f) : null,
   });
   const helped =
     block.verdict === 'on_plan' ? block.helped.slice(0, HELPED_MAX) : [];
@@ -272,9 +323,31 @@ export function reviewLists(
 ) {
   const template = templateReview(data, f, ai);
   // The AI may skip every «improve» finding: the templates name them, or the period would look even.
-  const improve = ai?.improve.length ? ai.improve : template.improve;
+  // The weight card tells about activity itself, even when the AI left it out (AC-4.6).
+  const inCard = toldByWeight(data.weightBlock);
+  const moved = data.findings.find(
+    (x) => x.topic === 'activity' && !inCard.has(x.id),
+  );
+  const place = (
+    kind: Finding['kind'],
+    items: ReviewTextV2['good'],
+  ): ReviewTextV2['good'] =>
+    withActivityItem(
+      items,
+      moved?.kind === kind
+        ? {
+            ref: { finding: moved.id },
+            text: itemText(moved, data, f),
+            step: activityStep(data.activity?.step, f),
+          }
+        : null,
+    );
+  const improve = place(
+    'improve',
+    ai?.improve.length ? ai.improve : template.improve,
+  );
   return {
-    good: ai?.good ?? template.good,
+    good: place('good', ai?.good ?? template.good),
     improve,
     gaps: ai?.gaps ?? template.gaps,
     /** Nothing to improve: «improve» says the period was even. */

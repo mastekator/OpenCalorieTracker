@@ -27,7 +27,7 @@ type Props = {
   regenerateDisabled?: boolean;
   onOpenWeight: () => void;
   onSetGoal: () => void;
-  /** «Fill in profile»: the goal is set, the pace needs the other fields. */
+  /** «Fill in profile»: the goal is set, the pace needs the other fields. Also «Check the level». */
   onProfile: () => void;
 };
 
@@ -48,7 +48,7 @@ function LikelihoodMark({ value }: { value: Likelihood }) {
   );
 }
 
-/** The AI's next step, in a tinted box. */
+/** The next step, in a tinted box. */
 export function StepNote({ children }: { children: string }) {
   const { t } = useT();
   return (
@@ -62,27 +62,44 @@ export function StepNote({ children }: { children: string }) {
   );
 }
 
-/** Two bars on one scale; the sign is in the numbers. */
-function Compare({
-  rows,
-  signed,
-}: {
-  rows: { label: string; kg: number }[];
-  signed: (kg: number) => string;
-}) {
-  const max = Math.max(...rows.map((r) => Math.abs(r.kg)));
+/** Under a step about movement: the profile's level may be wrong, not the habit (AC-3.8). */
+export function LevelLink({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
   return (
-    <dl className="weight-why__compare">
+    <div className="weight-why__level">
+      <Button variant="plain" small onClick={onClick}>
+        {t('checkin.act_check')}
+      </Button>
+    </div>
+  );
+}
+
+/** Bars on one scale; the meaning is in the words and numbers. */
+export function Compare({
+  rows,
+  activity,
+}: {
+  rows: { label: string; value: number; text: string }[];
+  /** The last bar takes the colour of burned calories. */
+  activity?: boolean;
+}) {
+  const max = Math.max(...rows.map((r) => Math.abs(r.value)));
+  return (
+    <dl
+      className={`weight-why__compare${activity ? ' weight-why__compare--activity' : ''}`}
+    >
       {rows.map((r) => (
         <div key={r.label}>
           <dt>{r.label}</dt>
           <dd>
             <span className="weight-why__track" aria-hidden="true">
               <i
-                style={{ width: `${max ? (Math.abs(r.kg) / max) * 100 : 0}%` }}
+                style={{
+                  width: `${max ? (Math.abs(r.value) / max) * 100 : 0}%`,
+                }}
               />
             </span>
-            {signed(r.kg)}
+            {r.text}
           </dd>
         </div>
       ))}
@@ -209,7 +226,15 @@ export function WeightWhyCard({
         <i className="weight-why__dot" aria-hidden="true" />
         {why.title}
       </h2>
-      {why.bars.length > 0 && <Compare rows={why.bars} signed={f.signed} />}
+      {why.bars.length > 0 && (
+        <Compare
+          rows={why.bars.map(({ label, kg }) => ({
+            label,
+            value: kg,
+            text: f.signed(kg),
+          }))}
+        />
+      )}
       <ul className="weight-why__list">
         {why.items.map((it, i) =>
           it.title === null ? (
@@ -242,6 +267,7 @@ export function WeightWhyCard({
       </ul>
       {why.text && <p className="weight-why__text">{why.text}</p>}
       {why.step && <StepNote>{why.step}</StepNote>}
+      {why.checkLevel && <LevelLink onClick={onProfile} />}
     </section>
   );
 }

@@ -8,6 +8,8 @@ import { renderImage } from './export/image';
 import { renderPdf } from './export/pdfPages';
 import { renderStories } from './export/stories';
 import {
+  activeMonth,
+  activityReason,
   BY_WEIGHT,
   draftOf,
   fatMonth,
@@ -299,4 +301,41 @@ export const ImageBodyWithoutWeight: StoryObj = {
   render: () => (
     <Picture data={BODY as ReportDataV2} review={null} personal={false} />
   ),
+};
+
+/** OCT-1339: activity with the weight, alone, and its card in every export. */
+export const WithActivity: Story = {
+  args: { data: activityReason('dropped') },
+};
+export const WithActivityRussian: Story = {
+  ...WithActivity,
+  globals: { locale: 'ru', ...dark },
+};
+export const OnlyActivity: Story = {
+  args: { data: { ...activeMonth('dropped'), personal: null } },
+};
+export const OnlyActivityRussian: Story = {
+  ...OnlyActivity,
+  globals: { locale: 'ru', ...dark },
+};
+const ACTIVE = activityReason('profile_low');
+export const ImageActivity: StoryObj = {
+  render: () => <Picture data={ACTIVE} />,
+};
+export const ImageActivityRussian: StoryObj = {
+  render: () => <Picture data={ACTIVE} review={null} />,
+  globals: { locale: 'ru' },
+};
+export const ImageActivityOff: StoryObj = {
+  render: () => <Picture data={ACTIVE} personal={false} />,
+};
+export const FramesActivity: StoryObj = {
+  render: () => <Picture frames data={ACTIVE} review={null} />,
+};
+export const FramesActivityRussian: StoryObj = {
+  ...FramesActivity,
+  globals: { locale: 'ru' },
+};
+export const PdfActivity: StoryObj = {
+  render: () => <Picture pdf data={ACTIVE} />,
 };

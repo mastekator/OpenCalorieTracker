@@ -116,6 +116,17 @@ describe('drawBlock', () => {
       rows: [[long, long]],
       note: long,
     },
+    {
+      type: 'activity',
+      title: long,
+      sum: long,
+      bars: [
+        { label: long, value: '12,345 kcal', ratio: 1 },
+        { label: long, value: '≈ 12,345 kcal', ratio: 0.5 },
+      ],
+      note: long,
+      line: long,
+    },
     { type: 'note', text: long },
   ];
   it.each(blocks.map((b) => [b.type, b] as const))(

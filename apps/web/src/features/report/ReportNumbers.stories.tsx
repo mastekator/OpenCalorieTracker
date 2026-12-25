@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import {
+  activeMonth,
   dishesOf,
   dishMealsOf,
   EMPTY,
@@ -122,3 +123,125 @@ export const Empty: Story = {
   args: { data: EMPTY, mode: 'week', weight: null },
 };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+
+/** OCT-1339: «Activity» by level; it stands after the weight. */
+const openActivity: Story['play'] = async ({ canvasElement }) => {
+  await within(canvasElement).findByRole('heading', { level: 2 });
+  const row = canvasElement.querySelector<HTMLDetailsElement>(
+    '[data-section="activity"]',
+  )!;
+  await userEvent.click(row.querySelector('summary')!);
+  await expect(row.open).toBe(true);
+  // The list clips what sticks out, so the page's width does not show it.
+  const card = row.querySelector('.report-details__card')!;
+  const text = document.createRange();
+  text.selectNodeContents(card);
+  const edge = card.getBoundingClientRect().right;
+  for (const { right } of text.getClientRects())
+    await expect(right).toBeLessThanOrEqual(edge);
+};
+const active = (...args: Parameters<typeof activeMonth>): Story => ({
+  args: { data: activeMonth(...args), weight: null },
+  play: openActivity,
+});
+export const ActivityDropped: Story = active('dropped');
+export const ActivityDroppedDark: Story = {
+  ...ActivityDropped,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityDroppedRussian: Story = {
+  ...ActivityDropped,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityAbove: Story = active('above');
+export const ActivityAboveDark: Story = {
+  ...ActivityAbove,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityAboveRussian: Story = {
+  ...ActivityAbove,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityUsual: Story = active('usual');
+export const ActivityUsualDark: Story = {
+  ...ActivityUsual,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityUsualRussian: Story = {
+  ...ActivityUsual,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityProfileLow: Story = active('profile_low');
+export const ActivityProfileLowDark: Story = {
+  ...ActivityProfileLow,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityProfileLowRussian: Story = {
+  ...ActivityProfileLow,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityNoBaseline: Story = active('no_baseline');
+export const ActivityNoBaselineDark: Story = {
+  ...ActivityNoBaseline,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityNoBaselineRussian: Story = {
+  ...ActivityNoBaseline,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityGap: Story = active('gap');
+export const ActivityGapDark: Story = {
+  ...ActivityGap,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityGapRussian: Story = {
+  ...ActivityGap,
+  globals: { ...w320, locale: 'ru' },
+};
+export const ActivityFew: Story = active('few');
+export const ActivityFewDark: Story = {
+  ...ActivityFew,
+  globals: { ...dark, locale: 'ru' },
+};
+export const ActivityFewRussian: Story = {
+  ...ActivityFew,
+  globals: { ...w320, locale: 'ru' },
+};
+/** Five-digit numbers, 320 px, text at 150 %. */
+export const ActivityHuge: Story = {
+  ...active('profile_low'),
+  args: {
+    data: {
+      ...activeMonth('dropped', { times: 40 }),
+      activity: {
+        ...activeMonth('dropped', { times: 40 }).activity!,
+        level: 'profile_low',
+        profileKcal: 30240,
+      },
+    },
+    weight: null,
+  },
+  beforeEach: OpenLargeText.beforeEach,
+  globals: { ...w320, locale: 'ru' },
+};
+/** Android names Health Connect. */
+export const ActivityAndroid: Story = {
+  ...active('dropped'),
+  beforeEach: () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Linux; Android 15)',
+      configurable: true,
+    });
+    return () => Reflect.deleteProperty(navigator, 'userAgent');
+  },
+  play: async (context) => {
+    await openActivity(context);
+    await expect(
+      within(context.canvasElement).getByText(/Health Connect/),
+    ).toBeVisible();
+  },
+};
+export const ActivityAndroidRussian: Story = {
+  ...ActivityAndroid,
+  globals: { ...dark, locale: 'ru' },
+};

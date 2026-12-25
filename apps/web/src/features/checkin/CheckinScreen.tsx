@@ -42,6 +42,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
+import { activityStep } from '../report/templateReview';
 import { StepNote } from '../report/WeightWhyCard';
 import { NB, nbRange, useWeightFormat } from '../weight/format';
 import {
@@ -248,22 +249,7 @@ export function CheckinView({
         text: averageKcal === null,
         after: step && (
           <div className="checkin__step">
-            <StepNote>
-              {step.kind === 'day'
-                ? t('checkin.act_step_day', {
-                    // 2024-01-01 is a Monday.
-                    day: new Intl.DateTimeFormat(locale, {
-                      weekday: 'long',
-                      timeZone: 'UTC',
-                    }).format(Date.UTC(2024, 0, step.weekday)),
-                    n: num(step.kcal),
-                  })
-                : t(
-                    step.kind === 'food'
-                      ? 'checkin.act_step_gain'
-                      : 'checkin.act_step_any',
-                  )}
-            </StepNote>
+            <StepNote>{activityStep(step, { t, num, locale })!}</StepNote>
             {level === 'profile_low' && act(t('checkin.act_check'), onProfile)}
           </div>
         ),
