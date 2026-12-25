@@ -10,6 +10,9 @@ import {
   deleteFridgeItem,
   restoreFridgeItem,
   saveFridgeItem,
+  transferFridge,
+  undoTransfer,
+  UnsentPortions,
 } from './DataContext';
 import { openUserDb, type Db } from './db';
 import { pull } from './sync';
@@ -443,6 +446,50 @@ describe("another person's fridge (ADR-0075 §4)", () => {
     });
     await vi.waitFor(async () => expect(await theirs()).toEqual([]));
     expect(await db!.get('kv', 'people')).toEqual([closed]);
+  });
+
+  it('a transfer: a lost answer is asked for with the same clientId, and so is the undo', async () => {
+    const sent = await open(
+      [anna],
+      () => {
+        throw new TypeError('offline');
+      },
+      () => Response.json({ items: 2, dishes: 1 }),
+      () => Response.json({ items: 1, dishes: 1 }),
+    );
+    await expect(transferFridge(db!, 1)).rejects.toMatchObject({ status: 0 });
+    const done = await transferFridge(db!, 1);
+    expect(done).toMatchObject({ items: 2, dishes: 1 });
+    expect(await undoTransfer(db!, 1, done.clientId)).toEqual({
+      items: 1,
+      dishes: 1,
+    });
+    expect(sent.map((s) => s.url)).toEqual([
+      '/api/fridge/transfer?person=1',
+      '/api/fridge/transfer?person=1',
+      '/api/fridge/transfer/undo?person=1',
+    ]);
+    expect(new Set(sent.map((s) => s.body!.clientId))).toEqual(
+      new Set([done.clientId]),
+    );
+  });
+
+  it('a transfer waits for the diary: an unsent or refused portion of a cooked dish stops it', async () => {
+    const sent = await open([anna], () => fail(500, 'internal'));
+    const op = {
+      kind: 'createMeal',
+      clientId: 'c1',
+      body: { items: [{ readyDishId: 5, grams: 100 }] },
+    };
+    // Refused earlier: it is not sent again by itself.
+    await db!.add('outbox', { ...op, error: 'validation' } as never);
+    await expect(transferFridge(db!, 1)).rejects.toBeInstanceOf(UnsentPortions);
+    expect(sent).toEqual([]);
+    await db!.clear('outbox');
+    // The server does not take the queue now.
+    await db!.add('outbox', op as never);
+    await expect(transferFridge(db!, 1)).rejects.toBeInstanceOf(UnsentPortions);
+    expect(sent.filter((s) => s.url.includes('transfer'))).toEqual([]);
   });
 
   it('a conflict is settled in the same fridge', async () => {

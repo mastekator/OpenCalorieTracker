@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { BarcodePhoto } from '../../ui/BarcodeField/BarcodeField';
 import {
   CircleCheck,
@@ -22,6 +23,7 @@ import {
   FRIDGE_ITEMS_LIMIT,
   canCook,
   addDays,
+  READY_SHARED_MS,
   sumDay,
   type FridgeItem,
   type FridgeItemInput,
@@ -39,6 +41,9 @@ import {
   restoreFridgeItem,
   saveFridgeItem,
   saveReadyDish,
+  refreshBoth,
+  transferFridge,
+  undoTransfer,
   undoCook,
   useAiStatus,
   useDb,
@@ -61,6 +66,7 @@ import type {
 } from '../../ui/ManualDishSheet/FoodSearch';
 import { useT } from '../../i18n';
 import { isLimitError } from '../supplements/LimitBanner';
+import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { IngredientPickerSheet } from '../../ui/IngredientPickerSheet/IngredientPickerSheet';
@@ -72,6 +78,7 @@ import { RecipeRow } from '../../ui/RecipeRow/RecipeRow';
 import { Segment } from '../../ui/Segment/Segment';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { restore } from '../../ui/useModalDialog';
 import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { UNDO_MS } from '../diary/undoDelete';
@@ -93,6 +100,7 @@ import {
   useBarcodePhoto,
   useIngredientPhoto,
 } from './IngredientPhotoSheet';
+import { MoveSheet, useMoveText, type MoveCounts } from './MoveSheet';
 import { logPortion } from './portion';
 import { isGone, useChosenFridge } from './useChosenFridge';
 import { recipeFromMeal } from './recipeFromMeal';
@@ -100,6 +108,9 @@ import './KitchenScreen.css';
 
 export const NEW_RECIPE_PATH = '/kitchen/new';
 export const PASTE_PATH = '/kitchen/paste';
+
+/** How long «Undo» of a transfer is offered (AC-C.11). */
+const MOVE_UNDO_MS = 6000;
 
 /** /kitchen: recipes from the local copy, works offline (ADR-0023 §4). */
 export function KitchenScreen() {
@@ -153,6 +164,59 @@ export function KitchenScreen() {
       },
     });
   };
+  const moveText = useMoveText();
+  const undoMove = async (to: number, clientId: string, focus: () => void) => {
+    // The pressed button goes away with its message.
+    focus();
+    try {
+      const back = await undoTransfer(db, to, clientId);
+      const what = moveText(back);
+      toast({
+        text: what
+          ? t('fridge.move.undone', { what })
+          : t('fridge.move.undone_none'),
+      });
+    } catch (err) {
+      if (isLimitError(err)) toast({ text: t('fridge.move.undo_limit') });
+      else if (isGone(err)) toast({ text: t('fridge.move.undo_closed') });
+      // Again is safe: an undo is done once.
+      else
+        toast({
+          text: t('fridge.move.undo_error'),
+          ms: MOVE_UNDO_MS,
+          action: {
+            label: t('common.retry'),
+            onClick: () => void undoMove(to, clientId, focus),
+          },
+        });
+    }
+  };
+  const move = person !== undefined && {
+    items: chosen.own?.length ?? 0,
+    // The same dishes as the server takes: older ones stay in the own fridge (ADR-0075 §6).
+    dishes:
+      ready?.filter(
+        ({ dish }) => Date.parse(dish.cookedAt) >= Date.now() - READY_SHARED_MS,
+      ).length ?? 0,
+    onOpen: () => void refreshBoth(db, person),
+    run: async (close: () => void, focus: () => void) => {
+      const { clientId, ...moved } = await transferFridge(db, person);
+      // Closed first: a message shown under an open sheet would go with it.
+      flushSync(close);
+      focus();
+      const what = moveText(moved);
+      toast({
+        text: what
+          ? t('fridge.move.done', { what })
+          : t('fridge.move.undone_none'),
+        ms: MOVE_UNDO_MS,
+        action: {
+          label: t('fridge.writeoff.undo'),
+          onClick: () => void undoMove(person, clientId, focus),
+        },
+      });
+    },
+  };
   return (
     <KitchenView
       recipes={recipes}
@@ -173,9 +237,11 @@ export function KitchenScreen() {
         onDelete: remove,
         cooks: () => listCooks(person),
         onUndoCook: (id) => undoCook(db, id, person),
+        move: move || undefined,
       }}
       ready={
-        !!ready?.length && (
+        // Without dishes too: «Change leftovers» may be open when the last one is eaten up.
+        ready && (
           <ReadyBlock
             ready={ready}
             title={t('ready.block_kitchen')}
@@ -189,6 +255,7 @@ export function KitchenScreen() {
           />
         )
       }
+      hasReady={!!ready?.length}
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
       // The ideas from another person's fridge: OCT-1287.
       ideas={person === undefined ? ideas : { sheet: ideas?.sheet }}
@@ -214,6 +281,14 @@ export type FridgeData = {
   onRetry?: () => void;
   /** Who else runs the user's own fridge (AC-C.4). */
   together?: string[];
+  /** The hint for fridges opened to each other, until «Got it» (E-1). */
+  mutual?: boolean;
+  onMutualSeen?: () => void;
+  /** «Move mine here» (AC-C.10); `onOpen` brings fresh numbers, `run` closes the sheet when moved; `focus`: to the choice of the fridge. */
+  move?: MoveCounts & {
+    onOpen: () => void;
+    run: (close: () => void, focus: () => void) => Promise<unknown>;
+  };
   /** Linked people by id, for «Added by» (AC-C.6). */
   names?: Map<number, string>;
   online: boolean;
@@ -266,6 +341,7 @@ export function KitchenView({
   ai = false,
   meals = [],
   ready,
+  hasReady = !!ready,
   fridge,
   ideas,
 }: {
@@ -274,6 +350,8 @@ export function KitchenView({
   fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
   ready?: ReactNode;
+  /** The block has dishes: then the recipes get their own heading. */
+  hasReady?: boolean;
   /** An AI provider is set up: the AI ways to add a recipe (OCT-160 §9). */
   ai?: boolean;
   /** Recent meals for «From a meal», newest first. */
@@ -293,6 +371,14 @@ export function KitchenView({
   const pickPhoto = () => photoInput.current?.click();
   const [pick, setPick] = useState(false);
   const [cooks, setCooks] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const moveText = useMoveText();
+  const whoseRef = useRef<HTMLDivElement>(null);
+  /** For when the pressed button goes away: focus to the chosen fridge, or to «Mine», the first one. */
+  const focusWhose = (which = '[aria-checked="true"]') => {
+    const chip = whoseRef.current?.querySelector<HTMLElement>(which);
+    if (chip) restore(chip, true);
+  };
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
   const [edit, setEdit] = useState<{
@@ -400,7 +486,7 @@ export function KitchenView({
           />
         )}
         {onFridge && !!fridge.others?.length && (
-          <div>
+          <div ref={whoseRef}>
             <span id={whoseId} hidden>
               {t('fridge.whose')}
             </span>
@@ -420,6 +506,25 @@ export function KitchenView({
               }
             />
           </div>
+        )}
+        {onFridge && fridge.person === undefined && fridge.mutual && (
+          <Banner
+            icon={<Users aria-hidden="true" />}
+            actions={
+              <Button
+                small
+                variant="plain"
+                onClick={() => {
+                  focusWhose();
+                  fridge.onMutualSeen?.();
+                }}
+              >
+                {t('common.got_it')}
+              </Button>
+            }
+          >
+            {t('fridge.mutual')}
+          </Banner>
         )}
         {onFridge &&
           fridge.person === undefined &&
@@ -465,6 +570,18 @@ export function KitchenView({
                 setEdit({ item });
               }}
               onDelete={(item) => void fridge.onDelete(item)}
+              move={
+                fridge.move && (fridge.move.items || fridge.move.dishes)
+                  ? {
+                      what: moveText(fridge.move),
+                      onOpen: () => {
+                        start();
+                        setMoving(true);
+                        fridge.move?.onOpen();
+                      },
+                    }
+                  : undefined
+              }
               onHistory={
                 fridge.cooks &&
                 (() => {
@@ -590,7 +707,7 @@ export function KitchenView({
               !!recipes?.length && (
                 <List
                   // Under «Cooked» the recipes need their own heading (OCT-629 §2).
-                  title={ready ? t('recipes.title') : undefined}
+                  title={hasReady ? t('recipes.title') : undefined}
                   footer={t('recipes.sort_note')}
                 >
                   {recipes.map((r) => (
@@ -734,6 +851,25 @@ export function KitchenView({
           names={fridge?.names}
           load={target.cooks}
           onUndo={target.onUndoCook}
+        />
+      )}
+      {moving && fridge && target?.move && (
+        <MoveSheet
+          name={target.others?.find((o) => o.id === target.person)?.name ?? ''}
+          counts={target.move}
+          free={Math.max(0, FRIDGE_ITEMS_LIMIT - (target.items?.length ?? 0))}
+          online={fridge.online}
+          onMove={() => target.move!.run(() => setMoving(false), focusWhose)}
+          onMine={() => {
+            flushSync(() => setMoving(false));
+            focusWhose('button');
+            fridge.onChoose?.('mine');
+          }}
+          onClose={() => {
+            flushSync(() => setMoving(false));
+            // The row that opened it is gone when all was moved or the fridge was closed.
+            if (document.activeElement === document.body) focusWhose();
+          }}
         />
       )}
       {edit && fridge && target && (

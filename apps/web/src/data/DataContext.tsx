@@ -755,7 +755,8 @@ export type OtherFridge = {
 
 /**
  * The own fridge and the ones opened to the user, by name, in one read (ADR-0075 §4). `synced`: the
- * own one is complete; `with`: who else runs the own one; `names`: everyone linked, by their id.
+ * own one is complete; `with`: who else runs the own one; `mutual`: the hint for fridges opened to
+ * each other is not closed yet (E-1); `names`: everyone linked, by their id.
  */
 export const useFridges = () =>
   useLocal('fridges', async (db) => {
@@ -763,6 +764,7 @@ export const useFridges = () =>
       a.name.localeCompare(b.name);
     const people = ((await db.get('kv', 'people')) as Person[]) ?? [];
     const reads = ((await db.get('kv', 'fridgeReads')) ?? {}) as FridgeReads;
+    const seen = ((await db.get('kv', 'mutualSeen')) ?? []) as number[];
     const shared = await db.getAll('sharedFridge');
     return {
       choice: (await db.get('kv', 'fridgeChoice')) as FridgeChoice | undefined,
@@ -780,9 +782,28 @@ export const useFridges = () =>
           failed: loadFailed(db, p.id),
         })),
       with: people.filter((p) => p.shares.fridge).map((p) => p.name),
+      mutual: mutualIds(people).some((id) => !seen.includes(id)),
       names: new Map(people.map((p) => [p.id, p.name])),
     };
   });
+
+/** People whose fridge is open to the user and the other way round. */
+const mutualIds = (people: Person[]) =>
+  people
+    .filter((p) => p.shares.fridge && p.sharesWithMe.fridge)
+    .map((p) => p.id);
+
+/** «Got it» of the hint, on this device: it comes back only for another person. */
+export async function closeMutual(db: Db) {
+  const people = ((await db.get('kv', 'people')) ?? []) as Person[];
+  const seen = ((await db.get('kv', 'mutualSeen')) ?? []) as number[];
+  await db.put(
+    'kv',
+    [...new Set([...seen, ...mutualIds(people)])],
+    'mutualSeen',
+  );
+  emitChange();
+}
 
 /** Remembers which fridge is open, on this device. */
 export async function chooseFridge(db: Db, choice: FridgeChoice) {
@@ -901,6 +922,12 @@ async function once<T>(
   return res;
 }
 
+/** The dish as the server has it when `err` says that its leftovers changed since the edit started. */
+export const readyConflict = (err: unknown) =>
+  err instanceof ApiError && err.code === 'fridge_conflict'
+    ? readyDishSchema.safeParse(err.details).data
+    : undefined;
+
 /**
  * POST or PATCH /api/ready-dishes, then the server's dish into the local copy at once,
  * so «Left ≈» shows without waiting for a sync. A failure throws (online only).
@@ -924,6 +951,13 @@ export async function saveReadyDish(
     ? await api(`/api/ready-dishes/${id}`, readyDishSchema, {
         method: 'PATCH',
         body,
+      }).catch(async (err: unknown) => {
+        const now = readyConflict(err);
+        if (now) {
+          await db.put('readyDishes', now);
+          emitChange();
+        }
+        throw err;
       })
     : await once(db, 'ready', body, (body) =>
         api('/api/ready-dishes', readyDishSchema, { method: 'POST', body }),
@@ -1134,6 +1168,72 @@ export function restoreFridgeItem(db: Db, id: number, person?: number) {
     await storeFridgeItem(db, item, person);
     emitChange();
   });
+}
+
+/** Diary entries still on this device: what is left of the cooked dishes is not known to the server. */
+export class UnsentPortions extends Error {}
+
+/** A portion of a cooked dish the server may not count: unsent, refused or in conflict. */
+async function hasUnsentPortions(db: Db) {
+  for (const op of await db.getAll('outbox')) {
+    if (!MEAL_OPS.includes(op.kind)) continue;
+    // A deleted meal has no local copy to tell its dishes.
+    if (!op.error && !op.conflict) return true;
+    const items = [
+      ...((await db.get('meals', op.clientId))?.items ?? []),
+      ...(op.kind === 'createMeal' ? op.body.items : []),
+    ];
+    if (items.some((i) => 'readyDishId' in i && i.readyDishId != null))
+      return true;
+  }
+  return false;
+}
+
+const transferPath = (person: number, path = '') =>
+  `/api/fridge/transfer${path}?person=${person}`;
+const transferResult = z.object({ items: z.number(), dishes: z.number() });
+
+/**
+ * «Move mine here» (ADR-0075 §6): all or nothing, online only. The queue goes first, as the server
+ * moves what is left by the portions it has. `clientId` is for the undo.
+ */
+export function transferFridge(db: Db, person: number) {
+  return inFridge(db, person, async () => {
+    await flush(db).catch(() => {});
+    if (await hasUnsentPortions(db)) throw new UnsentPortions();
+    const path = transferPath(person);
+    try {
+      const done = await once(db, path, {}, async (body) => ({
+        ...(await api(path, transferResult, { method: 'POST', body })),
+        clientId: (body as { clientId: string }).clientId,
+      }));
+      await refreshBoth(db, person);
+      return done;
+    } catch (err) {
+      // The sheet counts the free places from the local copy.
+      if (err instanceof ApiError && err.code === 'limit_reached')
+        await refreshBoth(db, person);
+      throw err;
+    }
+  });
+}
+
+/** Brings back what is still there: maybe less than was moved. */
+export function undoTransfer(db: Db, person: number, clientId: string) {
+  return inFridge(db, person, async () => {
+    const back = await api(transferPath(person, '/undo'), transferResult, {
+      method: 'POST',
+      body: { clientId },
+    });
+    await refreshBoth(db, person);
+    return back;
+  });
+}
+
+/** The own fridge and this person's as they are on the server; a failure leaves the copies. */
+export async function refreshBoth(db: Db, person: number) {
+  await pullFresh(db).catch(() => {});
+  await readFridge(db, person).catch(() => {});
 }
 
 /**

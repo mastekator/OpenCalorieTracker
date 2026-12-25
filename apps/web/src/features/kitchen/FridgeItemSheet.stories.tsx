@@ -91,7 +91,7 @@ const limit: Story = {
 export const Limit: Story = limit;
 export const LimitDark: Story = { ...limit, globals: dark };
 
-/** OCT-1281: changed elsewhere while the sheet was open — the value of now, the typed one stays. */
+/** OCT-1281: changed elsewhere while the sheet was open — the new value or the typed one. */
 const conflict: Story = {
   args: {
     item: FRIDGE[0],
@@ -155,7 +155,7 @@ export const ConflictNutritionRussian: Story = {
   globals: { locale: 'ru' },
 };
 
-/** Both renamed it: a name of 80 characters with a 40-character word wraps in the banner at 320 px. */
+/** Both renamed it: a name of 80 characters with a 40-character word wraps in the choice at 320 px. */
 const LONG_NAME =
   'Supercalifragilisticexpialidociousnessly thick yogurt from the farmers’ market 2';
 export const ConflictLongName: Story = {
@@ -172,8 +172,9 @@ export const ConflictLongName: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByLabelText('Name'), ' 2');
     await userEvent.click(await canvas.findByRole('button', { name: 'Save' }));
-    await canvas.findByText(/Supercali/);
+    await canvas.findByRole('radio', { name: /now Supercali/ });
   },
+  globals: { viewport: { value: 'phone320' } },
 };
 
 /** OCT-1233 B2: who added it, under the amount; a long name wraps in full. */

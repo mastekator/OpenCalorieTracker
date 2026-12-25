@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { FridgeItem, MeResponse, Person } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb, type Db } from '../../data/db';
 import { storePerson } from '../../data/people';
@@ -15,8 +16,9 @@ import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { loadDict } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { FRIDGE } from './fixtures';
+import { FRIDGE, READY_LEFT } from './fixtures';
 import { KitchenScreen } from './KitchenScreen';
+import { MoveSheet, type MoveCounts } from './MoveSheet';
 
 const USER = 43;
 const person = (id: number, name: string, theirs = true): Person => ({
@@ -209,4 +211,222 @@ it('the first load failed: «Try again» brings the list, «Mine» still works',
   down = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await row(/^Milk/);
+});
+
+const fail = (status: number, code: string) =>
+  Response.json({ error: { code } }, { status });
+const dish = (id: number, daysAgo: number) => ({
+  ...READY_LEFT[0]!.dish,
+  id,
+  poolG: 500,
+  discardedAt: null,
+  cookedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+});
+/** Two items and two dishes of the user's own, one cooked too long ago to go; Anna's fridge is open. */
+const openMove = async () => {
+  await db.put('fridgeItems', item(1, 'Apples'));
+  await db.put('fridgeItems', { ...item(2, 'Oats'), qty: 0 });
+  await db.put('readyDishes', dish(1, 2));
+  await db.put('readyDishes', dish(2, 31));
+  await db.put('kv', 1, 'fridgeChoice');
+  await show();
+  fireEvent.click(await row(/^Move mine here\s?2 items, 1 cooked dish$/));
+  return screen.findByRole('dialog', { name: 'Move mine here?' });
+};
+const move = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+
+it('«Move mine here»: what goes, then a message with «Undo», which says what came back', async () => {
+  answer = (url) =>
+    url.includes('/transfer/undo')
+      ? Response.json({ items: 1, dishes: 0 })
+      : url.includes('/transfer')
+        ? Response.json({ items: 2, dishes: 1 })
+        : undefined;
+  const sheet = await openMove();
+  expect(sheet.textContent).toMatch(/Items2.*Cooked dishes1/);
+  expect(sheet.textContent).toContain('Anna can change and remove it too.');
+  move();
+  await screen.findByText('Moved: 2 items, 1 cooked dish');
+  expect(screen.queryByRole('dialog', { name: 'Move mine here?' })).toBeNull();
+  // The row and then «Undo» go away: focus is on the chosen fridge.
+  const anna = screen.getByRole('radio', { name: 'Anna' });
+  expect(document.activeElement).toBe(anna);
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  undo.focus();
+  fireEvent.click(undo);
+  expect(document.activeElement).toBe(anna);
+  await screen.findByText('Back in your fridge: 1 item');
+});
+
+it('«Undo» of a transfer is offered for 6 seconds', async () => {
+  answer = (url) =>
+    url.includes('/transfer')
+      ? Response.json({ items: 2, dishes: 1 })
+      : undefined;
+  await openMove();
+  const timer = vi.spyOn(globalThis, 'setTimeout');
+  move();
+  await screen.findByRole('button', { name: 'Undo' });
+  await waitFor(() =>
+    expect(timer.mock.calls.map(([, ms]) => ms)).toContain(6000),
+  );
+  timer.mockRestore();
+});
+
+it('the answer is lost: the counts stay as sent while the own list empties, dishes first', async () => {
+  const sheet = (counts: MoveCounts) => (
+    <I18nProvider>
+      <MoveSheet
+        name="Anna"
+        counts={counts}
+        free={2}
+        online
+        onMove={() => Promise.reject(new ApiError(0, 'network'))}
+        onMine={() => {}}
+        onClose={() => {}}
+      />
+    </I18nProvider>
+  );
+  const { rerender } = render(sheet({ items: 2, dishes: 1 }));
+  await act(() => loadDict('en'));
+  move();
+  await screen.findByText(/nothing is moved twice/);
+  for (const items of [2, 0]) {
+    rerender(sheet({ items, dishes: 0 }));
+    expect(screen.getByRole('dialog').textContent).toMatch(
+      /Items2.*Cooked dishes1/,
+    );
+  }
+});
+
+it.each([
+  ['limit_reached', 409, /isn’t enough room in your fridge/],
+  ['not_found', 404, /no longer open to you/],
+  ['internal', 500, /^Couldn’t undo the move/],
+])('the undo failed: %s', async (code, status, text) => {
+  answer = (url) =>
+    url.includes('/transfer/undo')
+      ? fail(status, code)
+      : url.includes('/transfer')
+        ? Response.json({ items: 2, dishes: 1 })
+        : undefined;
+  await openMove();
+  move();
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await screen.findByText(text);
+});
+
+it('the transfer failed: the sheet stays with the reason', async () => {
+  answer = (url) =>
+    url.includes('/transfer') ? fail(500, 'internal') : undefined;
+  await openMove();
+  move();
+  await screen.findByText(/^Couldn’t move\. Everything is still/);
+  answer = (url) => {
+    if (url.includes('/transfer')) throw new TypeError('offline');
+    return undefined;
+  };
+  move();
+  await screen.findByText(/nothing is moved twice/);
+});
+
+it('the fridge was closed during the transfer: everything is still in the own one', async () => {
+  await openMove();
+  answer = (url) => {
+    if (!url.includes('/transfer')) return undefined;
+    people = [person(1, 'Anna', false)];
+    return fail(404, 'not_found');
+  };
+  move();
+  await screen.findByText(/^This fridge is no longer open to you\./);
+  await row(/^Apples/);
+  expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
+  expect(await db.count('fridgeItems')).toBe(2);
+});
+
+it('it does not fit: how many places are left, and the way to the own fridge', async () => {
+  answer = (url) =>
+    url.includes('/shared?')
+      ? Response.json({
+          fridge: {
+            cursor: 5,
+            items: url.endsWith('=0')
+              ? Array.from({ length: 999 }, (_, n) => item(n + 100, `X${n}`))
+              : [],
+            ready: [],
+          },
+        })
+      : undefined;
+  await openMove();
+  await screen.findByText(/places left here: 1, and you have 2 items/);
+  expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open my fridge' }));
+  await chosen('Mine');
+  expect(document.activeElement).toBe(
+    screen.getByRole('radio', { name: 'Mine' }),
+  );
+  expect(calls.some((c) => c.includes('/transfer'))).toBe(false);
+});
+
+it('nothing of the own to move: no row', async () => {
+  await show();
+  await chosen('Anna');
+  await row(/^Milk/);
+  expect(screen.queryByText('Move mine here')).toBeNull();
+});
+
+it('fridges opened to each other: a hint in «Mine» until «Got it», again for another person', async () => {
+  const mutual = (p: Person) => ({
+    ...p,
+    shares: { dishes: true, fridge: true },
+  });
+  people = [mutual(ANNA), BOB];
+  await db.put('fridgeItems', item(1, 'Apples'));
+  await show();
+  const hint = /^You’ve shared your fridges with each other/;
+  await screen.findByText(hint);
+  fireEvent.click(screen.getByRole('radio', { name: 'Anna' }));
+  await waitFor(() => expect(screen.queryByText(hint)).toBeNull());
+  fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Got it' }));
+  await waitFor(() => expect(screen.queryByText(hint)).toBeNull());
+  expect(document.activeElement).toBe(
+    screen.getByRole('radio', { name: 'Mine' }),
+  );
+  people = [mutual(ANNA), mutual(BOB)];
+  await act(() => storePerson(db, 2, mutual(BOB)));
+  await screen.findByText(hint);
+});
+
+it('the only cooked dish is eaten up while its leftovers are edited: the choice still opens', async () => {
+  await db.put('readyDishes', dish(1, 2));
+  await show();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Recipes' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Actions: / }));
+  fireEvent.click(await screen.findByText('Change leftovers'));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Left' }), {
+    target: { value: '300' },
+  });
+  answer = (url) =>
+    url.includes('/ready-dishes/1')
+      ? Response.json(
+          {
+            error: {
+              code: 'fridge_conflict',
+              details: { ...dish(1, 2), poolG: 0 },
+            },
+          },
+          { status: 409 },
+        )
+      : undefined;
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('radio', { name: /^In the fridge now\s0\sg$/ });
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Actions: / })).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' }).value,
+  ).toBe('300');
 });

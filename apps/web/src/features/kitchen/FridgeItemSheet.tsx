@@ -14,6 +14,7 @@ import type { HistoryDish } from '../../data/DataContext';
 import {
   fridgeConflict,
   mergeFridgeEdit,
+  withTheirs,
   type FridgeGroup,
 } from '../../data/fridgeEdit';
 import { useT } from '../../i18n';
@@ -24,6 +25,7 @@ import { parseDecimal } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { ChangedSheet } from './ChangedSheet';
 import { isLimitError } from '../supplements/LimitBanner';
 import { cacheTime, useQtyText } from './FridgeList';
 import { isGone } from './useChosenFridge';
@@ -116,16 +118,20 @@ export function FridgeItemSheet({
   const [failed, setFailed] = useState<false | 'limit' | 'gone' | 'error'>(
     false,
   );
-  /** What was changed meanwhile, with the values it has now. */
-  const [conflict, setConflict] = useState<string | null>(null);
+  /** Someone changed the same fields meanwhile: the edit as it was sent and the item as it is now. */
+  const [conflict, setConflict] = useState<{
+    edit: FridgeItemUpdate;
+    now: FridgeItem;
+    mine: FridgeGroup[];
+    groups: FridgeGroup[];
+  } | null>(null);
   const qtyText = useQtyText();
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
   const answerRef = useRef<HTMLDivElement>(null);
   // The answer is above the fields: in a scrolled sheet «Save» would seem to do nothing.
   useLayoutEffect(() => {
-    if (failed || conflict !== null)
-      answerRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [failed, conflict]);
+    if (failed) answerRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [failed]);
 
   const errors: Partial<Record<Fields, string>> = {};
   const name = text.name.trim();
@@ -176,26 +182,33 @@ export function FridgeItemSheet({
       c: num(p.carbsG),
     });
 
-  /** Someone changed the same fields: theirs are told, the user's stay in the form for another «Save». */
+  const groupText = (g: FridgeGroup, i: FridgeItemUpdate, qty: number) => {
+    if (g === 'name') return i.name;
+    if (g === 'nutrition')
+      return i.per100
+        ? sumOf(i.per100, 'per100_now')
+        : t('fridge.item.per100_now_none');
+    const amount = qtyText({ qty, unit: i.unit });
+    return i.pieceG
+      ? `${amount}${SEP}${t('fridge.writeoff.piece', { g: num(i.pieceG) })}`
+      : amount;
+  };
+
+  /** Someone changed the same fields: the user chooses, what they typed stays in the form. */
   const showConflict = (edit: FridgeItemUpdate, now: FridgeItem) => {
-    const { mine, theirs, conflicts } = mergeFridgeEdit(base!, edit, now);
-    const changed = conflicts.length ? conflicts : theirs;
-    if (!changed.length) setFailed('error');
-    else
-      setConflict(
-        changed
-          .map((g) => {
-            if (g === 'name') return now.name;
-            if (g === 'nutrition')
-              return now.per100
-                ? sumOf(now.per100, 'per100_now')
-                : t('fridge.item.per100_now_none');
-            return now.pieceG
-              ? `${qtyText(now)}${SEP}${t('fridge.writeoff.piece', { g: num(now.pieceG) })}`
-              : qtyText(now);
-          })
-          .join('; '),
-      );
+    const { mine, conflicts } = mergeFridgeEdit(base!, edit, now);
+    // Other fields, changed twice while it was sent: nothing to choose, another «Save» goes from `now`.
+    if (!conflicts.length) setFailed('error');
+    setConflict(
+      conflicts.length
+        ? {
+            edit: { ...edit, qty: edit.qty ?? base!.qty },
+            now,
+            mine,
+            groups: conflicts,
+          }
+        : null,
+    );
     const fresh = texts(now, locale);
     // Not the user's edits: otherwise the next «Save» would put the old values back.
     const take = (Object.keys(GROUP_FIELDS) as FridgeGroup[])
@@ -220,9 +233,6 @@ export function FridgeItemSheet({
       refs.current[first]?.focus();
       return;
     }
-    setSaving(true);
-    setFailed(false);
-    setConflict(null);
     const input = {
       name,
       qty: qty!,
@@ -233,28 +243,86 @@ export function FridgeItemSheet({
       foodId: from?.foodId ?? null,
       barcode: from?.barcode ?? null,
     };
+    if (!base) await send(() => onSave(input));
+    else
+      await edit(
+        qty === base.qty && unit === base.unit
+          ? { ...input, qty: undefined }
+          : input,
+        base,
+      );
+  };
+
+  const send = async (request: () => Promise<unknown>) => {
+    setSaving(true);
+    setFailed(false);
     try {
-      if (!base) await onSave(input);
-      else if (qty === base.qty && unit === base.unit)
-        await onSave({ ...input, qty: undefined }, base);
-      else await onSave(input, base);
+      await request();
     } catch (err) {
-      const now = base && fridgeConflict(err);
-      if (now) showConflict(input, now);
-      else
-        setFailed(
-          isLimitError(err)
-            ? 'limit'
-            : theirs && isGone(err)
-              ? 'gone'
-              : 'error',
-        );
+      setFailed(
+        isLimitError(err) ? 'limit' : theirs && isGone(err) ? 'gone' : 'error',
+      );
       setSaving(false);
     }
   };
+  const edit = (input: FridgeItemUpdate, from: FridgeItem) =>
+    send(() =>
+      onSave(input, from).catch((err: unknown) => {
+        const now = fridgeConflict(err);
+        if (!now) throw err;
+        setSaving(false);
+        showConflict(input, now);
+      }),
+    );
 
+  /** What the user changed and nobody else did is saved with either choice. */
+  const keep = (side: 'now' | 'mine') => {
+    const { edit: typed, now, mine, groups } = conflict!;
+    const own =
+      side === 'mine' ? mine : mine.filter((g) => !groups.includes(g));
+    if (!own.length) return onClose();
+    const all = Object.keys(GROUP_FIELDS) as FridgeGroup[];
+    void edit(
+      withTheirs(
+        typed,
+        all.filter((g) => !own.includes(g)),
+        now,
+      ),
+      now,
+    );
+  };
+
+  const error =
+    failed &&
+    (failed === 'limit'
+      ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+      : failed === 'gone'
+        ? t('fridge.gone')
+        : t('fridge.item.error'));
   const sum =
     anyPer100 && Object.keys(per100).length === 4 ? sumOf(per100) : null;
+  if (conflict)
+    return (
+      <ChangedSheet
+        // Changed once more: the new value is chosen again.
+        key={conflict.now.fridgeRev}
+        amount={conflict.groups.length === 1 && conflict.groups[0] === 'amount'}
+        name={base!.name}
+        now={conflict.groups.map((g) =>
+          groupText(g, conflict.now, conflict.now.qty),
+        )}
+        mine={conflict.groups.map((g) =>
+          groupText(g, conflict.edit, conflict.edit.qty!),
+        )}
+        error={error || undefined}
+        busy={saving}
+        onKeep={keep}
+        onBack={() => {
+          setFailed(false);
+          setConflict(null);
+        }}
+      />
+    );
   return (
     <Sheet
       open
@@ -274,22 +342,9 @@ export function FridgeItemSheet({
               : t('fridge.offline')}
           </Banner>
         )}
-        {(failed || conflict !== null) && (
+        {error && (
           <div ref={answerRef}>
-            {failed && (
-              <Banner tone="danger">
-                {failed === 'limit'
-                  ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
-                  : failed === 'gone'
-                    ? t('fridge.gone')
-                    : t('fridge.item.error')}
-              </Banner>
-            )}
-            {conflict !== null && (
-              <Banner tone="warning" title={t('errors.fridge_conflict')}>
-                {t('fridge.item.conflict_now', { now: conflict })}
-              </Banner>
-            )}
+            <Banner tone="danger">{error}</Banner>
           </div>
         )}
         <Field

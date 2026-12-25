@@ -304,6 +304,38 @@ const sharedState = (p: Partial<FridgeData>): Story => ({
   args: { fridge: shared(p) },
 });
 export const SharedFridgeEmpty = sharedState({ items: [] });
+/** «Move mine here»: only with something of the user's own to move (AC-C.10). */
+const move = { items: 6, dishes: 1, onOpen: fn(), run: fn(async () => {}) };
+export const SharedFridgeMove = sharedState({ move });
+export const SharedFridgeMoveDark: Story = {
+  ...SharedFridgeMove,
+  globals: dark,
+};
+export const SharedFridgeMoveRussian: Story = {
+  ...SharedFridgeMove,
+  globals: { locale: 'ru' },
+};
+export const SharedFridgeMoveDesktop: Story = {
+  ...SharedFridgeMove,
+  globals: desktop,
+};
+export const SharedFridgeMoveOffline = sharedState({ move, online: false });
+export const SharedFridgeMoveEmpty = sharedState({ move, items: [] });
+export const SharedFridgeMoveEmptyRussian: Story = {
+  ...SharedFridgeMoveEmpty,
+  globals: { locale: 'ru' },
+};
+/** Opened to each other: the hint in «Mine» until «Got it» (E-1). */
+const mutual = { person: undefined, mutual: true, together: ['Anna'] };
+export const SharedFridgeMutual = sharedState(mutual);
+export const SharedFridgeMutualDark: Story = {
+  ...SharedFridgeMutual,
+  globals: dark,
+};
+export const SharedFridgeMutualRussian: Story = {
+  ...SharedFridgeMutual,
+  globals: { locale: 'ru' },
+};
 export const SharedFridgeLoading = sharedState({ items: undefined });
 export const SharedFridgeLoadingDark: Story = {
   ...SharedFridgeLoading,

@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file.
 - The model test on reports stops at once when the AI provider's limit is used up, and sends each request only once
 - «Your key doesn’t work» appears only when the provider rejects your key; when the provider is down or too slow, the photo, «Refine» and the goal chat say that AI is unavailable. A wrong Gemini key is now named as a wrong key in Settings → AI too
 - «Use up ingredients» checks the fridge again before it uses anything up: a removed item is skipped, one in another unit waits for its amount, and the result names each item that came out otherwise. It warns when the same recipe was used up in the last 3 hours, and «Cooking, last 7 days» lists what was used up
+- An item or leftovers changed by someone else while you edit them: choose the new value or yours, or go back to editing
+- «Move mine here» in a fridge shared with you moves all your items and recent cooked dishes there at once, with «Undo»; when two people share their fridges with each other, a hint suggests keeping one
 
 ## 0.9.0 — 2026-12-21
 

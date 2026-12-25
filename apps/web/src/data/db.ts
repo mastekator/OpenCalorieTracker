@@ -76,7 +76,8 @@ export interface OctDb extends DBSchema {
      * `people`: the linked people, replaced as a whole by every sync that carries them (ADR-0072 §4).
      * `offers`: what others offer the user, replaced as a whole the same way (ADR-0073 §4).
      * `sharedCursors`: how far each person's open recipes were read (ADR-0075 §2).
-     * `fridgeReads`: the same for their open fridges; `fridgeChoice`: the chosen one (data/shared).
+     * `fridgeReads`: the same for their open fridges; `fridgeChoice`: the chosen one (data/shared);
+     * `mutualSeen`: ids of people for whom «You've shared your fridges with each other» was closed here.
      * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
      */
     key:
@@ -85,6 +86,7 @@ export interface OctDb extends DBSchema {
       | 'me'
       | 'settings'
       | 'choices'
+      | 'mutualSeen'
       | 'profile'
       | 'aiStatus'
       | 'integrations'

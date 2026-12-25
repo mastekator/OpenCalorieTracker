@@ -180,7 +180,7 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     expect(await db!.getAll('meals')).toEqual([]);
   });
 
-  it('«Change leftovers» over a pool changed meanwhile: says what is left now, a second «Save» goes from it', async () => {
+  it('«Change leftovers» over a pool changed meanwhile: the new value or the typed one, saved over the new pool', async () => {
     await show(2100);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
@@ -202,8 +202,29 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/^Left now: .*1,400\sg\./)).toBeTruthy();
-    expect(field.value).toBe('700');
+    const now = await screen.findByRole('radio', {
+      name: /^In the fridge now\s1,400\sg$/,
+    });
+    expect(now.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' }).value,
+    ).toBe('700');
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json(
+        {
+          error: {
+            code: 'fridge_conflict',
+            details: { ...PILAF_READY, poolG: 1400 },
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: /^Your value\s700\sg$/ }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await row(/≈\s2 servings\u00a0· 700\sg/);
     expect(patches).toEqual([{ leftG: 700, basePoolG: 1400 }]);

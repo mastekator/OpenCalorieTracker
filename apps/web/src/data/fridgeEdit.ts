@@ -34,6 +34,18 @@ const same = (group: FridgeGroup, a: Fields, b: Fields) => {
   return text(a) === text(b);
 };
 
+/** The edit with these groups as the server has them; an amount taken from there is not sent. */
+export function withTheirs(
+  input: FridgeItemUpdate,
+  groups: FridgeGroup[],
+  now: FridgeItem,
+) {
+  const update = { ...input };
+  for (const g of groups) Object.assign(update, GROUPS[g](now));
+  if (groups.includes('amount')) update.qty = undefined;
+  return update;
+}
+
 /**
  * The user's edit of `base` put on top of `now`, what the server has instead. `mine` are the groups
  * the user changed, `theirs` the ones changed meanwhile, `conflicts` both, to different values.
@@ -47,12 +59,12 @@ export function mergeFridgeEdit(
   const edited = { ...input, qty: input.qty ?? base.qty };
   const mine = NAMES.filter((g) => !same(g, base, edited));
   const theirs = NAMES.filter((g) => !same(g, base, now));
-  const update = { ...input };
-  for (const g of NAMES)
-    if (!mine.includes(g)) Object.assign(update, GROUPS[g](now));
-  if (!mine.includes('amount')) update.qty = undefined;
   return {
-    update,
+    update: withTheirs(
+      input,
+      NAMES.filter((g) => !mine.includes(g)),
+      now,
+    ),
     mine,
     theirs,
     conflicts: mine.filter((g) => theirs.includes(g) && !same(g, edited, now)),
