@@ -12,17 +12,17 @@ const tables = (db: ReturnType<typeof openDb>) =>
     .pluck()
     .all();
 
-/** Undoes 0092, 0091, 0090, 0089, 0088, 0087, 0086, 0085, 0084, 0083, 0082, 0080, 0079, 0078, 0077, 0076, 0075, 0073, 0072, 0071, 0070, 0069, 0068, 0067, 0066 and 0065 so a test can replay an older migration. */
+/** Undoes 0093, 0092, 0091, 0090, 0089, 0088, 0087, 0086, 0085, 0084, 0083, 0082, 0080, 0079, 0078, 0077, 0076, 0075, 0073, 0072, 0071, 0070, 0069, 0068, 0067, 0066 and 0065 so a test can replay an older migration. */
 const dropCheckin = (db: ReturnType<typeof openDb>) =>
   db.exec(
-    'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE ai_consents DROP COLUMN body; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
+    'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE ai_consents DROP COLUMN body; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
   );
 
 describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(92);
+    expect(db.pragma('user_version', { simple: true })).toBe(93);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -128,7 +128,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(92);
+    expect(db.pragma('user_version', { simple: true })).toBe(93);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -179,7 +179,7 @@ describe('migrate', () => {
     const rows = () => db.prepare('SELECT * FROM ready_dishes').all();
     const before = rows();
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
     );
     db.pragma('user_version = 80');
     migrate(db);
@@ -487,7 +487,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(92);
+    expect(db.pragma('user_version', { simple: true })).toBe(93);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -701,7 +701,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct',
     );
     db.pragma('user_version = 77');
     db.exec(
@@ -718,7 +718,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g',
     );
     db.pragma('user_version = 78');
     db.exec(
@@ -742,7 +742,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE ai_consents DROP COLUMN body; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE ai_consents DROP COLUMN body; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition',
     );
     db.pragma('user_version = 67');
     db.exec(
@@ -751,7 +751,7 @@ describe('migrate', () => {
         "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
     );
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(92);
+    expect(db.pragma('user_version', { simple: true })).toBe(93);
     expect(
       db.prepare('SELECT composition FROM supplements').pluck().get(),
     ).toBeNull();
@@ -767,7 +767,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
     );
     db.pragma('user_version = 83');
     db.exec(
@@ -797,7 +797,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from',
     );
     db.pragma('user_version = 84');
     db.exec(
@@ -815,7 +815,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge',
+      'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge',
     );
     db.pragma('user_version = 86');
     db.exec(

@@ -1,0 +1,76 @@
+[
+  {
+    "kind": "report",
+    "name": "activity-dropped-ru",
+    "base": "owner-control-ru",
+    "expect": {
+      "level": "dropped",
+      "step": "day"
+    },
+    "usual": 480,
+    "week": [330, 320, 190, 340, 350, 310, 340]
+  },
+  {
+    "kind": "report",
+    "name": "activity-gain-ru",
+    "base": "owner-control-ru",
+    "expect": {
+      "level": "above",
+      "step": "food"
+    },
+    "usual": 400,
+    "week": [560, 540, null, 580, 550, 570, 530],
+    "profile": {
+      "goal": "gain",
+      "targetWeightKg": 95
+    }
+  },
+  {
+    "kind": "report",
+    "name": "activity-no-step-ru",
+    "base": "profile-off-with-weight-ru",
+    "expect": {
+      "level": "dropped",
+      "step": null
+    },
+    "usual": 480,
+    "week": [330, 320, 190, 340, 350, 310, 340]
+  },
+  {
+    "kind": "checkin",
+    "name": "activity-profile-low-ru",
+    "base": "fits-weight-ru",
+    "expect": {
+      "level": "profile_low",
+      "step": "day"
+    },
+    "usual": 170,
+    "week": [170, 180, 80, 180, null, 175, 175]
+  },
+  {
+    "kind": "checkin",
+    "name": "activity-usual-en",
+    "base": "suggest-weight-en",
+    "expect": {
+      "level": "usual",
+      "step": "any"
+    },
+    "usual": 400,
+    "week": [400, 390, 380, 390, null, 390, 390]
+  },
+  {
+    "kind": "checkin",
+    "name": "activity-no-step-en",
+    "base": "suggest-weight-en",
+    "expect": {
+      "level": "dropped",
+      "step": null
+    },
+    "usual": 480,
+    "week": [330, 320, 190, 340, 350, 310, 340],
+    "profile": {
+      "goal": "gain",
+      "targetWeightKg": 100
+    }
+  }
+]

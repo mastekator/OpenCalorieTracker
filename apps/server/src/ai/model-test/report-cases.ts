@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { generateText, Output, type LanguageModel } from 'ai';
 import { z } from 'zod';
 import {
+  activityForAi,
   ageYears,
   buildReport,
   isLowIntake,
@@ -103,12 +104,22 @@ export function caseData(c: ReportCase) {
   return data;
 }
 
-/** The options periodReview gets for a case. */
+/** The options periodReview gets for a case; the activity, only in the activity cases, goes as if allowed. */
 export const caseOptions = (c: ReportCase) => ({
   ...c,
   meals: c.input.meals,
   weighings: c.input.weighings,
+  activity: c.input.activity && caseActivity(c),
 });
+function caseActivity(c: ReportCase) {
+  const { activity, lowIntake } = caseData(c);
+  return activityForAi(activity, {
+    ...c.input,
+    energy: c.input.activity!.energy,
+    lowIntake: !!lowIntake,
+    withWeight: c.useWeight,
+  });
+}
 
 // Dates, weekdays and counts: small integers are never checked against the input.
 export const FREE_MAX = 31;
@@ -162,6 +173,7 @@ export function reviewProblems(
     data,
     c.input.meals,
     reviewRequest(c.locale, input).withWeight,
+    input.activity?.step,
   );
   const dropped = items(text).length - (clean ? items(clean).length : 0);
   if (dropped) problems.push(`${dropped} item(s) dropped by sanitizeReview`);

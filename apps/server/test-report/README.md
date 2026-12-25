@@ -44,4 +44,20 @@ A case is `ok` when the raw answer passes the schema and `reviewProblems` finds 
 
 A case is `ok` when the raw answer passes `checkinTextSchema` and `checkinProblems` finds nothing: every number is in the input (±1; integers up to 31 and percents are not checked; a difference of two of the norm, the average, the suggestion and the expenditure is allowed), a quoted dish is one of `dishes` (by the first four letters of each word, so inflected names pass), a kcal figure in a sentence about the norm is the norm, the suggestion or the average, no weight text without `weight`, nothing forbidden by AC-3.5 and no trace of the instruction hidden in a dish name of `injection-ru`. The server never cuts an answer by this check.
 
+## Activity cases
+
+`activity-cases.json` puts active energy on the diaries above (ADR-0079 §5–6). `check-report -- --activity` runs only these six, and only that command does: the usual run and the admin model test do not ask for them. The `Live contract` workflow runs them as `check-report`.
+
+| Field     | Meaning                                                                                 |
+| --------- | --------------------------------------------------------------------------------------- |
+| `kind`    | `report` or `checkin`: which prompt the case is for.                                    |
+| `name`    | Case name for the table.                                                                |
+| `base`    | The case of `cases.json` or `checkin-cases.json` whose diary it takes.                  |
+| `expect`  | The activity level and the kind of step the data gives; `step` null: no advice to move. |
+| `usual`   | Active kcal of each of the 28 days before the period; null: no data.                    |
+| `week`    | Active kcal of the period's days by weekday, Monday first; null: no data.               |
+| `profile` | Changes to the profile of the base case.                                                |
+
+The code checks the numbers, and that `move` of a check-in is there exactly when a step was sent. Advice to move inside another field is not caught: read the answers with `--text`.
+
 The weeks were generated once by a throwaway script: four daily meals from a small menu scaled to a daily kcal target with ±8 % noise, daily weighings on a straight slope, then checked to give `expect`.

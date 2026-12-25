@@ -55,7 +55,7 @@ import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
 import '../weight/OfferCard.css';
-import { CheckinExplain } from './CheckinExplain';
+import { ExplainNote, useCheckinExplain } from './CheckinExplain';
 import { useWeekCheckin } from './useWeekCheckin';
 import './CheckinScreen.css';
 import { SEP } from '../../i18n/translate';
@@ -97,6 +97,8 @@ type ViewProps = {
   onReport: () => void;
   /** The AI explanation under the conclusion (OCT-923); absent without AI. */
   explain?: ReactNode;
+  /** The explanation words the step about activity itself (AC-4.12). */
+  stepTold?: boolean;
 };
 
 type Calc = [label: string, value: string, sub?: string, sum?: boolean];
@@ -123,6 +125,7 @@ export function CheckinView({
   onProfile,
   onReport,
   explain,
+  stepTold,
   activityLevel,
 }: ViewProps) {
   const { t, num, locale } = useT();
@@ -247,9 +250,11 @@ export function CheckinView({
         .join(SEP),
       {
         text: averageKcal === null,
-        after: step && (
+        after: step && (!stepTold || level === 'profile_low') && (
           <div className="checkin__step">
-            <StepNote>{activityStep(step, { t, num, locale })!}</StepNote>
+            {!stepTold && (
+              <StepNote>{activityStep(step, { t, num, locale })!}</StepNote>
+            )}
             {level === 'profile_low' && act(t('checkin.act_check'), onProfile)}
           </div>
         ),
@@ -749,6 +754,21 @@ export function CheckinView({
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The check-in with its AI explanation: a step told there is not repeated in the row. */
+function ExplainedCheckin({
+  sex,
+  ...props
+}: Omit<ViewProps, 'explain' | 'stepTold'> & { sex: Profile['sex'] }) {
+  const state = useCheckinExplain({ ...props, sex });
+  return (
+    <CheckinView
+      {...props}
+      explain={state && <ExplainNote state={state} />}
+      stepTold={state?.kind === 'text' && !!state.text.move}
+    />
+  );
+}
+
 /** `/weight/checkin`: the local copy only, so it works offline (ADR-0057 §4). */
 export function CheckinScreen() {
   const today = useToday();
@@ -782,7 +802,8 @@ export function CheckinScreen() {
     (switched || (!!adaptiveAt && adaptiveAt > c.to));
   return (
     <>
-      <CheckinView
+      <ExplainedCheckin
+        sex={profile.profile.sex}
         c={c}
         today={today}
         weighings={weighings}
@@ -814,14 +835,6 @@ export function CheckinScreen() {
         activityLevel={profile.profile.activity}
         onProfile={() => navigate('/profile')}
         onReport={() => navigate(reportPath(c.from, c.to))}
-        explain={
-          <CheckinExplain
-            c={c}
-            today={today}
-            normKcal={norm?.kcal ?? null}
-            online={online}
-          />
-        }
       />
       <WeighInSheet
         open={logging}

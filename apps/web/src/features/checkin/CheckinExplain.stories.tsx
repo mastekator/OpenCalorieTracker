@@ -1,10 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useT } from '../../i18n';
 import { ExplainNote, type ExplainState } from './CheckinExplain';
-import { CHECKIN_TODAY, EXPLAIN_LONG, explainText } from './checkinFixtures';
+import {
+  CHECKIN_TODAY,
+  EXPLAIN_LONG,
+  EXPLAIN_MOVE_LONG,
+  explainMove,
+  explainText,
+} from './checkinFixtures';
 
 const noop = () => {};
 const EN = explainText('en');
+const EN_MOVE = explainMove('en');
 const text = (o: Partial<Extract<ExplainState, { kind: 'text' }>> = {}) =>
   ({
     kind: 'text',
@@ -38,7 +45,12 @@ function Localized({ state }: { state: ExplainState }) {
     <ExplainNote
       state={{
         ...state,
-        text: state.text === EN ? explainText(locale) : state.text,
+        text:
+          state.text === EN
+            ? explainText(locale)
+            : state.text === EN_MOVE
+              ? explainMove(locale)
+              : state.text,
         meta: t('checkin.ai.meta', {
           provider,
           model,
@@ -152,4 +164,65 @@ export const StaleRussian320LargeText: Story = {
 export const StaleRussian320LargeTextDark: Story = {
   ...StaleRussian320LargeText,
   globals: { ...ru, ...phone320, ...dark },
+};
+
+const at320: Story['decorators'] = [
+  (Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>,
+];
+/** The AI got the activity: its step is a paragraph of its own (OCT-1378). */
+export const Move: Story = { args: { state: text({ text: EN_MOVE }) } };
+export const MoveDark: Story = { ...Move, globals: dark };
+export const MoveRussian: Story = { ...Move, globals: ru };
+/** 320 px: `move` of 200 characters with a 40-character word. */
+export const MoveLong320: Story = {
+  args: { state: text({ text: { ...EXPLAIN_LONG, move: EXPLAIN_MOVE_LONG } }) },
+  globals: { ...ru, ...phone320 },
+  decorators: at320,
+};
+export const MoveLong320Dark: Story = {
+  ...MoveLong320,
+  globals: { ...ru, ...phone320, ...dark },
+};
+/** Written without the activity that may go now: one tap adds it. */
+export const AddActivity: Story = {
+  args: { state: text({ activity: 'add', onAddActivity: noop }) },
+};
+export const AddActivityDark: Story = { ...AddActivity, globals: dark };
+export const AddActivityRussian: Story = { ...AddActivity, globals: ru };
+export const AddActivity320: Story = {
+  ...AddActivity,
+  globals: phone320,
+  decorators: at320,
+};
+export const AddActivity320RussianDark: Story = {
+  ...AddActivity320,
+  globals: { ...ru, ...phone320, ...dark },
+};
+/** Allowed, but offline or out of updates. */
+export const NextActivity: Story = {
+  args: { state: text({ activity: 'next' }) },
+};
+export const NextActivity320RussianDark: Story = {
+  ...NextActivity,
+  globals: { ...ru, ...phone320, ...dark },
+  decorators: at320,
+};
+/** The week changed and activity was never asked about: both lines. */
+export const StaleAddActivity: Story = {
+  args: {
+    state: text({ stale: 'refresh', activity: 'add', onAddActivity: noop }),
+  },
+};
+export const StaleAddActivity320Russian: Story = {
+  ...StaleAddActivity,
+  globals: { ...ru, ...phone320 },
+  decorators: at320,
+};
+export const StaleNextActivity: Story = {
+  args: { state: text({ stale: 'limit', activity: 'next' }) },
+};
+/** 320 px, text at 150 %: the button wraps under the line. */
+export const AddActivity320LargeTextRussian: Story = {
+  ...StaleRussian320LargeText,
+  args: AddActivity.args,
 };

@@ -334,6 +334,22 @@ describe('CheckinView: activity (OCT-1340)', () => {
     expect(page()).not.toContain('Check the level');
   });
 
+  it('AC-4.12: a step told in the explanation is not repeated; the profile link stays (AC-3.8)', async () => {
+    await show({
+      c: checkinOf({ energy: CHECKIN_ENERGY.dropped }),
+      stepTold: true,
+    });
+    expect(item().textContent).toContain('90 kcal less than usual');
+    expect(page()).not.toContain('Next step');
+    cleanup();
+    await show({
+      c: checkinOf({ energy: CHECKIN_ENERGY.profile_low }),
+      stepTold: true,
+    });
+    expect(page()).not.toContain('Next step');
+    expect(item().textContent).toContain('Check the level in your profile');
+  });
+
   it('AC-5.2: goal «gain»: the step is about food', async () => {
     await show({
       c: checkinOf({
