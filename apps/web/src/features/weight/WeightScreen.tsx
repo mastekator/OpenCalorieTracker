@@ -108,8 +108,8 @@ type Props = {
   offer?: ReactNode;
   /** «Import weigh-ins from CSV» at the end of the list (OCT-1093 I). */
   onImport?: () => void;
-  /** «Remove goal» on the reached body fat goal. */
-  onRemoveFatGoal?: () => Promise<unknown>;
+  /** «Remove goal» on the reached body fat goal; false when it was not saved. */
+  onRemoveFatGoal?: () => Promise<boolean>;
   /** Opens the Health screen; only in the app. */
   onHealth?: () => void;
 };
@@ -163,6 +163,21 @@ export function WeightView({
   const [mode, setMode] = useState<ChartMode>(() =>
     localStorage.getItem(CHART_MODE_KEY) === 'fat' ? 'fat' : 'weight',
   );
+
+  const card = useRef<HTMLElement>(null);
+  // The button goes away with the goal: its focus moves to «Body fat» (OCT-1327).
+  const removeFatGoal =
+    onRemoveFatGoal &&
+    (async () => {
+      const button = document.activeElement;
+      if (!(await onRemoveFatGoal())) return;
+      const now = document.activeElement;
+      // Not when the user has moved on meanwhile.
+      if (now === button || now === document.body)
+        card.current
+          ?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+          ?.focus();
+    });
 
   const add = (
     <Button onClick={onAdd}>
@@ -270,6 +285,7 @@ export function WeightView({
   return (
     <div className="weight-screen">
       <section
+        ref={card}
         className="weight-screen__card"
         aria-label={t(
           showFat ? 'weight_screen.fat_title' : 'weight_card.title',
@@ -312,7 +328,7 @@ export function WeightView({
             profile={profile}
             online={online}
             onSetGoal={onSetGoal}
-            onRemoveGoal={onRemoveFatGoal}
+            onRemoveGoal={removeFatGoal}
           />
         ) : (
           <>
@@ -745,8 +761,10 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         manual: p.manual,
       });
       toast({ text: t('weight_screen.fat_goal.removed') });
+      return true;
     } catch {
       toast({ text: t('save.error') });
+      return false;
     }
   };
 

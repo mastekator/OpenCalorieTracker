@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { addDays, type ProfileResponse } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -535,7 +541,7 @@ describe('WeightView', () => {
     });
 
     it('fat reached, weight not: removes only the fat goal, not offline', async () => {
-      const onRemoveFatGoal = vi.fn(async () => {});
+      const onRemoveFatGoal = vi.fn(async () => true);
       const over = {
         profile: goal({ targetWeightKg: 70 }),
         weighings: line([82, 18], [78, 13]),
@@ -551,9 +557,68 @@ describe('WeightView', () => {
       cleanup();
       localStorage.setItem(CHART_MODE_KEY, 'fat');
       await show({ ...over, online: false });
-      expect(
-        screen.getByRole('button', { name: 'Remove goal' }),
-      ).toHaveProperty('disabled', true);
+      const off = screen.getByRole('button', { name: 'Remove goal' });
+      expect(off.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(off);
+      expect(onRemoveFatGoal).toHaveBeenCalledOnce();
+    });
+
+    it('«Remove goal» keeps the focus on failure, moves it to the tab on success (OCT-1327)', async () => {
+      const saves: ((ok: boolean) => void)[] = [];
+      const onRemoveFatGoal = vi.fn(
+        () => new Promise<boolean>((resolve) => saves.push(resolve)),
+      );
+      const over = {
+        profile: goal({ targetWeightKg: 70 }),
+        weighings: line([82, 18], [78, 13]),
+        onRemoveFatGoal,
+      };
+      const { props, rerender } = await show(over);
+      const again = (next: Partial<Props>) =>
+        rerender(
+          <I18nProvider>
+            <WeightView {...props} {...next} />
+          </I18nProvider>,
+        );
+      const button = screen.getByRole('button', { name: 'Remove goal' });
+      button.focus();
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(onRemoveFatGoal).toHaveBeenCalledOnce();
+      expect(button.getAttribute('aria-busy')).toBe('true');
+
+      // The network is lost while saving, and the save fails.
+      again({ online: false });
+      await act(async () => saves[0]!(false));
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute('aria-busy')).toBeNull();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+
+      again({ online: true });
+      fireEvent.click(button);
+      // The goal leaves the profile before the save resolves.
+      again({ profile: goal({ targetFatPct: null }) });
+      expect(document.activeElement).toBe(document.body);
+      await act(async () => saves[1]!(true));
+      expect(document.activeElement).toBe(
+        screen.getByRole('radio', { name: 'Body fat' }),
+      );
+    });
+
+    it('«Remove goal» leaves the focus where the user moved it (OCT-1327)', async () => {
+      let done!: (ok: boolean) => void;
+      await show({
+        profile: goal({ targetWeightKg: 70 }),
+        weighings: line([82, 18], [78, 13]),
+        onRemoveFatGoal: () => new Promise<boolean>((r) => (done = r)),
+      });
+      const button = screen.getByRole('button', { name: 'Remove goal' });
+      button.focus();
+      fireEvent.click(button);
+      const month = screen.getByRole('radio', { name: 'Month' });
+      month.focus();
+      await act(async () => done(true));
+      expect(document.activeElement).toBe(month);
     });
 
     it('weight reached, fat not', async () => {

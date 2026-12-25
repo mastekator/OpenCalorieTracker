@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { addDays, weightTrend, type Weighing } from '@oct/shared';
 import { axisStart, periodStart } from './weightScale';
 import { WeightChart } from './WeightChart';
@@ -140,3 +140,102 @@ export const PlanAndJump: Story = {
   },
 };
 export const PlanAndJumpDark: Story = { ...PlanAndJump, globals: dark };
+
+/** OCT-1327: the label is inside the plot and off every dot and the trend. */
+const labelSeen: Story['play'] = async ({ canvasElement }) => {
+  const $ = (selector: string) => canvasElement.querySelector(selector)!;
+  await waitFor(() => expect($('.wchart__goal-label')).toBeTruthy());
+  const label = $('.wchart__goal-label');
+  await expect(label).toBeVisible();
+  const box = label.getBoundingClientRect();
+  const plot = $('.wchart__plot').getBoundingClientRect();
+  await expect(box.left).toBeGreaterThanOrEqual(plot.left);
+  await expect(box.right).toBeLessThanOrEqual(plot.right);
+  await expect(box.top).toBeGreaterThanOrEqual(plot.top);
+  await expect(box.bottom).toBeLessThanOrEqual(plot.bottom);
+  const covered: string[] = [];
+  const check = (name: string, x: number, y: number, r: number) => {
+    const dx = Math.max(box.left - x, 0, x - box.right);
+    const dy = Math.max(box.top - y, 0, y - box.bottom);
+    if (Math.hypot(dx, dy) < r) covered.push(`${name} ${x} ${y}`);
+  };
+  const inPlot = (x: number, y: number) =>
+    [
+      plot.left + (x / 1000) * plot.width,
+      plot.top + (y / 1000) * plot.height,
+    ] as const;
+  const dots = $('.wchart__dots');
+  const dotR = parseFloat(getComputedStyle(dots).strokeWidth) / 2;
+  for (const m of dots.getAttribute('d')!.matchAll(/M([\d.]+) ([\d.]+)/g))
+    check('dot', ...inPlot(Number(m[1]), Number(m[2])), dotR);
+  const trend = $('.wchart__trend') as SVGPathElement;
+  const length = trend.getTotalLength();
+  for (let i = 0; i <= 1000; i++) {
+    const p = trend.getPointAtLength((length * i) / 1000);
+    check('trend', ...inPlot(p.x, p.y), 1);
+  }
+  const last = $('.wchart__last').getBoundingClientRect();
+  check(
+    'last',
+    last.left + last.width / 2,
+    last.top + last.height / 2,
+    last.width / 2,
+  );
+  await expect(covered).toEqual([]);
+};
+/** To gain: the first weighings are at the goal, then they leave it. */
+const LEAVING: Weighing[] = POINTS.map((p, i) => ({
+  ...p,
+  weightKg: Math.round((78.2 + i * 0.09 + ((i * 7) % 5) * 0.1) * 10) / 10,
+  bodyFatPct: Math.round((22.2 + i * 0.07 + ((i * 7) % 5) * 0.1) * 10) / 10,
+}));
+const fatTrend = (points: readonly Weighing[]) =>
+  weightTrend(points.map((p) => ({ ...p, weightKg: p.bodyFatPct! })));
+export const GoalAtStart: Story = {
+  args: { points: LEAVING, trend: weightTrend(LEAVING) },
+  play: labelSeen,
+};
+export const GoalAtStartDark: Story = { ...GoalAtStart, globals: dark };
+export const FatGoalAtStart: Story = {
+  args: { fat: true, points: LEAVING, trend: fatTrend(LEAVING), target: 22 },
+  play: labelSeen,
+};
+export const FatGoalAtStartRussianDark: Story = {
+  ...FatGoalAtStart,
+  globals: { ...dark, locale: 'ru' },
+};
+/** The first weighings on both sides of the goal: the label goes to the right. */
+const AROUND: Weighing[] = LEAVING.map((p, i) => ({
+  ...p,
+  bodyFatPct:
+    i < 14
+      ? 22 + (i % 2 ? 0.4 : -0.4)
+      : Math.round((22 + (i - 13) * 0.15) * 10) / 10,
+}));
+export const FatGoalAround: Story = {
+  args: { fat: true, points: AROUND, trend: fatTrend(AROUND), target: 22 },
+  play: labelSeen,
+};
+export const FatGoalAroundRussianDark: Story = {
+  ...FatGoalAround,
+  globals: { ...dark, locale: 'ru' },
+};
+/** To maintain: weighings hug the goal all along, so the label is not shown. */
+const HUGGING: Weighing[] = POINTS.map((p, i) => ({
+  ...p,
+  // One day off widens the axis, so the rest stay close to the line.
+  weightKg: i === 20 ? 79.5 : 78 + [0.1, -0.1, 0.2, -0.2][i % 4]!,
+}));
+export const NoRoomForGoal: Story = {
+  args: { points: HUGGING, trend: weightTrend(HUGGING) },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.wchart__goal-label')).toBeTruthy(),
+    );
+    await expect(
+      canvasElement.querySelector('.wchart__goal-label'),
+    ).not.toBeVisible();
+    await expect(canvasElement.querySelector('.wchart__goal')).toBeTruthy();
+  },
+};
+export const NoRoomForGoalDark: Story = { ...NoRoomForGoal, globals: dark };

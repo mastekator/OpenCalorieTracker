@@ -79,12 +79,29 @@
 
 .wchart__goal-label {
   position: absolute;
-  left: var(--space-1);
-  translate: 0 calc(-100% - var(--space-1));
+  width: max-content;
   padding-inline: var(--space-1);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   pointer-events: none;
+}
+
+/* OCT-1327: the free spot by `goalLabelSpot`. */
+.wchart__goal-label--left {
+  left: var(--space-1);
+}
+.wchart__goal-label--right {
+  right: var(--space-1);
+}
+.wchart__goal-label--above {
+  translate: 0 calc(-100% - var(--space-1));
+}
+.wchart__goal-label--below {
+  translate: 0 var(--space-1);
+}
+/* No free spot: the goal row has the number. Still laid out, to be measured again. */
+.wchart__goal-label--none {
+  visibility: hidden;
 }
 
 .wchart__last,
