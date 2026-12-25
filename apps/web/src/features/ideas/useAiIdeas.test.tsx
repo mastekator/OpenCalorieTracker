@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { addDays, type IdeaRemaining, type MealIdea } from '@oct/shared';
 import { ApiError } from '../../api/client';
-import { DataContext } from '../../data/DataContext';
+import { DataContext, type FrequentDish } from '../../data/DataContext';
 import { openUserDb, type Db } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { localToday } from '../diary/useToday';
@@ -33,7 +33,18 @@ function serve(...answers: (() => Response)[]) {
 const bodyOf = (fetch: ReturnType<typeof serve>, n = 0) =>
   JSON.parse(fetch.mock.calls[n]![1]!.body as string);
 
-const DISHES = Array.from({ length: 25 }, (_, i) => ({ name: `Dish ${i}` }));
+// The last five are breakfast dishes, the rest are eaten at lunch.
+const DISHES = Array.from({ length: 25 }, (_, i): FrequentDish => ({
+  name: `Dish ${i}`,
+  grams: 100,
+  kcal: 100,
+  proteinG: 1,
+  fatG: 1,
+  carbsG: 1,
+  eatenAt: '2026-11-01T12:00:00.000Z',
+  times: 1,
+  byMeal: i < 20 ? { lunch: 1 } : { breakfast: 1 },
+}));
 type P = {
   open: boolean;
   form: IdeasForm;
@@ -81,6 +92,32 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
       history: DISHES.slice(0, 20).map((d) => d.name),
       exclude: [],
     });
+  });
+
+  it('history: this meal’s dishes first; a switched meal asks nothing, «More ideas» keeps the asked one (ADR-0080 §5)', async () => {
+    const fetch = serve(
+      () => json(200, { ideas: IDEAS.slice(0, 1) }),
+      () => json(200, { ideas: IDEAS.slice(1) }),
+    );
+    const { result, rerender } = hook({
+      form: { ...FORM, mealType: 'breakfast' },
+    });
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    const history = [...DISHES.slice(20), ...DISHES.slice(0, 15)].map(
+      (d) => d.name,
+    );
+    expect(bodyOf(fetch).history).toEqual(history);
+
+    rerender({
+      open: true,
+      form: { ...FORM, mealType: 'lunch' },
+      remaining: LEFT,
+    });
+    expect(result.current.stale).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    act(() => result.current.more());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(bodyOf(fetch, 1)).toMatchObject({ mealType: 'breakfast', history });
   });
 
   it('«More ideas» excludes every name shown; a changed form is stale and «Update» starts over', async () => {
