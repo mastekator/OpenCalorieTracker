@@ -44,6 +44,7 @@ import type {
   HealthWeighing,
   Weighing,
 } from '@oct/shared';
+import type { RecentIdea } from '../features/ideas/recentIdeas';
 import type { FridgeReads } from './shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
@@ -79,6 +80,7 @@ export interface OctDb extends DBSchema {
      * `fridgeReads`: the same for their open fridges; `fridgeChoice`: the chosen one (data/shared);
      * `mutualSeen`: ids of people for whom «You've shared your fridges with each other» was closed here.
      * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
+     * `recentIdeas`: AI ideas shown here in the last 14 days, not synced (ADR-0080 §1).
      */
     key:
       | 'rev'
@@ -100,7 +102,8 @@ export interface OctDb extends DBSchema {
       | 'offers'
       | 'sharedCursors'
       | 'fridgeReads'
-      | 'fridgeChoice';
+      | 'fridgeChoice'
+      | 'recentIdeas';
     value:
       | number
       | MeResponse
@@ -114,6 +117,7 @@ export interface OctDb extends DBSchema {
       | Offer[]
       | Record<number, number>
       | FridgeReads
+      | RecentIdea[]
       | string
       | string[];
   };

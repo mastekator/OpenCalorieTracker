@@ -9,10 +9,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError } from '../../api/client';
+import { useDb } from '../../data/DataContext';
 import { DEMO } from '../../demo/flag';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useAiConsent } from '../ai/AiConsent';
+import { localToday } from '../diary/useToday';
 import type { IdeasForm } from './IdeasSheet';
+import { readRecent, saveRecent } from './recentIdeas';
 
 /** The last request of the AI block of «What to eat?» (ADR-0054 §3, OCT-783 D–F); the ideas are apart. */
 export type AiIdeas =
@@ -102,6 +105,7 @@ export function useAiIdeas(
   remaining: IdeaRemaining | undefined,
   history: readonly { name: string }[] | undefined,
 ) {
+  const db = useDb();
   const withConsent = useAiConsent();
   const online = useOnline();
   const [ai, setAi] = useState<AiIdeas>(() => kept?.ai ?? { state: 'idle' });
@@ -133,18 +137,28 @@ export function useAiIdeas(
       exclude: shown.map((i) => i.name.slice(0, NAME_MAX)).slice(-EXCLUDE_MAX),
     };
     setAi({ state: 'busy' });
-    withConsent(f.fridge ? 'fridge' : 'ideas', () =>
-      api('/api/ai/meal-ideas', responseSchema, {
+    withConsent(f.fridge ? 'fridge' : 'ideas', async () => {
+      const recent = await readRecent(db, f.mealType, localToday());
+      // Closed while the database was read: nothing goes out.
+      c.signal.throwIfAborted();
+      return api('/api/ai/meal-ideas', responseSchema, {
         method: 'POST',
-        body,
+        body: { ...body, ...(recent.length && { recent }) },
         signal: c.signal,
-      }),
-    ).then(
+      });
+    }).then(
       ({ ideas: batch }) => {
         if (c.signal.aborted) return;
         const next = append(shown, batch);
         const added = next.length - shown.length;
         setIdeas(next);
+        if (added)
+          void saveRecent(
+            db,
+            next.slice(shown.length),
+            f.mealType,
+            localToday(),
+          );
         setAi(
           added ? { state: 'ok', added } : { state: 'error', code: 'empty' },
         );

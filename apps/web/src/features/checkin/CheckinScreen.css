@@ -85,6 +85,10 @@
 .checkin .list__item--action > .list-row {
   min-width: min-content;
 }
+/* On its own line the button's label starts where the row's does. */
+.checkin .list__item--action > .button {
+  margin-inline-start: var(--space-2);
+}
 .checkin .list__item--action .list-row__label {
   overflow-wrap: break-word;
 }
