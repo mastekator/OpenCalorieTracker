@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { CalendarX2, ChevronDown, RefreshCw } from 'lucide-react';
 import {
+  ACTIVITY_BASELINE_DAYS,
+  addDays,
   ageYears,
   buildReport,
   isLowIntake,
@@ -28,6 +30,7 @@ import { cacheReport, cachedReport, removeReport } from '../../data/reports';
 import {
   useAiStatus,
   useDb,
+  useEnergyDays,
   useNorm,
   usePeriod,
   useProfile,
@@ -114,7 +117,10 @@ type BodyProps = {
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
 };
-type RetroNav = Pick<ComponentProps<typeof RetroList>, 'targets' | 'onOpen'>;
+type RetroNav = Pick<
+  ComponentProps<typeof RetroList>,
+  'targets' | 'onOpen' | 'onProfile'
+>;
 
 /** The same in the draft and the saved report, in the phone's order; the desktop's columns are CSS. */
 function ReportBody({
@@ -180,6 +186,8 @@ function ReportBody({
             'calendar',
           ]) as ReadonlySet<ReportTarget>,
           onOpen: open,
+          // The same screen the target is set on.
+          onProfile: onSetNorm,
         })}
         {ai}
       </div>
@@ -377,9 +385,11 @@ function Draft({
   const settings = useSettings();
   const withWeight = !!settings && settings.reportWeight !== false;
   const withProfile = !!settings && settings.reportProfile !== false;
+  const withActivity = !!settings && settings.reportActivity !== false;
+  const energy = useEnergyDays(addDays(from, -ACTIVITY_BASELINE_DAYS), to);
   const norm = useNorm(today);
   const data = useMemo(() => {
-    if (!meals || !weighings || !profile || norm === undefined)
+    if (!meals || !weighings || !energy || !profile || norm === undefined)
       return undefined;
     const p = profile.profile;
     // The same input as the server's snapshot (reports/routes.ts reportInput).
@@ -407,6 +417,8 @@ function Draft({
         weightKg: p.weightKg,
         activity: p.activity,
       },
+      // The real weighings even with «Weight» off: they only forbid advice (E-12).
+      activity: withActivity ? { energy, profile: p, norm, weighings } : null,
     });
     return {
       ...report,
@@ -418,10 +430,12 @@ function Draft({
     today,
     meals,
     weighings,
+    energy,
     profile,
     norm,
     withWeight,
     withProfile,
+    withActivity,
   ]);
 
   const create = async () => {

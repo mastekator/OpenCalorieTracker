@@ -39,7 +39,10 @@ const SECTIONS: ((b: Block) => boolean)[] = [
   (b) => b.type === 'table' && ['meals', 'dishes'].includes(b.id),
   // An old report's lists.
   (b) => b.type === 'list' && (b.kind === 'dot' || b.kind === 'number'),
-  (b) => b.type === 'why' || (b.type === 'table' && b.id === 'weight'),
+  (b) =>
+    b.type === 'why' ||
+    b.type === 'activity' ||
+    (b.type === 'table' && b.id === 'weight'),
 ];
 
 const find = <T extends Block['type']>(blocks: Block[], type: T) =>

@@ -1,7 +1,11 @@
 import {
   addDays,
   buildReport,
+  type ActivityStatus,
+  type EnergyDay,
   type Macros,
+  type Profile,
+  type ReportInput,
   type ReportListItem,
   type ReportDataV2,
   type ReportMeal,
@@ -62,6 +66,7 @@ export const draftOf = (
     weight = true,
     person = null as ReportPerson | null,
     body = true,
+    activity = null as ReportInput['activity'],
   } = {},
 ) =>
   buildReport({
@@ -85,6 +90,7 @@ export const draftOf = (
     weight,
     body,
     person,
+    activity,
   });
 
 /** OCT-153: last week, 2–8 November. */
@@ -309,6 +315,91 @@ export const BY_WEIGHT = {
   few: draftOf('2026-10-01', KCALS, { plan: lose(0.4), person: PERSON }),
   off: draftOf('2026-10-01', KCALS, { weight: false }),
 } satisfies Record<string, ReportDataV2>;
+
+/** Kcal a day before October and in it, and how many days of it are counted. */
+const MOVED: Record<ActivityStatus, [number | null, number, number]> = {
+  dropped: [400, 310, 26],
+  above: [400, 500, 26],
+  usual: [400, 390, 26],
+  profile_low: [170, 160, 26],
+  no_baseline: [null, 310, 26],
+  gap: [400, 120, 26],
+  few: [400, 310, 3],
+};
+/** Finished days of active energy around October; Wednesdays are 60 kcal quieter. */
+export const energyOf = (level: ActivityStatus, times = 1): EnergyDay[] => {
+  const [usual, average, days] = MOVED[level];
+  const of = (from: string, n: number, kcal: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const date = addDays(from, i);
+      const wednesday = new Date(date).getUTCDay() === 3;
+      return {
+        date,
+        activeKcal: (wednesday ? kcal - 60 : kcal) * times,
+        final: true,
+      };
+    });
+  return [
+    ...(usual === null ? [] : of('2026-09-03', 28, usual)),
+    ...of('2026-10-01', days, average),
+  ];
+};
+
+export const MOVER: Profile = {
+  sex: 'male',
+  birthDate: '1992-01-15',
+  heightCm: 180,
+  weightKg: 82.4,
+  activity: 'light',
+  goal: 'lose',
+  targetWeightKg: 73,
+  deadline: null,
+};
+/** October with this level of activity (OCT-1339); `perWeek` null: weight is off. */
+export const activeMonth = (
+  level: ActivityStatus,
+  {
+    perWeek = null as number | null,
+    goal = 'lose' as 'lose' | 'gain',
+    times = 1,
+  } = {},
+) => {
+  const weighings = perWeek === null ? [] : weighingsOf(perWeek);
+  return draftOf('2026-10-01', KCALS, {
+    weighings,
+    weight: perWeek !== null,
+    plan: { goal, kgPerWeek: 0.4, targetKg: goal === 'lose' ? 73 : 90 },
+    activity: {
+      energy: energyOf(level, times),
+      profile: { ...MOVER, goal },
+      norm: { source: 'calculated' },
+      weighings,
+    },
+  });
+};
+/** The same with activity as the likeliest reason, or behind the others. */
+export const activityReason = (
+  level: ActivityStatus,
+  {
+    first = true,
+    ...more
+  }: Parameters<typeof activeMonth>[1] & {
+    first?: boolean;
+  } = {},
+): ReportDataV2 => {
+  const data = activeMonth(level, { perWeek: 0, ...more });
+  const block = data.weightBlock;
+  if (block.verdict !== 'slower' && block.verdict !== 'against') return data;
+  const own = block.reasons.filter((r) => r.id.startsWith('activity_'));
+  const others = block.reasons.filter((r) => !own.includes(r));
+  return {
+    ...data,
+    weightBlock: {
+      ...block,
+      reasons: first ? own : [...others.slice(0, 2), ...own],
+    },
+  };
+};
 
 /** 80 characters of a dish name with a 40-letter word that cannot break at a space. */
 export const LONG_DISH =

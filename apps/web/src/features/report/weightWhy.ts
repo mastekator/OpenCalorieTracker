@@ -1,8 +1,12 @@
 import type { Likelihood, ReportDataV2, ReviewTextV2 } from '@oct/shared';
 import { capital } from './format';
 import {
+  activityStep,
+  asksLevel,
+  isActivity,
   reasonTitle,
   templateReview,
+  withActivityItem,
   type ReviewFormat,
 } from './templateReview';
 
@@ -26,6 +30,8 @@ export interface WeightWhy {
   text: string | null;
   items: WeightWhyItem[];
   step: string | null;
+  /** The step is about movement and the profile's level may be wrong: a link to it (AC-3.8). */
+  checkLevel: boolean;
 }
 
 /** What «Why the weight moved» says, on the screen and in an export; null when there is nothing to say. */
@@ -54,6 +60,7 @@ export function weightWhy(
         .join(' '),
       items: [],
       step: null,
+      checkLevel: false,
     };
   }
   const ai = review?.weight;
@@ -70,7 +77,10 @@ export function weightWhy(
       : planned !== null && { label: t('report.why.plan'), kg: planned };
   const items: WeightWhyItem[] =
     block.verdict === 'on_plan'
-      ? (ai?.items.length ? ai.items : template).map((it) => ({
+      ? withActivityItem(
+          ai?.items.length ? ai.items : template,
+          template.find(isActivity),
+        ).map((it) => ({
           title: null,
           likelihood: null,
           text: it.text,
@@ -91,7 +101,8 @@ export function weightWhy(
             .filter(
               ({ ref }) =>
                 'days' in ref ||
-                !block.reasons.some((r) => r.id === ref.finding),
+                (!isActivity({ ref }) &&
+                  !block.reasons.some((r) => r.id === ref.finding)),
             )
             .map((it) => ({
               title: capital(t('report.why.own')),
@@ -100,6 +111,11 @@ export function weightWhy(
               own: true,
             })),
         ];
+  // The likeliest reason is activity: the step is about it, not the AI's about something else (AC-4.6).
+  const own =
+    block.verdict !== 'on_plan' && block.reasons[0]?.id.startsWith('activity_')
+      ? activityStep(data.activity?.step, f)
+      : null;
   return {
     warn: false,
     title: onPlan
@@ -120,6 +136,7 @@ export function weightWhy(
       : [],
     text: !onPlan && !items.length ? t('report.why.no_reasons') : null,
     items,
-    step: ai?.step ?? null,
+    step: (own && !ai?.items.some(isActivity) ? own : ai?.step) ?? own,
+    checkLevel: !!own && asksLevel(data),
   };
 }

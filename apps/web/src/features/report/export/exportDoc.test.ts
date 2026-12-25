@@ -80,8 +80,7 @@ describe('exportDoc (ADR-0059 §6)', () => {
     };
     expect(plain(data, null)).toContain('Less movement than usual');
     expect(plain(data, null, false)).not.toMatch(/movement|311|477/);
-    // No section to open before OCT-1339, so the item is not a button.
-    expect(reportSections(data, true)).not.toContain('activity');
+    expect(reportSections(data, true)).toContain('activity');
   });
 
   it('has the weight and the personal line by default, in the screen order', () => {

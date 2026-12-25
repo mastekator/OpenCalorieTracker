@@ -5,7 +5,7 @@ import { saveFile } from '../../api/export';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { BY_WEIGHT } from './fixtures';
+import { activeMonth, BY_WEIGHT } from './fixtures';
 import type { renderPdf } from './export/pdfPages';
 import type { renderStories } from './export/stories';
 import { ShareButton, WAY_KEY } from './ShareSheet';
@@ -258,6 +258,24 @@ describe('ShareSheet (OCT-925 §4)', () => {
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'false',
     );
+  });
+
+  it('only activity is personal: the switch names it (AC-8.3)', async () => {
+    await open({ ...activeMonth('dropped'), personal: null });
+    expect(
+      screen.getByText(
+        'Active calories: the average and how it compares with usual',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch'));
+    expect(screen.getByText(/^Export without weight, activity/)).toBeTruthy();
+  });
+
+  it('activity stands with the weight in the switch’s line', async () => {
+    await open(activeMonth('dropped', { perWeek: 0 }));
+    expect(
+      screen.getByText(/^Weight card, activity, weight reasons/),
+    ).toBeTruthy();
   });
 
   it('no switch when the report has neither the weight nor the profile', async () => {

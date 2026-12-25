@@ -11,6 +11,7 @@ import {
   withoutActivity,
 } from '@oct/shared';
 import { NB } from '../../weight/format';
+import { activityView } from '../activityView';
 import { capital, dateFormat, utc } from '../format';
 import type { ReportMode } from '../period';
 import { metaLine, personalLine } from '../ReportHeader';
@@ -74,6 +75,15 @@ export type Block =
       rows: [label: string, value: string][];
       note: string | null;
     }
+  | {
+      type: 'activity';
+      title: string;
+      sum: string;
+      bars: { label: string; value: string; ratio: number }[];
+      note: string;
+      /** The plain text's only line. */
+      line: string;
+    }
   | { type: 'note'; text: string };
 
 export type ReportText = ReviewText | ReviewTextV2 | null;
@@ -98,15 +108,16 @@ const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const isOld = (data: ReportData, text: ReportText) =>
   data.v === 1 || (!!text && !('v' in text));
 
-/** The report holds the weight or the line about the user, so there is something to switch off. */
+/** The report holds the weight, activity or the line about the user, so there is something to switch off. */
 export const hasPersonal = (data: ReportData, text: ReportText) =>
   data.v === 2 &&
   !isOld(data, text) &&
   (data.weight !== null ||
+    !!data.activity ||
     data.weightBlock.verdict !== 'none' ||
     Object.keys(data.personal ?? {}).length > 0);
 
-/** The same report as if the weight and the profile were never in it. */
+/** The same report as if the weight, activity and the profile were never in it. */
 function impersonal(source: ReportDataV2): ReportDataV2 {
   const data = withoutActivity(source);
   // 'body' is the body composition (ADR-0065 §5): as personal as the weight.
@@ -274,6 +285,23 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
           ] as [string, string][])
         : []),
     ]);
+  if (data.v === 2 && data.activity) {
+    const a = activityView(data.activity, f);
+    const max = Math.max(...a.bars.map((b) => b.value));
+    out.push({
+      type: 'activity',
+      title: t('checkin.act'),
+      sum: a.sum,
+      bars: a.bars.map((b) => ({
+        label: b.label,
+        value: b.text,
+        ratio: ratioOf(b.value, max),
+      })),
+      // Too few days: the row's value on the screen.
+      note: a.days ?? `${capital(a.value)}.`,
+      line: a.line,
+    });
+  }
   if (average)
     table(
       'macros',
@@ -386,7 +414,7 @@ function oldDoc(
 
 /**
  * Everything an export says, in the screen's order (ADR-0059 §6): the same templates and numbers.
- * `personal: false` leaves out the weight, the line about the user and the AI's texts. Never a name, an email or a photo:
+ * `personal: false` leaves out the weight, activity, the line about the user and the AI's texts. Never a name, an email or a photo:
  * the snapshot has none.
  */
 export function exportDoc(
@@ -504,6 +532,8 @@ function blockText(block: Block, f: ExportFormat): string[] {
         ...block.rows.map(([label, value]) => `• ${label}: ${value}`),
         ...(block.note ? [block.note] : []),
       ];
+    case 'activity':
+      return [block.line];
     case 'note':
       return [block.text, `— ${t('common.appName')}`];
   }
