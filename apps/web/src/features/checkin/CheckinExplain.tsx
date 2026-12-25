@@ -10,6 +10,7 @@ import { explainCheckin, getExplanation } from '../../api/checkin';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
 import { glueNumbers } from './glueNumbers';
+import { sentKey } from './sentKey';
 import { extraGoesOut, hasConsent, readConsents } from '../../data/aiConsents';
 import {
   saveExplanation,
@@ -66,15 +67,7 @@ export function ExplainNote({ state }: { state: ExplainState }) {
         </Button>
         {line(
           <Info aria-hidden="true" />,
-          t(
-            state.withWeight
-              ? state.withActivity
-                ? 'checkin.ai.sent_activity'
-                : 'checkin.ai.sent'
-              : state.withActivity
-                ? 'checkin.ai.sent_no_weight_activity'
-                : 'checkin.ai.sent_no_weight',
-          ),
+          t(sentKey(state.withWeight, state.withActivity)),
         )}
       </>
     );

@@ -163,7 +163,7 @@ export function AiScreen({ user }: { user: MeResponse }) {
               .catch(() => {})
           }
         />
-        <CheckinExplainSetting />
+        <CheckinExplainSetting consents={data} />
       </div>
       <div className="settings__col" ref={consentsCol}>
         {data && (

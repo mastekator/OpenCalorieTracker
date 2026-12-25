@@ -1,4 +1,6 @@
 import { useContext } from 'react';
+import type { AiConsentsResponse } from '@oct/shared';
+import { extraGoesOut } from '../../data/aiConsents';
 import {
   DataContext,
   useAiStatus,
@@ -9,14 +11,19 @@ import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { Switch } from '../../ui/Switch/Switch';
+import { sentKey } from '../checkin/sentKey';
 
 /** Settings → AI → «Weekly check-in» (OCT-923): on by default, hidden without AI (ADR-0058 §7). */
-export function CheckinExplainSetting() {
+export function CheckinExplainSetting({
+  consents,
+}: {
+  consents: AiConsentsResponse | null;
+}) {
   // The AI screen's own tests and stories render it without the local copy.
-  return useContext(DataContext) ? <Group /> : null;
+  return useContext(DataContext) ? <Group consents={consents} /> : null;
 }
 
-function Group() {
+function Group({ consents }: { consents: AiConsentsResponse | null }) {
   const db = useDb();
   const settings = useSettings();
   const { status } = useAiStatus(false);
@@ -28,6 +35,9 @@ function Group() {
       withWeight={
         settings.reportWeight !== false && settings.reportProfile !== false
       }
+      withActivity={
+        settings.reportActivity !== false && extraGoesOut(consents, 'activity')
+      }
       onChange={(v) => void patchSettings(db, { checkinExplainEnabled: v })}
     />
   );
@@ -37,14 +47,16 @@ function Group() {
 export function CheckinExplainGroup({
   on,
   withWeight,
+  withActivity,
   onChange,
 }: {
   on: boolean;
   withWeight: boolean;
+  withActivity: boolean;
   onChange: (on: boolean) => void;
 }) {
   const { t } = useT();
-  const sent = t(withWeight ? 'checkin.ai.sent' : 'checkin.ai.sent_no_weight');
+  const sent = t(sentKey(withWeight, withActivity));
   return (
     <List title={t('ai_settings.checkin_group')}>
       <ListRow
