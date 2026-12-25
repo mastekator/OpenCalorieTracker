@@ -298,18 +298,20 @@ export function advanceInterview(
   const ask = nextField(next);
   const norm = calculateNorm(p, today);
 
-  // Once per pair of goals (ADR-0071 §3), as soon as the required fields are there.
-  const goalKey = `${p.targetWeightKg}|${p.targetFatPct}`;
+  // Once per pair of goals (ADR-0071 §3), as soon as the required fields are there. A gain can
+  // become too fast with a deadline named later, so such a deadline is checked once too.
+  const pairKey = `${p.targetWeightKg}|${p.targetFatPct}`;
+  const check = goalCheck(p, basis, monthsToGoal(p, today), units);
+  const goalKey =
+    check.fastLeanGain && p.deadline ? `${pairKey}|${p.deadline}` : pairKey;
+  const shown =
+    next.goalChecked === goalKey ||
+    (goalKey === pairKey && next.goalChecked?.startsWith(`${pairKey}|`));
   const checked: Extract<AssistantMessage, { kind: 'goal_check' }>[] = [];
-  if (
-    norm.status === 'ok' &&
-    p.targetFatPct != null &&
-    next.goalChecked !== goalKey
-  ) {
+  if (norm.status === 'ok' && p.targetFatPct != null && !shown) {
     next.goalChecked = goalKey;
     const { goal, sex, targetWeightKg, targetFatPct } = p;
     const safe = calculateNorm({ ...p, deadline: null }, today);
-    const check = goalCheck(p, basis, monthsToGoal(p, today), units);
     const fast = fastGain(p, basis, check, today);
     checked.push({
       kind: 'goal_check',
@@ -324,8 +326,7 @@ export function advanceInterview(
   if (ask && ask !== 'diet') return active(reply(ask), ...checked);
 
   // Something to decide: stop here once, as with the pace. The diet question is still to come.
-  const found = checked[0]?.check;
-  if (found && (found.mismatch || found.lowFat || found.fastLeanGain))
+  if (checked.length && (check.mismatch || check.lowFat || check.fastLeanGain))
     return active(...beforeCard, ...checked);
 
   if (ask === 'diet') {

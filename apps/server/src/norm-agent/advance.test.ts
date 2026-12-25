@@ -587,6 +587,67 @@ describe('advanceInterview', () => {
       expect(kinds(later)).not.toContain('goal_check');
     });
 
+    describe('a deadline named after the goal (OCT-1328)', () => {
+      const say = (
+        draft: InterviewDraft,
+        extracted: InterviewTurn['extracted'],
+      ) => advanceInterview(draft, turn(extracted), body);
+      const goalFirst = (goal: 'lose' | 'gain', weight: number, fat: number) =>
+        say(draftOf({ ...adult, goal }), {
+          targetWeight: kg(weight),
+          targetFatPct: fat,
+        });
+
+      it('warns once per deadline that makes the gain too fast', () => {
+        const first = goalFirst('gain', 92, 25);
+        expect(checkOf(first).check.fastLeanGain).toBe(false);
+        expect(checkOf(first)).toMatchObject({ ask: 'deadline' });
+
+        const soon = say(first.draft, { deadline: '2026-12-01' });
+        expect(kinds(soon)).toEqual(['text', 'goal_check']);
+        const { check, fast } = checkOf(soon);
+        expect(check.fastLeanGain).toBe(true);
+        expect(fast).toMatchObject({ by: '2026-12-01' });
+        expect(kinds(say(soon.draft, {}))).not.toContain('goal_check');
+
+        const other = say(soon.draft, { deadline: '2026-12-03' });
+        expect(checkOf(other).fast).toMatchObject({ by: '2026-12-03' });
+
+        const later = say(soon.draft, { deadline: fast!.later });
+        expect(kinds(later)).toEqual(['text', 'summary']);
+        // Back to the date already warned about.
+        const back = say(later.draft, { deadline: '2026-12-01' });
+        expect(kinds(back)).not.toContain('goal_check');
+      });
+
+      it('does not repeat the check when the deadline is fine', () => {
+        const { draft } = goalFirst('gain', 92, 25);
+        expect(kinds(say(draft, { deadline: '2027-06-01' }))).toEqual([
+          'text',
+          'summary',
+        ]);
+      });
+
+      it('checks a weight loss once', () => {
+        const { draft } = goalFirst('lose', 79, 15);
+        expect(kinds(say(draft, { deadline: '2026-12-01' }))).not.toContain(
+          'goal_check',
+        );
+      });
+
+      it('takes a pair whose key starts another one as new', () => {
+        for (const goalChecked of ['92|20.5', '92|20.5|2026-12-01']) {
+          const draft = {
+            ...draftOf({ ...adult, goal: 'gain', targetWeightKg: 92 }),
+            goalChecked,
+          };
+          expect(kinds(say(draft, { targetFatPct: 20 }))).toContain(
+            'goal_check',
+          );
+        }
+      });
+    });
+
     it('refuses a goal at or above the current body fat and keeps the old one', () => {
       const r = advanceInterview(
         draftOf({ ...lose, targetFatPct: 18 }),
