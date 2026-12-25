@@ -12,7 +12,15 @@ import {
   type Profile,
   type Units,
 } from '@oct/shared';
-import { largeText, pastWindow } from '../../../.storybook/largeText';
+import {
+  bannerIcon,
+  brokenNumbers,
+  largeText,
+  largerText,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { AgentChat } from './AgentChat';
 
 const TODAY = '2026-12-22';
@@ -243,6 +251,46 @@ export const Summary320LargeTextRussian: S = {
   decorators: [largeText],
   globals: { ...phone320, ...ru },
   play: fits,
+};
+
+/** The warning whole in its card, no number torn, with the icon where it should be. */
+const warning =
+  (icon: 'above' | 'beside'): S['play'] =>
+  async ({ canvasElement, canvas }) => {
+    await canvas.findByText(/2027/, { selector: 'p' });
+    await expect(pastWindow(canvasElement, '.chat-feed *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.banner__body')).toEqual([]);
+    await expect(
+      brokenNumbers(canvasElement.querySelector('.banner__text')!),
+    ).toEqual([]);
+    await expect(bannerIcon(canvasElement)).toBe(icon);
+  };
+/** OCT-1368: the year stays whole; the icon is above the text only when the text is large. */
+export const GainFast320: S = {
+  ...GainFast,
+  globals: phone320,
+  play: warning('beside'),
+};
+export const GainFast320Russian: S = {
+  ...GainFast320,
+  globals: { ...phone320, ...ru },
+};
+export const GainFast320LargerText: S = {
+  ...GainFast320,
+  decorators: [largerText],
+  play: warning('above'),
+};
+export const GainFast320LargerTextRussian: S = {
+  ...GainFast320LargerText,
+  globals: { ...phone320, ...ru },
+};
+export const GainFast320LargestText: S = {
+  ...GainFast320LargerText,
+  decorators: [largestText],
+};
+export const GainFast320LargestTextRussian: S = {
+  ...GainFast320LargestText,
+  globals: { ...phone320, ...ru },
 };
 
 /** The answers are in view once the check has come, not under the feed's lower edge. */

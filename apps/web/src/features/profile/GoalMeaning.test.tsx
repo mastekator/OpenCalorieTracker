@@ -3,12 +3,13 @@ import { cleanup, render, screen } from '@testing-library/react';
 import {
   addDays,
   bodyBasis,
+  goalCheck,
   weightToKg,
   type Profile,
   type Units,
 } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { GoalMeaning } from './GoalMeaning';
+import { GoalCheckCard, GoalMeaning } from './GoalMeaning';
 
 const today = '2026-03-01';
 const base: Profile = {
@@ -138,6 +139,27 @@ describe('GoalMeaning (ADR-0070 §3)', () => {
     );
     expect(text).toContain('No body fat readings yet');
     expect(text).toContain('For women the lower limit is about 16%');
+  });
+
+  it.each([
+    ['en', 'Mar\u00a01, 2027'],
+    ['ru', '1\u00a0мар. 2027\u00a0г.'],
+  ])('the line may break before the year only: %s', async (locale, date) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    render(
+      <GoalCheckCard
+        goal={{ ...base, goal: 'gain', targetWeightKg: 90 }}
+        basis={null}
+        check={goalCheck({ ...base, goal: 'gain' }, null, null, 'metric')}
+        units="metric"
+        today={today}
+        chat={{ date: '2027-03-01' }}
+      />,
+      { wrapper: I18nProvider },
+    );
+    await screen.findByText((_, el) =>
+      Boolean(el?.matches('p') && el.textContent!.includes(date)),
+    );
   });
 
   it('pounds', async () => {
