@@ -422,7 +422,9 @@ it('the only cooked dish is eaten up while its leftovers are edited: the choice 
       : undefined;
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('radio', { name: /^In the fridge now\s0\sg$/ });
-  expect(screen.queryByRole('button', { name: /^Actions: / })).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Actions: / })).toBeNull(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
   expect(
     screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' }).value,
