@@ -16,7 +16,6 @@ import { deleteEnergy } from '../../api/energy';
 import { deleteHealthWeighings } from '../../api/weighings';
 import { useT } from '../../i18n';
 import {
-  HEALTH_DAYS,
   healthAvailable,
   healthAndroid,
   healthKey,
@@ -610,9 +609,9 @@ export function HealthScreen() {
         ?.requestAuthorization({ types: ['activeEnergy'] })
         .catch(() => undefined);
       setEnergyOn(true);
-      // A failure is sent again on the next start (today and yesterday only).
-      if (plugin)
-        await sendEnergy(db, plugin, HEALTH_DAYS).catch(() => undefined);
+      // After a failure the next start sends the 30 days again.
+      if (plugin && userId !== undefined)
+        await sendEnergy(db, plugin, userId).catch(() => undefined);
       return;
     }
     if (asked === 'steps') {

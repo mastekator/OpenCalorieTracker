@@ -103,13 +103,11 @@ it('the upgrade from version 14 adds the store and keeps the rest', async () => 
       raw.createObjectStore('recipes', { keyPath: 'id' });
     },
   });
-  await old.put('kv', 5, 'fullSyncAt');
   await old.put('recipes', recipe(1));
   old.close();
   db = await openUserDb(7);
   expect(await db.count('sharedRecipes')).toBe(0);
   expect(await db.count('recipes')).toBe(1);
-  expect(await db.get('kv', 'fullSyncAt')).toBe(5);
 });
 
 it('nothing open: not one extra request', async () => {

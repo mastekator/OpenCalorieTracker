@@ -214,7 +214,7 @@ it('«Burned calories»: our sheet, the OS asked for active energy, then 30 days
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await vi.waitFor(() =>
     expect(energyApi.putEnergy).toHaveBeenCalledWith(expect.anything(), {
-      days: [{ date: '2026-12-14', activeKcal: 412 }],
+      days: [{ date: '2026-12-14', activeKcal: 412, final: true }],
     }),
   );
   expect(plugin.requestAuthorization).toHaveBeenCalledWith({

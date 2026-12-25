@@ -133,7 +133,27 @@ export function useHealthProfile(userId?: number) {
   return [on, set] as const;
 }
 export const readHealthEnergy = (userId?: number) => readFlag('Energy', userId);
-export const useHealthEnergy = (userId?: number) => useFlag('Energy', userId);
+
+// The local date of the last send of burned calories that went through.
+const energySentKey = (userId: number) => `oct.healthEnergySent.${userId}`;
+
+/** Turning «Burned calories» off forgets the last send: on again, 30 days go. */
+export function setHealthEnergy(userId: number, on: boolean) {
+  if (!on) localStorage.removeItem(energySentKey(userId));
+  setFlag('Energy', userId, on);
+}
+
+export function useHealthEnergy(userId?: number) {
+  const [on] = useFlag('Energy', userId);
+  const set = useCallback(
+    (value: boolean) => {
+      if (userId !== undefined) setHealthEnergy(userId, value);
+    },
+    [userId],
+  );
+  return [on, set] as const;
+}
+
 export const readHealthWeighings = (userId?: number) =>
   readFlag('Weighings', userId);
 
@@ -389,20 +409,37 @@ export async function syncHealthProfile(
 
 const dayMs = 86_400_000;
 
+/** Days back from `now`, at local midnight. */
+function daysBack(now: Date, days: number) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - (days - 1));
+  return from;
+}
+
 /**
- * Sends active energy of the last `days` local days (ADR-0048 §7). The server keeps one value a
- * date, so sending a day again replaces it. Days without energy are left out: on iOS a refused
- * read looks the same as no data.
+ * Sends active energy from the day of the last send that went through, at least yesterday and today,
+ * at most 30 days (ADR-0079 §1). The server keeps one value a date, so sending a day again replaces
+ * it. Days without energy are left out: on iOS a refused read looks the same as no data, so an empty
+ * read does not move the date either.
  */
 export async function sendEnergy(
   db: Db,
   plugin: HealthPlugin,
-  days: number,
+  userId: number,
   now = new Date(),
 ) {
-  const from = new Date(now);
-  from.setHours(0, 0, 0, 0);
-  from.setDate(from.getDate() - (days - 1));
+  // Taken before the read: a day that ends during it is not final yet.
+  const today = now.toLocaleDateString('sv');
+  const sent = localStorage.getItem(energySentKey(userId));
+  // Without a zone, `T00:00` is local midnight; a date alone would be UTC.
+  const since = sent ? new Date(`${sent}T00:00`).getTime() : 0;
+  const from = new Date(
+    Math.max(
+      daysBack(now, HEALTH_DAYS).getTime(),
+      Math.min(daysBack(now, 2).getTime(), since),
+    ),
+  );
   const { days: read } = await plugin.readActiveEnergy({
     from: from.toISOString(),
     to: now.toISOString(),
@@ -411,10 +448,16 @@ export async function sendEnergy(
     .map((d) => ({
       date: d.date,
       activeKcal: Math.min(10000, Math.round(d.kcal)),
+      // An explicit false reopens today when travel west repeats the date.
+      final: d.date < today,
     }))
     .filter((d) => d.activeKcal > 0)
     .slice(-31);
-  if (put.length) await putEnergy(db, { days: put });
+  if (!put.length) return;
+  await putEnergy(db, { days: put });
+  // Turned off meanwhile: the date stays forgotten.
+  if (readHealthEnergy(userId))
+    localStorage.setItem(energySentKey(userId), today);
 }
 
 /**
@@ -479,14 +522,6 @@ export async function syncHealthMeals(
       if (!ids.has(id)) await attempt(plugin.deleteMeal({ id }));
   }
   return { failed };
-}
-
-/** Days back from `now`, at local midnight. */
-function daysBack(now: Date, days: number) {
-  const from = new Date(now);
-  from.setHours(0, 0, 0, 0);
-  from.setDate(from.getDate() - (days - 1));
-  return from;
 }
 
 /**
@@ -716,7 +751,7 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
     if (readHealthProfile(userId))
       await attempt(syncHealthProfile(db, plugin, userId));
     if (energy && readHealthEnergy(userId))
-      await attempt(sendEnergy(db, plugin, 2));
+      await attempt(sendEnergy(db, plugin, userId));
     if (readHealthSteps(userId)) await attempt(readStepsToday(plugin, userId));
     return ok;
   })().then((ok) => {

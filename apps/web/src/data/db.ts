@@ -47,7 +47,7 @@ import type {
 import type { FridgeReads } from './shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 16;
+export const DB_VERSION = 17;
 
 /** Another person's recipe; `personId` is the user's own link, as `Person.id`. */
 export type StoredSharedRecipe = SharedRecipe & { personId: number };
@@ -309,6 +309,9 @@ export function openUserDb(userId: number) {
         db.createObjectStore('sharedFridge', { keyPath: ['personId', 'id'] });
         db.createObjectStore('sharedReady', { keyPath: ['personId', 'id'] });
       }
+      // `final` of energy days: the version before dropped it but moved `rev` past them.
+      if (oldVersion >= 1 && oldVersion < 17)
+        void tx.objectStore('kv').delete('fullSyncAt');
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

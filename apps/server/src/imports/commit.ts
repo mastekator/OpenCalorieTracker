@@ -194,9 +194,9 @@ export function commitEnergy(db: Database, userId: number, days: EnergyDay[]) {
     )
     .pluck();
   const upsert = db.prepare(
-    `INSERT INTO energy_days (user_id, date, active_kcal, rev, updated_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO energy_days (user_id, date, active_kcal, final, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, date) DO UPDATE SET
-       active_kcal = excluded.active_kcal, rev = excluded.rev, updated_at = excluded.updated_at`,
+       active_kcal = excluded.active_kcal, final = excluded.final, rev = excluded.rev, updated_at = excluded.updated_at`,
   );
   db.transaction(() => {
     // Only a written row takes a rev, so other devices pull just what changed.
@@ -206,6 +206,7 @@ export function commitEnergy(db: Database, userId: number, days: EnergyDay[]) {
           userId,
           d.date,
           d.activeKcal,
+          d.final ? 1 : 0,
           bumpRev(db, userId),
           Date.now(),
         );

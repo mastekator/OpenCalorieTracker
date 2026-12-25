@@ -153,7 +153,7 @@ describe('GET /api/export', () => {
         body: JSON.stringify({ days }),
       });
     await energy([
-      { date: '2026-11-20', activeKcal: 412 },
+      { date: '2026-11-20', activeKcal: 412, final: true },
       { date: '2026-10-01', activeKcal: 300 },
     ]);
     await energy([{ date: '2026-11-21', activeKcal: 999 }], other);
@@ -192,7 +192,9 @@ describe('GET /api/export', () => {
     expect(file.norm).toEqual(norm);
     expect(file.profile.targetFatPct).toBe(15.5);
     expect(file.meals).toHaveLength(1);
-    expect(file.energyDays).toEqual([{ date: '2026-11-20', activeKcal: 412 }]);
+    expect(file.energyDays).toEqual([
+      { date: '2026-11-20', activeKcal: 412, final: true },
+    ]);
     expect(file.weighings).toEqual([
       { date: '2026-11-20', weightKg: 62.4, bodyFatPct: 24.1 },
     ]);
