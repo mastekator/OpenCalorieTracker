@@ -46,6 +46,8 @@ export const mealIdeasRequestSchema = z
     history: z.array(z.string().max(80)).max(20),
     /** Names already shown, for "More ideas". */
     exclude: z.array(z.string().max(80)).max(12),
+    /** Names shown in the last days: asked not to repeat, never filtered by code (ADR-0080 §2). */
+    recent: z.array(z.string().max(80)).max(60).optional(),
   })
   .refine((r) => r.remaining || r.fromFridge, { path: ['remaining'] });
 export type MealIdeasRequest = z.infer<typeof mealIdeasRequestSchema>;

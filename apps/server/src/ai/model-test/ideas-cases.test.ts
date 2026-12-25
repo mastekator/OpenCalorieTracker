@@ -92,6 +92,25 @@ describe('ideas cases', () => {
     ]);
   });
 
+  it('finds a name from recent, except the named dish or with repeatOk (ADR-0080 §6)', () => {
+    const request = { ...raw.request, recent: ['Tofu Bowl'] };
+    const answer = (extra: object, ...ideas: MealIdeaModel[]) =>
+      ideasProblems(parseIdeasCases([{ ...raw, request, ...extra }])[0]!, {
+        ideas: rankIdeas(ideas, request.remaining),
+      });
+    const bowl = idea('Tofu bowl');
+    expect(answer({}, bowl, idea('Wrap'))).toEqual(['Tofu bowl: from recent']);
+    expect(
+      answer(
+        { named: { keywords: ['bowl'] } },
+        { ...bowl, named: true },
+        idea('Wrap'),
+      ),
+    ).toEqual([]);
+    expect(answer({ repeatOk: true }, bowl)).toEqual([]);
+    expect(answer({ repeatOk: true })).toEqual(['0 ideas']);
+  });
+
   it('from the fridge: needs the fridge, no kcal limit without remaining, an item in each idea', () => {
     const fromFridge = {
       ...raw,

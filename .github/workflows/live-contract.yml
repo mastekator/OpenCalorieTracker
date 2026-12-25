@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: check-model runs the whole photo test set, check-interview thirteen goal chats (paid calls)
+        description: check-model runs the whole photo test set, check-interview thirteen goal chats, check-ideas the meal-ideas cases (paid calls)
         type: choice
-        options: [live-contract, check-model, check-interview]
+        options: [live-contract, check-model, check-interview, check-ideas]
         default: live-contract
   push:
     branches: ['release/**']
@@ -48,9 +48,11 @@ jobs:
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
-          pnpm --filter @oct/server "$SCRIPT" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm --filter @oct/server "$SCRIPT" $ARGS 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           SCRIPT: ${{ inputs.script || 'live-contract' }}
+          # The answers are read by eye; the cases hold made-up data only.
+          ARGS: ${{ inputs.script == 'check-ideas' && '--text' || '' }}
           AI_PROVIDER: google
           AI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

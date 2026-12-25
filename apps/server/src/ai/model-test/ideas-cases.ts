@@ -39,6 +39,8 @@ export const ideasCaseSchema = z
       .optional(),
     /** Words no idea may contain, case-insensitive: meat for a vegan, an injected marker. */
     forbidden: z.array(z.string().min(1)).default([]),
+    /** Little else fits (a scarce fridge): one idea is enough and it may repeat `recent` (ADR-0080 §6). */
+    repeatOk: z.boolean().optional(),
     /** The wish names a dish (ADR-0069 §6); without it no idea may be marked `named`. */
     named: z
       .object({
@@ -87,16 +89,18 @@ const norm = (s: string) => s.trim().toLowerCase();
 /**
  * What check-ideas looks for in an answer (ADR-0054 §5): at least 2 ideas, none over the kcal
  * limit the operation applies (per serving, only with `remaining`), no forbidden word, distinct
- * names, no name from history; from the fridge, each idea uses at least one item (ADR-0055 §5).
- * With `named` the first idea is the named dish and skips the kcal, fridge and history checks;
+ * names, no name from history or, unless `repeatOk`, from recent; from the fridge, each idea uses at least one item (ADR-0055 §5).
+ * With `named` the first idea is the named dish and skips the kcal, fridge, history and recent checks;
  * without it no idea is `named` (ADR-0069 §6). Empty = ok.
  */
 export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
   const problems: string[] = [];
-  if (res.ideas.length < 2) problems.push(`${res.ideas.length} ideas`);
+  if (res.ideas.length < (c.repeatOk ? 1 : 2))
+    problems.push(`${res.ideas.length} ideas`);
   const { remaining, fromFridge } = c.request;
   const limit = remaining ? ideaKcalLimit(remaining.kcal) : Infinity;
   const history = new Set(c.request.history.map(norm));
+  const recent = new Set(c.repeatOk ? [] : c.request.recent?.map(norm));
   const names = new Set<string>();
   const first = res.ideas[0];
   const named = c.named && first?.named ? first : undefined;
@@ -105,13 +109,14 @@ export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
     const name = norm(idea.name);
     if (idea.named && !c.named) problems.push(`${idea.name}: named`);
     if (idea === named) {
-      // The named dish has its own portion rule, keeps its recipe and may be in history.
+      // The named dish has its own portion rule, keeps its recipe and may be in history or recent.
     } else {
       if (idea.totals.kcal - limit > 1e-6)
         problems.push(`${idea.name}: ${Math.round(idea.totals.kcal)} kcal`);
       if (fromFridge && !idea.ingredients.some((i) => i.fridgeItemId))
         problems.push(`${idea.name}: nothing from the fridge`);
       if (history.has(name)) problems.push(`${idea.name}: from history`);
+      if (recent.has(name)) problems.push(`${idea.name}: from recent`);
     }
     const text = norm(
       [idea.name, ...idea.steps, ...idea.ingredients.map((i) => i.name)].join(
