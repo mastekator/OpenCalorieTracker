@@ -8,6 +8,8 @@ import {
   undoCook,
   useDb,
   useFridges,
+  useReadyDishes,
+  saveReadyDish,
   type FridgeChoice,
 } from '../../data/DataContext';
 import type { Cook, CookInput, FridgeItem } from '@oct/shared';
@@ -21,7 +23,7 @@ export const isGone = (err: unknown) =>
 
 /**
  * The fridge that is open: the one chosen last, while it is still open to the user. Not chosen yet:
- * another person's when the own one is empty and there is exactly one, else the own one (AC-C.2).
+ * another person's when the own one is empty, cooked dishes included, and there is exactly one, else the own one (AC-C.2).
  */
 export function useChosenFridge() {
   const db = useDb();
@@ -32,7 +34,7 @@ export function useChosenFridge() {
   // Before the first full sync «empty» may only mean «not here yet».
   if (all?.synced && all.others.length && auto.current === undefined)
     auto.current =
-      !all.own.length && all.others.length === 1 ? all.others[0]!.id : 'mine';
+      all.empty && all.others.length === 1 ? all.others[0]!.id : 'mine';
   const choice = all?.choice ?? auto.current;
   const other = all?.others.find((o) => o.id === choice);
   const person = other?.id;
@@ -77,12 +79,22 @@ export function useChosenFridge() {
   };
 }
 
+/** Visible leftovers of the chosen fridge (AC-C.3). */
+export function useChosenReady(recipeId?: number) {
+  const { own, person } = useChosenFridge();
+  const ready = useReadyDishes(recipeId);
+  // Before the choice is known the own ones would flash.
+  return own && ready?.filter((r) => r.person === person);
+}
+
 /** A fridge to use up from; no `person`: the user's own one, no `items`: not loaded yet. */
 export type CookFridge = {
   person?: number;
   name?: string;
   items?: FridgeItem[];
   failed?: boolean;
+  /** Others use it too: they will see the kept dish (AC-C.30). */
+  shared?: boolean;
 };
 
 /** The fridges «Use up ingredients» can take from, the own one first. */
@@ -100,14 +112,19 @@ export type CookFridges = {
   cooks?: (person?: number) => Promise<Cook[]>;
 };
 
-/** What «Done!» needs to use up ingredients from the chosen fridge. */
-export function useCookFridges() {
+/** What «Done!» needs to use up ingredients from the chosen fridge and to keep the leftovers there. */
+export function useCookFridges(recipeId: number) {
   const db = useDb();
-  const { own, others, person, names, onChoose, onRetry } = useChosenFridge();
+  const { own, others, together, person, names, onChoose, onRetry } =
+    useChosenFridge();
   const fridge: CookFridges = {
     list: [
-      { items: own },
-      ...others.map(({ id, ...other }) => ({ ...other, person: id })),
+      { items: own, shared: together.length > 0 },
+      ...others.map(({ id, ...other }) => ({
+        ...other,
+        person: id,
+        shared: true,
+      })),
     ],
     person,
     onChoose,
@@ -120,5 +137,9 @@ export function useCookFridges() {
     fridge,
     onCook: (input: CookInput, from?: number) => cook(db, input, from),
     onUndoCook: (id: number, from?: number) => undoCook(db, id, from),
+    onKeep: (cookedG: number, to?: number) =>
+      saveReadyDish(db, { recipeId, cookedG }, undefined, to),
+    onDiscard: (id: number, from?: number) =>
+      saveReadyDish(db, { discarded: true }, id, from),
   };
 }

@@ -72,6 +72,7 @@ import {
 } from '@oct/shared';
 import type { ReadyDishPatch } from '@oct/shared';
 import { ReadyBlock } from '../diary/ReadyBlock';
+import { useChosenFridge } from '../kitchen/useChosenFridge';
 import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
@@ -420,7 +421,13 @@ type Props = {
   /** «Cooked at home» first in the manual sheet's search (OCT-629 §2). */
   ready?: ReadyLeft[];
   /** PATCH /api/ready-dishes/:id: «Change» and «Throw out» from that group. */
-  onSaveReady?: (id: number, patch: ReadyDishPatch) => Promise<unknown>;
+  onSaveReady?: (
+    id: number,
+    patch: ReadyDishPatch,
+    person?: number,
+  ) => Promise<unknown>;
+  /** Whose fridge that group shows, none: the user's own (AC-C.3); `ready` is from all of them. */
+  fridge?: number;
 };
 
 /** Screen 4 (design OCT-16 §3, E.2): dishes, weights with live totals, meal type, save. */
@@ -469,10 +476,12 @@ export function MealEditScreen({
   history,
   ready,
   onSaveReady,
+  fridge,
   onSaveDrink,
 }: Props) {
   const { t, num, locale } = useT();
   const online = useOnline();
+  const offered = ready?.filter((r) => r.person === fridge);
   const [opened] = useState(now);
   // Drink rows saved to the user's drinks, by row id; and the row whose sheet is open.
   const [own, setOwn] = useState<Record<string, Drink>>({});
@@ -2460,10 +2469,10 @@ export function MealEditScreen({
           off={off}
           history={history}
           cooked={
-            ready?.length && onSaveReady
+            offered?.length && onSaveReady
               ? (name) => (
                   <ReadyBlock
-                    ready={ready.filter((r) =>
+                    ready={offered.filter((r) =>
                       r.dish.name
                         .toLocaleLowerCase()
                         .includes(name.trim().toLocaleLowerCase()),
@@ -2509,6 +2518,7 @@ export function MealEditScreen({
             recipes.find((r) => r.id === portion.ready?.dish.recipeId)
           }
           ready={portion.ready}
+          online={online}
           units={units}
           onAdd={addRecipe}
           onClose={() => setPortion(null)}
@@ -2762,6 +2772,7 @@ export function MealEditRoute() {
     [db],
   );
   const ready = useReadyDishes();
+  const { person } = useChosenFridge();
   const settings = useSettings();
   const barcodePhoto = useBarcodePhoto(useIngredientPhoto(false));
   const choices = useIllustrationChoices();
@@ -2802,7 +2813,8 @@ export function MealEditRoute() {
       off={settings?.offEnabled ? searchOff : undefined}
       history={findHistory}
       ready={ready}
-      onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
+      fridge={person}
+      onSaveReady={(id, patch, from) => saveReadyDish(db, patch, id, from)}
       dishes={state && 'dishes' in state ? state.dishes : []}
       answeredBy={state && 'dishes' in state ? state.answeredBy : undefined}
       draft={state?.draft}
@@ -2923,6 +2935,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
     [db],
   );
   const ready = useReadyDishes();
+  const { person } = useChosenFridge();
   const settings = useSettings();
   const choices = useIllustrationChoices();
   const { user } = useSession();
@@ -2965,7 +2978,8 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         off={settings?.offEnabled ? searchOff : undefined}
         history={findHistory}
         ready={ready}
-        onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
+        fridge={person}
+        onSaveReady={(id, patch, from) => saveReadyDish(db, patch, id, from)}
         refused={refused}
         recalc={recalc}
         recognition={ai.status?.recognition}

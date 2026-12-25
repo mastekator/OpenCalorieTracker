@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   readyServings,
   recipeInputSchema,
@@ -88,10 +89,10 @@ type Props = {
   onSave: (cookedG: number) => Promise<void>;
   /** «Log a serving»; `readyDishId` when the leftovers were kept, the serving comes from them. */
   onLog?: (readyDishId?: number) => void;
-  /** POST /api/ready-dishes; throws on failure. Absent: no «Keep leftovers». */
-  onKeep?: (cookedG: number) => Promise<ReadyDish>;
-  /** «Undo» on «kept»: PATCH discarded. */
-  onDiscard?: (id: number) => Promise<unknown>;
+  /** POST /api/ready-dishes, `person`: into whose fridge; throws on failure. Absent: no «Keep leftovers». */
+  onKeep?: (cookedG: number, person?: number) => Promise<ReadyDish>;
+  /** «Undo» on «kept»: PATCH discarded, in the fridge it was put in. */
+  onDiscard?: (id: number, person?: number) => Promise<unknown>;
   /** What is at home; the «Fridge» group shows when some fridge isn't empty and `onCook` is there. */
   fridge?: CookFridges;
   /** POST /api/cooks, `person`: from whose fridge; throws on failure. */
@@ -133,7 +134,18 @@ export function FinishSheet({
   const today = useToday();
   const { when } = useWeightFormat('metric');
   const [cookedG, setCookedG] = useState(recipe.cookedG);
-  const [keep, setKeep] = useState(true);
+  const list = fridge?.list ?? [];
+  const same = (a: CookFridge) => (b: CookFridge) => a.person === b.person;
+  const chosen = list.find((f) => f.person === fridge?.person) ?? list[0];
+  /** «Keep leftovers» as the user set it; null: not touched, the default. */
+  const [keepSet, setKeep] = useState<boolean | null>(null);
+  /**
+   * Whose fridge this opening is about, for both using up and keeping. Once its access is closed,
+   * nothing may go into another one without a choice.
+   */
+  const [to, setTo] = useState<CookFridge>(chosen ?? {});
+  /** The user did something here: `to` no longer follows the chosen fridge. */
+  const [pinned, setPinned] = useState(false);
   const [busy, setBusy] = useState(false);
   // The local copy changed (saved here or synced): start from the new weight.
   useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
@@ -142,6 +154,8 @@ export function FinishSheet({
   const [step, setStep] = useState<'main' | 'writeoff' | 'fridge' | number>(
     'main',
   );
+  /** Where the choice of a fridge was opened from. */
+  const [choosing, setChoosing] = useState<'main' | 'writeoff'>('writeoff');
   const [times, setTimes] = useState(1);
   const [picks, setPicks] = useState<Map<number, FridgeItem | null>>(
     () => new Map(),
@@ -174,10 +188,12 @@ export function FinishSheet({
     setChanges(0);
     lost.current = null;
   };
-  // Each opening starts with «Keep leftovers» on (OCT-629 1.1) and on the first step.
+  // Each opening starts with «Keep leftovers» as by default (OCT-629 1.1) and on the first step.
   useEffect(() => {
     if (!open) return;
-    setKeep(true);
+    setKeep(null);
+    setTo(chosen ?? {});
+    setPinned(false);
     setStep('main');
     setTimes(1);
     start(null);
@@ -186,9 +202,10 @@ export function FinishSheet({
       run.current++;
     };
   }, [open]);
-  const list = fridge?.list ?? [];
-  const same = (a: CookFridge) => (b: CookFridge) => a.person === b.person;
-  const chosen = list.find((f) => f.person === fridge?.person) ?? list[0];
+  /** `to` as it is now; none: its access was closed. */
+  const target = list.find(same(to));
+  // Opened before the first sync: the chosen fridge may become known only now.
+  if (!pinned && target && chosen && !same(chosen)(to)) setTo(chosen);
   /** `from` as it is now; none: its access was closed. */
   const live = from && list.find(same(from));
   // Another person's fridge chosen before it was loaded.
@@ -228,6 +245,9 @@ export function FinishSheet({
   const warn = valid && weightWarning({ ...recipe, cookedG });
   const ratio =
     valid && rawG ? Math.max(cookedG, rawG) / Math.min(cookedG, rawG) : 0;
+  const shared = !!(target ?? to).shared;
+  // Others would see the name of a hidden recipe: only by the user's own choice (AC-C.31).
+  const keep = keepSet ?? !(recipe.hidden && shared);
   const keeping = !!onKeep && online && keep;
   const prev = ready.at(-1);
 
@@ -250,12 +270,14 @@ export function FinishSheet({
   /** The kept dish, after saving an edited weight; null on a failure (toasted). */
   const keepNow = async () => {
     if (!valid || !onKeep) return null;
+    setPinned(true);
     if (changed && !(await save())) return null;
     setBusy(true);
     try {
-      return await onKeep(cookedG);
-    } catch {
-      toast({ text: t('ready.error') });
+      return await onKeep(cookedG, to.person);
+    } catch (err) {
+      const closed = to.person !== undefined && isGone(err);
+      toast({ text: t(closed ? 'fridge.closed' : 'ready.error') });
       return null;
     } finally {
       setBusy(false);
@@ -274,20 +296,28 @@ export function FinishSheet({
   };
 
   const saveClose = async () => {
+    const { person } = to;
     const dish = await keepNow();
     if (!dish) return;
+    // The toast must not land in the closing sheet.
+    flushSync(onExit);
     toast({
       text: t('ready.kept', { name: recipe.name }),
       ms: 5000,
       action: {
         label: t('common.undo'),
         onClick: () =>
-          void onDiscard?.(dish.id).catch(() =>
-            toast({ text: t('ready.undo_error') }),
+          void onDiscard?.(dish.id, person).catch((err) =>
+            toast({
+              text: t(
+                person !== undefined && isGone(err)
+                  ? 'fridge.closed'
+                  : 'ready.undo_error',
+              ),
+            }),
           ),
       },
     });
-    onExit();
   };
 
   const plan = planWithPicks(recipe, times, items, picks, edits);
@@ -445,6 +475,21 @@ export function FinishSheet({
     }
   };
 
+  const whoseRow = (at: 'main' | 'writeoff') =>
+    (list.length > 1 || to.person !== undefined) && (
+      <ListRow
+        ref={whose}
+        icon={<Refrigerator aria-hidden="true" />}
+        description={to.name ?? t('fridge.mine')}
+        onClick={() => {
+          setChoosing(at);
+          setStep('fridge');
+        }}
+      >
+        {t('fridge.writeoff.fridge')}
+      </ListRow>
+    );
+
   if (step !== 'main') {
     const alreadyBy =
       already?.by === 'me'
@@ -473,7 +518,14 @@ export function FinishSheet({
         onClose={onClose}
         back={{
           label: t('fridge.writeoff.back'),
-          onClick: () => setStep(step === 'writeoff' ? 'main' : 'writeoff'),
+          onClick: () =>
+            setStep(
+              step === 'writeoff'
+                ? 'main'
+                : step === 'fridge'
+                  ? choosing
+                  : 'writeoff',
+            ),
         }}
         footer={
           step === 'writeoff' &&
@@ -515,14 +567,17 @@ export function FinishSheet({
         ) : step === 'fridge' ? (
           <FridgeChoiceStep
             list={list}
-            person={from?.person}
-            closed={!live}
+            person={to.person}
+            closed={!target}
             onPick={(next) => {
-              if (!live || !same(next)(live)) {
-                start(next);
+              setPinned(true);
+              if (!target || !same(next)(target)) {
+                start(choosing === 'writeoff' ? next : null);
+                setTo(next);
+                setKeep(null);
                 fridge?.onChoose?.(next.person ?? 'mine');
               }
-              setStep('writeoff');
+              setStep(choosing);
             }}
           />
         ) : (
@@ -554,18 +609,7 @@ export function FinishSheet({
                 )}
               </div>
             )}
-            {(list.length > 1 || (from && !live)) && (
-              <List>
-                <ListRow
-                  ref={whose}
-                  icon={<Refrigerator aria-hidden="true" />}
-                  description={from?.name ?? t('fridge.mine')}
-                  onClick={() => setStep('fridge')}
-                >
-                  {t('fridge.writeoff.fridge')}
-                </ListRow>
-              </List>
-            )}
+            {whoseRow('writeoff') && <List>{whoseRow('writeoff')}</List>}
             {from?.items ? (
               <WriteOffStep
                 notes={notes}
@@ -631,7 +675,8 @@ export function FinishSheet({
       </ListRow>
     );
   else {
-    const all = chosen?.items && writeOffPlan(recipe, 1, chosen.items);
+    const now = target ?? to;
+    const all = now.items && writeOffPlan(recipe, 1, now.items);
     writeOffRow = (
       <ListRow
         icon={<Package aria-hidden="true" />}
@@ -640,7 +685,8 @@ export function FinishSheet({
           t('fridge.writeoff.sub', { a: num(all.have), b: num(all.total) })
         }
         onClick={() => {
-          if (chosen && (!from || !same(from)(chosen))) start(chosen);
+          setPinned(true);
+          if (!from) start(now);
           setStep('writeoff');
         }}
       >
@@ -664,6 +710,8 @@ export function FinishSheet({
 
   let keepSub = t('ready.keep_off_sub');
   if (!online) keepSub = t('ready.keep_offline');
+  else if (recipe.hidden && shared) keepSub = t('ready.keep_hidden');
+  else if (keep && shared) keepSub = t('ready.keep_shared');
   else if (keep && valid)
     keepSub = t('ready.keep_sub', {
       left: leftText(cookedG, servingG({ ...recipe, cookedG })),
@@ -734,15 +782,16 @@ export function FinishSheet({
             label={t(drink ? 'cook.finish.volume' : 'cook.finish.weight')}
             value={cookedG === null ? null : w.show(cookedG)}
             // Untouched ounces keep the saved grams, so «Save weight» doesn't appear by itself.
-            onChange={(v) =>
+            onChange={(v) => {
+              setPinned(true);
               setCookedG(
                 v === null
                   ? null
                   : recipe.cookedG !== null && v === w.show(recipe.cookedG)
                     ? recipe.cookedG
                     : w.toG(v),
-              )
-            }
+              );
+            }}
             unit={u}
             decimals={w.us ? 1 : 0}
             error={changed && cookedG !== null && !valid}
@@ -750,9 +799,15 @@ export function FinishSheet({
           />
         </FormRow>
       </List>
-      {withFridge && (
+      {(withFridge || (onKeep && whoseRow('main'))) && (
         <div className="writeoff__group">
-          <List title={t('fridge.writeoff.group')}>{writeOffRow}</List>
+          {/* The row with the choice names the group itself. */}
+          <List
+            title={whoseRow('main') ? undefined : t('fridge.writeoff.group')}
+          >
+            {whoseRow('main')}
+            {withFridge && writeOffRow}
+          </List>
         </div>
       )}
       {onKeep && (
@@ -762,7 +817,10 @@ export function FinishSheet({
             value={
               <Switch
                 checked={keeping}
-                onChange={setKeep}
+                onChange={(on) => {
+                  setPinned(true);
+                  setKeep(on);
+                }}
                 label={t('ready.keep')}
                 disabled={!online}
               />

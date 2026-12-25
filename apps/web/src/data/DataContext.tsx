@@ -86,6 +86,7 @@ import {
   loadFailed,
   readFridge,
   storeSharedItem,
+  storeSharedReady,
   type FridgeChoice,
   type FridgeReads,
 } from './shared';
@@ -755,7 +756,8 @@ export type OtherFridge = {
 
 /**
  * The own fridge and the ones opened to the user, by name, in one read (ADR-0075 §4). `synced`: the
- * own one is complete; `with`: who else runs the own one; `mutual`: the hint for fridges opened to
+ * own one is complete; `empty`: nothing in the own one, cooked dishes included, counted only when
+ * there are others; `with`: who else runs the own one; `mutual`: the hint for fridges opened to
  * each other is not closed yet (E-1); `names`: everyone linked, by their id.
  */
 export const useFridges = () =>
@@ -766,21 +768,24 @@ export const useFridges = () =>
     const reads = ((await db.get('kv', 'fridgeReads')) ?? {}) as FridgeReads;
     const seen = ((await db.get('kv', 'mutualSeen')) ?? []) as number[];
     const shared = await db.getAll('sharedFridge');
+    const own = (await db.getAll('fridgeItems')).sort(byName);
+    const others = people.filter((p) => p.sharesWithMe.fridge).sort(byName);
     return {
       choice: (await db.get('kv', 'fridgeChoice')) as FridgeChoice | undefined,
       synced: !!(await db.get('kv', 'fullSyncAt')),
-      own: (await db.getAll('fridgeItems')).sort(byName),
-      others: people
-        .filter((p) => p.sharesWithMe.fridge)
-        .sort(byName)
-        .map((p): OtherFridge => ({
-          id: p.id,
-          name: p.name,
-          items: reads[p.id]
-            ? shared.filter((i) => i.personId === p.id).sort(byName)
-            : undefined,
-          failed: loadFailed(db, p.id),
-        })),
+      own,
+      empty:
+        !own.length &&
+        !!others.length &&
+        !(await readyLeft(db)).some((r) => r.person === undefined),
+      others: others.map((p): OtherFridge => ({
+        id: p.id,
+        name: p.name,
+        items: reads[p.id]
+          ? shared.filter((i) => i.personId === p.id).sort(byName)
+          : undefined,
+        failed: loadFailed(db, p.id),
+      })),
       with: people.filter((p) => p.shares.fridge).map((p) => p.name),
       mutual: mutualIds(people).some((id) => !seen.includes(id)),
       names: new Map(people.map((p) => [p.id, p.name])),
@@ -841,36 +846,60 @@ export type ReadyLeft = {
   dish: ReadyDish;
   leftG: number;
   lastG?: number | null;
+  /** Whose fridge it is in, when not the user's own, and that person's name. */
+  person?: number;
+  whose?: string;
+  /** Others use this fridge too: what changes here changes for everyone (AC-C.36). */
+  shared?: boolean;
+  /** Who cooked it, when not the user and known to them (AC-C.6). */
+  by?: string;
 };
 
 /**
- * Visible leftovers (ADR-0047 §5), oldest cooked first; `recipeId` narrows to one recipe.
- * Counted from local meals, unsent ones included, so logging offline subtracts at once.
+ * Visible leftovers in every fridge open to the user (ADR-0047 §5), oldest cooked first;
+ * `recipeId` narrows to one recipe. Counted from local meals, unsent ones included, so logging
+ * offline subtracts at once; the portions of others are out of `poolG` already (ADR-0075 §5).
  */
+async function readyLeft(db: Db, recipeId?: number): Promise<ReadyLeft[]> {
+  const people = ((await db.get('kv', 'people')) ?? []) as Person[];
+  const names = new Map(people.map((p) => [p.id, p.name]));
+  const mine = { shared: people.some((p) => p.shares.fridge) };
+  const dishes = [
+    ...(await db.getAll('readyDishes')).map((dish) => ({ dish, ...mine })),
+    ...(await db.getAll('sharedReady')).map(({ personId, ...dish }) => ({
+      dish,
+      shared: true,
+      person: personId,
+      whose: names.get(personId),
+    })),
+  ].filter(({ dish }) => recipeId === undefined || dish.recipeId === recipeId);
+  if (!dishes.length) return [];
+  // shortcut: one pass over all meals per change, no index; add one if history gets slow.
+  const meals = (await db.getAll('meals')).sort((a, b) =>
+    a.eatenAt.localeCompare(b.eatenAt),
+  );
+  const items = meals.flatMap((m) =>
+    m.items.filter((i) => i.readyDishId != null),
+  );
+  // Eaten order, so the last one set wins: a dish without servings starts from it.
+  const last = new Map(items.map((i) => [i.readyDishId!, i.grams]));
+  return dishes
+    .map((r) => ({
+      ...r,
+      leftG: readyLeftG(r.dish, items),
+      lastG: last.get(r.dish.id) ?? null,
+      by:
+        typeof r.dish.addedBy === 'number'
+          ? names.get(r.dish.addedBy)
+          : undefined,
+    }))
+    .filter(({ dish, leftG }) => readyVisible(dish, leftG))
+    .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
+}
+
+/** `readyLeft` of all fridges; for the chosen one only — useChosenReady. */
 export const useReadyDishes = (recipeId?: number) =>
-  useLocal(`readyDishes:${recipeId ?? ''}`, async (db) => {
-    const dishes = (await db.getAll('readyDishes')).filter(
-      (d) => recipeId === undefined || d.recipeId === recipeId,
-    );
-    if (!dishes.length) return [];
-    // shortcut: one pass over all meals per change, no index; add one if history gets slow.
-    const meals = (await db.getAll('meals')).sort((a, b) =>
-      a.eatenAt.localeCompare(b.eatenAt),
-    );
-    const items = meals.flatMap((m) =>
-      m.items.filter((i) => i.readyDishId != null),
-    );
-    // Eaten order, so the last one set wins: a dish without servings starts from it.
-    const last = new Map(items.map((i) => [i.readyDishId!, i.grams]));
-    return dishes
-      .map((dish) => ({
-        dish,
-        leftG: readyLeftG(dish, items),
-        lastG: last.get(dish.id) ?? null,
-      }))
-      .filter(({ dish, leftG }) => readyVisible(dish, leftG))
-      .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
-  });
+  useLocal(`readyDishes:${recipeId ?? ''}`, (db) => readyLeft(db, recipeId));
 
 /**
  * Grams of servings from ready dish `id` in queued meal creates, refused ones included
@@ -931,12 +960,20 @@ export const readyConflict = (err: unknown) =>
 /**
  * POST or PATCH /api/ready-dishes, then the server's dish into the local copy at once,
  * so «Left ≈» shows without waiting for a sync. A failure throws (online only).
+ * `person`: in whose fridge, none: the own one.
  */
 export async function saveReadyDish(
   db: Db,
   body: ReadyDishInput | ReadyDishPatch,
   id?: number,
+  person?: number,
 ) {
+  const store = async (dish: ReadyDish) => {
+    if (person === undefined) await db.put('readyDishes', dish);
+    else await storeSharedReady(db, person, dish);
+    emitChange();
+  };
+  const path = `/api/ready-dishes${id ? `/${id}` : ''}${person === undefined ? '' : `?person=${person}`}`;
   // The server subtracts only the servings it has: add the unsent ones (ADR-0047 §3).
   // Read right before the request to keep the window short.
   if (id && 'leftG' in body)
@@ -947,23 +984,21 @@ export async function saveReadyDish(
         body.leftG + unsentReadyG(await db.getAll('outbox'), id),
       ),
     };
-  const dish = id
-    ? await api(`/api/ready-dishes/${id}`, readyDishSchema, {
-        method: 'PATCH',
-        body,
-      }).catch(async (err: unknown) => {
-        const now = readyConflict(err);
-        if (now) {
-          await db.put('readyDishes', now);
-          emitChange();
-        }
-        throw err;
-      })
-    : await once(db, 'ready', body, (body) =>
-        api('/api/ready-dishes', readyDishSchema, { method: 'POST', body }),
-      );
-  await db.put('readyDishes', dish);
-  emitChange();
+  const dish = await inFridge(db, person, () =>
+    id
+      ? api(path, readyDishSchema, { method: 'PATCH', body }).catch(
+          async (err: unknown) => {
+            const now = readyConflict(err);
+            if (now) await store(now);
+            throw err;
+          },
+        )
+      : // The path is the slot: the same dish for two fridges is two requests.
+        once(db, path, body, (body) =>
+          api(path, readyDishSchema, { method: 'POST', body }),
+        ),
+  );
+  await store(dish);
   return dish;
 }
 

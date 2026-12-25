@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from 'wouter';
-import { BookOpen, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Ellipsis, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import {
   type DishItemInput,
   type MealType,
@@ -20,9 +20,11 @@ import { useToast } from '../../ui/Toast/Toast';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useWeight } from '../../ui/weightUnits';
 import { useLeftText } from '../kitchen/FinishSheet';
+import { isGone } from '../kitchen/useChosenFridge';
 import { useWeightFormat } from '../weight/format';
 import { ReadyLeftSheet } from './ReadyLeftSheet';
 import '../../ui/RecipeRow/RecipeRow.css';
+import '../kitchen/FridgeList.css';
 import './ReadyBlock.css';
 import { SEP } from '../../i18n/translate';
 
@@ -31,6 +33,8 @@ type Props = {
   ready: ReadyLeft[];
   /** Group title: «Cooked at home» on Today and in the manual sheet, «Cooked» in Kitchen. */
   title: string;
+  /** No name of the fridge's owner in the title: the choice above says it. */
+  unnamed?: boolean;
   /** For the photo; a dish whose recipe is gone shows its illustration. */
   recipes?: Recipe[];
   /** `YYYY-MM-DD`: «today», «yesterday» or the date of cooking. */
@@ -38,8 +42,12 @@ type Props = {
   units?: Units;
   /** «Change» and «Throw out» are online only (ADR-0047 §3). */
   online: boolean;
-  /** PATCH /api/ready-dishes/:id; throws on failure. */
-  onSave: (id: number, patch: ReadyDishPatch) => Promise<unknown>;
+  /** PATCH /api/ready-dishes/:id, `person`: in whose fridge; throws on failure. */
+  onSave: (
+    id: number,
+    patch: ReadyDishPatch,
+    person?: number,
+  ) => Promise<unknown>;
   /** Set: «Log a serving» hands the row to the screen (the manual sheet adds it to the meal). */
   onOpen?: (ready: ReadyLeft) => void;
   /** Otherwise the block logs itself, through the outbox; resolves to the meal's client id. */
@@ -60,6 +68,7 @@ type Props = {
 export function ReadyBlock({
   ready,
   title,
+  unnamed = false,
   recipes,
   today,
   units,
@@ -74,43 +83,54 @@ export function ReadyBlock({
   const toast = useToast();
   const [, navigate] = useLocation();
   const w = useWeight(units);
-  const [open, setOpen] = useState<number | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
-  // As opened: eaten up elsewhere, it leaves the list, not the sheet with the typed value.
+  // As opened: eaten up or closed elsewhere, it leaves the list, not the sheet with the typed value.
+  const [open, setOpen] = useState<ReadyLeft | null>(null);
   const [changing, setChanging] = useState<ReadyLeft | null>(null);
-  if (!ready.length && !changing) return null;
+  if (!ready.length && !changing && !open) return null;
   const recipeOf = (r: ReadyLeft) =>
     recipes?.find((x) => x.id === r.dish.recipeId);
   const byId = (id: number | null) => ready.find((r) => r.dish.id === id);
-  const current = byId(open);
+  const fresh = byId(open?.dish.id ?? null);
+  const current = fresh ?? open;
   const acting = byId(menu);
 
-  const log = (r: ReadyLeft) => (onOpen ? onOpen(r) : setOpen(r.dish.id));
+  const log = (r: ReadyLeft) => (onOpen ? onOpen(r) : setOpen(r));
 
   const discard = (r: ReadyLeft) => {
     if (!online) return;
     const { id, name } = r.dish;
-    void onSave(id, { discarded: true }).then(
+    const failed =
+      (key: 'ready.undo_error' | 'ready.discard_error') => (err: unknown) =>
+        toast({
+          text: t(
+            r.person !== undefined && isGone(err) ? 'fridge.closed' : key,
+          ),
+        });
+    void onSave(id, { discarded: true }, r.person).then(
       () =>
         toast({
           text: t('ready.discarded', { name }),
-          ms: 5000,
+          ms: 6000,
           action: {
             label: t('common.undo'),
             onClick: () =>
-              void onSave(id, { discarded: false }).catch(() =>
-                toast({ text: t('ready.undo_error') }),
+              void onSave(id, { discarded: false }, r.person).catch(
+                failed('ready.undo_error'),
               ),
           },
         }),
-      () => toast({ text: t('ready.discard_error') }),
+      failed('ready.discard_error'),
     );
   };
 
   return (
     <>
       {!!ready.length && (
-        <List title={title}>
+        <List
+          title={[title, !unnamed && ready[0]!.whose].filter(Boolean).join(SEP)}
+          footer={ready[0]!.shared && t('ready.shared_note')}
+        >
           {ready.map((r) => (
             <Row
               key={r.dish.id}
@@ -143,7 +163,11 @@ export function ReadyBlock({
               icon={<Pencil />}
               chevron={false}
               description={t(
-                online ? 'ready.act.edit_sub' : 'ready.act.offline',
+                !online
+                  ? 'ready.act.offline'
+                  : acting.shared
+                    ? 'ready.act.edit_all'
+                    : 'ready.act.edit_sub',
               )}
               disabled={!online}
               onClick={() => {
@@ -154,8 +178,9 @@ export function ReadyBlock({
             >
               {t('ready.act.edit')}
             </ListRow>
-            {/* Over an unsaved meal (`onOpen`) leaving for the recipe would drop the draft. */}
-            {acting.dish.recipeId !== null && !onOpen && (
+            {/* Only one's own recipe: the id may be another person's, there is no screen for it yet.
+                Over an unsaved meal (`onOpen`) leaving for the recipe would drop the draft. */}
+            {recipeOf(acting) && !onOpen && (
               <ListRow
                 icon={<BookOpen />}
                 chevron={false}
@@ -168,7 +193,11 @@ export function ReadyBlock({
               icon={<Trash2 />}
               chevron={false}
               danger
-              description={online ? undefined : t('ready.act.offline')}
+              description={
+                !online
+                  ? t('ready.act.offline')
+                  : acting.shared && t('ready.act.discard_all')
+              }
               disabled={!online}
               onClick={() => {
                 if (!online) return;
@@ -189,7 +218,11 @@ export function ReadyBlock({
           units={units}
           onClose={() => setChanging(null)}
           onSave={async (leftG, basePoolG) => {
-            await onSave(changing.dish.id, { leftG, basePoolG });
+            await onSave(
+              changing.dish.id,
+              { leftG, basePoolG },
+              changing.person,
+            );
             setChanging(null);
           }}
         />
@@ -200,6 +233,8 @@ export function ReadyBlock({
           log
           recipe={recipeOf(current)}
           ready={current}
+          online={online}
+          gone={!fresh}
           units={units}
           now={now}
           onClose={() => setOpen(null)}
@@ -260,6 +295,7 @@ function Row({
   const { when } = useWeightFormat('metric');
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDiscard);
   const { name, cookedAt, servingG } = r.dish;
+  const { by } = r;
   const left = leftText(r.leftG, servingG);
   const date = when(new Date(cookedAt).toLocaleDateString('sv'), today);
   const stale = useStaleText(cookedAt, now ?? new Date());
@@ -276,7 +312,7 @@ function Row({
             aria-label={t('ready.row_a11y', {
               name,
               left,
-              when: date,
+              when: by ? `${date}, ${t('ready.by', { name: by })}` : date,
               stale: stale && `${stale}. `,
             })}
             onClick={onLog}
@@ -289,6 +325,12 @@ function Row({
                 {SEP}
                 {date}
               </span>
+              {by && (
+                <span className="recipe-row__kcal fridge-row__by">
+                  <Users aria-hidden="true" />
+                  <span className="fridge-row__name">{by}</span>
+                </span>
+              )}
               <StaleNote text={stale} />
             </span>
           </button>

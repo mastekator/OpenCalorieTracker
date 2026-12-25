@@ -5443,11 +5443,19 @@ export const en = {
       one: 'Standing for {n} day — check it',
       other: 'Standing for {n} days — check it',
     },
+    /** Who cooked it, for a screen reader; on screen — an icon and the name. */
+    by: 'Cooked by: {name}',
+    shared_note: 'Leftovers are shared: a serving reduces them for everyone.',
+    offline_note:
+      'You’re offline. The serving is logged now, the shared leftovers update later.',
+    gone: 'This dish is no longer in cooked. You can still log the serving to your diary.',
     act: {
       title: 'Actions: {name}',
       log: 'Log a serving',
       edit: 'Change leftovers',
       edit_sub: 'Others ate it, gave some away',
+      edit_all: 'Changes for everyone',
+      discard_all: 'Disappears for everyone',
       recipe: 'Open recipe',
       discard: 'Throw out leftovers',
       discard_short: 'Throw out',
@@ -5468,6 +5476,9 @@ export const en = {
     keep: 'Keep leftovers',
     keep_sub: '{left}\u00a0— on Today and in Kitchen; servings are subtracted',
     keep_off_sub: 'Cooked weight only\u00a0— no leftovers kept',
+    keep_shared: 'Everyone in this fridge will see the dish and leftovers',
+    keep_hidden:
+      'This recipe is hidden. If you keep leftovers, everyone in this fridge will see the dish name.',
     keep_offline:
       'Needs a connection. Once online, tap “Cooked” in the recipe.',
     prev: '{left} left from the last time ({when})\u00a0— this one gets its own row.',

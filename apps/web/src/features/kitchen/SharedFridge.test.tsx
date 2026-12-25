@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { FridgeItem, MeResponse, Person } from '@oct/shared';
+import type { FridgeItem, MeResponse, Person, ReadyDish } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb, type Db } from '../../data/db';
@@ -43,12 +43,15 @@ let people: Person[];
 let calls: string[];
 /** Answers first; nothing: the defaults below. */
 let answer: (url: string, method: string) => Response | undefined;
+/** Cooked dishes in Anna's fridge. */
+let ready: ReadyDish[];
 
 beforeEach(async () => {
   localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
   history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
   calls = [];
   people = [ANNA];
+  ready = [];
   answer = () => undefined;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
@@ -68,7 +71,7 @@ beforeEach(async () => {
         fridge: {
           cursor: 5,
           items: url.endsWith('=0') ? [MILK, RICE] : [],
-          ready: [],
+          ready,
         },
       });
     return Response.json({ error: { code: 'internal' } }, { status: 500 });
@@ -429,4 +432,112 @@ it('the only cooked dish is eaten up while its leftovers are edited: the choice 
   expect(
     screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' }).value,
   ).toBe('300');
+});
+
+it('nothing at home but a cooked dish of one’s own: «Mine» opens (AC-C.2)', async () => {
+  await db.put('readyDishes', dish(1, 2));
+  await show();
+  await chosen('Mine');
+});
+
+it('cooked dishes of another person’s fridge: first on its tab, with who cooked; the recipes tab says whose', async () => {
+  ready = [
+    // Her recipe that is open to the user: there is no screen for it yet.
+    { ...dish(5, 1), recipeId: 77, addedBy: 1 },
+    { ...dish(6, 0), name: 'Curry', addedBy: 'me' },
+  ];
+  await db.put('readyDishes', { ...dish(1, 2), name: 'My soup' });
+  await db.put('kv', 1, 'fridgeChoice');
+  await show();
+  const hers = await row(/^Borscht, .*Cooked by: Anna\. /);
+  expect((await row(/^Curry, /)).getAttribute('aria-label')).not.toContain(
+    'Cooked by',
+  );
+  const milk = await row(/^Milk/);
+  expect(
+    hers.compareDocumentPosition(milk) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Cooked' })).toBeTruthy();
+  expect(screen.getByText(/^Leftovers are shared/)).toBeTruthy();
+  expect(screen.queryByText('My soup')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions: Borscht' }));
+  expect(await screen.findByText('Changes for everyone')).toBeTruthy();
+  expect(screen.getByText('Disappears for everyone')).toBeTruthy();
+  expect(screen.queryByText('Open recipe')).toBeNull();
+  const sent: string[] = [];
+  answer = (url, method) => {
+    if (!url.startsWith('/api/ready-dishes')) return undefined;
+    sent.push(`${method} ${url}`);
+    return Response.json({
+      ...ready[0]!,
+      discardedAt: sent.length === 1 ? new Date().toISOString() : null,
+    });
+  };
+  fireEvent.click(screen.getByText('Throw out leftovers'));
+  await waitFor(() => expect(screen.queryByText('Borscht')).toBeNull());
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await row(/^Borscht, /);
+  expect(sent).toEqual(Array(2).fill('PATCH /api/ready-dishes/5?person=1'));
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Recipes' }));
+  await screen.findByRole('heading', { name: /^Cooked\s·\sAnna$/ });
+});
+
+it('the own fridge: cooked dishes are on its tab only when others use it', async () => {
+  await db.put('readyDishes', { ...dish(1, 2), addedBy: 1 });
+  await show();
+  await chosen('Mine');
+  await screen.findByText('Your fridge is empty');
+  expect(screen.queryByText('Borscht')).toBeNull();
+  const open = { ...ANNA, shares: { dishes: true, fridge: true } };
+  people = [open];
+  await act(() => storePerson(db, 1, open));
+  await row(/^Borscht, .*Cooked by: Anna/);
+});
+
+it('closed while the leftovers are edited: a message and the typed value stay', async () => {
+  ready = [dish(5, 1)];
+  await show();
+  fireEvent.click(await row(/^Actions: Borscht/));
+  fireEvent.click(await screen.findByText('Change leftovers'));
+  const left = () =>
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Left' });
+  await screen.findByRole('textbox', { name: 'Left' });
+  fireEvent.change(left(), { target: { value: '300' } });
+  people = [person(1, 'Anna', false)];
+  answer = (url) =>
+    url.startsWith('/api/ready-dishes')
+      ? fail(404, 'not_found')
+      : url.includes('/shared?')
+        ? fail(404, 'not_found')
+        : undefined;
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/no longer open to you/);
+  await waitFor(() =>
+    expect(screen.queryByRole('radio', { name: 'Anna' })).toBeNull(),
+  );
+  expect(left().value).toBe('300');
+  expect(await db.count('readyDishes')).toBe(0);
+});
+
+it('the dish is gone while a serving is typed: it can still be logged', async () => {
+  ready = [dish(5, 1)];
+  await show();
+  fireEvent.click(await row(/^Borscht, /));
+  const grams = () =>
+    screen.getByRole<HTMLInputElement>('textbox', { name: /Grams|Weight/ });
+  await screen.findByRole('button', { name: /^Log to / });
+  fireEvent.change(grams(), { target: { value: '120' } });
+  people = [person(1, 'Anna', false)];
+  await act(() => storePerson(db, 1, people[0]!));
+  await screen.findByText(/^This dish is no longer in cooked/);
+  expect(grams().value).toBe('120');
+  fireEvent.click(screen.getByRole('button', { name: /^Log to / }));
+  await waitFor(async () =>
+    expect((await db.getAll('meals'))[0]?.items[0]).toMatchObject({
+      name: 'Borscht',
+      grams: 120,
+    }),
+  );
 });

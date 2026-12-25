@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
 import { ApiError } from '../../api/client';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
+import { LargeText } from '../kitchen/LargeText';
 import { ReadyBlock } from './ReadyBlock';
 
 const meta = {
@@ -93,4 +94,92 @@ export const ChangeLeftConflictDark: Story = { ...CONFLICT, globals: dark };
 export const ChangeLeftConflictRussian: Story = {
   ...CONFLICT,
   globals: { locale: 'ru' },
+};
+
+/** OCT-1372: another person's fridge: its name in the title, who cooked, what is left is shared. */
+const inFridge = (whose: string, names: [string, string]): Story => ({
+  args: {
+    ready: READY_LEFT.map((r, i) => ({
+      ...r,
+      dish: { ...r.dish, name: names[i]! },
+      person: 1,
+      whose,
+      shared: true,
+      by: i ? undefined : whose,
+    })),
+  },
+});
+const SHARED = inFridge('Anna', ['Borscht', 'Homemade pilaf']);
+export const Shared: Story = SHARED;
+export const SharedDark: Story = { ...SHARED, globals: dark };
+export const SharedRussian: Story = { ...SHARED, globals: { locale: 'ru' } };
+export const SharedDesktop: Story = { ...SHARED, globals: desktop };
+
+/** The user's own fridge that others use: no name, the same warnings. */
+export const SharedMine: Story = {
+  args: {
+    ready: SHARED.args!.ready!.map((r) => ({
+      ...r,
+      person: undefined,
+      whose: undefined,
+    })),
+  },
+};
+
+/** «Changes for everyone», «Disappears for everyone»; no «Open recipe» for a recipe that isn't one's own. */
+const SHARED_MENU: Story = {
+  ...SHARED,
+  play: async (ctx) => {
+    await menu(/(Actions|Действия): Borscht/)!(ctx);
+    const body = within(document.body);
+    await body.findByText(/^(Changes for everyone|Изменится у всех)$/);
+    await expect(body.queryByText(/^(Open recipe|Открыть рецепт)$/)).toBeNull();
+  },
+};
+export const SharedActions: Story = SHARED_MENU;
+export const SharedActionsDark: Story = { ...SHARED_MENU, globals: dark };
+export const SharedActionsRussian: Story = {
+  ...SHARED_MENU,
+  globals: { locale: 'ru' },
+};
+
+/** Offline a serving is logged, the shared leftovers come later (AC-C.35). */
+const SERVING_OFFLINE: Story = {
+  args: { ...SHARED.args, online: false },
+  play: async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('button', { name: /^Borscht, / }),
+    );
+    await within(document.body).findByText(
+      /^(You’re offline\. The serving|Нет сети\. Порция)/,
+    );
+  },
+};
+export const SharedServingOffline: Story = SERVING_OFFLINE;
+export const SharedServingOfflineDark: Story = {
+  ...SERVING_OFFLINE,
+  globals: dark,
+};
+export const SharedServingOfflineRussian: Story = {
+  ...SERVING_OFFLINE,
+  globals: { locale: 'ru' },
+};
+
+/** 80 characters, a word of 40, a long name, 320 px. */
+const LONG: Story = {
+  ...inFridge('Alexandrina-Konstantina Wolfeschlegelsteinhausenberger', [
+    'Slow-cooked vegetable stew with aubergine, courgette, sweet pepper and basil, 80',
+    'Superlongnamewithoutanyspacesatallforty0',
+  ]),
+  parameters: { layout: 'padded' },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const SharedLong320: Story = LONG;
+export const SharedLong320LargeText: Story = {
+  ...LONG,
+  render: (args) => (
+    <LargeText size="175%">
+      <ReadyBlock {...args} />
+    </LargeText>
+  ),
 };

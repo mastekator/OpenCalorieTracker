@@ -464,3 +464,45 @@ export const NoAmountResult: Story = {
 };
 export const NoAmountResultDark: Story = { ...NoAmountResult, globals: dark };
 export const NoAmountResultRussian: Story = { ...NoAmountResult, globals: ru };
+
+/** OCT-1372: «Fridge» on the first step, for the products and the leftovers; who will see the dish. */
+const sharedKeep = (whose: string, args: Story['args'] = {}): Story => ({
+  args: {
+    ...fridge.args,
+    cooked: true,
+    fridge: {
+      list: [
+        { items: FRIDGE_PILAF },
+        { person: 1, name: whose, items: FRIDGE_PILAF, shared: true },
+      ],
+      person: 1,
+    },
+    ...args,
+  },
+});
+const KEEP_SHARED = sharedKeep('Anna');
+export const KeepShared: Story = KEEP_SHARED;
+export const KeepSharedDark: Story = { ...KEEP_SHARED, globals: dark };
+export const KeepSharedRussian: Story = {
+  ...KEEP_SHARED,
+  globals: { locale: 'ru' },
+};
+/** A hidden recipe: off until the user decides, with the reason (AC-C.31). */
+const KEEP_HIDDEN = sharedKeep('Anna', { recipe: { ...PILAF, hidden: true } });
+export const KeepSharedHidden: Story = KEEP_HIDDEN;
+export const KeepSharedHiddenDark: Story = { ...KEEP_HIDDEN, globals: dark };
+export const KeepSharedHiddenRussian: Story = {
+  ...KEEP_HIDDEN,
+  globals: { locale: 'ru' },
+};
+export const KeepSharedLong320: Story = {
+  ...sharedKeep('Alexandrina-Konstantina Wolfeschlegelsteinhausenberger', {
+    recipe: { ...PILAF, hidden: true },
+  }),
+  globals: { viewport: { value: 'phone320' } },
+  render: (args) => (
+    <LargeText size="175%">
+      <FinishSheet {...args} />
+    </LargeText>
+  ),
+};

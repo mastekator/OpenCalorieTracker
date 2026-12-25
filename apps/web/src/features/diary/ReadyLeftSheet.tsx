@@ -10,6 +10,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useWeight } from '../../ui/weightUnits';
 import { ChangedSheet } from '../kitchen/ChangedSheet';
 import { useLeftText } from '../kitchen/FinishSheet';
+import { isGone } from '../kitchen/useChosenFridge';
 import { useWeightFormat } from '../weight/format';
 import { SEP } from '../../i18n/translate';
 
@@ -37,7 +38,7 @@ export function ReadyLeftSheet({
   const { when } = useWeightFormat('metric');
   const [grams, setGrams] = useState<number | null>(ready.leftG);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   // The pool as opened, not as synced since; after a conflict, the server's.
   const [basePoolG, setBasePoolG] = useState(ready.dish.poolG);
   /** What is left by the server's pool when someone changed it meanwhile. */
@@ -48,11 +49,18 @@ export function ReadyLeftSheet({
   const save = () => {
     if (!valid || busy) return;
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     onSave(Math.round(grams), basePoolG).catch((err: unknown) => {
       setBusy(false);
       const now = readyConflict(err);
-      if (!now) return setFailed(true);
+      if (!now)
+        return setFailed(
+          t(
+            ready.person !== undefined && isGone(err)
+              ? 'fridge.closed'
+              : 'ready.error',
+          ),
+        );
       setBasePoolG(now.poolG);
       // The pool is without the user's own portions, unsent ones included.
       setNowG(Math.max(0, now.poolG - (ready.dish.poolG - ready.leftG)));
@@ -60,7 +68,7 @@ export function ReadyLeftSheet({
   };
 
   let footer = t('ready.edit.zero');
-  if (failed) footer = t('ready.error');
+  if (failed) footer = failed;
   else if (!valid) footer = t('ready.edit.invalid');
   else if (grams > 0) footer = leftText(grams, servingG);
 
@@ -73,11 +81,11 @@ export function ReadyLeftSheet({
         name={name}
         now={[w.text(nowG)]}
         mine={[w.text(grams!)]}
-        error={failed ? t('ready.error') : undefined}
+        error={failed ?? undefined}
         busy={busy}
         onKeep={(side) => (side === 'now' ? onClose() : save())}
         onBack={() => {
-          setFailed(false);
+          setFailed(null);
           setNowG(null);
         }}
       />
@@ -110,7 +118,7 @@ export function ReadyLeftSheet({
               onChange={(v) => setGrams(v === null ? null : w.toG(v))}
               unit={w.u}
               decimals={w.us ? 1 : 0}
-              error={!valid || failed}
+              error={!valid || !!failed}
             />
           </FormRow>
         </List>

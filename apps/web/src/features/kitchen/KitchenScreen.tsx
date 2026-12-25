@@ -119,11 +119,12 @@ export function KitchenScreen() {
   const period = usePeriod(addDays(today, -29), today);
   const db = useDb();
   const recipes = useRecipes();
-  const ready = useReadyDishes();
   const settings = useSettings();
   const units = settings?.units;
   const chosen = useChosenFridge();
   const { online, person } = chosen;
+  const allReady = useReadyDishes();
+  const ready = chosen.own && allReady?.filter((r) => r.person === person);
   const toast = useToast();
   const { t } = useT();
   // «Fit today's budget» in the ideas sheet: today's totals from the local copy, no request.
@@ -195,8 +196,10 @@ export function KitchenScreen() {
     items: chosen.own?.length ?? 0,
     // The same dishes as the server takes: older ones stay in the own fridge (ADR-0075 §6).
     dishes:
-      ready?.filter(
-        ({ dish }) => Date.parse(dish.cookedAt) >= Date.now() - READY_SHARED_MS,
+      allReady?.filter(
+        (r) =>
+          r.person === undefined &&
+          Date.parse(r.dish.cookedAt) >= Date.now() - READY_SHARED_MS,
       ).length ?? 0,
     onOpen: () => void refreshBoth(db, person),
     run: async (close: () => void, focus: () => void) => {
@@ -217,6 +220,22 @@ export function KitchenScreen() {
       });
     },
   };
+  // Without dishes too: «Change leftovers» may be open when the last one is eaten up.
+  const cooked = (dishes: typeof ready, unnamed = false) =>
+    dishes && (
+      <ReadyBlock
+        ready={dishes}
+        title={t('ready.block_kitchen')}
+        unnamed={unnamed}
+        recipes={recipes}
+        today={today}
+        units={units}
+        online={online}
+        onSave={(id, patch, from) => saveReadyDish(db, patch, id, from)}
+        onLog={(item, when, photoId) => logPortion(db, item, when, photoId)}
+        onUndoLog={(clientId) => deleteMeal(db, clientId)}
+      />
+    );
   return (
     <KitchenView
       recipes={recipes}
@@ -239,22 +258,12 @@ export function KitchenScreen() {
         onUndoCook: (id) => undoCook(db, id, person),
         move: move || undefined,
       }}
-      ready={
-        // Without dishes too: «Change leftovers» may be open when the last one is eaten up.
-        ready && (
-          <ReadyBlock
-            ready={ready}
-            title={t('ready.block_kitchen')}
-            recipes={recipes}
-            today={today}
-            units={units}
-            online={online}
-            onSave={(id, patch) => saveReadyDish(db, patch, id)}
-            onLog={(item, when, photoId) => logPortion(db, item, when, photoId)}
-            onUndoLog={(clientId) => deleteMeal(db, clientId)}
-          />
-        )
-      }
+      ready={cooked(ready)}
+      // A fridge nobody else uses keeps them with the recipes only.
+      fridgeReady={cooked(
+        ready?.filter((r) => r.shared),
+        true,
+      )}
       hasReady={!!ready?.length}
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
       // The ideas from another person's fridge: OCT-1287.
@@ -342,6 +351,7 @@ export function KitchenView({
   meals = [],
   ready,
   hasReady = !!ready,
+  fridgeReady,
   fridge,
   ideas,
 }: {
@@ -350,6 +360,8 @@ export function KitchenView({
   fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
   ready?: ReactNode;
+  /** The same first on the fridge tab when the fridge is shared; whose it is, the choice above says. */
+  fridgeReady?: ReactNode;
   /** The block has dishes: then the recipes get their own heading. */
   hasReady?: boolean;
   /** An AI provider is set up: the AI ways to add a recipe (OCT-160 §9). */
@@ -540,6 +552,7 @@ export function KitchenView({
               </ListRow>
             </List>
           )}
+        {onFridge && fridgeReady}
         {onFridge ? (
           !fridge.items ? (
             fridge.person !== undefined && (
