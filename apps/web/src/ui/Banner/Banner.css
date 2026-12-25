@@ -86,7 +86,8 @@
   font-weight: 600;
 }
 
-.banner__actions button:disabled {
+.banner__actions button:disabled,
+.banner__actions button[aria-disabled='true']:not([aria-busy]) {
   background: none;
   opacity: 0.5;
   cursor: default;

@@ -316,7 +316,7 @@ const fatGoal = (
 const LEAN_LOSS = drift([86, 24.6], [81.6, 22.8]);
 const FAT_GAIN = drift([53.5, 21.6], [56.2, 24.3]);
 const ru = { locale: 'ru' };
-const goalArgs = { onRemoveFatGoal: fn(async () => {}) };
+const goalArgs = { onRemoveFatGoal: fn(async () => true) };
 
 /** M: to lose. */
 export const GoalLose: Story = {

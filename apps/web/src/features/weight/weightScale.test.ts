@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   axisStart,
+  goalLabelSpot,
   nearest,
   periodStart,
   weightAxis,
@@ -56,6 +57,74 @@ describe('weightAxis', () => {
     const a = weightAxis([80]);
     expect(a.hi - a.lo).toBeGreaterThanOrEqual(2 * a.step);
     expect(a.ticks).toEqual([79.5, 80, 80.5]);
+  });
+  it('never goes below 0 (OCT-1327)', () => {
+    expect(weightAxis([56, 50, 5]).ticks).toEqual([0, 20, 40, 60, 80]);
+    for (const values of [[0.2], [0], [0.1, 4.1], [3, 60]]) {
+      const a = weightAxis(values);
+      expect(a.lo).toBeGreaterThanOrEqual(0);
+      expect(a.lo).toBeLessThanOrEqual(Math.min(...values));
+      expect(a.hi).toBeGreaterThan(Math.max(...values));
+      expect(a.ticks.length).toBeGreaterThanOrEqual(3);
+      expect(a.ticks.length).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe('goalLabelSpot', () => {
+  // Left spots cover x 4–54, right ones 246–296; above the line y 76–96, below it 104–124.
+  const at = (
+    strokes: Parameters<typeof goalLabelSpot>[3],
+    lineY = 100,
+    plot = { width: 300, height: 200 },
+  ) => {
+    const spot = goalLabelSpot(
+      plot,
+      { width: 50, height: 20, gap: 4 },
+      lineY,
+      strokes,
+    );
+    return spot && `${spot.side} ${spot.below ? 'below' : 'above'}`;
+  };
+  const dot = (x: number, y: number, r = 3) => ({
+    points: [[x, y] as const],
+    r,
+  });
+  it('takes the first free spot', () => {
+    expect(at([])).toBe('left above');
+    expect(at([dot(150, 86)])).toBe('left above');
+    expect(at([dot(20, 86)])).toBe('left below');
+    expect(at([dot(20, 86), dot(30, 114)])).toBe('right above');
+    expect(at([dot(20, 86), dot(30, 114), dot(270, 80)])).toBe('right below');
+  });
+  it('counts the radius of a dot, not only its centre', () => {
+    expect(at([dot(56, 86, 1)])).toBe('left above');
+    expect(at([dot(56, 86, 3)])).toBe('left below');
+  });
+  it('sees a trend that crosses it between two weighings', () => {
+    const trend = {
+      points: [
+        [0, 60],
+        [60, 100],
+      ] as const,
+      r: 1,
+    };
+    expect(at([trend])).toBe('left below');
+  });
+  it('stays inside the plot', () => {
+    expect(at([], 10)).toBe('left below');
+    expect(at([dot(20, 170)], 190)).toBe('right above');
+    expect(at([], 100, { width: 40, height: 200 })).toBeNull();
+  });
+  it('has no spot when the weighings hug the goal', () => {
+    const line = (y: number) => ({
+      points: [
+        [0, y],
+        [300, y],
+      ] as const,
+      r: 1,
+    });
+    expect(at([line(90), line(110)])).toBeNull();
   });
 });
 

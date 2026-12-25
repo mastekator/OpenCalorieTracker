@@ -98,7 +98,7 @@ const STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
 /**
  * Value axis over `values` (weights, trend, goal, in shown units): the smallest step of
  * 0.5 / 1 / 2 / 5 / 10 / 20 / … whose axis, ends rounded out to a step with some air, has at
- * most 4 steps; at least 2 steps tall — so 3 to 5 grid lines.
+ * most 4 steps; at least 2 steps tall — so 3 to 5 grid lines. Never below 0 (OCT-1327).
  */
 export function weightAxis(values: readonly number[]) {
   const min = Math.min(...values);
@@ -107,12 +107,12 @@ export function weightAxis(values: readonly number[]) {
   let lo = 0;
   let hi = 0;
   for (step of STEPS) {
-    lo = Math.floor((min - step * 0.3) / step) * step;
+    lo = Math.max(0, Math.floor((min - step * 0.3) / step) * step);
     hi = Math.ceil((max + step * 0.3) / step) * step;
     if (hi - lo <= step * 4) break;
   }
   if (hi - lo < step * 2) {
-    lo -= step;
+    lo = Math.max(0, lo - step);
     hi += step;
   }
   const ticks = [];
@@ -120,6 +120,68 @@ export function weightAxis(values: readonly number[]) {
   for (let i = 0; i <= Math.round((hi - lo) / step); i++)
     ticks.push(lo + i * step);
   return { lo, hi, step, ticks };
+}
+
+type Point = readonly [x: number, y: number];
+/** A line through `points` (one point is a dot), `r` px to each side of it. */
+export type Stroke = { points: readonly Point[]; r: number };
+export type LabelSpot = { side: 'left' | 'right'; below: boolean };
+
+/** Whether the segment `a`–`b` meets the box, by clipping it to each pair of sides. */
+function crosses(
+  a: Point,
+  b: Point,
+  min: readonly number[],
+  max: readonly number[],
+) {
+  let from = 0;
+  let to = 1;
+  for (const k of [0, 1] as const) {
+    const d = b[k] - a[k];
+    if (d === 0) {
+      if (a[k] <= min[k]! || a[k] >= max[k]!) return false;
+      continue;
+    }
+    const t1 = (min[k]! - a[k]) / d;
+    const t2 = (max[k]! - a[k]) / d;
+    from = Math.max(from, Math.min(t1, t2));
+    to = Math.min(to, Math.max(t1, t2));
+  }
+  return from < to;
+}
+
+/**
+ * Where the goal's label covers nothing (OCT-1327), px: left above the line, left below it, then
+ * the same on the right; null when each spot leaves the plot or meets one of `strokes`.
+ */
+export function goalLabelSpot(
+  plot: { width: number; height: number },
+  /** `gap`: from the line and from the plot's edge. */
+  label: { width: number; height: number; gap: number },
+  lineY: number,
+  strokes: readonly Stroke[],
+): LabelSpot | null {
+  for (const side of ['left', 'right'] as const)
+    for (const below of [false, true]) {
+      const x =
+        side === 'left' ? label.gap : plot.width - label.gap - label.width;
+      const y = below ? lineY + label.gap : lineY - label.gap - label.height;
+      if (x < 0 || x + label.width > plot.width) continue;
+      if (y < 0 || y + label.height > plot.height) continue;
+      const free = strokes.every(({ points, r }) =>
+        points.every(
+          (p, i) =>
+            !crosses(
+              points[i - 1] ?? p,
+              p,
+              [x - r, y - r],
+              [x + label.width + r, y + label.height + r],
+            ),
+        ),
+      );
+      if (free) return { side, below };
+    }
+  return null;
 }
 
 /** Index of the value in ascending `xs` closest to `x` (binary search); -1 when empty. */
