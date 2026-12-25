@@ -601,8 +601,9 @@ describe('MCP read tools (ADR-0062 §2)', () => {
       },
       takeaway: 'weight',
     };
-    const { activity: _, ...old } = {
-      ...data,
+    const old = {
+      v: 2,
+      weight: null,
       findings: [other],
       weightBlock: { verdict: 'none', why: 'off' },
       takeaway: 'kcal.above',

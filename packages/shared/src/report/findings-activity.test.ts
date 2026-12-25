@@ -350,7 +350,8 @@ describe('withoutActivity', () => {
   });
 
   it('returns older snapshots as they are', () => {
-    const { activity: _, ...v2 } = report({ activity: null });
+    const v2 = report({ activity: null });
+    delete v2.activity;
     expect(withoutActivity(v2)).toBe(v2);
     const v1 = {
       ...v2,
