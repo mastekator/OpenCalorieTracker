@@ -134,6 +134,7 @@ type Kv = {
   energyDays: Rows<{
     date: string;
     activeKcal: number | null;
+    final?: boolean;
     updatedAt: string;
   }>;
   awards: Rows<StoredAward>;
@@ -333,6 +334,7 @@ async function seedAll(db: ServerDb) {
     [date]: {
       date,
       activeKcal: 420,
+      final: false,
       updatedAt: new Date().toISOString(),
       rev: await bump(db),
     },

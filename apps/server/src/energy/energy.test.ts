@@ -105,8 +105,18 @@ describe('PUT/DELETE /api/energy', () => {
     ]);
     const first = await t.sync(0);
     expect(first.energyDays).toEqual([
-      { date: day(1), activeKcal: 300, updatedAt: expect.any(String) },
-      { date: day(2), activeKcal: 500, updatedAt: expect.any(String) },
+      {
+        date: day(1),
+        activeKcal: 300,
+        final: false,
+        updatedAt: expect.any(String),
+      },
+      {
+        date: day(2),
+        activeKcal: 500,
+        final: false,
+        updatedAt: expect.any(String),
+      },
     ]);
     expect(Date.parse(first.energyDays![0]!.updatedAt)).not.toBeNaN();
     expect((await t.sync(first.rev)).energyDays).toBeUndefined();
@@ -150,6 +160,40 @@ describe('PUT/DELETE /api/energy', () => {
     expect((await t.sync(rev)).energyDays).toMatchObject([
       { date: day(2), activeKcal: 501 },
     ]);
+  });
+
+  it('marks a finished day even when its number stayed the same (ADR-0079 §1)', async () => {
+    const t = await setup();
+    const days = async (since = 0) => (await t.sync(since)).energyDays;
+    // An older app sends no mark: a new row is not final.
+    await t.put([{ date: day(1), activeKcal: 300 }]);
+    expect(await days()).toMatchObject([{ activeKcal: 300, final: false }]);
+
+    const { rev } = await t.sync(0);
+    await t.put([{ date: day(1), activeKcal: 300, final: true }]);
+    const marked = await t.sync(rev);
+    expect(marked.energyDays).toMatchObject([{ activeKcal: 300, final: true }]);
+    // The same again takes no rev, with the mark or without it.
+    await t.put([{ date: day(1), activeKcal: 300, final: true }]);
+    await t.put([{ date: day(1), activeKcal: 300 }]);
+    expect((await t.sync(0)).rev).toBe(marked.rev);
+
+    // An older app changes the number and keeps the mark; an explicit false takes it away.
+    await t.put([{ date: day(1), activeKcal: 310 }]);
+    expect(await days()).toMatchObject([{ activeKcal: 310, final: true }]);
+    await t.put([{ date: day(1), activeKcal: 310, final: false }]);
+    expect(await days()).toMatchObject([{ activeKcal: 310, final: false }]);
+
+    // A deletion resets the mark: the day comes back without it.
+    await t.put([{ date: day(1), activeKcal: 310, final: true }]);
+    await t.call('DELETE');
+    expect(await days()).toMatchObject([{ activeKcal: null, final: false }]);
+    await t.put([{ date: day(1), activeKcal: 310 }]);
+    expect(await days()).toMatchObject([{ activeKcal: 310, final: false }]);
+
+    expect(
+      (await t.put([{ date: day(1), activeKcal: 1, final: 1 }])).status,
+    ).toBe(400);
   });
 
   it('an OCT import brings back a deleted day and keeps a live one (OCT-1080)', async () => {

@@ -642,12 +642,12 @@ describe('POST /api/imports/:id/commit', () => {
       ).status,
     ).toBe(201);
     const energy = (
-      days: { date: string; activeKcal: number }[],
+      days: { date: string; activeKcal: number; final?: boolean }[],
       as?: string,
     ) => t.call('PUT', '/energy', { days }, as);
     await energy([
-      { date: '2026-01-10', activeKcal: 412 },
-      { date: '2026-01-11', activeKcal: 300 },
+      { date: '2026-01-10', activeKcal: 412, final: true },
+      { date: '2026-01-11', activeKcal: 300, final: true },
     ]);
     const file = await (await t.call('GET', '/export?format=json')).text();
     expect(file).toContain('"drinkEntries":[{');
@@ -667,13 +667,13 @@ describe('POST /api/imports/:id/commit', () => {
     expect(
       t.db
         .prepare(
-          'SELECT date, active_kcal FROM energy_days WHERE user_id = ? ORDER BY date',
+          'SELECT date, active_kcal, final FROM energy_days WHERE user_id = ? ORDER BY date',
         )
         .raw()
         .all(b),
     ).toEqual([
-      ['2026-01-10', 412],
-      ['2026-01-11', 999],
+      ['2026-01-10', 412, 1],
+      ['2026-01-11', 999, 0],
     ]);
     expect(dayTotals(t, b)).toEqual(
       dayTotals(t, userIdOf(t, 'admin@example.com')),

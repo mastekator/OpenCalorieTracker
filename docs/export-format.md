@@ -68,7 +68,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
     }
   ],
   "weighings": [{ "date": "2026-11-20", "weightKg": 62.4, "bodyFatPct": 24.1 }],
-  "energyDays": [{ "date": "2026-11-20", "activeKcal": 412 }],
+  "energyDays": [{ "date": "2026-11-20", "activeKcal": 412, "final": true }],
   "drinkEntries": [
     {
       "clientId": "3c1f2d9e-8a4b-4f6e-9b1a-2d7c5e8f0a12",
@@ -115,7 +115,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
 | `settings`        | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row), `microsEnabled`, `supplementsEnabled` (modules), `favoriteDrinks` (drink keys pinned in the drinks row). |
 | `meals`           | array                    | See below.                                                                                                                                                                                                                                                                                                       |
 | `weighings`       | array                    | `{ date, weightKg, bodyFatPct }`, one per day; `bodyFatPct` is `null` when not measured.                                                                                                                                                                                                                         |
-| `energyDays`      | array, optional          | Active energy burned per day, kcal, as sent by the mobile app: `{ date, activeKcal }`, days of the period that have data. Import does not restore it.                                                                                                                                                            |
+| `energyDays`      | array, optional          | Active energy burned per day, kcal, as sent by the mobile app: `{ date, activeKcal, final }`, days of the period that have data. `final` (optional, absent = `false`): the number was read after the day ended. Import restores the days you do not have.                                                        |
 | `drinkEntries`    | array, optional          | Drinks logged in the period, see below. Their kcal and macros count in the day's totals.                                                                                                                                                                                                                         |
 | `drinks`          | array, optional          | The user's own drinks, whatever the period: `key` (`custom:<id>`), `name`, `illustration`, `countsWater`, kcal, protein, fat, carbs per 100 ml, `defaultMl` (ml logged by a tap, absent or `null` = 250) and, with photos, `photo` (path in the ZIP).                                                            |
 | `waterGoals`      | array, optional          | The whole water goal history: `{ fromDate, goalMl }`. The goal of a day is the row with the latest `fromDate` on or before it; `goalMl: null` is the reference by sex.                                                                                                                                           |

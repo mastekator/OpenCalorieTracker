@@ -167,10 +167,10 @@ async function apply(
     await (item.deletedAt ? fridge.delete(item.id) : fridge.put(item));
   // Read-only here: no outbox to wait for (ADR-0048 §7).
   const energy = tx.objectStore('energyDays');
-  for (const { date, activeKcal, updatedAt } of page.energyDays ?? [])
+  for (const { date, activeKcal, final, updatedAt } of page.energyDays ?? [])
     await (activeKcal === null
       ? energy.delete(date)
-      : energy.put({ date, activeKcal, updatedAt }));
+      : energy.put({ date, activeKcal, final, updatedAt }));
   // Merged, not skipped while a putAwards is queued: the merge is idempotent (ADR-0032 §3).
   const awards = tx.objectStore('awards');
   for (const award of page.awards ?? [])

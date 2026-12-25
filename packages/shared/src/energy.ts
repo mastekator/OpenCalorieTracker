@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const energyDaySchema = z.object({
   date: z.iso.date(),
   activeKcal: z.number().int().min(0).max(10000),
+  /** Read after the day ended (ADR-0079 §1); absent from an older app: the stored mark stays. */
+  final: z.boolean().optional(),
 });
 export type EnergyDay = z.infer<typeof energyDaySchema>;
 

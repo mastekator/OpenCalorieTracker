@@ -302,6 +302,7 @@ describe('demoApi: the queue routes (OCT-626)', () => {
       {
         date: expect.any(String),
         activeKcal: 420,
+        final: false,
         updatedAt: expect.any(String),
       },
     ]);

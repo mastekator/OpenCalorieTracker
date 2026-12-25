@@ -29,8 +29,8 @@ describe('active energy on the device (ADR-0048 §7)', () => {
       page({
         rev: 1,
         energyDays: [
-          { date: '2026-12-08', activeKcal: 510, updatedAt: AT },
-          { date: '2026-12-09', activeKcal: 120, updatedAt: AT },
+          { date: '2026-12-08', activeKcal: 510, final: true, updatedAt: AT },
+          { date: '2026-12-09', activeKcal: 120, final: false, updatedAt: AT },
         ],
       }),
       page({
@@ -44,8 +44,8 @@ describe('active energy on the device (ADR-0048 §7)', () => {
     vi.stubGlobal('fetch', async () => Response.json(pages.shift()));
     await pull(db);
     expect(await db.getAll('energyDays')).toEqual([
-      { date: '2026-12-08', activeKcal: 510, updatedAt: AT },
-      { date: '2026-12-09', activeKcal: 120, updatedAt: AT },
+      { date: '2026-12-08', activeKcal: 510, final: true, updatedAt: AT },
+      { date: '2026-12-09', activeKcal: 120, final: false, updatedAt: AT },
     ]);
     await pull(db);
     expect(await db.getAll('energyDays')).toEqual([
@@ -98,5 +98,26 @@ describe('active energy on the device (ADR-0048 §7)', () => {
     expect(await db.get('energyDays', '2026-12-09')).toMatchObject({
       activeKcal: 420,
     });
+  });
+
+  it('after the upgrade from version 16 the days come down again with `final`', async () => {
+    db = await openUserDb(7);
+    const stores = [...db.objectStoreNames];
+    const keyPaths = stores.map((n) => db!.transaction(n).store.keyPath);
+    db.close();
+    await clearLocal(7);
+    const old = await openDB(dbName(7), 16, {
+      upgrade(raw) {
+        stores.forEach((n, i) =>
+          raw.createObjectStore(n, { keyPath: keyPaths[i] }),
+        );
+      },
+    });
+    await old.put('kv', 50, 'rev');
+    await old.put('kv', Date.now(), 'fullSyncAt');
+    old.close();
+
+    db = await openUserDb(7);
+    expect(await db.get('kv', 'fullSyncAt')).toBeUndefined();
   });
 });

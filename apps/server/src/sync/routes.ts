@@ -63,6 +63,7 @@ type Change =
       kind: 'energyDay';
       date: string;
       activeKcal: number | null;
+      final: number;
       updatedAt: number;
     }
   | { rev: number; kind: 'recipe' }
@@ -108,7 +109,7 @@ export function syncRoutes({ db }: AppDeps) {
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const energyDays = db.prepare(
-    `SELECT rev, 'energyDay' AS kind, date, active_kcal AS activeKcal, updated_at AS updatedAt FROM energy_days
+    `SELECT rev, 'energyDay' AS kind, date, active_kcal AS activeKcal, final, updated_at AS updatedAt FROM energy_days
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const recipes = db.prepare(
@@ -265,6 +266,7 @@ export function syncRoutes({ db }: AppDeps) {
             (out.energyDays ??= []).push({
               date: x.date,
               activeKcal: x.activeKcal,
+              final: x.final === 1,
               updatedAt: new Date(x.updatedAt).toISOString(),
             });
           else if (x.kind === 'deletedRecipe')

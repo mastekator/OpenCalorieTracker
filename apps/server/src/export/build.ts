@@ -157,12 +157,14 @@ export async function planExport(
        WHERE user_id = @userId AND weight_kg IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
     )
     .all(params) as OctExport['weighings'];
-  const energyDays = db
-    .prepare(
-      `SELECT date, active_kcal AS activeKcal FROM energy_days
+  const energyDays = (
+    db
+      .prepare(
+        `SELECT date, active_kcal AS activeKcal, final FROM energy_days
        WHERE user_id = @userId AND active_kcal IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
-    )
-    .all(params) as NonNullable<OctExport['energyDays']>;
+      )
+      .all(params) as { date: string; activeKcal: number; final: number }[]
+  ).map((e) => ({ ...e, final: e.final === 1 }));
   // `deleted: undefined` drops the key from the JSON.
   const drinkEntries = (
     db
