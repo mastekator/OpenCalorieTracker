@@ -224,6 +224,38 @@ export const ActivityHuge: Story = {
   beforeEach: OpenLargeText.beforeEach,
   globals: { ...w320, locale: 'ru' },
 };
+/** Folded rows with a five-digit number: whole at every text size up to 200 %. */
+export const RowsLargeText: Story = {
+  args: { data: activeMonth('dropped', { times: 40 }) },
+  beforeEach: OpenLargeText.beforeEach,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', { level: 2 });
+    const text = document.createRange();
+    for (const size of ['100%', '150%', '175%', '200%']) {
+      document.documentElement.style.fontSize = size;
+      for (const row of canvasElement.querySelectorAll('summary')) {
+        const arrow = row.querySelector('svg')!.getBoundingClientRect();
+        // The list clips what sticks out, so the page's width does not show it.
+        await expect(arrow.right).toBeLessThanOrEqual(
+          row.getBoundingClientRect().right,
+        );
+        text.selectNodeContents(row);
+        for (const { right } of text.getClientRects())
+          await expect(right).toBeLessThanOrEqual(arrow.right);
+        const value = row.querySelector('small');
+        if (!value) continue;
+        text.selectNodeContents(value);
+        for (const { right } of text.getClientRects())
+          await expect(right).toBeLessThanOrEqual(arrow.left);
+      }
+    }
+  },
+  globals: { ...w320, locale: 'ru' },
+};
+export const RowsLargeTextDark: Story = {
+  ...RowsLargeText,
+  globals: { ...dark, locale: 'ru' },
+};
 /** Android names Health Connect. */
 export const ActivityAndroid: Story = {
   ...active('dropped'),
