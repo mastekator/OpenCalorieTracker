@@ -69,7 +69,10 @@ export interface InterviewDraft {
   unknown: ('targetWeightKg' | 'deadline')[];
   /** `${targetWeightKg}|${deadline}` already warned about (once per pair). */
   paceWarned: string | null;
-  /** `${targetWeightKg}|${targetFatPct}` already shown in a goal check (once per pair). */
+  /**
+   * `${targetWeightKg}|${targetFatPct}` already shown in a goal check (once per pair), plus
+   * `|${deadline}` when it warned that the gain is too fast by that date.
+   */
   goalChecked?: string;
   /** Restrictions to apply with the profile; absent in drafts that predate them. */
   diet?: Diet;
