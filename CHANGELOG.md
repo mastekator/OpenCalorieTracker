@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
 - Fridge: «Undo» after deleting an item brings it back with the amount it had
 - Adding a dish: a tap on a search result, «Fill in yourself» or, for an ingredient, «Enter manually» is no longer lost when new results arrive during the tap
 - People in Settings: connect with someone on the same server by a one-time link or code, choose whether to share dishes with them, and remove the connection
