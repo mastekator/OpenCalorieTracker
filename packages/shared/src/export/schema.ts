@@ -166,6 +166,7 @@ export const octExportSchema = z.object({
     microsEnabled: z.boolean().optional(),
     reportWeight: z.boolean().optional(),
     reportBody: z.boolean().optional(),
+    reportActivity: z.boolean().optional(),
     reportProfile: z.boolean().optional(),
     supplementsEnabled: z.boolean().optional(),
     favoriteDrinks: favoriteDrinksSchema.optional(),

@@ -282,6 +282,7 @@ export async function planExport(
         microsEnabled: settings.microsEnabled,
         reportWeight: settings.reportWeight,
         reportBody: settings.reportBody,
+        reportActivity: settings.reportActivity,
         reportProfile: settings.reportProfile,
         supplementsEnabled: settings.supplementsEnabled,
         favoriteDrinks: settings.favoriteDrinks,

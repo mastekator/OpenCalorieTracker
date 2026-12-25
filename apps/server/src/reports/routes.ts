@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
+  ACTIVITY_BASELINE_DAYS,
   addDays,
   ageYears,
   buildReport,
@@ -15,6 +16,7 @@ import {
   REPORT_MIN_DAYS,
   reportRegenerateSchema,
   reportRequestSchema,
+  type EnergyDay,
   type ErrorCode,
   type Locale,
   type ReportCreated,
@@ -85,21 +87,25 @@ export function reportInput(
   // "Data in the report" (ADR-0059 §2) as it is now: a flag change alone never turns a report stale.
   const flags = db
     .prepare(
-      'SELECT report_weight AS useWeight, report_profile AS useProfile, report_body AS useBody FROM users WHERE id = ?',
+      'SELECT report_weight AS useWeight, report_profile AS useProfile, report_body AS useBody, report_activity AS useActivity FROM users WHERE id = ?',
     )
-    .get(userId) as { useWeight: 0 | 1; useProfile: 0 | 1; useBody: 0 | 1 };
+    .get(userId) as {
+    useWeight: 0 | 1;
+    useProfile: 0 | 1;
+    useBody: 0 | 1;
+    useActivity: 0 | 1;
+  };
   // "Body composition" works only with "Weight" (ADR-0065 §5, E-3.1).
   const useBody = flags.useWeight === 1 && flags.useBody === 1;
+  const history = db
+    .prepare(
+      'SELECT date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+    )
+    .all(userId) as Weighing[];
   // Without "Weight" the weighings are neither in the snapshot nor in the hash. The hash keeps the fat
   // whatever "Body composition" is, so the switch alone never changes it; no key without fat, as before.
   const stored = flags.useWeight
-    ? (
-        db
-          .prepare(
-            'SELECT date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
-          )
-          .all(userId) as Weighing[]
-      ).map(({ bodyFatPct, ...w }) =>
+    ? history.map(({ bodyFatPct, ...w }) =>
         bodyFatPct == null ? w : { ...w, bodyFatPct },
       )
     : [];
@@ -118,6 +124,20 @@ export function reportInput(
     .prepare('SELECT updated_at FROM profiles WHERE user_id = ?')
     .pluck()
     .get(userId) as number | undefined;
+  // Not in the hash: days that arrive later never turn a report stale (ADR-0079 §3).
+  const energy = flags.useActivity
+    ? (
+        db
+          .prepare(
+            'SELECT date, active_kcal AS activeKcal, final FROM energy_days WHERE user_id = ? AND date BETWEEN ? AND ? AND active_kcal IS NOT NULL ORDER BY date',
+          )
+          .all(userId, addDays(from, -ACTIVITY_BASELINE_DAYS), to) as {
+          date: string;
+          activeKcal: number;
+          final: 0 | 1;
+        }[]
+      ).map((d): EnergyDay => ({ ...d, final: d.final === 1 }))
+    : null;
   const input: ReportInput = {
     from,
     to,
@@ -143,6 +163,7 @@ export function reportInput(
       weightKg: profile.weightKg,
       activity: profile.activity,
     },
+    activity: energy && { energy, profile, norm: n, weighings: history },
   };
   // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
   // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).

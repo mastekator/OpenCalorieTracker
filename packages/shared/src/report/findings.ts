@@ -1,3 +1,4 @@
+import type { ActivityResult } from '../activity.js';
 import { daysBetween } from '../dates.js';
 import { mealTypeSchema, type MealType } from '../meals.js';
 import { bmrOf } from '../norm/calculate.js';
@@ -6,21 +7,28 @@ import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
 import type { ReportDataBase, ReportMeal } from './report.js';
 import type { ReviewRef } from './review.js';
-import type { ReportPlan } from './weight.js';
+import type { ReportPlan, ReportWeight } from './weight.js';
 
 /** A fact the code found in the period (ADR-0059 §1); the model only words it. */
 export interface Finding {
   /** Stable: 'macro.protein', 'days.below', 'meal.lunch.share', 'gap.empty'… */
   id: string;
   kind: 'good' | 'improve' | 'gap';
-  /** 'weight' is cut by the "Weight" switch; 'body' by "Body composition" and by sharing. */
-  topic: 'diet' | 'diary' | 'weight' | 'body';
+  /** 'weight' is cut by the "Weight" switch; 'body' by "Body composition" and by sharing; 'activity' by `withoutActivity`. */
+  topic: 'diet' | 'diary' | 'weight' | 'body' | 'activity';
   /** Ready numbers and date lists: { eaten: 83, norm: 124, diff: 41 }. */
   values: Record<string, number | string | string[]>;
   /** Deviation, for ordering. */
   score: number;
   /** Where a tap leads (AC-3.3). */
-  details: 'calories' | 'macros' | 'meals' | 'dishes' | 'weight' | 'calendar';
+  details:
+    | 'calories'
+    | 'macros'
+    | 'meals'
+    | 'dishes'
+    | 'weight'
+    | 'calendar'
+    | 'activity';
 }
 
 export type Likelihood = 'high' | 'medium' | 'low';
@@ -34,7 +42,10 @@ export interface WeightReason {
     | 'water'
     | 'stale_norm'
     | 'lean_loss'
-    | 'lean_gain';
+    | 'lean_gain'
+    | 'activity_drop'
+    | 'activity_profile_low'
+    | 'activity_gain';
   likelihood: Likelihood;
   values: Record<string, number | string>;
 }
@@ -43,6 +54,9 @@ export interface WeightReason {
 const REASON_FINDINGS: Record<string, string[]> = {
   undercount: ['gap.undercount'],
   gaps: ['gap.empty', 'gap.partial'],
+  activity_drop: ['activity.dropped'],
+  activity_profile_low: ['activity.profile_low'],
+  activity_gain: ['activity.above'],
 };
 /** Body composition over the period (ADR-0065 §5); `significant`: |fatPp| ≥ FAT_PP_MIN. */
 export type ReportBody = BodyChange & { significant: boolean };
@@ -127,6 +141,12 @@ export interface FindingsInput {
   body: boolean;
   profile: boolean;
   person: ReportPerson | null;
+  /** With the real pace of the weight, known even with "Weight" off (E-12); null without counted days. */
+  activity: {
+    result: ActivityResult;
+    pace: Pick<ReportWeight, 'verdict' | 'perWeek'> | null;
+    lowIntake: boolean;
+  } | null;
 }
 
 /** Kcal and macros against the norm: ±10 %, as the calendar. */
@@ -162,6 +182,10 @@ export const BODY_DAYS_MIN = 14;
 export const FAT_PP_MIN = 1;
 /** Lean mass above this part of the weight lost: the `lean_loss` reason (AC-3.4). */
 export const LEAN_SHARE_MAX = 0.5;
+/** Fewer counted days than this part of the period: an activity reason is `low` (AC-4.4). */
+export const ACTIVITY_DAYS_SHARE = 0.8;
+/** Activity stands after the findings about food, but no lower than this place in its kind. */
+const ACTIVITY_PLACE = 3;
 // shortcut: the body thresholds are heuristic (ADR-0065 §5); tune them by check-report, the schema stays.
 // shortcut: likelihood thresholds are heuristic; if check-report shows a skew, tune the constants, the schema stays.
 
@@ -201,6 +225,72 @@ export function sharesOf(
     MealType,
     number
   >;
+}
+
+/** What the activity level says in a report (ADR-0079 §3); no finding on a low intake. */
+function activityFacts(
+  { activity }: FindingsInput,
+  goal: ReportPlan['goal'] | null,
+): {
+  finding: Finding | null;
+  reason: (WeightReason & { size: number }) | null;
+} {
+  const none = { finding: null, reason: null };
+  if (!activity || activity.lowIntake) return none;
+  const { result, pace } = activity;
+  const { level, averageKcal, usualKcal, profileKcal, step } = result;
+  if (averageKcal === null) return none;
+  const verdict = pace?.verdict ?? null;
+  const behind = verdict === 'slower' || verdict === 'against';
+  const gain = goal === 'gain';
+  const values = {
+    average: averageKcal,
+    ...(usualKcal !== null && { usual: usualKcal }),
+  };
+  const base = level === 'profile_low' ? profileKcal : usualKcal;
+  const size = base ? Math.abs(averageKcal - base) / base : 0;
+  const finding = (kind: 'good' | 'improve'): Finding => ({
+    id: `activity.${level}`,
+    kind,
+    topic: 'activity',
+    values,
+    score: size,
+    details: 'activity',
+  });
+  const reason = (id: WeightReason['id']) => ({
+    id,
+    likelihood:
+      result.days < ACTIVITY_DAYS_SHARE * result.of
+        ? ('low' as const)
+        : ('medium' as const),
+    values,
+    size,
+  });
+  switch (level) {
+    case 'dropped':
+    case 'profile_low':
+      if (gain) return none;
+      return {
+        finding: finding('improve'),
+        reason:
+          goal === 'lose' || (goal === 'maintain' && (pace?.perWeek ?? 0) > 0)
+            ? reason(
+                level === 'dropped' ? 'activity_drop' : 'activity_profile_low',
+              )
+            : null,
+      };
+    case 'usual':
+      return { finding: step && finding('improve'), reason: null };
+    case 'above':
+      return {
+        // More movement is no success when it takes from the gain or the weight falls too fast.
+        finding:
+          verdict === 'faster' || (gain && behind) ? null : finding('good'),
+        reason: gain ? reason('activity_gain') : null,
+      };
+    default:
+      return none;
+  }
 }
 
 /** Findings, the weight block and the main finding of a report (ADR-0059 §1). */
@@ -441,6 +531,16 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
     });
 
   findings.sort((a, b) => b.score - a.score);
+  const activity = activityFacts(input, input.plan?.goal ?? null);
+  if (activity.finding) {
+    const { kind } = activity.finding;
+    const next = findings.filter((f) => f.kind === kind)[ACTIVITY_PLACE - 1];
+    findings.splice(
+      next ? findings.indexOf(next) : findings.length,
+      0,
+      activity.finding,
+    );
+  }
 
   // The weight block.
   let weightBlock: WeightBlock;
@@ -555,6 +655,8 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
         size: Math.abs(lastKg - person.weightKg) / person.weightKg,
       });
     }
+    // Last, so a reason about food wins a tie.
+    if (activity.reason) reasons.push(activity.reason);
     weightBlock = {
       verdict: w.verdict,
       reasons: [

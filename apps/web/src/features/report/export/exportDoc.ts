@@ -8,6 +8,7 @@ import {
   type ReviewText,
   type ReviewTextV2,
   type Units,
+  withoutActivity,
 } from '@oct/shared';
 import { NB } from '../../weight/format';
 import { capital, dateFormat, utc } from '../format';
@@ -106,7 +107,8 @@ export const hasPersonal = (data: ReportData, text: ReportText) =>
     Object.keys(data.personal ?? {}).length > 0);
 
 /** The same report as if the weight and the profile were never in it. */
-function impersonal(data: ReportDataV2): ReportDataV2 {
+function impersonal(source: ReportDataV2): ReportDataV2 {
+  const data = withoutActivity(source);
   // 'body' is the body composition (ADR-0065 §5): as personal as the weight.
   const findings = data.findings.filter(
     (x) => x.topic !== 'weight' && x.topic !== 'body',

@@ -423,6 +423,66 @@ describe('reports (ADR-0030 §2–3)', () => {
     });
   });
 
+  it('keeps activity in the snapshot, out of the hash, and drops it with the switch (ADR-0079 §3)', async () => {
+    const t = await setup();
+    const put = (days: unknown[]) => t.call('PUT', '/energy', { days });
+    const run = (start: number, n: number, activeKcal: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        date: addDays(TODAY, start + i),
+        activeKcal,
+        final: true,
+      }));
+    await put(run(-34, 28, 400));
+    await put([
+      ...run(-6, 5, 300),
+      // Unfinished: not counted.
+      { date: addDays(TODAY, -1), activeKcal: 9000 },
+    ]);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const read = await t.read(id);
+    // The meals are far below the safe floor, so there are numbers and nothing else.
+    expect(read.data).toMatchObject({
+      lowIntake: true,
+      activity: {
+        level: 'dropped',
+        days: 5,
+        of: 6,
+        averageKcal: 300,
+        usualKcal: 400,
+        step: null,
+      },
+    });
+    expect(JSON.stringify(read.data)).not.toContain('activity.dropped');
+
+    // E-10: later days never turn the report stale.
+    await put(run(-1, 1, 310));
+    expect((await t.read(id)).stale).toBe(false);
+
+    // Deleted days are not counted.
+    await t.call('DELETE', '/energy');
+    const { input } = reportInput(t.db, 1, FROM, TODAY, TODAY);
+    expect(input.activity?.energy).toEqual([]);
+
+    await put(run(-6, 5, 300));
+    await t.call('PATCH', '/account/settings', { reportActivity: false });
+    expect((await t.read(id)).stale).toBe(false);
+    await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    await t.flush();
+    expect((await t.read(id)).data).toMatchObject({ activity: null });
+  });
+
+  it('"Weight" off: the weighings only reach the activity rules, not the hash (E-12)', async () => {
+    const t = await setup();
+    await t.call('PATCH', '/account/settings', { reportWeight: false });
+    const before = reportInput(t.db, 1, FROM, TODAY, TODAY).hash;
+    await t.call('PUT', `/weighings/${FROM}`, { weightKg: 71.37 });
+    const after = reportInput(t.db, 1, FROM, TODAY, TODAY);
+    expect(after.hash).toBe(before);
+    expect(after.weighings).toEqual([]);
+    expect(after.input.activity?.weighings).toHaveLength(1);
+  });
+
   it('no weight verdict when the plan cannot be calculated; an old snapshot is cleaned on reading (OCT-971)', async () => {
     const t = await setup();
     t.db

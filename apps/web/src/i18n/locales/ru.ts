@@ -4935,6 +4935,15 @@ const ru: DeepPartial<typeof en> = {
       body: {
         lean_gain: 'Набор в основном безжировой: {lean} из {total} по тренду.',
       },
+      activity: {
+        dropped:
+          'Движения было меньше обычного: {average}\u00a0ккал в день вместо {usual}.',
+        profile_low:
+          'Движения меньше, чем заложено в норму: {average}\u00a0ккал в день.',
+        usual: 'Движения было как обычно: {average}\u00a0ккал в день.',
+        above:
+          'Движения было больше обычного: в среднем {average}\u00a0ккал в день.',
+      },
     },
     reason: {
       undercount: {
@@ -4975,6 +4984,18 @@ const ru: DeepPartial<typeof en> = {
       lean_gain: {
         title: 'Рост за счёт безжировой массы: вода или мышцы',
         text: 'Вес {weight} по тренду, а жир {pp}\u00a0п.\u00a0п.: жировая масса не выросла.',
+      },
+      activity_drop: {
+        title: 'Движения было меньше обычного',
+        text: '{average}\u00a0ккал в день вместо {usual}.',
+      },
+      activity_profile_low: {
+        title: 'Движения меньше, чем заложено в норму',
+        text: 'В среднем {average}\u00a0ккал в день, поэтому норма может быть завышена.',
+      },
+      activity_gain: {
+        title: 'Движения было больше обычного',
+        text: '{average}\u00a0ккал в день вместо {usual}, поэтому на набор могло остаться меньше.',
       },
     },
     why: {

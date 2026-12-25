@@ -557,6 +557,85 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     });
   });
 
+  it('get_reports gives activity only with the diet switch (ADR-0079)', async () => {
+    const t = await setup();
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    const values = { average: 311, usual: 477 };
+    const other = {
+      id: 'kcal.above',
+      kind: 'improve',
+      topic: 'diet',
+      values: {},
+      score: 1,
+      details: 'calories',
+    };
+    const activity = {
+      level: 'dropped',
+      days: 6,
+      of: 7,
+      averageKcal: 311,
+      usualKcal: 477,
+      profileKcal: null,
+      step: { kind: 'any' },
+    };
+    const data = {
+      v: 2,
+      weight: null,
+      activity,
+      findings: [
+        other,
+        {
+          ...other,
+          id: 'activity.dropped',
+          topic: 'activity',
+          values,
+          details: 'activity',
+        },
+      ],
+      weightBlock: {
+        verdict: 'slower',
+        reasons: [{ id: 'activity_drop', likelihood: 'medium', values }],
+      },
+      takeaway: 'weight',
+    };
+    const { activity: _, ...old } = {
+      ...data,
+      findings: [other],
+      weightBlock: { verdict: 'none', why: 'off' },
+      takeaway: 'kcal.above',
+    };
+    const v1 = { ...old, v: 1, findings: undefined, weightBlock: undefined };
+    const add = (snapshot: unknown) =>
+      Number(
+        t.db
+          .prepare(
+            "INSERT INTO reports (user_id, from_date, to_date, use_profile, status, data, text, locale, input_hash, created_at, updated_at) VALUES (?, '2026-03-01', '2026-03-07', 0, 'ready', ?, '{\"v\":2}', 'en', '', 1, 1)",
+          )
+          .run(userId, JSON.stringify(snapshot)).lastInsertRowid,
+      );
+    const id = add(data);
+    const read = async (reportId: number) =>
+      (await tool(t, 'get_reports', { id: reportId })).structuredContent;
+
+    const off = await read(id);
+    expect(off.data).toEqual({
+      ...data,
+      activity: null,
+      findings: [other],
+      weightBlock: { verdict: 'slower', reasons: [] },
+    });
+    expect(off.text).toEqual({ v: 2 });
+    // Snapshots from before ADR-0079 come as they are.
+    expect((await read(add(old))).data).toEqual(old);
+    expect((await read(add(v1))).data).toEqual(JSON.parse(JSON.stringify(v1)));
+
+    await t.call('PATCH', '/api/account/settings', { mcpDiet: true });
+    expect((await read(id)).data).toEqual(data);
+  });
+
   it('searches own products first, then the built-in base, without AI', async () => {
     const t = await setup();
     const userId = t.db

@@ -33,6 +33,7 @@ import {
   type Nutrients,
   type ReadyDish,
   type WaterGoal,
+  withoutActivity,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { readSettings } from '../account/routes.js';
@@ -563,8 +564,13 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       "The user's period reports. Without `id`: a short list, newest first. With `id`: the whole report — its numbers and text.",
     args: z.object({ id: id.optional() }),
     annotations: READ,
-    run: (userId, { id }: { id?: number }) => {
-      if (id !== undefined) return readReport(db, userId, id);
+    run: (userId, { id }: { id?: number }, ctx: ToolCtx) => {
+      if (id !== undefined) {
+        const report = readReport(db, userId, id);
+        return ctx.diet
+          ? report
+          : { ...report, data: withoutActivity(report.data) };
+      }
       const { items, ...rest } = cut(listReports(db, userId));
       return { reports: items, ...rest };
     },

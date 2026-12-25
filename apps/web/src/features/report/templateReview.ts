@@ -147,6 +147,20 @@ function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
         weight: f.signed(n('totalKg')),
         pp: signedPp(n('fatPp'), f.locale),
       });
+    case 'activity_drop':
+      return f.t('report.reason.activity_drop.text', {
+        average: f.num(n('average')),
+        usual: f.num(n('usual')),
+      });
+    case 'activity_profile_low':
+      return f.t('report.reason.activity_profile_low.text', {
+        average: f.num(n('average')),
+      });
+    case 'activity_gain':
+      return f.t('report.reason.activity_gain.text', {
+        average: f.num(n('average')),
+        usual: f.num(n('usual')),
+      });
   }
 }
 

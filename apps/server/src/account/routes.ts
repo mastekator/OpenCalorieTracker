@@ -23,7 +23,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        photo_retention_days AS photoRetentionDays, norm_disclaimer_hidden AS normDisclaimerHidden,
        off_enabled AS offEnabled, off_hint_at AS offHintAt, time_zone AS timeZone,
        mcp_enabled AS mcpEnabled, mcp_diet AS mcpDiet, mcp_write AS mcpWrite, water_enabled AS waterEnabled, supplements_enabled AS supplementsEnabled, micros_enabled AS microsEnabled,
-       report_weight AS reportWeight, report_body AS reportBody, report_profile AS reportProfile, hidden_drinks AS hiddenDrinks,
+       report_weight AS reportWeight, report_body AS reportBody, report_activity AS reportActivity, report_profile AS reportProfile, hidden_drinks AS hiddenDrinks,
        favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
        checkin_explain_enabled AS checkinExplainEnabled,
@@ -44,6 +44,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'microsEnabled'
     | 'reportWeight'
     | 'reportBody'
+    | 'reportActivity'
     | 'reportProfile'
     | 'hiddenDrinks'
     | 'favoriteDrinks'
@@ -62,6 +63,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     microsEnabled: 0 | 1;
     reportWeight: 0 | 1;
     reportBody: 0 | 1;
+    reportActivity: 0 | 1;
     reportProfile: 0 | 1;
     hiddenDrinks: string;
     favoriteDrinks: string;
@@ -82,6 +84,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     microsEnabled: row.microsEnabled === 1,
     reportWeight: row.reportWeight === 1,
     reportBody: row.reportBody === 1,
+    reportActivity: row.reportActivity === 1,
     reportProfile: row.reportProfile === 1,
     hiddenDrinks: JSON.parse(
       row.hiddenDrinks,
@@ -116,6 +119,7 @@ const COLUMNS: Record<string, string> = {
   microsEnabled: 'micros_enabled',
   reportWeight: 'report_weight',
   reportBody: 'report_body',
+  reportActivity: 'report_activity',
   reportProfile: 'report_profile',
   hiddenDrinks: 'hidden_drinks',
   favoriteDrinks: 'favorite_drinks',
