@@ -23,7 +23,7 @@ const activityPrompt = ({ level, step }: AiActivity) => `
 "activity" is the active energy the person burned, kcal a day: "level" against their usual level or their profile, "averageKcal", "usualKcal" (null: not known yet), "days" (days with data), "byDay" [date, kcal] and "step". Its numbers come only from there. One more field in the answer:
 - "move": ${
   step
-    ? `one sentence, at most 200 characters, with the only step about activity: ${ACTIVITY_STEPS[step.kind]}.`
+    ? `one sentence to the person ("you", never "them"), at most 200 characters, with the only step about activity: ${ACTIVITY_STEPS[step.kind]}.`
     : 'null. There is no step about activity: never suggest moving more or less, in any field.'
 }
 Rules for activity:
