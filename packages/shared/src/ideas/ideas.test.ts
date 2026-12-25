@@ -276,8 +276,17 @@ describe('mealIdeasRequestSchema', () => {
     expect(ok({ history: Array(21).fill('y') })).toBe(false);
     expect(ok({ history: ['y'.repeat(81)] })).toBe(false);
     expect(ok({ exclude: Array(13).fill('z') })).toBe(false);
+    expect(ok({ recent: Array(60).fill('r'.repeat(80)) })).toBe(true);
+    expect(ok({ recent: Array(61).fill('r') })).toBe(false);
+    expect(ok({ recent: ['r'.repeat(81)] })).toBe(false);
     expect(ok({ remaining: { kcal: -1 } })).toBe(false);
     expect(ok({ chips: ['noCook', 'quick'] })).toBe(true);
+  });
+
+  it('drops an unknown key, as a server without `recent` does (ADR-0080 §3)', () => {
+    expect(
+      mealIdeasRequestSchema.parse({ ...base, newer: ['Omelette'] }),
+    ).toEqual(base);
   });
 
   it('needs remaining, fromFridge or both', () => {

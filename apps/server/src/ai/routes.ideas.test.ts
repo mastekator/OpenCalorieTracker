@@ -295,6 +295,53 @@ it('sends diet, history and wish only in the user message; a wish never changes 
   expect(user(wished)).toContain('\\"goal\\":\\"lose\\"');
 });
 
+it('sends recent only in its own tag, keeps an idea that matches it and the named dish first (ADR-0080)', async () => {
+  const model = mockModel({ ideas: [chicken, { ...cake, named: true }] });
+  const t = await setup(model);
+  const res = await t.ask({
+    ...body,
+    wish: 'cake',
+    recent: ['Cake', 'Chicken salad', 'Shakshuka'],
+  });
+  expect(res.status).toBe(200);
+  const { ideas } = (await res.json()) as MealIdeasResponse;
+  expect(ideas.map((i) => i.name)).toEqual(['Cake', 'Chicken salad']);
+  const [system, user] = ['system', 'user'].map((role) =>
+    JSON.stringify(
+      model.doGenerateCalls[0]!.prompt.filter((m) => m.role === role),
+    ),
+  );
+  expect(user).toContain(
+    '<recent>[\\"Cake\\",\\"Chicken salad\\",\\"Shakshuka\\"]</recent>',
+  );
+  expect(user!.match(/Shakshuka/g)).toHaveLength(1);
+  expect(system).toContain('<recent>');
+  expect(system).not.toContain('Shakshuka');
+  const logs = vi.mocked(console.log).mock.calls.flat().join('\n');
+  expect(logs).toMatch(/ai\.ideas /);
+  expect(logs).not.toMatch(/Shakshuka|Cake|Chicken/);
+});
+
+it('without recent, or with an empty one, the prompt does not mention it', async () => {
+  const model = mockModel({ ideas: [chicken] }, { ideas: [chicken] });
+  const t = await setup(model);
+  expect((await t.ask()).status).toBe(200);
+  expect((await t.ask({ ...body, recent: [] })).status).toBe(200);
+  const [without, empty] = model.doGenerateCalls.map((c) =>
+    JSON.stringify(c.prompt),
+  );
+  expect(without).not.toContain('recent');
+  expect(empty).toBe(without);
+});
+
+it('is 400 past the limits of recent, without calling the model', async () => {
+  const model = mockModel({ ideas: [chicken] });
+  const t = await setup(model);
+  for (const recent of [Array(61).fill('Omelette'), ['x'.repeat(81)]])
+    expect((await t.ask({ ...body, recent })).status).toBe(400);
+  expect(model.doGenerateCalls).toHaveLength(0);
+});
+
 it('a changed diet, goal or language asks the model afresh, not the 10-minute cache', async () => {
   const model = mockModel(
     ...Array.from({ length: 4 }, () => ({ ideas: [chicken] })),
