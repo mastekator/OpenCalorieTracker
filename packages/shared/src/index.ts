@@ -98,6 +98,8 @@ export type ErrorCode =
   | 'split_limit'
   | 'split_closed'
   | 'split_meal_gone'
+  /** Restoring the whole would leave more than `MEAL_ITEMS_MAX` dishes. */
+  | 'split_meal_full'
   | 'offer_closed'
   | 'photo_copy_failed'
   /** MCP: only an entry the assistant logged and nobody changed since can be deleted (ADR-0062 §4). */

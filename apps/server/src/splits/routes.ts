@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   entryDay,
   inputItem,
+  MEAL_ITEMS_MAX,
   SPLITS_PENDING_MAX,
   splitInputSchema,
   splitItems,
@@ -142,12 +143,17 @@ export function splitRoutes(deps: AppDeps) {
   const restore = (userId: number, split: SplitRow, now: number) => {
     const meal = findMeal(userId, split.meal_client_id);
     if (!meal) throw new ApiError(409, 'split_meal_gone');
+    const current = readMeal(db, meal.id).items.map(inputItem);
+    const items = restoreDishes(
+      current,
+      JSON.parse(split.items!) as SplitDish[],
+    );
+    // A meal already over the limit may still get its whole back when no dish is added.
+    if (items.length > MEAL_ITEMS_MAX && items.length > current.length)
+      throw new ApiError(409, 'split_meal_full');
     savePatch(userId, meal, {
       baseRev: meal.edit_rev,
-      items: restoreDishes(
-        readMeal(db, meal.id).items.map(inputItem),
-        JSON.parse(split.items!) as SplitDish[],
-      ),
+      items,
       // After any other edit the mark stays: a needless warning harms less than a missing one.
       ...(!split.was_split &&
         meal.edit_rev === split.after_rev && { split: false }),
@@ -282,7 +288,7 @@ export function splitRoutes(deps: AppDeps) {
           const split = findSplit(userId, String(id));
           if (split.status !== 'pending') throw closed(split);
           const photos = closeSplits(db, 'recalled', 'id = @id', { id });
-          // Without the meal this throws and the offer goes on waiting.
+          // Without the meal or room in it this throws and the offer goes on waiting.
           if (c.req.valid('json').restore) restore(userId, split, now);
           return photos;
         })();

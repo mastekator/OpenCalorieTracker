@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { nameKey, round1, type MealItemInput } from '@oct/shared';
+import { nameKey, round1, scaleMicros, type MealItemInput } from '@oct/shared';
 
 /** One dish of a split: whole, the sender's part as stored, and what was given. */
 export interface SplitDish {
@@ -14,17 +14,38 @@ const gramsOf = (i: MealItemInput) => (i.source === 'quick' ? 0 : i.grams);
 const readyOf = (i: MealItemInput) =>
   i.source === 'quick' ? undefined : i.readyDishId;
 
+const microsOf = (i: MealItemInput) =>
+  i.source === 'quick' ? undefined : i.micros;
+
 const withGiven = (i: MealItemInput, g: number): MealItemInput =>
   i.source === 'quick'
     ? i
     : { ...i, givenG: g > 0 ? round1(g) || undefined : undefined };
 
-/** `givenG` belongs to all splits of the dish, and a deleted recipe is not an edit of it. */
+/**
+ * `givenG` belongs to all splits of the dish, a deleted recipe is not an edit of it, and micros are
+ * filled in without the user (the day's estimate, the food database).
+ */
 const same = (a: MealItemInput, b: MealItemInput) =>
   isDeepStrictEqual(
-    { ...a, givenG: undefined, recipeId: undefined },
-    { ...b, givenG: undefined, recipeId: undefined },
+    { ...a, givenG: undefined, recipeId: undefined, micros: undefined },
+    { ...b, givenG: undefined, recipeId: undefined, micros: undefined },
   );
+
+const sameMicros = (a: MealItemInput, b: MealItemInput) =>
+  isDeepStrictEqual(microsOf(a) ?? undefined, microsOf(b) ?? undefined);
+
+/** The whole dish; micros that `now` got since the split are kept, at the whole's weight. */
+const wholeOf = ({ before, mine }: SplitDish, now: MealItemInput) =>
+  before.source === 'quick' || !microsOf(now) || sameMicros(now, mine)
+    ? before
+    : {
+        ...before,
+        micros: scaleMicros(
+          microsOf(now),
+          (v) => (v * before.grams) / gramsOf(mine),
+        ),
+      };
 
 /**
  * The meal's dishes with a split undone (ADR-0073 §5): an untouched dish gets its whole values back,
@@ -42,11 +63,15 @@ export function restoreDishes(
     const at = items.flatMap((item, i) =>
       !matched.has(i) && same(item, d.mine) ? [i] : [],
     );
-    const i =
-      at.find((n) => givenOf(items[n]!) >= gramsOf(d.given)) ?? at.at(0);
+    const enough = at.filter((n) => givenOf(items[n]!) >= gramsOf(d.given));
+    const from = enough.length ? enough : at;
+    const i = from.find((n) => sameMicros(items[n]!, d.mine)) ?? from[0];
     if (i === undefined) return true;
     matched.add(i);
-    items[i] = withGiven(d.before, givenOf(items[i]!) - gramsOf(d.given));
+    items[i] = withGiven(
+      wholeOf(d, items[i]!),
+      givenOf(items[i]!) - gramsOf(d.given),
+    );
     return false;
   });
   for (const { mine, given } of changed) {

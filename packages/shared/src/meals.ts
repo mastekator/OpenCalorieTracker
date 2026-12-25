@@ -186,7 +186,8 @@ const when = {
   tzOffsetMin: z.number().int().min(-840).max(840),
   localDate: z.iso.date(),
 };
-const items = z.array(mealItemInputSchema).min(1).max(50);
+export const MEAL_ITEMS_MAX = 50;
+const items = z.array(mealItemInputSchema).min(1).max(MEAL_ITEMS_MAX);
 
 export const mealInputSchema = z.object({
   clientId: z.uuid(),

@@ -707,6 +707,18 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     },
   );
 
+  it('too many dishes in the meal: says why, the card stays for another try', async () => {
+    await start([split()]);
+    await news();
+    answer = refuse('split_meal_full');
+    press('Restore the whole');
+    await screen.findByText(/^This would make more than 50 dishes/);
+    await news();
+    answer = obey;
+    press('Restore the whole');
+    await noNews();
+  });
+
   const off = (name: string) =>
     (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
 
