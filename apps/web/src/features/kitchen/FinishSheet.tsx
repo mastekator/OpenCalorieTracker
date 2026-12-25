@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   readyServings,
   recipeInputSchema,
@@ -292,6 +293,8 @@ export function FinishSheet({
     const { person } = to;
     const dish = await keepNow();
     if (!dish) return;
+    // The toast must not land in the closing sheet.
+    flushSync(onExit);
     toast({
       text: t('ready.kept', { name: recipe.name }),
       ms: 5000,
@@ -309,7 +312,6 @@ export function FinishSheet({
           ),
       },
     });
-    onExit();
   };
 
   const plan = planWithPicks(recipe, times, items, picks, edits);
