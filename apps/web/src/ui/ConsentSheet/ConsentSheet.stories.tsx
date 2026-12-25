@@ -38,6 +38,21 @@ export const TextDark: Story = {
   args: { what: 'text', details: openai },
   globals: { theme: 'dark' },
 };
+/** «What to eat?»: for what is left today, and from the fridge (OCT-1349). */
+export const Ideas: Story = { args: { what: 'ideas', details: openai } };
+export const IdeasDark: Story = { ...Ideas, globals: { theme: 'dark' } };
+export const IdeasRussian: Story = { ...Ideas, globals: { locale: 'ru' } };
+export const IdeasRussianDark: Story = {
+  ...Ideas,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+export const Fridge: Story = { args: { what: 'fridge', details: openai } };
+export const FridgeDark: Story = { ...Fridge, globals: { theme: 'dark' } };
+export const FridgeRussian: Story = { ...Fridge, globals: { locale: 'ru' } };
+export const FridgeRussianDark: Story = {
+  ...Fridge,
+  globals: { locale: 'ru', theme: 'dark' },
+};
 /** OpenAI-compatible: the host instead of a name, no policy link. */
 const compatible = {
   providerKey: 'openai-compatible:llm.example.com',

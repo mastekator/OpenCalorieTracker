@@ -3248,11 +3248,11 @@ export const en = {
       what_text: 'Recipe or dish text and your notes',
       what_text_sub: 'No photos',
       what_ideas:
-        'Today’s kcal and macros left, your goal, dietary limits, your wish and names of your usual dishes',
-      what_ideas_sub: 'No photos, dates or amounts',
+        'Today’s kcal and macros left, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas',
+      what_ideas_sub: 'No photos, dates or dish amounts',
       what_fridge:
-        'The list of your fridge items, dietary restrictions and your wish',
-      what_fridge_sub: 'No photos, dates or diary',
+        'Your fridge items with amounts, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas; today’s kcal and macros left if included',
+      what_fridge_sub: 'No photos, dates or dish amounts',
       what_report:
         'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height and goal if included',
       what_report_sub: 'No photos, name or meal times',
@@ -3282,8 +3282,8 @@ export const en = {
     },
     privacy: {
       title: 'Where your data goes',
-      body: 'Food photos and goal assistant messages are sent to {provider} for processing. Photos have no EXIF or location data. How the data is stored and used is up to the provider.',
-      host: 'Food photos and goal assistant messages are sent to {host} for processing. Photos have no EXIF or location data.',
+      body: 'When you use AI, the data it needs goes to {provider}: for example, food photos, the goal chat, recipe text, names of your usual dishes and recent ideas. Photos have no EXIF or location data. How the data is stored and used is up to the provider.',
+      host: 'When you use AI, the data it needs goes to {host}: for example, food photos, the goal chat, recipe text, names of your usual dishes and recent ideas. Photos have no EXIF or location data.',
       none: "While AI isn't connected, photos aren't sent anywhere.",
       consent: 'Each person gives consent first.',
       policy: '{provider} data policy',
@@ -3388,7 +3388,7 @@ export const en = {
     chip_fridge: 'From fridge\u00a0· {n}',
     fridge_empty: 'From fridge — add items in the Kitchen',
     add_food: 'Add foods',
-    lock: 'The provider gets the names and amounts of your fridge items, your wish and dietary restrictions. No photos, dates or diary.',
+    lock: 'The provider gets your fridge items with amounts, your goal, wish, dietary restrictions, and names of your usual dishes and recent ideas; what’s left today if included. No photos, dates or dish amounts.',
     servings: {
       one: '{count} serving\u00a0· {kcal}\u00a0kcal in total',
       other: '{count} servings\u00a0· {kcal}\u00a0kcal in total',

@@ -1,9 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import type { IdeaRemaining, MealIdea } from '@oct/shared';
+import { addDays, type IdeaRemaining, type MealIdea } from '@oct/shared';
 import { ApiError } from '../../api/client';
+import { DataContext } from '../../data/DataContext';
+import { openUserDb, type Db } from '../../data/db';
+import { clearLocal } from '../../data/user';
+import { localToday } from '../diary/useToday';
 import { FORM, IDEAS, LEFT, manyIdeas, NAMED_IDEA } from './fixtures';
 import type { IdeasForm } from './IdeasSheet';
+import type { RecentIdea } from './recentIdeas';
 import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
 const withConsent = vi.fn((_what: string, call: () => Promise<unknown>) =>
@@ -34,13 +39,19 @@ type P = {
   form: IdeasForm;
   remaining?: IdeaRemaining | undefined;
 };
+let db: Db;
 const hook = (p: Partial<P> = {}) =>
   renderHook((q: P) => useAiIdeas(q.open, q.form, q.remaining, DISHES), {
     initialProps: { open: true, form: FORM, remaining: LEFT, ...p } as P,
+    wrapper: ({ children }) => <DataContext value={db}>{children}</DataContext>,
   });
 
-afterEach(() => {
+beforeEach(async () => {
+  db = await openUserDb(1);
+});
+afterEach(async () => {
   cleanup();
+  await clearLocal(1);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   withConsent.mockClear();
@@ -357,6 +368,7 @@ describe('«More ideas» adds to the list (OCT-1345)', () => {
     const first = hook();
     await settled(first.result);
     act(() => first.result.current.more());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     act(() => first.result.current.keep());
     first.unmount();
     const back = hook();
@@ -457,5 +469,91 @@ describe('no ideas yet, the form changed (OCT-1346)', () => {
     await waitFor(() => expect(result.current.ai.state).toBe('ok'));
     rerender({ ...props, remaining: { kcal: 70 } });
     expect(result.current.stale).toBe(true);
+  });
+});
+
+describe('recent ideas (ADR-0080)', () => {
+  const [A, B, C] = IDEAS as [MealIdea, MealIdea, MealIdea];
+  const ok = (ideas: MealIdea[]) => () => json(200, { ideas });
+  const stored = async () =>
+    ((await db.get('kv', 'recentIdeas')) as RecentIdea[] | undefined) ?? [];
+  const row = (name: string, days = 1): RecentIdea => ({
+    name,
+    mealType: 'dinner',
+    date: addDays(localToday(), -days),
+  });
+
+  it('sends the names only; remembers what the answer added, with the meal and the day', async () => {
+    await db.put('kv', [row('Old soup'), row('Expired', 15)], 'recentIdeas');
+    const fetch = serve(ok([A]), ok([A, B]));
+    const { result } = hook();
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(bodyOf(fetch).recent).toEqual(['Old soup']);
+    await waitFor(async () =>
+      expect(await stored()).toEqual([row('Old soup'), row(A.name, 0)]),
+    );
+    act(() => result.current.more());
+    await waitFor(() => expect(result.current.ideas).toHaveLength(2));
+    // Shown today for the same meal: in `exclude`, not in `recent`.
+    expect(bodyOf(fetch, 1).recent).toEqual(['Old soup']);
+    await waitFor(async () =>
+      expect((await stored()).map((r) => r.name)).toEqual([
+        'Old soup',
+        A.name,
+        B.name,
+      ]),
+    );
+  });
+
+  it('nothing to send: no `recent` in the body', async () => {
+    const fetch = serve(ok([A]));
+    hook();
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(bodyOf(fetch)).not.toHaveProperty('recent');
+  });
+
+  it('is read only once the consent lets the call through; «Not now» and an error remember nothing', async () => {
+    const read = vi.spyOn(db, 'transaction');
+    withConsent.mockImplementationOnce(async () => {
+      throw new ApiError(403, 'ai_consent_required');
+    });
+    serve(() => error(503, 'ai_unavailable'));
+    const { result } = hook();
+    await waitFor(() => expect(result.current.ai.state).toBe('declined'));
+    expect(read).not.toHaveBeenCalled();
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.ai.state).toBe('error'));
+    expect(await stored()).toEqual([]);
+  });
+
+  it('closed before the answer: remembers nothing', async () => {
+    let answer!: (r: Response) => void;
+    const fetch = vi.fn(() => new Promise<Response>((r) => (answer = r)));
+    vi.stubGlobal('fetch', fetch);
+    const { result, rerender } = hook();
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    rerender({ open: false, form: FORM, remaining: LEFT });
+    await act(async () => {
+      answer(ok([C])());
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(result.current.ideas).toEqual([]);
+    expect(await stored()).toEqual([]);
+  });
+
+  it('closed while the memory is read: no request', async () => {
+    const fetch = serve();
+    const { unmount } = hook();
+    unmount();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('a closed database: the ideas come as before', async () => {
+    db.close();
+    const fetch = serve(ok([A]));
+    const { result } = hook();
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(bodyOf(fetch)).not.toHaveProperty('recent');
   });
 });

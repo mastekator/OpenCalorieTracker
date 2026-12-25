@@ -147,6 +147,14 @@
   min-width: 0;
 }
 
+/* A text button at the end («Log»): its own height, so the hover fill does not cover the card's edge (OCT-1349). */
+.list__item--action > .button,
+.list-row__under > .button {
+  align-self: center;
+  padding-inline: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
 /* The row's own start button, e.g. a drag handle: the row text moves next to it. */
 .list-row__lead {
   display: grid;
