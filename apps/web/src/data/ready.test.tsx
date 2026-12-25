@@ -23,6 +23,7 @@ import {
 import { dbName, openUserDb, type Db, type Op } from './db';
 import { copyMeals, createMeal, deleteMeal, patchMeal } from './outbox';
 import { pull } from './sync';
+import { pullShared } from './shared';
 import { clearLocal } from './user';
 
 const dish = (id: number, cookedAt: string): ReadyDish => ({
@@ -219,6 +220,124 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     await db.clear('outbox');
     await saveReadyDish(db, { leftG: 400 }, 1);
     expect(sent[1]).toEqual({ leftG: 400 });
+  });
+
+  const anna = {
+    id: 1,
+    name: 'Anna',
+    shares: { dishes: true },
+    sharesWithMe: { dishes: true, fridge: true },
+    lastSharedAt: null,
+  };
+  /** Anna's fridge is open and was read once. */
+  const openAnna = async () => {
+    const db = await openUserDb(7);
+    await db.put('kv', [anna], 'people');
+    await db.put('kv', { 1: { cursor: 5, edits: 0, at: 0 } }, 'fridgeReads');
+    return db;
+  };
+
+  it('in another person’s fridge: its own request and copy; a repeat is the same one, another fridge is not (AC-C.30)', async () => {
+    db = await openAnna();
+    const sent: { url: string; clientId: string }[] = [];
+    let lost = true;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.startsWith('/api/ready-dishes')) throw new TypeError('offline');
+      const { clientId } = JSON.parse(String(init!.body)) as {
+        clientId: string;
+      };
+      sent.push({ url, clientId });
+      if (lost) throw new TypeError('offline');
+      return Response.json(OLD);
+    });
+    const keep = (person?: number) =>
+      saveReadyDish(
+        db!,
+        { recipeId: PILAF.id, cookedG: 1000 },
+        undefined,
+        person,
+      );
+    await expect(keep(1)).rejects.toThrow();
+    lost = false;
+    await keep(1);
+    await keep();
+    expect(sent.map((r) => r.url)).toEqual([
+      '/api/ready-dishes?person=1',
+      '/api/ready-dishes?person=1',
+      '/api/ready-dishes',
+    ]);
+    expect(sent[1]!.clientId).toBe(sent[0]!.clientId);
+    expect(sent[2]!.clientId).not.toBe(sent[0]!.clientId);
+    expect(await db.getAll('sharedReady')).toEqual([{ ...OLD, personId: 1 }]);
+    expect(await db.getAll('readyDishes')).toEqual([OLD]);
+  });
+
+  it('a read of the fridge begun before an edit does not undo it', async () => {
+    db = await openAnna();
+    await db.put('sharedReady', { ...OLD, personId: 1 });
+    let reads = 0;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH')
+        return Response.json({ ...OLD, poolG: 400 });
+      if (!url.includes('/shared?')) throw new TypeError('offline');
+      const poolG = ++reads === 1 ? 1000 : 400;
+      // The edit is made while the first answer is on its way.
+      if (reads === 1) await saveReadyDish(db!, { leftG: 400 }, 1, 1);
+      return Response.json({
+        fridge: { cursor: 6, items: [], ready: [{ ...OLD, poolG }] },
+      });
+    });
+    await pullShared(db);
+    expect(reads).toBe(2);
+    expect((await db.get('sharedReady', [1, 1]))?.poolG).toBe(400);
+  });
+
+  it('closed meanwhile: an error, nothing gets into the own fridge', async () => {
+    db = await openAnna();
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: { code: 'not_found' } }, { status: 404 }),
+    );
+    await expect(
+      saveReadyDish(db, { recipeId: PILAF.id, cookedG: 1000 }, undefined, 1),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await db.count('readyDishes')).toBe(0);
+    expect(await db.count('sharedReady')).toBe(0);
+  });
+
+  it('shared leftovers: 1200 − 300 of others − 400 of mine = 500, unsent and sent alike (AC-C.32, C.35)', async () => {
+    db = await openAnna();
+    // 300 g of others are out of the pool already.
+    const pot = { ...OLD, poolG: 900, personId: 1 };
+    await db.put('sharedReady', pot);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <DataProvider user={{ id: 7, email: 'a@example.com' } as MeResponse}>
+            <Left />
+          </DataProvider>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('left: 1=900');
+    const meal = portionMeal(item(400, 1), 'lunch', new Date());
+    await act(() => createMeal(db!, meal));
+    await screen.findByText('left: 1=500');
+    // Sent, and the fridge is read again: the pool is still without the user's own portion.
+    await db.clear('outbox');
+    await db.put('sharedReady', pot);
+    await act(() => patchMeal(db!, meal.clientId, { items: [item(100, 1)] }));
+    await screen.findByText('left: 1=800');
+    // Split: the part given away is out of the pot once (AC-C.37).
+    await act(() =>
+      patchMeal(db!, meal.clientId, {
+        split: true,
+        items: [{ ...item(150, 1), givenG: 250 }],
+      }),
+    );
+    await screen.findByText('left: 1=500');
+    await act(() => deleteMeal(db!, meal.clientId));
+    await screen.findByText('left: 1=900');
   });
 
   it('unsentReadyG sums the dish servings of queued creates only', () => {

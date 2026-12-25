@@ -1960,7 +1960,11 @@ describe('MealEditScreen: the food database in manual entry (OCT-601)', () => {
 });
 
 describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
-  async function open(history: HistoryDish[] = [], microsEnabled = false) {
+  async function open(
+    history: HistoryDish[] = [],
+    microsEnabled = false,
+    over: Partial<ComponentProps<typeof MealEditScreen>> = {},
+  ) {
     const onSave = vi.fn(async (input: MealInput) => void input);
     await renderLoaded(
       <I18nProvider>
@@ -1978,6 +1982,7 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
             ready={[{ dish: PILAF_READY, leftG: 2100 }]}
             onSaveReady={async () => {}}
             microsEnabled={microsEnabled}
+            {...over}
           />
         </ToastProvider>
       </I18nProvider>,
@@ -2012,6 +2017,27 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const [item] = await save();
     expect(item).toMatchObject({ name: 'Homemade pilaf', readyDishId: 7 });
+  });
+
+  it('offers the dishes of the chosen fridge only, with whose it is (AC-C.3)', async () => {
+    await open([], false, {
+      ready: [
+        { dish: PILAF_READY, leftG: 2100 },
+        {
+          dish: { ...PILAF_READY, id: 8, name: 'Borscht' },
+          leftG: 500,
+          person: 1,
+          whose: 'Anna',
+          shared: true,
+        },
+      ],
+      fridge: 1,
+    });
+    expect(screen.getByText(/^Cooked at home\s·\sAnna$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Borscht, / })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Homemade pilaf, / })).toBe(
+      null,
+    );
   });
 
   it('OCT-854: the untouched prefilled fiber keeps the exact value from «Earlier»', async () => {

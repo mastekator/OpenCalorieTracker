@@ -7,13 +7,19 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { Cook, CookInput, FridgeItem } from '@oct/shared';
+import type {
+  Cook,
+  CookInput,
+  FridgeItem,
+  ReadyDish,
+  Recipe,
+} from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { loadDict } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { FinishSheet } from './FinishSheet';
-import { FRIDGE_PILAF, PILAF } from './fixtures';
+import { FRIDGE_PILAF, PILAF, PILAF_READY } from './fixtures';
 import type { CookFridge, CookFridges } from './useChosenFridge';
 
 const HOUR = 60 * 60 * 1000;
@@ -56,6 +62,8 @@ const answer = (input: CookInput, more: Partial<Cook> = {}): Cook => ({
 });
 
 const show = async ({
+  recipe = PILAF,
+  onKeep,
   onCook = vi.fn(async (input: CookInput) => answer(input)),
   online = true,
   ...fridge
@@ -64,15 +72,20 @@ const show = async ({
     typeof vi.fn<(i: CookInput, p?: number) => Promise<Cook>>
   >;
   online?: boolean;
+  recipe?: Recipe;
+  onKeep?: (cookedG: number, person?: number) => Promise<ReadyDish>;
 } = {}) => {
   const onChoose = vi.fn();
+  const onDiscard = vi.fn(async () => {});
   const onUndoCook = vi.fn(async () => {});
   const ui = (over: Partial<CookFridges> = {}, on = online) => (
     <I18nProvider>
       <ToastProvider>
         <FinishSheet
           open
-          recipe={PILAF}
+          recipe={recipe}
+          onKeep={onKeep}
+          onDiscard={onDiscard}
           online={on}
           onClose={() => {}}
           onExit={() => {}}
@@ -96,6 +109,7 @@ const show = async ({
   return {
     onCook,
     onChoose,
+    onDiscard,
     onUndoCook,
     again: (over?: Partial<CookFridges>, on?: boolean) =>
       view.rerender(ui(over, on)),
@@ -193,6 +207,141 @@ describe('whose fridge (AC-C.3)', () => {
     expect(screen.getByText(/^Needs a connection/)).toBeTruthy();
     fireEvent.submit(document.getElementById('writeoff-form')!);
     expect(onCook).not.toHaveBeenCalled();
+  });
+});
+
+describe('«Keep leftovers» in the chosen fridge (AC-C.30, C.31)', () => {
+  const MINE: CookFridge = { items: THEIRS };
+  const HERS: CookFridge = { ...ANNA, shared: true };
+  const HIDDEN = { ...PILAF, hidden: true };
+  const kept = () => vi.fn(async () => PILAF_READY);
+  const keepSwitch = () =>
+    screen.findByRole('switch', { name: 'Keep leftovers' });
+  const isOn = async () =>
+    (await keepSwitch()).getAttribute('aria-checked') ??
+    String(((await keepSwitch()) as HTMLInputElement).checked);
+  const pick = async (from: RegExp, to: RegExp) => {
+    fireEvent.click(await screen.findByRole('button', { name: from }));
+    fireEvent.click(await screen.findByRole('radio', { name: to }));
+  };
+  const saveClose = async () =>
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and close' }),
+    );
+  const SEEN = /^Everyone in this fridge will see/;
+  const WHY = /^This recipe is hidden\./;
+
+  it('nobody shares: no row and the text as before', async () => {
+    const onKeep = kept();
+    await show({ onKeep, list: [MINE], person: undefined });
+    expect(await screen.findByText(/on Today and in Kitchen/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Fridge/ })).toBeNull();
+    await saveClose();
+    await waitFor(() =>
+      expect(onKeep).toHaveBeenCalledWith(PILAF.cookedG, undefined),
+    );
+  });
+
+  it('goes to the chosen one and says who sees it; «Undo» goes there after another choice too', async () => {
+    const onKeep = kept();
+    const { again, onDiscard } = await show({ onKeep, list: [MINE, HERS] });
+    expect(await screen.findByText(SEEN)).toBeTruthy();
+    await saveClose();
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(PILAF.cookedG, 1));
+    again({ person: undefined });
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(onDiscard).toHaveBeenCalledWith(PILAF_READY.id, 1);
+  });
+
+  it('chosen on the first step: back to it, both the leftovers and the products follow', async () => {
+    const onKeep = kept();
+    const { onChoose, onCook } = await show({ onKeep, list: [MINE, HERS] });
+    await pick(/^Fridge\s*Anna/, /^Mine/);
+    expect(onChoose).toHaveBeenCalledWith('mine');
+    expect(await screen.findByText(/on Today and in Kitchen/)).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^Fridge\s*Mine/),
+    );
+    await open();
+    fireEvent.click(await submit());
+    await waitFor(() => expect(onCook).toHaveBeenCalledOnce());
+    expect(onCook.mock.calls[0]![1]).toBeUndefined();
+    await saveClose();
+    await waitFor(() =>
+      expect(onKeep).toHaveBeenCalledWith(PILAF.cookedG, undefined),
+    );
+  });
+
+  it.each<[string, CookFridge[], number | undefined, boolean]>([
+    ['another person’s', [MINE, HERS], 1, false],
+    ['mine, open to others', [{ ...MINE, shared: true }], undefined, false],
+    ['mine, open to nobody', [MINE, HERS], undefined, true],
+  ])('a hidden recipe, %s', async (_, list, person, on) => {
+    await show({ onKeep: kept(), recipe: HIDDEN, list, person });
+    expect(await isOn()).toBe(String(on));
+    expect(!!screen.queryByText(WHY)).toBe(!on);
+  });
+
+  it('the user’s own decision lasts until another fridge is chosen', async () => {
+    await show({ onKeep: kept(), recipe: HIDDEN, list: [MINE, HERS] });
+    fireEvent.click(await keepSwitch());
+    expect(await isOn()).toBe('true');
+    await pick(/^Fridge\s*Anna/, /^Anna/);
+    expect(await isOn()).toBe('true');
+    await pick(/^Fridge\s*Anna/, /^Mine/);
+    await pick(/^Fridge\s*Mine/, /^Anna/);
+    expect(await isOn()).toBe('false');
+  });
+
+  const EARLY = { list: [{ items: [] }], person: undefined };
+  const SYNCED = { list: [{ items: [] }, HERS], person: 1 };
+
+  it('opened before the first sync: follows the chosen one once it is known', async () => {
+    const onKeep = kept();
+    const { again } = await show({ onKeep, ...EARLY });
+    expect(await screen.findByText(/on Today and in Kitchen/)).toBeTruthy();
+    again(SYNCED);
+    expect(
+      await screen.findByRole('button', { name: /^Fridge\s*Anna/ }),
+    ).toBeTruthy();
+    expect(screen.getByText(SEEN)).toBeTruthy();
+    await saveClose();
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(PILAF.cookedG, 1));
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ['the switch', async () => void fireEvent.click(await keepSwitch())],
+    ['the weight', async () => type('Cooked weight', '1800')],
+  ])('%s touched before the sync: the fridge stays', async (_, touch) => {
+    const { again } = await show({ onKeep: kept(), ...EARLY });
+    await touch();
+    again(SYNCED);
+    expect(
+      await screen.findByRole('button', { name: /^Fridge\s*Mine/ }),
+    ).toBeTruthy();
+  });
+
+  it('closed before anything was done: does not switch to the own one', async () => {
+    const { again } = await show({ onKeep: kept(), list: [MINE, HERS] });
+    await screen.findByText(SEEN);
+    again({ list: [MINE], person: undefined });
+    expect(screen.getByRole('button', { name: /^Fridge\s*Anna/ })).toBeTruthy();
+  });
+
+  it('closed meanwhile: a message, the weight stays, nothing goes to the own one', async () => {
+    const onKeep = vi.fn(async () => {
+      throw new ApiError(404, 'not_found');
+    });
+    const { again } = await show({ onKeep, list: [MINE, HERS] });
+    type('Cooked weight', '1800');
+    await saveClose();
+    await screen.findByText(/no longer open to you/);
+    again({ list: [MINE], person: undefined });
+    expect(field('Cooked weight').value).toBe('1800');
+    expect(screen.getByRole('button', { name: /^Fridge\s*Anna/ })).toBeTruthy();
+    await saveClose();
+    await waitFor(() => expect(onKeep).toHaveBeenCalledTimes(2));
+    expect(onKeep.mock.calls.map((c: unknown[]) => c[1])).toEqual([1, 1]);
   });
 });
 

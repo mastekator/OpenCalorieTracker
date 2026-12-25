@@ -3,6 +3,7 @@ import type { IDBPTransaction, StoreNames } from 'idb';
 import type {
   FridgeItem,
   Person,
+  ReadyDish,
   SharedFridge,
   SharedRecipes,
   SharedResponse,
@@ -295,6 +296,21 @@ export async function storeSharedItem(
     (stored ? rev >= (stored.fridgeRev ?? 0) : !edit)
   )
     await items.put({ ...item, personId: id });
+  await tx.done;
+}
+
+/** The server's answer to a write to a cooked dish in this person's fridge, the same way. */
+export async function storeSharedReady(db: Db, id: number, dish: ReadyDish) {
+  const tx = begin(db);
+  const kv = tx.objectStore('kv');
+  const reads = await readsOf(kv);
+  const read = reads[id];
+  if (!read || !(await isOpen(tx, id, 'fridge'))) return;
+  await kv.put(
+    { ...reads, [id]: { ...read, edits: read.edits + 1 } },
+    'fridgeReads',
+  );
+  await tx.objectStore('sharedReady').put({ ...dish, personId: id });
   await tx.done;
 }
 

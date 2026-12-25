@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file.
 - «Use up ingredients» checks the fridge again before it uses anything up: a removed item is skipped, one in another unit waits for its amount, and the result names each item that came out otherwise. It warns when the same recipe was used up in the last 3 hours, and «Cooking, last 7 days» lists what was used up
 - An item or leftovers changed by someone else while you edit them: choose the new value or yours, or go back to editing
 - «Move mine here» in a fridge shared with you moves all your items and recent cooked dishes there at once, with «Undo»; when two people share their fridges with each other, a hint suggests keeping one
+- Cooked dishes of a shared fridge are shared too: they show on Today, in Kitchen and when adding a dish, with who cooked them, and a serving logged by anyone reduces what is left for everyone. «Keep leftovers» puts the dish into the chosen fridge and says who will see it; for a hidden recipe it stays off until you decide
 - Burned calories: the mobile app also sends the days you did not open it, up to 30, and the server knows which days are complete; the export has it as `final`
 
 ## 0.9.0 — 2026-12-21

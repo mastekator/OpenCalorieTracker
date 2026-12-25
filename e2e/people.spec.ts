@@ -623,6 +623,10 @@ test('cooking from another person’s fridge: a change on the way, who cooked, u
     ).toBeVisible();
   };
   await openStep();
+  // Her list must be here before it changes.
+  await expect(
+    boris.getByRole('button', { name: 'Use up 2 items' }),
+  ).toBeVisible();
   const removed = await anna.request.delete(`/api/fridge/items/${milk!.id}`, {
     data: {},
   });
@@ -798,5 +802,124 @@ test('two fridges become one: moved, undone, and the same item edited by both at
   await expect(row(boris, 'Milk')).toContainText(/700\sg/);
   const milk = (await sync(anna)).fridgeItems.find((i) => i.name === 'Milk');
   expect(milk!.qty).toBe(700);
+  await other.close();
+});
+
+test('one pot for two: servings, an edit, a deletion, throwing out and undo change what is left for both (OCT-1372)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const recipe = await anna.request.post('/api/recipes', {
+    data: {
+      name: 'Borscht',
+      cookedG: 1200,
+      servings: 4,
+      note: null,
+      photoId: null,
+      steps: [],
+      per100: null,
+      servingG: null,
+      ingredients: [
+        {
+          name: 'Beetroot',
+          grams: 600,
+          kcal: 100,
+          proteinG: 1,
+          fatG: 1,
+          carbsG: 1,
+          source: 'manual',
+        },
+      ],
+    },
+  });
+  expect(recipe.ok(), await recipe.text()).toBe(true);
+  const { people } = (await (
+    await anna.request.get('/api/sync?since=0')
+  ).json()) as { people: { id: number }[] };
+  const access = await anna.request.patch(`/api/people/${people[0]!.id}`, {
+    data: { shareFridge: true },
+  });
+  expect(access.ok()).toBe(true);
+
+  // She keeps the leftovers in her own fridge, which he uses too.
+  await anna.goto('/kitchen');
+  await anna.getByRole('link', { name: /Borscht/ }).click();
+  await anna.getByRole('button', { name: 'Cooked', exact: true }).click();
+  await expect(
+    anna.getByText('Everyone in this fridge will see the dish and leftovers'),
+  ).toBeVisible();
+  await anna.getByRole('button', { name: 'Save and close' }).click();
+  await expect(anna.getByText(/^Borscht\s— kept$/)).toBeVisible();
+
+  const row = (page: Page) => page.getByRole('button', { name: /^Borscht, / });
+  /** What is left on Today of both, read from the server anew. */
+  const left = async (grams: string) => {
+    for (const page of [anna, boris]) {
+      await page.goto('/');
+      await expect(row(page)).toContainText(new RegExp(`${grams}\\sg`));
+    }
+  };
+  /** Runs `act` and waits until the server has the change of the diary. */
+  const sent = async (
+    page: Page,
+    method: string,
+    act: () => Promise<unknown>,
+  ) => {
+    const done = page.waitForResponse(
+      (r) => r.url().includes('/api/meals') && r.request().method() === method,
+    );
+    await act();
+    expect((await done).ok()).toBe(true);
+  };
+  const log = async (page: Page, grams: string) => {
+    await row(page).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('textbox', { name: /Borscht/ }).fill(grams);
+    await sent(page, 'POST', () =>
+      sheet.getByRole('button', { name: /^Log to / }).click(),
+    );
+  };
+  await left('1,200');
+  await expect(
+    boris.getByRole('heading', { name: /^Cooked at home\s·\sAnna$/ }),
+  ).toBeVisible();
+  await expect(row(boris)).toHaveAccessibleName(/Cooked by: Anna/);
+  await log(boris, '300');
+  await log(anna, '400');
+  await left('500');
+
+  // He corrects his serving, then deletes it.
+  const meal = boris
+    .getByRole('link', { name: /Borscht/ })
+    .or(boris.locator('.meal-row').filter({ hasText: 'Borscht' }));
+  await meal.first().click();
+  await boris.getByRole('textbox', { name: 'Weight of Borscht' }).fill('200');
+  await sent(boris, 'PATCH', () =>
+    boris.getByRole('button', { name: 'Save', exact: true }).click(),
+  );
+  await left('600');
+  await meal.first().click();
+  await boris.getByRole('button', { name: 'Delete entry' }).click();
+  await boris.getByRole('button', { name: 'Undo' }).click();
+  await left('600');
+  await meal.first().click();
+  await sent(boris, 'DELETE', () =>
+    boris.getByRole('button', { name: 'Delete entry' }).click(),
+  );
+  await left('800');
+
+  // He throws it out: gone for both, and back for both.
+  await boris.getByRole('button', { name: 'Actions: Borscht' }).click();
+  await boris.getByRole('button', { name: /^Throw out leftovers/ }).click();
+  await expect(boris.getByText('Borscht removed from cooked')).toBeVisible();
+  await anna.goto('/');
+  await expect(anna.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(row(anna)).toHaveCount(0);
+  await boris.getByRole('button', { name: 'Undo' }).click();
+  await expect(row(boris)).toBeVisible();
+  await left('800');
   await other.close();
 });

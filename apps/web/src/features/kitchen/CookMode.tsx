@@ -8,13 +8,7 @@ import {
 import { ChevronLeft, ChevronRight, ListOrdered, Sun, X } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
 import { recipeInputSchema, type Recipe, type Units } from '@oct/shared';
-import {
-  saveReadyDish,
-  saveRecipe,
-  useDb,
-  useReadyDishes,
-  useRecipe,
-} from '../../data/DataContext';
+import { saveRecipe, useDb, useRecipe } from '../../data/DataContext';
 import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -28,7 +22,7 @@ import { useToast } from '../../ui/Toast/Toast';
 import { bottomBar } from '../../ui/Toast/bottomBar';
 import { useWeight } from '../../ui/weightUnits';
 import { FinishSheet } from './FinishSheet';
-import { useCookFridges } from './useChosenFridge';
+import { useChosenReady, useCookFridges } from './useChosenFridge';
 import { deleteMeal } from '../../data/outbox';
 import { logPortion } from './portion';
 import { useUnits } from './units';
@@ -105,8 +99,8 @@ export function CookScreen({ id }: { id: string }) {
   const w = useWeight(units);
   const { t } = useT();
   const toast = useToast();
-  const ready = useReadyDishes(Number(id));
-  const cooking = useCookFridges();
+  const ready = useChosenReady(Number(id));
+  const cooking = useCookFridges(Number(id));
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
   const card = `/kitchen/${id}`;
@@ -125,10 +119,6 @@ export function CookScreen({ id }: { id: string }) {
           await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
         }}
         onLog={(readyDishId) => setPortion(readyDishId ?? true)}
-        onKeep={(cookedG) =>
-          saveReadyDish(db, { recipeId: recipe.id, cookedG })
-        }
-        onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
         ready={ready}
         {...cooking}
       />
@@ -140,6 +130,7 @@ export function CookScreen({ id }: { id: string }) {
           units={units}
           log
           ready={ready?.find((r) => r.dish.id === portion)}
+          online={online}
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
