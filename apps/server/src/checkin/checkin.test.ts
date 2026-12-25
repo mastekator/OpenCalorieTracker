@@ -392,6 +392,21 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
     expect(prompt).toContain('\\"age\\":');
   });
 
+  it('activity does not go to the provider yet, even when allowed (OCT-1341)', async () => {
+    const model = mockModel(TEXT);
+    const t = await postSetup(model);
+    t.db.exec('UPDATE ai_consents SET activity = 1');
+    t.db
+      .prepare(
+        'INSERT INTO energy_days (user_id, date, active_kcal, updated_at, final, rev) SELECT ?, local_date, 1347, 0, 1, 1 FROM meals GROUP BY local_date',
+      )
+      .run(t.userId);
+    await t.post();
+    await t.settled();
+    const request = JSON.stringify(model.doGenerateCalls[0]);
+    expect(request).not.toMatch(/1347|active (calories|energy)/i);
+  });
+
   it('fails pending rows at startup', async () => {
     const t = await postSetup();
     t.db

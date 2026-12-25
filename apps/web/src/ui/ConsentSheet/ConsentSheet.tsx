@@ -29,12 +29,14 @@ type Props = {
    * 'only': the provider is already allowed, asked about this data alone.
    */
   body?: 'with' | 'only';
+  /** Active calories in the report and the weekly explanation (ADR-0079 §5): the same two ways. */
+  activity?: 'with' | 'only';
   /** Disables «Allow» while the consent is being saved. */
   busy?: boolean;
   onAllow: () => void;
   /** «Not now», Esc, swipe down, tap outside. */
   onClose: () => void;
-  /** «Continue without it» (`body: 'only'`): a refusal, unlike closing the sheet. */
+  /** «Continue without it», «Don't send» ('only'): a refusal, unlike closing the sheet. */
   onSkip?: () => void;
 };
 
@@ -61,6 +63,7 @@ export function ConsentSheet({
   fallback,
   fallbackOnly: main,
   body,
+  activity,
   busy,
   onAllow,
   onClose,
@@ -69,6 +72,9 @@ export function ConsentSheet({
   const { t } = useT();
   const { privacyUrl } = AI_PROVIDERS[details.provider];
   const provider = nameOf(details);
+  // Asked about this data alone, the provider is already allowed.
+  const only =
+    body === 'only' ? 'body' : activity === 'only' ? 'activity' : null;
   const rows: Row[] =
     main !== undefined
       ? [
@@ -82,11 +88,24 @@ export function ConsentSheet({
             ? [['fallback_row', nameOf(fallback), fallback.host] satisfies Row]
             : []),
           ['route', t('ai.consent.route_server'), location.host],
-          ...(body !== 'only'
+          ...(activity === 'only'
             ? [
                 [
                   'what',
-                  t(`ai.consent.what_${what}`),
+                  t('ai.consent.activity_what'),
+                  t('ai.consent.activity_what_sub'),
+                ] satisfies Row,
+              ]
+            : []),
+          ...(!only
+            ? [
+                [
+                  'what',
+                  t(
+                    activity
+                      ? 'ai.consent.what_report_activity'
+                      : `ai.consent.what_${what}`,
+                  ),
                   t(`ai.consent.what_${what}_sub`),
                 ] satisfies Row,
               ]
@@ -108,22 +127,26 @@ export function ConsentSheet({
       title={
         main !== undefined
           ? t('ai.consent.fb_title', { provider })
-          : body === 'only'
-            ? t('ai.consent.body_title')
+          : only
+            ? t(`ai.consent.${only}_title`)
             : t('ai.consent.title', { provider })
       }
       icon={<Sparkles />}
       footer={
         <>
           <Button onClick={onAllow} disabled={busy}>
-            {t('ai.consent.allow')}
+            {t(
+              only === 'activity'
+                ? 'ai.consent.activity_allow'
+                : 'ai.consent.allow',
+            )}
           </Button>
           <Button
             variant="plain"
             onClick={onSkip ?? onClose}
-            disabled={busy && !!body}
+            disabled={busy && !!(body || activity)}
           >
-            {t(body === 'only' ? 'ai.consent.body_skip' : 'ai.consent.not_now')}
+            {t(only ? `ai.consent.${only}_skip` : 'ai.consent.not_now')}
           </Button>
         </>
       }
@@ -132,8 +155,8 @@ export function ConsentSheet({
         <p>
           {main !== undefined
             ? t('ai.consent.fb_lead', { main })
-            : body === 'only'
-              ? t('ai.consent.body_lead', { provider })
+            : only
+              ? t(`ai.consent.${only}_lead`, { provider })
               : t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}
         </p>
         <dl className="consent-sheet__rows">
@@ -169,12 +192,12 @@ export function ConsentSheet({
           {main !== undefined
             ? t('ai.consent.fb_note', { main })
             : fallback
-              ? t('ai.consent.both_note')
-              : t(
-                  body === 'only'
-                    ? 'ai.consent.body_after'
-                    : 'ai.consent.after',
-                )}
+              ? t(
+                  only === 'activity'
+                    ? 'ai.consent.activity_both'
+                    : 'ai.consent.both_note',
+                )
+              : t(only ? `ai.consent.${only}_after` : 'ai.consent.after')}
         </p>
         {privacyUrl && (
           <a

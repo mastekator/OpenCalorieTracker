@@ -10,7 +10,8 @@ import { explainCheckin, getExplanation } from '../../api/checkin';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
 import { glueNumbers } from './glueNumbers';
-import { hasConsent, readConsents } from '../../data/aiConsents';
+import { sentKey } from './sentKey';
+import { extraGoesOut, hasConsent, readConsents } from '../../data/aiConsents';
 import {
   saveExplanation,
   useAiStatus,
@@ -28,7 +29,12 @@ import './CheckinExplain.css';
 const POLL_MS = 2000;
 
 export type ExplainState =
-  | { kind: 'ask'; withWeight: boolean; onAsk: () => void }
+  | {
+      kind: 'ask';
+      withWeight: boolean;
+      withActivity: boolean;
+      onAsk: () => void;
+    }
   | { kind: 'wait' }
   /** `quota`: the provider's limit. No `onRetry`: the week's limit is used up. */
   | { kind: 'error'; quota?: boolean; onRetry?: () => void }
@@ -61,7 +67,7 @@ export function ExplainNote({ state }: { state: ExplainState }) {
         </Button>
         {line(
           <Info aria-hidden="true" />,
-          t(state.withWeight ? 'checkin.ai.sent' : 'checkin.ai.sent_no_weight'),
+          t(sentKey(state.withWeight, state.withActivity)),
         )}
       </>
     );
@@ -169,7 +175,8 @@ export function CheckinExplain({
   const userId = useSession().user?.id;
   const [declined, setDeclined] = useState(false);
   // Opening the check-in is no AI action: without the server AI's consent it waits for «Explain».
-  const server = userId ? readConsents(userId)?.server : null;
+  const consents = userId ? readConsents(userId) : null;
+  const server = consents?.server;
   const askFirst =
     declined ||
     (!!userId &&
@@ -184,6 +191,7 @@ export function CheckinExplain({
   // The same remembered choice as the period report (ADR-0058 §3).
   const useProfile =
     settings?.reportWeight !== false && settings?.reportProfile !== false;
+  const withActivity = settings?.reportActivity !== false;
   const shown =
     !!status &&
     status.recognition !== 'not_configured' &&
@@ -198,14 +206,18 @@ export function CheckinExplain({
     setSending(true);
     setError(null);
     try {
-      const r = await withConsent('report', () =>
-        explainCheckin({
-          week: c.from,
-          today,
-          useProfile,
-          locale,
-          ...(refresh && { refresh }),
-        }),
+      const r = await withConsent(
+        'report',
+        () =>
+          explainCheckin({
+            week: c.from,
+            today,
+            useProfile,
+            locale,
+            ...(refresh && { refresh }),
+          }),
+        // Named on the first consent, but never asked about alone here (AC-7.3).
+        withActivity ? { data: 'activity', ask: false } : undefined,
       );
       await saveExplanation(db, r);
       setDeclined(false);
@@ -294,6 +306,8 @@ export function CheckinExplain({
     state = {
       kind: 'ask',
       withWeight: useProfile,
+      withActivity:
+        withActivity && !!c.activity && extraGoesOut(consents, 'activity'),
       onAsk: () => void explain(false),
     };
   else state = { kind: 'wait' }; // the automatic request starts in this commit

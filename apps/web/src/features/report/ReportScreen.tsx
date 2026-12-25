@@ -12,6 +12,7 @@ import {
   addDays,
   ageYears,
   buildReport,
+  isCountedDay,
   isLowIntake,
   reportPlan,
   REPORT_MIN_DAYS,
@@ -26,6 +27,7 @@ import { Redirect, useLocation, useSearch } from 'wouter';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { createReport, getReport, regenerateReport } from '../../api/reports';
 import { reportSettingsError } from '../../data/outbox';
+import { extraGoesOut, readConsents } from '../../data/aiConsents';
 import { cacheReport, cachedReport, removeReport } from '../../data/reports';
 import {
   useAiStatus,
@@ -375,6 +377,7 @@ function Draft({
   const { status } = useAiStatus();
   const db = useDb();
   const withConsent = useAiConsent();
+  const userId = useSession().user?.id;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const meals = usePeriod(from, to);
@@ -447,8 +450,10 @@ function Draft({
         setError(unsent);
         return setSending(false);
       }
-      const { id } = await withConsent('report', () =>
-        createReport({ from, to, today, locale }),
+      const { id } = await withConsent(
+        'report',
+        () => createReport({ from, to, today, locale }),
+        withActivity ? { data: 'activity', ask: !!data?.activity } : undefined,
       );
       navigate(`${REPORTS_PATH}/${id}`);
     } catch (err) {
@@ -462,7 +467,13 @@ function Draft({
   const ai: AiCardState =
     error === 'too_many_attempts'
       ? { kind: 'error', busy: true }
-      : { kind: 'idle' };
+      : {
+          kind: 'idle',
+          withActivity:
+            !!data?.activity &&
+            !!userId &&
+            extraGoesOut(readConsents(userId), 'activity'),
+        };
   const reason = tooFew
     ? t('errors.report_too_few_days')
     : !online
@@ -728,6 +739,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
   const meals = usePeriod(report?.from ?? today, report?.to ?? today);
+  const energy = useEnergyDays(report?.from ?? today, report?.to ?? today);
   const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const [sending, setSending] = useState(false);
@@ -787,7 +799,16 @@ export function SavedReportScreen({ id }: { id: number }) {
     try {
       const unsent = await reportSettingsError(db);
       if (unsent) return setError(unsent);
-      await withConsent('report', () => regenerateReport(id, today));
+      await withConsent(
+        'report',
+        () => regenerateReport(id, today),
+        settings && settings.reportActivity !== false
+          ? {
+              data: 'activity',
+              ask: !!energy?.some((d) => isCountedDay(d, today)),
+            }
+          : undefined,
+      );
       setReport({ ...report, status: 'pending', error: null, stale: false });
       setRound((r) => r + 1);
     } catch (err) {

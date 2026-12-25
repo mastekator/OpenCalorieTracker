@@ -14,6 +14,7 @@ import {
   type CheckinExplainRequest,
   type CheckinExplanation,
   type MeResponse,
+  type WeekCheckin,
 } from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
@@ -232,6 +233,80 @@ describe('CheckinExplain (OCT-1128)', () => {
     fireEvent.click(ask);
     await screen.findByText(TEXT.happened);
     expect(posts[0]!.useProfile).toBe(false);
+  });
+
+  describe('activity (OCT-1341)', () => {
+    const allow = (activity: boolean | null) => {
+      consents = {
+        ...NO_CONSENT,
+        consents: [{ providerKey: 'google', grantedAt: 1, activity }],
+      };
+      localStorage.setItem(
+        `oct.aiConsents.${USER.id}`,
+        JSON.stringify(consents),
+      );
+    };
+    const week = {
+      ...c,
+      activity: {
+        level: 'usual',
+        days: 7,
+        of: 7,
+        averageKcal: 300,
+        usualKcal: 300,
+        usualDays: 28,
+        profileKcal: null,
+        step: null,
+      } as WeekCheckin['activity'],
+    };
+
+    it('not asked yet: the explanation comes without a sheet (AC-7.3)', async () => {
+      allow(null);
+      await mount({ week });
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it.each([
+      [true, {}, /dish names, active calories, your weight change/],
+      [true, { reportProfile: false }, /dish names and active calories/],
+      [false, {}, /dish names, your weight change/],
+      [true, { reportActivity: false }, /dish names, your weight change/],
+    ])('answer %s, settings %o: the line says it', async (a, off, line) => {
+      allow(a);
+      await mount({
+        week,
+        settings: { checkinExplainEnabled: false, ...off },
+      });
+      expect(await screen.findByText(line)).toBeTruthy();
+    });
+
+    it.each([
+      [{}, true],
+      [{ reportActivity: false }, undefined],
+    ])('the first consent, settings %o', async (settings, activity) => {
+      let first = true;
+      answer = () => {
+        if (!first) return Response.json(row(), { status: 202 });
+        first = false;
+        return denied();
+      };
+      await mount({ consent: true, settings });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Explain in words' }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+      const sent = vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([url, init]) =>
+            url === '/api/ai/consents' && init?.method === 'POST',
+        );
+      expect(sent.map(([, init]) => JSON.parse(init!.body as string))).toEqual([
+        { providerKey: 'google', activity },
+      ]);
+    });
   });
 
   it('offline with this week’s text: the text, no Update even when the data changed', async () => {

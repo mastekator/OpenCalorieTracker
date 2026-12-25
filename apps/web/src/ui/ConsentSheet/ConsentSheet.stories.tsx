@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { brokenWords, pastWindow, textAt } from '../../../.storybook/largeText';
 import { ConsentSheet } from './ConsentSheet';
 
 /** OCT-178 §2: asked before the user's data first goes to an AI provider. */
@@ -203,4 +204,62 @@ export const BodyOnlySaving: Story = {
 export const BodyOnlySavingDark: Story = {
   ...BodyOnlySaving,
   globals: { theme: 'dark' },
+};
+
+/** ADR-0079 §5: the first consent from the report names active calories. */
+export const ReportWithActivity: Story = {
+  args: { what: 'report', details: openai, activity: 'with' },
+};
+export const ReportWithActivityDark: Story = {
+  ...ReportWithActivity,
+  globals: { theme: 'dark' },
+};
+export const ReportWithActivityRussian: Story = {
+  ...ReportWithActivity,
+  globals: { locale: 'ru' },
+};
+/** «Include activity?»: the provider is already allowed. */
+export const ActivityOnly: Story = {
+  args: { what: 'report', activity: 'only', onSkip: fn() },
+};
+export const ActivityOnlyDark: Story = {
+  ...ActivityOnly,
+  globals: { theme: 'dark' },
+};
+export const ActivityOnlyRussian: Story = {
+  ...ActivityOnly,
+  globals: { locale: 'ru' },
+};
+export const ActivityOnlyDesktop: Story = {
+  ...ActivityOnly,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** Two long addresses and 200 % text at 320 px: no sideways scroll, the buttons keep their words. */
+export const ActivityOnlyLongFallback: Story = {
+  args: {
+    ...ActivityOnly.args,
+    details: longHost,
+    fallback: longFallback,
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [textAt('200%')],
+  play: async ({ canvasElement }) => {
+    const { body } = canvasElement.ownerDocument;
+    const sheet = await within(body).findByRole('dialog');
+    await expect(pastWindow(sheet, '*')).toEqual([]);
+    for (const button of sheet.querySelectorAll('.button'))
+      await expect(brokenWords(button)).toEqual([]);
+  },
+};
+export const ActivityOnlyLongFallbackRussianDark: Story = {
+  ...ActivityOnlyLongFallback,
+  globals: {
+    ...ActivityOnlyLongFallback.globals,
+    locale: 'ru',
+    theme: 'dark',
+  },
+};
+/** The answer is being stored: neither button works. */
+export const ActivityOnlySaving: Story = {
+  args: { ...ActivityOnly.args, busy: true },
 };

@@ -246,6 +246,11 @@ export const en = {
       activity: 'Activity',
       body_hint: 'Body fat from your scale',
       body_needs_weight: 'Works together with weight',
+      send_activity: 'Send activity to AI',
+      send_activity_on:
+        'The provider gets active calories by day. No steps, workouts or device name',
+      send_activity_off: 'Not sent to the provider. The report still shows it',
+      send_activity_inert: 'Works together with activity',
       profile_hint: 'The header line and the energy use estimate',
       hint: 'This data is shown in the report and sent to the AI provider when a report is created. Activity is sent only if you allow it. Your name, email, photos and notes never are.',
     },
@@ -1682,8 +1687,12 @@ export const en = {
         'Why the week went this way and what to try next, in 2–4 sentences.',
       ask: 'Explain in words',
       sent: 'Daily totals for the week, dish names, your weight change, goal, age, sex and height are sent to the provider\u00a0— no photos, name or email.',
+      sent_activity:
+        'Daily totals for the week, dish names, active calories, your weight change, goal, age, sex and height are sent to the provider\u00a0— no photos, name or email.',
       sent_no_weight:
         'Daily totals for the week and dish names are sent to the provider\u00a0— no weight, goal, profile, photos, name or email.',
+      sent_no_weight_activity:
+        'Daily totals for the week, dish names and active calories are sent to the provider\u00a0— no weight, goal, profile, photos, name or email.',
       loading: 'Writing the explanation…',
       ready: 'Explanation ready',
       error: 'Couldn’t get an explanation',
@@ -2814,6 +2823,8 @@ export const en = {
       'You haven’t allowed any provider yet. We’ll ask before the first AI request.',
     body: 'Body composition data',
     body_sub: 'Body fat and lean mass, for the goal chat',
+    activity: 'Active calories',
+    activity_sub: 'By day, for the report and the weekly explanation',
     revoke_q: 'Revoke consent for {provider}?',
     revoke_body:
       'AI will stop sending your data there. We’ll ask again on your next photo. Data already sent stays with the provider.',
@@ -3259,8 +3270,10 @@ export const en = {
         'Your fridge items with amounts, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas; today’s kcal and macros left if included',
       what_fridge_sub: 'No photos, dates or dish amounts',
       what_report:
-        'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height and goal if included',
-      what_report_sub: 'No photos, name or meal times',
+        'Meals by day: dishes, grams and times, daily totals and your norm; weight, age, sex, height and goal if included',
+      what_report_activity:
+        'Meals by day: dishes, grams and times, daily totals and your norm; weight, age, sex, height, goal and active calories by day if included',
+      what_report_sub: 'No photos or name',
       body: 'Body composition data',
       body_sub: 'Body fat and lean mass, if logged',
       body_row: 'Also sent',
@@ -3269,6 +3282,16 @@ export const en = {
         'You already allow sending data to {provider}. If you agree, the goal chat will also use your body fat and lean mass to discuss your goal more precisely.',
       body_after: 'Revoke in Settings → AI.',
       body_skip: 'Continue without it',
+      activity_title: 'Include activity?',
+      activity_lead:
+        'The report and the weekly explanation can consider how much you moved. They work without it too.',
+      activity_what: 'Active calories by day and your usual level',
+      activity_what_sub: 'No steps, workouts or device name',
+      activity_after: 'Change your answer in Settings → Reports.',
+      activity_both:
+        'Your answer covers both. Change it in Settings → Reports.',
+      activity_allow: 'Send',
+      activity_skip: 'Don’t send',
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
@@ -4987,6 +5010,8 @@ export const en = {
       lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
       sent_data:
         'The provider gets your meals by day: dishes, grams and times. Also your weighings with body fat, height, age and sex — turn them off in Settings → Reports. No photos, notes, name or email.',
+      sent_data_activity:
+        'The provider gets your meals by day: dishes, grams and times. Also your weighings with body fat, active calories, height, age and sex — turn them off in Settings → Reports. No photos, notes, name or email.',
       generating: 'Writing the review…',
       hint: 'Usually under a minute. You can leave — the report will appear in My reports.',
       happened: 'What happened',

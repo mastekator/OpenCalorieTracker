@@ -11,7 +11,7 @@ const meta = {
       <div style={{ maxWidth: 'var(--content-max-width)' }}>{Story()}</div>
     ),
   ],
-  args: { on: true, withWeight: true, onChange: () => {} },
+  args: { on: true, withWeight: true, withActivity: false, onChange: () => {} },
   render: function Render(args) {
     const [on, setOn] = useState(args.on);
     return <CheckinExplainGroup {...args} on={on} onChange={setOn} />;
@@ -33,6 +33,19 @@ export const OffDark: Story = { ...Off, globals: dark };
 export const OffRussian: Story = { ...Off, globals: ru };
 /** «Use my profile» is off in the report settings: no weight is sent. */
 export const NoWeight: Story = { args: { withWeight: false } };
+/** Active calories are allowed for the provider: the line names them. */
+export const WithActivity: Story = { args: { withActivity: true } };
+export const NoWeightWithActivity: Story = {
+  args: { withWeight: false, withActivity: true },
+};
+export const WithActivityRussian320: Story = {
+  args: { withActivity: true },
+  globals: { ...ru, ...phone320 },
+};
+export const WithActivityRussian320Dark: Story = {
+  args: { withActivity: true },
+  globals: { ...ru, ...phone320, ...dark },
+};
 export const Russian320: Story = { globals: { ...ru, ...phone320 } };
 export const Russian320Dark: Story = {
   globals: { ...ru, ...phone320, ...dark },

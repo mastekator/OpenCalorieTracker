@@ -27,11 +27,16 @@ const hasConsent = (db: Database, userId: number, key: string) =>
     .prepare('SELECT 1 FROM ai_consents WHERE user_id = ? AND provider_key = ?')
     .get(userId, key) !== undefined;
 
-/** Body composition may go to this provider (ADR-0071 §2): only an explicit yes counts. */
-const allowsBody = (db: Database, userId: number, key: string) =>
+/** This data may go to this provider (ADR-0071 §2, ADR-0079 §5): only an explicit yes counts. */
+const allows = (
+  db: Database,
+  userId: number,
+  key: string,
+  data: 'body' | 'activity',
+) =>
   db
     .prepare(
-      'SELECT 1 FROM ai_consents WHERE user_id = ? AND provider_key = ? AND body = 1',
+      `SELECT 1 FROM ai_consents WHERE user_id = ? AND provider_key = ? AND ${data} = 1`,
     )
     .get(userId, key) !== undefined;
 
@@ -91,10 +96,18 @@ export async function userAi(
     };
   };
   // The request may reach either model, so both must be allowed (ADR-0071 §2).
-  const bodyAllowed = [resolved, ...(spare ? [spare] : [])].every(
-    (m) => m.local || allowsBody(db, user.id, m.providerKey),
-  );
-  return { ...resolved, model, call, answeredBy, bodyAllowed };
+  const allowed = (data: 'body' | 'activity') =>
+    [resolved, ...(spare ? [spare] : [])].every(
+      (m) => m.local || allows(db, user.id, m.providerKey, data),
+    );
+  return {
+    ...resolved,
+    model,
+    call,
+    answeredBy,
+    bodyAllowed: allowed('body'),
+    activityAllowed: allowed('activity'),
+  };
 }
 
 /** The server's AI behind this user's own key (ADR-0052 §2): null with the switch off. */
@@ -153,16 +166,19 @@ export function consentRoutes({ db, ai }: RouteDeps) {
       const user = c.var.user;
       const rows = db
         .prepare(
-          'SELECT provider_key AS providerKey, granted_at AS grantedAt, body FROM ai_consents WHERE user_id = ? ORDER BY granted_at',
+          'SELECT provider_key AS providerKey, granted_at AS grantedAt, body, activity FROM ai_consents WHERE user_id = ? ORDER BY granted_at',
         )
         .all(user.id) as {
         providerKey: string;
         grantedAt: number;
         body: number | null;
+        activity: number | null;
       }[];
+      const answer = (n: number | null) => (n === null ? null : n === 1);
       const consents = rows.map((r) => ({
         ...r,
-        body: r.body === null ? null : r.body === 1,
+        body: answer(r.body),
+        activity: answer(r.activity),
       }));
       const resolved = ai.forUser(user);
       // Behind an own key the server's AI is the fallback, asked about only with the switch on.
@@ -192,18 +208,24 @@ export function consentRoutes({ db, ai }: RouteDeps) {
       requireUser,
       validate('json', aiConsentRequestSchema),
       (c) => {
-        const { providerKey: key, body } = c.req.valid('json');
-        if (body === false)
+        const { providerKey: key, body, activity } = c.req.valid('json');
+        // NULL: not in the request, the stored answer stays.
+        const stored = [body, activity].map((v) =>
+          v === undefined ? null : Number(v),
+        );
+        if (body === false || activity === false)
           // Update only: a refusal sent after a revoke elsewhere must not bring the consent back.
           db.prepare(
-            'UPDATE ai_consents SET body = 0 WHERE user_id = ? AND provider_key = ?',
-          ).run(c.var.user.id, key);
+            `UPDATE ai_consents SET body = coalesce(?, body), activity = coalesce(?, activity)
+             WHERE user_id = ? AND provider_key = ?`,
+          ).run(...stored, c.var.user.id, key);
         // Any key is kept: a consent may be for the user's own key (OCT-484), not the server's.
         else
           db.prepare(
-            `INSERT INTO ai_consents (user_id, provider_key, granted_at, body) VALUES (?, ?, ?, ?)
-             ON CONFLICT (user_id, provider_key) DO UPDATE SET body = coalesce(excluded.body, body)`,
-          ).run(c.var.user.id, key, Date.now(), body ? 1 : null);
+            `INSERT INTO ai_consents (user_id, provider_key, granted_at, body, activity) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (user_id, provider_key) DO UPDATE SET
+               body = coalesce(excluded.body, body), activity = coalesce(excluded.activity, activity)`,
+          ).run(c.var.user.id, key, Date.now(), ...stored);
         return c.body(null, 204);
       },
     )

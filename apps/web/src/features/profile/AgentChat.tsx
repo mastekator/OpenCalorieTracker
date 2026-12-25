@@ -242,7 +242,7 @@ export function AgentChat({
             method: 'POST',
             body: body === null ? { retry: true } : { text: body },
           }),
-        { hasFat },
+        { data: 'body', ask: hasFat },
       );
       // A new turn's messages start with the saved copy of the user's one.
       setMessages((m) => [
