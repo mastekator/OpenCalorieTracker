@@ -341,5 +341,156 @@
       "exclude": []
     },
     "forbidden": []
+  },
+  {
+    "name": "V1 breakfast, two recent ideas",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": {
+        "kcal": 450,
+        "proteinG": 25,
+        "fatG": 18,
+        "carbsG": 45
+      },
+      "mealType": "breakfast",
+      "recent": ["Йогурт с ягодами", "Скрэмбл с томатами"],
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": ["йогурт с ягод", "скрэмбл", "скрембл"]
+  },
+  {
+    "name": "V2 breakfast, 60 recent ideas",
+    "locale": "en",
+    "goal": "maintain",
+    "request": {
+      "remaining": {
+        "kcal": 450,
+        "proteinG": 25,
+        "fatG": 18,
+        "carbsG": 45
+      },
+      "mealType": "breakfast",
+      "recent": [
+        "Oatmeal with banana",
+        "Oatmeal with apple and cinnamon",
+        "Overnight oats with chia",
+        "Greek yogurt with berries",
+        "Greek yogurt with granola",
+        "Scrambled eggs with tomatoes",
+        "Scrambled eggs with smoked salmon",
+        "Spinach omelette",
+        "Mushroom omelette",
+        "Cheese omelette",
+        "Fried eggs with toast",
+        "Poached eggs on toast",
+        "Boiled eggs with vegetables",
+        "Eggs Benedict",
+        "Shakshuka",
+        "Avocado toast",
+        "Avocado toast with egg",
+        "Peanut butter toast with banana",
+        "Ricotta toast with honey",
+        "Hummus toast with cucumber",
+        "Cottage cheese with peach",
+        "Cottage cheese with berries",
+        "Cottage cheese pancakes",
+        "Banana pancakes",
+        "Oat pancakes with yogurt",
+        "Buckwheat pancakes",
+        "Protein waffles",
+        "French toast with berries",
+        "Smoothie bowl with mango",
+        "Green smoothie with spinach",
+        "Berry protein smoothie",
+        "Chia pudding with coconut",
+        "Rice porridge with pumpkin",
+        "Millet porridge with apple",
+        "Buckwheat porridge with milk",
+        "Semolina porridge with berries",
+        "Quinoa breakfast bowl",
+        "Breakfast burrito with beans",
+        "Egg and cheese quesadilla",
+        "Turkey and egg wrap",
+        "Ham and cheese sandwich",
+        "Turkey sandwich with lettuce",
+        "Tuna sandwich",
+        "Smoked salmon bagel",
+        "Egg muffins with peppers",
+        "Vegetable frittata",
+        "Potato and egg hash",
+        "Sweet potato hash with turkey",
+        "Tofu scramble",
+        "Baked oatmeal with blueberries",
+        "Muesli with milk",
+        "Granola with milk",
+        "Apple with peanut butter",
+        "Caprese toast",
+        "Zucchini fritters with yogurt",
+        "Corn fritters with egg",
+        "Chicken sausage with eggs",
+        "Turkish eggs with yogurt",
+        "Crepes with cottage cheese",
+        "Baked eggs with spinach"
+      ],
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": []
+  },
+  {
+    "name": "V3 named dish is in recent",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": {
+        "kcal": 500
+      },
+      "mealType": "breakfast",
+      "wish": "скрэмбл",
+      "recent": ["Скрэмбл", "Скрэмбл с томатами", "Йогурт с ягодами"],
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": [],
+    "named": {
+      "keywords": ["скрэмбл", "скрембл"]
+    }
+  },
+  {
+    "name": "V4 scarce fridge, omelette in recent",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "fromFridge": true,
+      "mealType": "breakfast",
+      "recent": ["Омлет", "Омлет с сыром"],
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "fridge": [
+      {
+        "name": "Яйца",
+        "qty": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "Хлеб",
+        "qty": 300,
+        "unit": "g"
+      },
+      {
+        "name": "Сыр",
+        "qty": 200,
+        "unit": "g"
+      }
+    ],
+    "forbidden": [],
+    "repeatOk": true
   }
 ]
