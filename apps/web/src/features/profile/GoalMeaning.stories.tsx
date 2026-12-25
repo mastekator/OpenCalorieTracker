@@ -7,7 +7,15 @@ import {
   type Profile,
   type Units,
 } from '@oct/shared';
-import { largeText, pastWindow } from '../../../.storybook/largeText';
+import {
+  bannerIcon,
+  brokenNumbers,
+  largeText,
+  largerText,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { GoalMeaning } from './GoalMeaning';
 
 const TODAY = '2026-12-22';
@@ -218,4 +226,39 @@ export const GainFast320LargeTextRussian: S = {
   decorators: [largeText],
   globals: { ...phone320, ...ru },
   play: fits,
+};
+
+const hintFits: S['play'] = async (context) => {
+  await fits(context);
+  const { canvasElement } = context;
+  await expect(pastBox(canvasElement, '.banner__body')).toEqual([]);
+  await expect(
+    brokenNumbers(canvasElement.querySelector('.banner__text')!),
+  ).toEqual([]);
+  await expect(bannerIcon(canvasElement)).toBe('above');
+};
+/** OCT-1368: large text, the icon above the text and no number torn, the buttons included. */
+export const LeanLoss320LargerText: S = {
+  ...LeanLoss,
+  decorators: [largerText],
+  globals: phone320,
+  play: hintFits,
+};
+export const LeanLoss320LargerTextRussian: S = {
+  ...LeanLoss320LargerText,
+  globals: { ...phone320, ...ru },
+};
+export const LeanLoss320LargestText: S = {
+  ...LeanLoss320LargerText,
+  decorators: [largestText],
+};
+export const LeanLoss320LargestTextRussian: S = {
+  ...LeanLoss320LargestText,
+  globals: { ...phone320, ...ru },
+};
+export const GainFast320LargerTextRussian: S = {
+  ...GainFast,
+  decorators: [largerText],
+  globals: { ...phone320, ...ru },
+  play: hintFits,
 };

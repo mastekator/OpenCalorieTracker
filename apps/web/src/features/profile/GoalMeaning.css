@@ -11,6 +11,13 @@
 .goal-meaning p {
   margin: 0;
 }
+/* With large text the icon moves above the text (OCT-1368). */
+.goal-meaning .banner__body {
+  flex-wrap: wrap;
+}
+.goal-meaning .banner__text {
+  min-width: min(8rem, 100%);
+}
 .goal-meaning__title {
   margin: 0;
   font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);

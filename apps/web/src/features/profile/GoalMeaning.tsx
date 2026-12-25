@@ -89,7 +89,8 @@ export function GoalCheckCard({
     const v = f.shown(kg);
     return `${v > 0 ? '+' : v < 0 ? '−' : ''}${mass(Math.abs(kg))}`;
   };
-  const date = (d: string) => f.near(d, today);
+  // Large text may break the line before the year, never inside it (OCT-1368).
+  const date = (d: string) => f.near(d, today).replace(/\u00a0(?=\d{4})/, ' ');
 
   let title: string | null = null;
   let rows: { fatKg: number; leanKg: number } | null = null;

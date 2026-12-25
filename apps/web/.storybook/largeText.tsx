@@ -21,6 +21,8 @@ export const textAt = (size: string) => (Story: () => ReactNode) => (
 export const largeText = textAt('150%');
 /** 175 % (OCT-1179). */
 export const largerText = textAt('175%');
+/** 200 % (OCT-1368). */
+export const largestText = textAt('200%');
 
 /** Lines the word "Tracker" in `selector` spans: 1 when the product name breaks only at its U+200B (OCT-1180). */
 export const trackerLines = (root: HTMLElement, selector: string) => {
@@ -79,6 +81,31 @@ export const brokenWords = (el: Element) => {
   }
   return broken;
 };
+
+/** Numbers in `el` torn across lines, from their unit too: «20|27 г.», «0,2|кг» (OCT-1368). */
+export const brokenNumbers = (el: Element) => {
+  const broken: string[] = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode;
+    // Split at plain spaces only: a no-break space holds its parts together.
+    for (const m of text.textContent!.matchAll(/[^ ]*\d[^ ]*/g)) {
+      const range = document.createRange();
+      range.setStart(text, m.index);
+      range.setEnd(text, m.index + m[0].length);
+      const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+      if (new Set(tops).size > 1) broken.push(m[0]);
+    }
+  }
+  return broken;
+};
+
+/** Whether the icon of the banner in `root` is above its text or beside it (OCT-1368). */
+export const bannerIcon = (root: HTMLElement) =>
+  root.querySelector('.banner__icon')!.getBoundingClientRect().bottom <=
+  root.querySelector('.banner__text')!.getBoundingClientRect().top
+    ? 'above'
+    : 'beside';
 
 /** Texts of the `selector` matches that take more than one line, e.g. grams torn from their unit (OCT-1295). */
 export const wrapped = (root: HTMLElement, selector: string) =>
