@@ -60,7 +60,13 @@ export interface SyncResponse {
     updatedAt?: string;
   }[];
   /** Active energy per day; `activeKcal: null` = deleted (ADR-0048 §7). */
-  energyDays?: { date: string; activeKcal: number | null; updatedAt: string }[];
+  energyDays?: {
+    date: string;
+    activeKcal: number | null;
+    /** Read after the day ended (ADR-0079 §1). */
+    final?: boolean;
+    updatedAt: string;
+  }[];
   /** Created or edited recipes, by rev (ADR-0023 §4). */
   recipes?: Recipe[];
   deletedRecipeIds?: number[];
