@@ -158,7 +158,7 @@ describe('activityOf: levels (section 2)', () => {
     const norm = calculated;
     expect(calc(flat(7, 351), [], { norm })).toMatchObject({
       level: 'profile_low',
-      profileKcal: 703,
+      profileKcal: 700,
     });
     expect(calc(flat(7, 352), [], { norm })).toMatchObject({
       level: 'no_baseline',

@@ -142,7 +142,7 @@ describe('activity findings (AC-4.2, AC-5.1)', () => {
 
   it('has only the average and the usual level in values', () => {
     const r = report({ days: LEVELS.profile_low });
-    expect(r.activity?.profileKcal).toBe(703);
+    expect(r.activity?.profileKcal).toBe(700);
     expect(r.findings.find((f) => f.topic === 'activity')).toMatchObject({
       kind: 'improve',
       values: { average: 300, usual: 310 },

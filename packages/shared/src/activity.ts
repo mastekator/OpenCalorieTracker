@@ -36,7 +36,7 @@ export interface ActivityResult {
   usualKcal: number | null;
   /** Counted days of those 28, also below 14. */
   usualDays: number;
-  /** Movement the norm assumes; only for `profile_low`. */
+  /** Movement the norm assumes, an estimate rounded to 10; only for `profile_low`. */
   profileKcal: number | null;
   /** Null: no advice. The reason is never told. */
   step: ActivityStep | null;
@@ -200,7 +200,9 @@ export function activityOf(input: ActivityInput): ActivityResult | null {
     usualKcal: usual === null ? null : Math.round(usual),
     usualDays: before.length,
     profileKcal:
-      level === 'profile_low' && assumed !== null ? Math.round(assumed) : null,
+      level === 'profile_low' && assumed !== null
+        ? Math.round(assumed / 10) * 10
+        : null,
     step,
   };
 }

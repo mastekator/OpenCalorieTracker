@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
 import { actualExpenditure, addDays, suggestNorm } from '@oct/shared';
+import {
+  brokenNumbers,
+  largestText,
+  largeText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { ExplainNote, type ExplainState } from './CheckinExplain';
 import { CheckinView } from './CheckinScreen';
@@ -456,4 +462,45 @@ export const ActivityProfileLow320Russian: Story = {
 export const ActivityHow320Russian: Story = {
   ...ActivityExtreme320Russian,
   play: openActivity,
+};
+
+/** Large text at 320 px: nothing in the sheet is cut, a number that does not fit goes under its label. */
+const sheetFits =
+  (open: Story['play']): Story['play'] =>
+  async (context) => {
+    await open!(context);
+    const sheet = await within(document.body).findByRole('dialog');
+    await expect(pastBox(sheet, '.burn-how')).toEqual([]);
+    await expect(
+      brokenNumbers(sheet.querySelector('.burn-how__calc')!),
+    ).toEqual([]);
+  };
+const phone320 = { viewport: { value: 'phone320' } };
+export const ActivityHow320LargeTextRussian: Story = {
+  ...ActivityExtreme320,
+  decorators: [largeText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(openActivity),
+};
+export const ActivityHow320LargestTextRussian: Story = {
+  ...ActivityProfileLow,
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(openActivity),
+};
+export const ActivityHow320LargestTextRussianDark: Story = {
+  ...ActivityHow320LargestTextRussian,
+  globals: { ...ru, ...dark, ...phone320 },
+};
+/** The same sheet of the expenditure row (`BurnCard`). */
+export const BurnHow320LargestTextRussian: Story = {
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: /^(Actual expenditure|Фактический расход)/,
+      }),
+    );
+  }),
 };
