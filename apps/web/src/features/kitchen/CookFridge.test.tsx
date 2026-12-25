@@ -293,6 +293,41 @@ describe('«Keep leftovers» in the chosen fridge (AC-C.30, C.31)', () => {
     expect(await isOn()).toBe('false');
   });
 
+  const EARLY = { list: [{ items: [] }], person: undefined };
+  const SYNCED = { list: [{ items: [] }, HERS], person: 1 };
+
+  it('opened before the first sync: follows the chosen one once it is known', async () => {
+    const onKeep = kept();
+    const { again } = await show({ onKeep, ...EARLY });
+    expect(await screen.findByText(/on Today and in Kitchen/)).toBeTruthy();
+    again(SYNCED);
+    expect(
+      await screen.findByRole('button', { name: /^Fridge\s*Anna/ }),
+    ).toBeTruthy();
+    expect(screen.getByText(SEEN)).toBeTruthy();
+    await saveClose();
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(PILAF.cookedG, 1));
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ['the switch', async () => void fireEvent.click(await keepSwitch())],
+    ['the weight', async () => type('Cooked weight', '1800')],
+  ])('%s touched before the sync: the fridge stays', async (_, touch) => {
+    const { again } = await show({ onKeep: kept(), ...EARLY });
+    await touch();
+    again(SYNCED);
+    expect(
+      await screen.findByRole('button', { name: /^Fridge\s*Mine/ }),
+    ).toBeTruthy();
+  });
+
+  it('closed before anything was done: does not switch to the own one', async () => {
+    const { again } = await show({ onKeep: kept(), list: [MINE, HERS] });
+    await screen.findByText(SEEN);
+    again({ list: [MINE], person: undefined });
+    expect(screen.getByRole('button', { name: /^Fridge\s*Anna/ })).toBeTruthy();
+  });
+
   it('closed meanwhile: a message, the weight stays, nothing goes to the own one', async () => {
     const onKeep = vi.fn(async () => {
       throw new ApiError(404, 'not_found');

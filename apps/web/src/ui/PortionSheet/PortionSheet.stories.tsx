@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { largerText, pastBox } from '../../../.storybook/largeText';
 import {
   PILAF,
   PILAF_READY,
@@ -122,6 +123,18 @@ export const FromCookedDark: Story = { args: fromCooked, globals: dark };
 export const FromCookedRussian: Story = {
   args: fromCooked,
   globals: { locale: 'ru', viewport: { value: 'iphoneSE' } },
+};
+/** 320 px with text at 175 %: the long «останется …» wraps, the chips are not cut. */
+export const FromCooked320LargeTextRussian: Story = {
+  args: { log: true, ready: { dish: PILAF_READY, leftG: 900 } },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.portion__left')).toBeTruthy(),
+    );
+    await expect(pastBox(canvasElement, '.portion')).toEqual([]);
+  },
 };
 export const FromCookedDesktop: Story = { args: fromCooked, globals: desktop };
 export const FromCookedDesktopDark: Story = {

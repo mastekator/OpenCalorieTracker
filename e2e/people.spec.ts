@@ -623,6 +623,10 @@ test('cooking from another person’s fridge: a change on the way, who cooked, u
     ).toBeVisible();
   };
   await openStep();
+  // Her list must be here before it changes.
+  await expect(
+    boris.getByRole('button', { name: 'Use up 2 items' }),
+  ).toBeVisible();
   const removed = await anna.request.delete(`/api/fridge/items/${milk!.id}`, {
     data: {},
   });

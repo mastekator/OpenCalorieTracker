@@ -140,10 +140,12 @@ export function FinishSheet({
   /** «Keep leftovers» as the user set it; null: not touched, the default. */
   const [keepSet, setKeep] = useState<boolean | null>(null);
   /**
-   * Whose fridge this opening is about, for both using up and keeping. Pinned: once its access is
-   * closed, nothing may go into another one without a choice.
+   * Whose fridge this opening is about, for both using up and keeping. Once its access is closed,
+   * nothing may go into another one without a choice.
    */
   const [to, setTo] = useState<CookFridge>(chosen ?? {});
+  /** The user did something here: `to` no longer follows the chosen fridge. */
+  const [pinned, setPinned] = useState(false);
   const [busy, setBusy] = useState(false);
   // The local copy changed (saved here or synced): start from the new weight.
   useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
@@ -191,6 +193,7 @@ export function FinishSheet({
     if (!open) return;
     setKeep(null);
     setTo(chosen ?? {});
+    setPinned(false);
     setStep('main');
     setTimes(1);
     start(null);
@@ -201,6 +204,8 @@ export function FinishSheet({
   }, [open]);
   /** `to` as it is now; none: its access was closed. */
   const target = list.find(same(to));
+  // Opened before the first sync: the chosen fridge may become known only now.
+  if (!pinned && target && chosen && !same(chosen)(to)) setTo(chosen);
   /** `from` as it is now; none: its access was closed. */
   const live = from && list.find(same(from));
   // Another person's fridge chosen before it was loaded.
@@ -265,6 +270,7 @@ export function FinishSheet({
   /** The kept dish, after saving an edited weight; null on a failure (toasted). */
   const keepNow = async () => {
     if (!valid || !onKeep) return null;
+    setPinned(true);
     if (changed && !(await save())) return null;
     setBusy(true);
     try {
@@ -564,6 +570,7 @@ export function FinishSheet({
             person={to.person}
             closed={!target}
             onPick={(next) => {
+              setPinned(true);
               if (!target || !same(next)(target)) {
                 start(choosing === 'writeoff' ? next : null);
                 setTo(next);
@@ -678,6 +685,7 @@ export function FinishSheet({
           t('fridge.writeoff.sub', { a: num(all.have), b: num(all.total) })
         }
         onClick={() => {
+          setPinned(true);
           if (!from) start(now);
           setStep('writeoff');
         }}
@@ -774,15 +782,16 @@ export function FinishSheet({
             label={t(drink ? 'cook.finish.volume' : 'cook.finish.weight')}
             value={cookedG === null ? null : w.show(cookedG)}
             // Untouched ounces keep the saved grams, so «Save weight» doesn't appear by itself.
-            onChange={(v) =>
+            onChange={(v) => {
+              setPinned(true);
               setCookedG(
                 v === null
                   ? null
                   : recipe.cookedG !== null && v === w.show(recipe.cookedG)
                     ? recipe.cookedG
                     : w.toG(v),
-              )
-            }
+              );
+            }}
             unit={u}
             decimals={w.us ? 1 : 0}
             error={changed && cookedG !== null && !valid}
@@ -808,7 +817,10 @@ export function FinishSheet({
             value={
               <Switch
                 checked={keeping}
-                onChange={setKeep}
+                onChange={(on) => {
+                  setPinned(true);
+                  setKeep(on);
+                }}
                 label={t('ready.keep')}
                 disabled={!online}
               />

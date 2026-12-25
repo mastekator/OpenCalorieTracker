@@ -167,7 +167,7 @@
   text-align: center;
 }
 
-/* the line breaks only at the arrow */
+/* the line breaks at the arrow first, inside a part only when it is wider than the sheet */
 .portion__nowrap {
-  white-space: nowrap;
+  display: inline-block;
 }
