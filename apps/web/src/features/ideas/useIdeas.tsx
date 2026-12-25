@@ -155,7 +155,7 @@ export function useIdeas(
         fridge={fridge}
         own={
           !kitchen && open && dishes && recipes && remaining
-            ? ownIdeas(dishes, recipes, remaining, goal)
+            ? ownIdeas(dishes, recipes, form.mealType, remaining, goal)
             : []
         }
         canCook={

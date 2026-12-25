@@ -9,12 +9,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError } from '../../api/client';
-import { useDb } from '../../data/DataContext';
+import { useDb, type FrequentDish } from '../../data/DataContext';
 import { DEMO } from '../../demo/flag';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useAiConsent } from '../ai/AiConsent';
 import { localToday } from '../diary/useToday';
 import type { IdeasForm } from './IdeasSheet';
+import { forMeal } from './ownIdeas';
 import { readRecent, saveRecent } from './recentIdeas';
 
 /** The last request of the AI block of «What to eat?» (ADR-0054 §3, OCT-783 D–F); the ideas are apart. */
@@ -103,7 +104,7 @@ export function useAiIdeas(
   open: boolean,
   form: IdeasForm,
   remaining: IdeaRemaining | undefined,
-  history: readonly { name: string }[] | undefined,
+  history: readonly FrequentDish[] | undefined,
 ) {
   const db = useDb();
   const withConsent = useAiConsent();
@@ -132,7 +133,11 @@ export function useAiIdeas(
       chips: f.chips,
       ...(wish && { wish }),
       history: [
-        ...new Set((history ?? []).map((d) => d.name.slice(0, NAME_MAX))),
+        ...new Set(
+          forMeal(history ?? [], f.mealType).map((d) =>
+            d.name.slice(0, NAME_MAX),
+          ),
+        ),
       ].slice(0, HISTORY_MAX),
       exclude: shown.map((i) => i.name.slice(0, NAME_MAX)).slice(-EXCLUDE_MAX),
     };

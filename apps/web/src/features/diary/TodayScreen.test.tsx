@@ -468,6 +468,43 @@ describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
     expect(location.history.at(-1)).toBe('/meal/new/edit');
   });
 
+  it('another meal in the sheet changes «From your dishes» at once, without a request (ADR-0080 §5)', async () => {
+    const fetch = serve(profile(2000));
+    const eaten = (
+      id: string,
+      mealType: Meal['mealType'],
+      names: string[],
+    ) => ({
+      ...yesterday,
+      ...meal(id, '2026-11-13', 12),
+      mealType,
+      items: names.map((name) => ({ ...yesterday.items[0]!, name })),
+    });
+    await seedAi(
+      READY,
+      eaten('b', 'breakfast', ['Oats', 'Eggs', 'Toast']),
+      eaten('d', 'dinner', ['Steak', 'Pasta', 'Pilaf']),
+    );
+    renderToday();
+    await waitFor(() => expect(ask()).not.toBeNull());
+    fireEvent.click(ask()!);
+    await screen.findByText('From your dishes');
+    const asked = () =>
+      fetch.mock.calls.filter((c) => c[0] === '/api/ai/meal-ideas').length;
+    await waitFor(() => expect(asked()).toBe(1));
+    const pick = (value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Meal' }), {
+        target: { value },
+      });
+    pick('breakfast');
+    expect(screen.getByText('Oats')).toBeTruthy();
+    expect(screen.queryByText('Steak')).toBeNull();
+    pick('dinner');
+    expect(screen.getByText('Steak')).toBeTruthy();
+    expect(screen.queryByText('Oats')).toBeNull();
+    expect(asked()).toBe(1);
+  });
+
   it('no history: the sheet without «From your dishes»', async () => {
     serve(profile(2000));
     await seedAi(READY);
