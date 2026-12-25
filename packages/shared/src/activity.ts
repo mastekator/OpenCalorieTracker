@@ -34,6 +34,8 @@ export interface ActivityResult {
   averageKcal: number | null;
   /** Average of the 28 days before the period; null below 14 counted days. */
   usualKcal: number | null;
+  /** Counted days of those 28, also below 14. */
+  usualDays: number;
   /** Movement the norm assumes; only for `profile_low`. */
   profileKcal: number | null;
   /** Null: no advice. The reason is never told. */
@@ -196,6 +198,7 @@ export function activityOf(input: ActivityInput): ActivityResult | null {
     of,
     averageKcal: few ? null : Math.round(average),
     usualKcal: usual === null ? null : Math.round(usual),
+    usualDays: before.length,
     profileKcal:
       level === 'profile_low' && assumed !== null ? Math.round(assumed) : null,
     step,

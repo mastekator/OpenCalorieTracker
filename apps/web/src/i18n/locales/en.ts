@@ -384,6 +384,8 @@ export const en = {
     your_data: 'Your data',
     in_app: 'In the app',
     health: {
+      activity_how:
+        'Active energy from Health on finished days. Your usual level is the average of the 4 weeks before this period. A phone without a watch misses some movement.',
       title: 'Apple Health and Health Connect',
       desc: 'Available in the iOS and Android app',
       screen_title: 'Apple Health',
@@ -490,6 +492,8 @@ export const en = {
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
+      activity_how:
+        'Active energy from Health Connect on finished days. Your usual level is the average of the 4 weeks before this period. A phone without a watch misses some movement.',
       screen_title: 'Health Connect',
       pull: 'Refreshing, Health Connect too',
       write: 'Write to Health Connect',
@@ -1706,6 +1710,41 @@ export const en = {
       other: 'based on {count} of 7 days',
     },
     week_none: 'No food entries',
+    act: 'Activity',
+    act_few: 'Not enough data yet',
+    act_few_days: {
+      one: '{count} of 7 days so far',
+      other: '{count} of 7 days so far',
+    },
+    act_gap:
+      'Much less data than usual. Your watch or phone may not have been with you',
+    act_below: '{n} kcal less than usual',
+    act_above: '{n} kcal more than usual',
+    act_usual: 'about the same as usual',
+    act_under_profile: 'less than your target assumes',
+    act_step_day:
+      'Your quietest day is {day}, about {n} kcal. Add a 20–30 minute walk that day, or any movement that suits you.',
+    act_step_any:
+      'Pick two days this week and add a 20–30 minute walk, or any movement that suits you.',
+    act_step_gain:
+      'Pick one meal and make the portion bigger, or add a snack to it.',
+    act_check: 'Check the level in your profile',
+    act_how_avg: 'Average this week',
+    act_how_avg_sub: {
+      one: 'over {count} finished day of 7',
+      other: 'over {count} finished days of 7',
+    },
+    act_how_usual: 'Usual level',
+    act_how_usual_sub: {
+      one: '4 weeks before, {count} day with data',
+      other: '4 weeks before, {count} days with data',
+    },
+    act_how_none: 'not yet',
+    act_how_none_sub: 'Needs 14 days with data before this week',
+    act_how_profile: 'In your target',
+    act_how_profile_sub: '“{level}” level in your profile',
+    act_how_diff: 'Difference from usual',
+    act_how_norm: 'Your target doesn’t change: it already includes movement.',
     above: '{n} kcal above target',
     below: '{n} kcal below target',
     same: 'matches target',

@@ -1,3 +1,4 @@
+import { activityOf, type ActivityResult } from '../activity.js';
 import { addDays, ageYears, weekOf } from '../dates.js';
 import { summarize, type DayTotals, type Summary } from '../diary/summarize.js';
 import {
@@ -10,13 +11,15 @@ import {
   type NormSuggestion,
   type WeightWindow,
 } from '../norm/adaptive.js';
-import type { Macros } from '../norm/calculate.js';
+import type { EnergyDay } from '../energy.js';
+import type { EffectiveNorm, Macros } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
 import {
   reportPlan,
   weightVerdict,
   type WeightVerdict,
 } from '../report/weight.js';
+import { isLowIntake } from '../report/report.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weightTrend } from '../weight/trend.js';
 
@@ -71,6 +74,8 @@ export interface WeekCheckin {
   /** The week's days, Monday to Sunday, as `days` gave them. */
   days: DayTotals[];
   week: Summary;
+  /** Active energy of the week (ADR-0079 §4); null without counted days. It changes nothing else here. */
+  activity: ActivityResult | null;
   norm: Macros | null;
   /** The week's weighings, by date. */
   weighings: Weighing[];
@@ -109,11 +114,12 @@ export function goalProgress(
 /**
  * The weekly check-in (ADR-0057 §1–§2) from the same functions as the week, weight and report
  * screens. `days`: every day from 21 days before `today` (as `periodDays` builds them, drinks
- * as kcal); `weighings`: the whole history. Null for an under-18 user (E-7).
+ * as kcal); `weighings`: the whole history; `energy`: the week and the 28 days before it. Null for an under-18 user (E-7).
  */
 export function weekCheckin({
   days,
   weighings,
+  energy,
   profile,
   norm,
   settings,
@@ -121,8 +127,9 @@ export function weekCheckin({
 }: {
   days: readonly DayTotals[];
   weighings: readonly Weighing[];
+  energy: readonly EnergyDay[];
   profile: Profile | null;
-  norm: Macros | null;
+  norm: EffectiveNorm | null;
   settings: CheckinSettings;
   today: string;
 }): WeekCheckin | null {
@@ -175,6 +182,22 @@ export function weekCheckin({
     };
   }
 
+  const activity =
+    profile &&
+    activityOf({
+      energy,
+      from,
+      to,
+      today,
+      profile,
+      norm,
+      lowIntake: isLowIntake(week.average, profile.sex),
+      weight:
+        pace.status === 'ok'
+          ? { verdict: pace.verdict, perWeek: pace.kgPerWeek }
+          : null,
+    });
+
   const expenditure = actualExpenditure(days, weighings, today);
   let conclusion: CheckinConclusion | null = null;
   const goal = profile && goalProgress(profile, weighings, today);
@@ -207,6 +230,7 @@ export function weekCheckin({
     to,
     days: weekDays,
     week,
+    activity,
     norm,
     weighings: sorted.filter((w) => w.date >= from && w.date <= to),
     weight,
