@@ -754,11 +754,12 @@ test('a serving of another person’s recipe logged offline is saved once and ou
   expect((await ownOf(boris)).entries).toEqual([]);
   online = true;
   await other.setOffline(false);
-  await expect.poll(() => answers).toEqual([201]);
-  // The next start sends it again, sooner than the retry timer.
+  await expect.poll(() => answers[0]).toBe(201);
+  // The next start sends it again, sooner than the retry timer. An attempt begun offline can take
+  // the lost answer: then coming online has already sent it again.
   const entry = boris.getByText('Ramen', { exact: true });
   await boris.goto('/');
-  await expect.poll(() => answers).toEqual([201, 200]);
+  await expect.poll(() => answers.slice(0, 2)).toEqual([201, 200]);
   await expect(entry).toHaveCount(1);
   await boris.reload();
   await expect(entry).toHaveCount(1);
