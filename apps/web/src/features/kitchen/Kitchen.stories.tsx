@@ -562,6 +562,59 @@ const LONG_OWNER: Story = {
 };
 export const SharedFridgeOwnerLong320: Story = LONG_OWNER;
 
+const NAME_57 = 'Maximiliana Konstantinopolskaya-Rozhdestvenskaya-Orlovska';
+/** OCT-1398: «Can cook» from another person's fridge — both titles say whose; a long name and a 40-letter word wrap. */
+const CAN_COOK_THEIRS: Story = {
+  ...CAN_COOK,
+  args: { fridge: shared({ items: FRIDGE_COOK }) },
+};
+export const CanCookTheirs: Story = CAN_COOK_THEIRS;
+export const CanCookTheirsDark: Story = { ...CAN_COOK_THEIRS, globals: dark };
+export const CanCookTheirsRussian: Story = {
+  ...CAN_COOK_THEIRS,
+  globals: { locale: 'ru' },
+};
+export const CanCookTheirsLong320: Story = {
+  args: {
+    recipes: [
+      ...RECIPES,
+      {
+        ...PILAF,
+        id: 50,
+        name: 'Pilaf with a secret',
+        ingredients: [
+          ...PILAF.ingredients,
+          { ...PILAF.ingredients[0]!, name: WORD_40 },
+        ],
+      },
+    ],
+    fridge: shared({
+      items: FRIDGE_COOK,
+      others: [{ id: 1, name: NAME_57 }],
+    }),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  play: async (context) => {
+    await CAN_COOK.play!(context);
+    const root = context.canvasElement;
+    await within(root).findByText(new RegExp(WORD_40));
+    await expect(root.querySelectorAll('.kitchen__cook-title')).toHaveLength(2);
+    await expect([
+      ...pastWindow(root, '.kitchen__cook-title'),
+      ...pastBox(root, '.list__title'),
+      ...pastBox(root, '.recipe-row__main'),
+    ]).toEqual([]);
+  },
+};
+export const CanCookTheirsLong320Dark: Story = {
+  ...CanCookTheirsLong320,
+  globals: { ...CanCookTheirsLong320.globals, ...dark },
+};
+export const CanCookTheirsLong320Russian: Story = {
+  ...CanCookTheirsLong320,
+  globals: { ...CanCookTheirsLong320.globals, locale: 'ru' },
+};
+
 /** OCT-1233 A2: other people's recipes after the own ones, with the author; one filter for all. */
 export const Others: Story = { args: { others: OTHERS } };
 export const OthersDark: Story = { ...Others, globals: dark };

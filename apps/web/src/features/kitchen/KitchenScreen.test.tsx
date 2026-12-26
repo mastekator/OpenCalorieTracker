@@ -378,6 +378,7 @@ describe('KitchenView «Can cook» (OCT-830)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Can cook\u00a0· 2' }));
     expect(screen.queryByText('Homemade pilaf')).toBeNull();
     expect(screen.getByText('Everything’s at home')).toBeTruthy();
+    expect(screen.getByText('Almost — 1–2 missing')).toBeTruthy();
     expect(screen.getByText('Tomato salad')).toBeTruthy();
     expect(screen.getByText('Greek salad').closest('a')!.textContent).toContain(
       'Missing: Feta',
