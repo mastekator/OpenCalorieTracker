@@ -12,12 +12,14 @@ import { meResponseSchema, type MeResponse } from '@oct/shared';
 import {
   api,
   ApiError,
+  apiWithin,
   getCopyOwner,
   LOGOUT_PATH,
   ME_PATH,
   setAccountChangedHandler,
   setCopyOwner,
   setUnauthenticatedHandler,
+  SLOW_TIMEOUT_MS,
 } from '../api/client';
 import { z } from 'zod';
 import {
@@ -87,22 +89,11 @@ type Switch = {
 /** The last user's local copy, when there is one to start from without a network (E-8.10). */
 const offlineUser = () => readOfflineUser().catch(() => null);
 
-/** A hanging /me on a weak network ends as a network error, not an endless boot (OCT-553). */
+/**
+ * A hanging /me on a weak network ends as a network error, not an endless boot (OCT-553).
+ * With no local copy to open instead, the next tries wait for SLOW_TIMEOUT_MS (OCT-1395).
+ */
 export const ME_TIMEOUT_MS = 4000;
-
-async function fetchMe() {
-  // Not AbortSignal.timeout: its timer is out of reach of fake timers in tests.
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), ME_TIMEOUT_MS);
-  try {
-    return await api(ME_PATH, meResponseSchema, { signal: timeout.signal });
-  } catch (err) {
-    if (timeout.signal.aborted) throw new ApiError(0, 'network');
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * Loads GET /api/auth/me; children render once it is known whether the user is signed in.
@@ -127,78 +118,104 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const refresh = useCallback(async () => {
-    // The app without a server address is signed out: sign-in opens the address screen (ADR-0048).
-    if (NATIVE && !serverUrl()) {
-      signOutHere();
-      setError(null);
-      return;
-    }
-    try {
-      if (localStorage.getItem(SIGNED_OUT_KEY)) {
-        await endSession();
-        localStorage.removeItem(SIGNED_OUT_KEY);
-      }
-      const me = await fetchMe();
-      const last = getLastUser();
-      // Another user on this device, or the same id on another server: the previous one's local data goes first (AC-2.7).
-      if (last && !sameUser(last, me.id)) {
-        const count = await pendingOf(last.id).catch(() => 0);
-        if (count > 0) {
-          // Nothing of the new user is written locally until the user decides. The copy's owner stays:
-          // requests of the previous user's screens may still be on their way out.
-          setSwitching({ me, last, count });
-          setUser(null);
-          setError(null);
-          return;
-        }
-        await clearLocal(last.id);
-      }
-      // Also writes the server into a record saved before it was kept.
-      if (last?.id !== me.id || last.server !== currentServer())
-        rememberUser(me);
-      confirmSignIn();
-      // The previous user is back, or the switch was confirmed in another tab.
-      setSwitching(null);
-      show(me);
-      setError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+  // A new check cancels the previous one: whatever that one learns later is out of date.
+  const attempt = useRef<AbortController>(undefined);
+  const check = useCallback(
+    async (timeoutMs: number) => {
+      attempt.current?.abort();
+      attempt.current = new AbortController();
+      const { signal } = attempt.current;
+      // The app without a server address is signed out: sign-in opens the address screen (ADR-0048).
+      if (NATIVE && !serverUrl()) {
         signOutHere();
         setError(null);
         return;
       }
-      if (isNetwork(err) && localStorage.getItem(SIGNED_OUT_KEY)) {
-        signOutHere();
+      try {
+        if (localStorage.getItem(SIGNED_OUT_KEY)) {
+          await endSession();
+          localStorage.removeItem(SIGNED_OUT_KEY);
+          if (signal.aborted) return;
+        }
+        const me = await apiWithin(
+          timeoutMs,
+          ME_PATH,
+          meResponseSchema,
+          signal,
+        );
+        if (signal.aborted) return;
+        const last = getLastUser();
+        // Another user on this device, or the same id on another server: the previous one's local data goes first (AC-2.7).
+        if (last && !sameUser(last, me.id)) {
+          const count = await pendingOf(last.id).catch(() => 0);
+          if (signal.aborted) return;
+          if (count > 0) {
+            // Nothing of the new user is written locally until the user decides. The copy's owner stays:
+            // requests of the previous user's screens may still be on their way out.
+            setSwitching({ me, last, count });
+            setUser(null);
+            setError(null);
+            return;
+          }
+          await clearLocal(last.id);
+          if (signal.aborted) return;
+        }
+        // Also writes the server into a record saved before it was kept.
+        if (last?.id !== me.id || last.server !== currentServer())
+          rememberUser(me);
+        confirmSignIn();
+        // The previous user is back, or the switch was confirmed in another tab.
+        setSwitching(null);
+        show(me);
         setError(null);
-        return;
-      }
-      // No network, or the server behind a proxy is down (502/503): the local copy still opens.
-      if (isNetwork(err)) {
-        const local = await offlineUser();
-        if (local) {
-          show(local);
+      } catch (err) {
+        if (signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          signOutHere();
           setError(null);
           return;
         }
+        if (isNetwork(err) && localStorage.getItem(SIGNED_OUT_KEY)) {
+          signOutHere();
+          setError(null);
+          return;
+        }
+        // No network, or the server behind a proxy is down (502/503): the local copy still opens.
+        if (isNetwork(err)) {
+          const local = await offlineUser();
+          if (signal.aborted) return;
+          if (local) {
+            show(local);
+            setError(null);
+            return;
+          }
+        }
+        setError(err instanceof ApiError ? err : new ApiError(0, 'internal'));
+        // Straight after a sign-in in the app: the error screen with a retry, not the sign-in screen.
+        if (isSignInUnconfirmed()) setUser(undefined);
       }
-      setError(err instanceof ApiError ? err : new ApiError(0, 'internal'));
-      // Straight after a sign-in in the app: the error screen with a retry, not the sign-in screen.
-      if (isSignInUnconfirmed()) setUser(undefined);
-    }
-  }, [show, signOutHere]);
+    },
+    [show, signOutHere],
+  );
+  const refresh = useCallback(() => check(ME_TIMEOUT_MS), [check]);
 
   // A /me is on its way: a batch of refused requests asks once.
   const checking = useRef(false);
   useEffect(() => {
+    let closed = false;
     checking.current = true;
     void (async () => {
       if (!localStorage.getItem(SIGNED_OUT_KEY)) {
         const local = await offlineUser();
+        if (closed) return;
         if (local) show(local);
       }
       await refresh();
     })().finally(() => (checking.current = false));
+    return () => {
+      closed = true;
+      attempt.current?.abort();
+    };
   }, [refresh, show]);
 
   // Another account signed in in the next tab: found out by a refused request (ADR-0076), or told by
@@ -221,10 +238,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  const autoRetry = useCallback(() => void check(SLOW_TIMEOUT_MS), [check]);
   const retry = useCallback(() => {
     setError(null);
-    void refresh();
-  }, [refresh]);
+    autoRetry();
+  }, [autoRetry]);
 
   // Session expired mid-use: back to sign-in, then return here (AC-5.3).
   useEffect(() => {
@@ -249,8 +267,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedIn = useCallback(async () => {
     // Else the next start would end the new session.
     localStorage.removeItem(SIGNED_OUT_KEY);
-    await refresh();
-  }, [refresh]);
+    // The form shows no error for this /me, so a slow server gets its time.
+    await check(SLOW_TIMEOUT_MS);
+  }, [check]);
 
   const logout = useCallback(
     async ({ stay = false }: { stay?: boolean } = {}) => {
@@ -273,7 +292,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSwitching(null);
   }
 
-  if (user === undefined) return <BootState error={error} onRetry={retry} />;
+  if (user === undefined)
+    return <BootState error={error} onRetry={retry} onAutoRetry={autoRetry} />;
   return (
     <SessionContext value={{ user, refresh, signedIn, logout }}>
       {children}

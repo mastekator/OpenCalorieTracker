@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react';
 import { API_VERSION } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
+import { SLOW_TIMEOUT_MS } from '../api/client';
+import { AUTO_RETRY_MS } from './BootState';
 import { ConfigProvider, useConfig } from './ConfigContext';
 
 const config = {
@@ -57,6 +59,35 @@ describe('ConfigProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('version 1.0.0')).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('hangs twice, then answers: loads by itself, the screen stays (OCT-1395)', async () => {
+    vi.useFakeTimers();
+    const hang = (_: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) =>
+        init!.signal!.addEventListener('abort', () =>
+          reject(init!.signal!.reason),
+        ),
+      );
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(hang)
+      .mockImplementationOnce(hang)
+      .mockResolvedValue(Response.json(config));
+    vi.stubGlobal('fetch', fetch);
+    renderProvider();
+    await act(() => vi.dynamicImportSettled()); // the dictionary chunk
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    await wait(SLOW_TIMEOUT_MS);
+    const heading = screen.getByText('First sign-in needs a connection');
+    await wait(AUTO_RETRY_MS);
+    await wait(SLOW_TIMEOUT_MS);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('First sign-in needs a connection')).toBe(heading);
+    await wait(AUTO_RETRY_MS);
+    expect(screen.getByText('version 1.0.0')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('shows nothing for the first 300 ms of loading, then a skeleton', async () => {

@@ -3,11 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { configResponseSchema, type ConfigResponse } from '@oct/shared';
-import { api, ApiError } from '../api/client';
+import { ApiError, apiWithin, SLOW_TIMEOUT_MS } from '../api/client';
 import { BootState } from './BootState';
 
 const ConfigContext = createContext<ConfigResponse | null>(null);
@@ -17,16 +18,40 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<ConfigResponse | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
+  // A new try cancels the previous one.
+  const attempt = useRef<AbortController>(undefined);
   const load = useCallback(() => {
-    setError(null);
-    api('/api/config', configResponseSchema).then(setConfig, (err) =>
-      setError(err instanceof ApiError ? err : new ApiError(0, 'internal')),
+    attempt.current?.abort();
+    attempt.current = new AbortController();
+    const { signal } = attempt.current;
+    apiWithin(
+      SLOW_TIMEOUT_MS,
+      '/api/config',
+      configResponseSchema,
+      signal,
+    ).then(
+      (loaded) => {
+        if (!signal.aborted) setConfig(loaded);
+      },
+      (err) => {
+        if (signal.aborted) return;
+        setError(err instanceof ApiError ? err : new ApiError(0, 'internal'));
+      },
     );
   }, []);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    return () => attempt.current?.abort();
+  }, [load]);
 
-  if (!config) return <BootState error={error} onRetry={load} />;
+  const retry = useCallback(() => {
+    setError(null);
+    load();
+  }, [load]);
+
+  if (!config)
+    return <BootState error={error} onRetry={retry} onAutoRetry={load} />;
   return <ConfigContext value={config}>{children}</ConfigContext>;
 }
 

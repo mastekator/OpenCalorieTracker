@@ -215,3 +215,36 @@ export async function api<T>(
   onStatus?.(res.status);
   return parsed.data;
 }
+
+/** For a start that waits for the server: long enough for a slow one, and a hanging request still ends. */
+export const SLOW_TIMEOUT_MS = 15_000;
+
+/**
+ * A GET that ends as a network error after `ms`. An abort of `signal` ends it too, with some error:
+ * the caller checks the signal first.
+ */
+export async function apiWithin<T>(
+  ms: number,
+  path: string,
+  schema: z.ZodType<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  // Not AbortSignal.timeout: its timer is out of reach of fake timers in tests.
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  signal.addEventListener('abort', cancel);
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    request.abort();
+  }, ms);
+  try {
+    return await api(path, schema, { signal: request.signal });
+  } catch (err) {
+    if (late) throw new ApiError(0, 'network');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+  }
+}
