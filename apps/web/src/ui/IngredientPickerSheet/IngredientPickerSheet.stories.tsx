@@ -112,6 +112,36 @@ export const FromFridgeDark: Story = {
   args: { fridge: FRIDGE, onPickFridge: fn() },
   globals: dark,
 };
+/** More than one fridge: whose it is instead of «From the fridge» (AC-C.3). */
+export const NamedFridge: Story = {
+  args: { fridge: FRIDGE, fridgeName: 'Anna', onPickFridge: fn() },
+};
+export const NamedFridgeDark: Story = {
+  args: NamedFridge.args,
+  globals: dark,
+};
+export const NamedFridgeRussian: Story = {
+  args: { fridge: FRIDGE, fridgeName: 'Мой', onPickFridge: fn() },
+  globals: { locale: 'ru' },
+};
+/** A 53-character name wraps in full, with an 80-character item and a 40-character word below. */
+export const NamedFridgeLong320: Story = {
+  args: {
+    fridge: LONG,
+    fridgeName: 'Александра-Константина Вознесенская-Преображенская-мл',
+    onPickFridge: fn(),
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const NamedFridgeLong320Dark: Story = {
+  args: NamedFridgeLong320.args,
+  globals: { ...dark, viewport: { value: 'phone320' } },
+};
+/** The longest word a name can be: it breaks, the icon keeps its size. */
+export const NamedFridgeWord320: Story = {
+  args: { ...NamedFridgeLong320.args, fridgeName: 'Абвгдежзик'.repeat(4) },
+  globals: { viewport: { value: 'phone320' } },
+};
 /** «car»: the fridge and the history both filtered. */
 export const FromFridgeFound: Story = {
   args: { fridge: FRIDGE, onPickFridge: fn() },
