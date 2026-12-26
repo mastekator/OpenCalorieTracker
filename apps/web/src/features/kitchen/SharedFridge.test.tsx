@@ -265,6 +265,38 @@ it('«Move mine here»: what goes, then a message with «Undo», which says what
   await screen.findByText('Back in your fridge: 1 item');
 });
 
+/** Their fridge is open to the user, and the user's to them. */
+const opened = (p: Person): Person => ({
+  ...p,
+  shares: { dishes: true, fridge: true },
+});
+const CARL = opened(person(3, 'Carl', false));
+
+it.each<[string, Person[], RegExp | null]>([
+  ['nobody else', [ANNA, BOB], null],
+  ['opened to each other', [opened(ANNA)], null],
+  ['a third person', [ANNA, CARL], /^Carl also uses your fridge/],
+  [
+    'opened to each other and a third person',
+    [opened(ANNA), CARL],
+    /^Carl also uses your fridge/,
+  ],
+  [
+    'two more, one with the same name',
+    [opened(ANNA), CARL, { ...CARL, id: 4, name: 'Anna' }],
+    /^(Carl and Anna|Anna and Carl) also use your fridge/,
+  ],
+])(
+  '«Move mine here» says who else loses what is moved: %s (OCT-1396)',
+  async (_, linked, text) => {
+    people = linked;
+    const sheet = await openMove();
+    expect(sheet.textContent).toContain('Anna can change and remove it too.');
+    if (text) expect(within(sheet).getByText(text)).toBeTruthy();
+    else expect(sheet.textContent).not.toContain('your fridge.');
+  },
+);
+
 it('«Undo» of a transfer is offered for 6 seconds', async () => {
   answer = (url) =>
     url.includes('/transfer')
@@ -285,6 +317,7 @@ it('the answer is lost: the counts stay as sent while the own list empties, dish
     <I18nProvider>
       <MoveSheet
         name="Anna"
+        losing={['Bob']}
         counts={counts}
         free={2}
         online
@@ -298,6 +331,7 @@ it('the answer is lost: the counts stay as sent while the own list empties, dish
   await act(() => loadDict('en'));
   move();
   await screen.findByText(/nothing is moved twice/);
+  expect(screen.getByText(/^Bob also uses your fridge/)).toBeTruthy();
   for (const items of [2, 0]) {
     rerender(sheet({ items, dishes: 0 }));
     expect(screen.getByRole('dialog').textContent).toMatch(
@@ -338,20 +372,24 @@ it('the transfer failed: the sheet stays with the reason', async () => {
 });
 
 it('the fridge was closed during the transfer: everything is still in the own one', async () => {
+  people = [ANNA, CARL];
   await openMove();
   answer = (url) => {
     if (!url.includes('/transfer')) return undefined;
-    people = [person(1, 'Anna', false)];
+    people = [person(1, 'Anna', false), CARL];
     return fail(404, 'not_found');
   };
+  expect(screen.getByText(/^Carl also uses your fridge/)).toBeTruthy();
   move();
   await screen.findByText(/^This fridge is no longer open to you\./);
+  expect(screen.queryByText(/^Carl also uses your fridge/)).toBeNull();
   await row(/^Apples/);
   expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
   expect(await db.count('fridgeItems')).toBe(2);
 });
 
 it('it does not fit: how many places are left, and the way to the own fridge', async () => {
+  people = [ANNA, CARL];
   answer = (url) =>
     url.includes('/shared?')
       ? Response.json({
@@ -366,6 +404,7 @@ it('it does not fit: how many places are left, and the way to the own fridge', a
       : undefined;
   await openMove();
   await screen.findByText(/places left here: 1, and you have 2 items/);
+  expect(screen.queryByText(/^Carl also uses your fridge/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open my fridge' }));
   await chosen('Mine');

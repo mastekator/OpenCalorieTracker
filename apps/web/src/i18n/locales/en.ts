@@ -5263,6 +5263,10 @@ export const en = {
       items: 'Items',
       dishes: 'Cooked dishes',
       dishes_n: { one: '{count} cooked dish', other: '{count} cooked dishes' },
+      lose_one:
+        '{names} also uses your fridge. They’ll no longer see anything you move, even what they added, unless this fridge is open to them too.',
+      lose_many:
+        '{names} also use your fridge. They’ll no longer see anything you move, even what they added, unless this fridge is open to them too.',
       fact_empty: 'Your list becomes empty, everything will be here.',
       fact_edit: '{name} can change and remove it too.',
       fact_same: 'Duplicates stay as separate rows.',

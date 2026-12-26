@@ -308,7 +308,7 @@ export type FridgeData = {
   failed?: boolean;
   onRetry?: () => void;
   /** Who else runs the user's own fridge (AC-C.4). */
-  together?: string[];
+  together?: { id: number; name: string }[];
   /** The hint for fridges opened to each other, until «Got it» (E-1). */
   mutual?: boolean;
   onMutualSeen?: () => void;
@@ -711,7 +711,7 @@ export function KitchenView({
               <ListRow
                 icon={<Users />}
                 href={PEOPLE_PATH}
-                description={fridge.together.join(', ')}
+                description={fridge.together.map((p) => p.name).join(', ')}
                 descriptionNowrap
               >
                 {t('fridge.together')}
@@ -1032,6 +1032,9 @@ export function KitchenView({
       {moving && fridge && target?.move && (
         <MoveSheet
           name={target.others?.find((o) => o.id === target.person)?.name ?? ''}
+          losing={(fridge.together ?? [])
+            .filter((p) => p.id !== target.person)
+            .map((p) => p.name)}
           counts={target.move}
           free={Math.max(0, FRIDGE_ITEMS_LIMIT - (target.items?.length ?? 0))}
           online={fridge.online}
