@@ -112,8 +112,8 @@ export type CookFridges = {
   cooks?: (person?: number) => Promise<Cook[]>;
 };
 
-/** What «Done!» needs to use up ingredients from the chosen fridge and to keep the leftovers there. */
-export function useCookFridges(recipeId: number) {
+/** What «Done!» needs to use up ingredients from the chosen fridge and to keep the leftovers there; `recipePersonId`: whose recipe it is, when not the user's. */
+export function useCookFridges(recipeId: number, recipePersonId?: number) {
   const db = useDb();
   const { own, others, together, person, names, onChoose, onRetry } =
     useChosenFridge();
@@ -135,10 +135,11 @@ export function useCookFridges(recipeId: number) {
   };
   return {
     fridge,
-    onCook: (input: CookInput, from?: number) => cook(db, input, from),
+    onCook: (input: CookInput, from?: number) =>
+      cook(db, { ...input, recipePersonId }, from),
     onUndoCook: (id: number, from?: number) => undoCook(db, id, from),
     onKeep: (cookedG: number, to?: number) =>
-      saveReadyDish(db, { recipeId, cookedG }, undefined, to),
+      saveReadyDish(db, { recipeId, recipePersonId, cookedG }, undefined, to),
     onDiscard: (id: number, from?: number) =>
       saveReadyDish(db, { discarded: true }, id, from),
   };

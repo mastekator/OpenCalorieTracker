@@ -4,7 +4,13 @@ import { LargeText, undoUnderText } from './LargeText';
 import { ApiError } from '../../api/client';
 import { FinishSheet } from './FinishSheet';
 import type { FridgeItem } from '@oct/shared';
-import { FRIDGE_PILAF, PILAF, PILAF_READY, SHAKE } from './fixtures';
+import {
+  OTHER_PILAF,
+  FRIDGE_PILAF,
+  PILAF,
+  PILAF_READY,
+  SHAKE,
+} from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/FinishSheet',
@@ -505,4 +511,28 @@ export const KeepSharedLong320: Story = {
       <FinishSheet {...args} />
     </LargeText>
   ),
+};
+
+/** OCT-1360: by another person's recipe — the weight counts for this cooking only. */
+const theirs: Story = {
+  args: { cooked: true, recipe: OTHER_PILAF, onSave: undefined },
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const weight = await body.findByRole('textbox', {
+      name: /^(Cooked weight|Вес готового)$/,
+    });
+    await userEvent.clear(weight);
+    await userEvent.type(weight, '1000');
+    await body.findByText(/^(For this cooking only|Только для этой готовки)/);
+  },
+};
+export const Theirs: Story = theirs;
+export const TheirsDark: Story = { ...theirs, globals: dark };
+export const TheirsRussian: Story = { ...theirs, globals: { locale: 'ru' } };
+/** AC-B.10: the recipe is gone meanwhile — only the serving is left, what was typed stays. */
+export const TheirsGone: Story = { args: { ...theirs.args, gone: true } };
+export const TheirsGoneDark: Story = { ...TheirsGone, globals: dark };
+export const TheirsGoneRussian: Story = {
+  ...TheirsGone,
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
 };

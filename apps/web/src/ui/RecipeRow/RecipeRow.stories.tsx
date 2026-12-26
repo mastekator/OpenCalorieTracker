@@ -63,3 +63,8 @@ export const Theirs: Story = {
 };
 export const TheirsDark: Story = { ...Theirs, globals: dark };
 export const TheirsRussian: Story = { ...Theirs, globals: { locale: 'ru' } };
+
+/** OCT-1233 A3: the user's own recipe that others don't see. */
+export const Hidden: Story = { args: { recipe: { ...PILAF, hidden: true } } };
+export const HiddenDark: Story = { ...Hidden, globals: dark };
+export const HiddenRussian: Story = { ...Hidden, globals: { locale: 'ru' } };

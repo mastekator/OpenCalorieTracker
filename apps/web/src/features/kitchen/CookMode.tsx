@@ -8,7 +8,13 @@ import {
 import { ChevronLeft, ChevronRight, ListOrdered, Sun, X } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
 import { recipeInputSchema, type Recipe, type Units } from '@oct/shared';
-import { saveRecipe, useDb, useRecipe } from '../../data/DataContext';
+import {
+  saveRecipe,
+  useDb,
+  useRecipe,
+  type OtherRecipe,
+  type ReadyLeft,
+} from '../../data/DataContext';
 import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -92,6 +98,38 @@ export const withCookedG = (recipe: Recipe, cookedG: number | null) =>
 export function CookScreen({ id }: { id: string }) {
   const db = useDb();
   const recipe = useRecipe(Number(id));
+  const ready = useChosenReady(Number(id));
+  const cooking = useCookFridges(Number(id));
+  const card = `/kitchen/${id}`;
+  if (recipe === null) return <Redirect to="/kitchen" replace />;
+  if (!recipe) return null;
+  return (
+    <Cooking
+      recipe={recipe}
+      card={card}
+      ready={ready}
+      onSaveWeight={async (cookedG) => {
+        await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
+      }}
+      {...cooking}
+    />
+  );
+}
+
+/** Cooking mode with the serving after it; `card`: the address of the recipe. */
+export function Cooking({
+  recipe,
+  card,
+  dishes,
+  ...cooking
+}: {
+  recipe: Recipe & Partial<Pick<OtherRecipe, 'personId'>>;
+  card: string;
+  /** Where the kept dish is looked up, when `ready` does not have it. */
+  dishes?: ReadyLeft[];
+} & Omit<Props, 'recipe' | 'online' | 'units' | 'awake' | 'onExit' | 'onLog'>) {
+  const db = useDb();
+  const { ready, gone } = cooking;
   const online = useOnline();
   const awake = useWakeLock();
   const [, navigate] = useLocation();
@@ -99,13 +137,10 @@ export function CookScreen({ id }: { id: string }) {
   const w = useWeight(units);
   const { t } = useT();
   const toast = useToast();
-  const ready = useChosenReady(Number(id));
-  const cooking = useCookFridges(Number(id));
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
-  const card = `/kitchen/${id}`;
-  if (recipe === null) return <Redirect to="/kitchen" replace />;
-  if (!recipe) return null;
+  /** Weighed in this cooking of another person's recipe: it is not saved there. */
+  const [cookedG, setCookedG] = useState<number>();
   if (recipe.steps.length === 0) return <Redirect to={card} replace />;
   return (
     <>
@@ -115,22 +150,22 @@ export function CookScreen({ id }: { id: string }) {
         units={units}
         awake={awake}
         onExit={() => navigate(card, { replace: true })}
-        onSaveWeight={async (cookedG) => {
-          await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
+        onLog={(readyDishId, cookedG) => {
+          setCookedG(cookedG);
+          setPortion(readyDishId ?? true);
         }}
-        onLog={(readyDishId) => setPortion(readyDishId ?? true)}
-        ready={ready}
         {...cooking}
       />
       {portion && (
         // Over «Done!»: logged, the cooking is over — back to the card.
         <PortionSheet
           open
-          recipe={recipe}
+          recipe={cookedG === undefined ? recipe : { ...recipe, cookedG }}
           units={units}
           log
-          ready={ready?.find((r) => r.dish.id === portion)}
+          ready={(dishes ?? ready)?.find((r) => r.dish.id === portion)}
           online={online}
+          gone={gone}
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
@@ -138,9 +173,15 @@ export function CookScreen({ id }: { id: string }) {
               typeof portion === 'number' ? portion : undefined;
             void logPortion(
               db,
-              { ...item, readyDishId },
+              {
+                ...item,
+                readyDishId,
+                // Another person's recipe is not tied to the diary (ADR-0075 §3).
+                ...(recipe.personId !== undefined && { recipeId: undefined }),
+              },
               when,
               recipe.photoId,
+              recipe.personId,
             ).then(
               (clientId) => {
                 const amount = `${w.fmt(item.grams)}\u00a0${w.u}`;
@@ -179,7 +220,7 @@ export function CookScreen({ id }: { id: string }) {
 }
 
 type Props = {
-  recipe: Recipe;
+  recipe: Recipe & Partial<Pick<OtherRecipe, 'personId'>>;
   online: boolean;
   /** The cooked weight in grams or ounces (AC-2.6). */
   units?: Units;
@@ -187,7 +228,8 @@ type Props = {
   awake: boolean;
   /** «×», Esc and «Just close»: back to the recipe card. */
   onExit: () => void;
-  onSaveWeight: (cookedG: number) => Promise<void>;
+  /** None: another person's recipe. */
+  onSaveWeight?: (cookedG: number) => Promise<void>;
 } & Pick<
   ComponentProps<typeof FinishSheet>,
   | 'onLog'
@@ -197,6 +239,7 @@ type Props = {
   | 'fridge'
   | 'onCook'
   | 'onUndoCook'
+  | 'gone'
 >;
 
 /** Full screen, one step at a time (OCT-160 4.1, 4.2); desktop: the whole main area, ← / → page. */
@@ -214,6 +257,7 @@ export function CookMode({
   fridge,
   onCook,
   onUndoCook,
+  gone,
 }: Props) {
   const { t } = useT();
   const [i, setI] = useState(0);
@@ -224,7 +268,7 @@ export function CookMode({
   const start = useRef<{ x: number; y: number } | null>(null);
   const n = recipe.steps.length;
   const step = recipe.steps[i]!;
-  const stepSrc = usePhotoSrc(step.photoId);
+  const stepSrc = usePhotoSrc(step.photoId, undefined, recipe.personId);
   const last = i === n - 1;
 
   const next = () => (last ? setSheet('done') : setI(i + 1));
@@ -387,6 +431,7 @@ export function CookMode({
           fridge={fridge}
           onCook={onCook}
           onUndoCook={onUndoCook}
+          gone={gone}
         />
       </div>
     </>
