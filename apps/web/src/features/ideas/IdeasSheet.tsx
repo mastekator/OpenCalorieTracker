@@ -376,20 +376,20 @@ export function IdeasSheet({
                 { value: 'quick', label: t('ideas.quick') },
               ]}
               value={chips}
-              onChange={(next: Chip[]) =>
+              onChange={(next: Chip[]) => {
+                // No chip while the fridge is closed or not loaded: it stays as it was.
+                const on =
+                  fridge === undefined ? form.fridge : next.includes('fridge');
                 onForm({
                   ...form,
                   chips: next.filter(
                     (c): c is IdeaChip => c !== 'rest' && c !== 'fridge',
                   ),
-                  fridge: next.includes('fridge'),
+                  fridge: on,
                   // Turning the fridge on keeps the budget; with it off, the budget is back on.
-                  rest:
-                    !next.includes('fridge') ||
-                    !form.fridge ||
-                    next.includes('rest'),
-                })
-              }
+                  rest: !on || !form.fridge || next.includes('rest'),
+                });
+              }}
             />
             {fridge === 0 && (
               <p className="ideas__hint">{t('ideas.fridge_empty')}</p>

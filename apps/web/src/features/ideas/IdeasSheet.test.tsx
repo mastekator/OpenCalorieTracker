@@ -241,6 +241,14 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(onLogIdea).toHaveBeenCalledWith(FRIDGE_IDEA);
   });
 
+  it('no fridge chip (closed or not loaded): another chip keeps «From fridge» on', async () => {
+    const onForm = vi.fn();
+    const form = { ...FORM, fridge: true, rest: false, whose: 1 };
+    show({ form, onForm });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Quick' }));
+    expect(onForm).toHaveBeenCalledWith({ ...form, chips: ['quick'] });
+  });
+
   it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {
     const onUpdate = vi.fn();
     show({ ai: { state: 'ok' }, ideas: IDEAS, stale: true, onUpdate });
