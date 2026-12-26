@@ -317,6 +317,19 @@ it('changed by the author meanwhile: said in its own words, the new version come
   await screen.findByRole('heading', { level: 2, name: 'Pilaf with quince' });
 });
 
+it('all access is closed while copying: said so, not «try again»', async () => {
+  await show();
+  await button(/^Save to my recipes/);
+  answer = (url) =>
+    url.endsWith('/copy') || url.includes('/shared?')
+      ? error(404, 'not_found')
+      : undefined;
+  await press(/^Save to my recipes/);
+  await screen.findByText('Recipe unavailable');
+  await screen.findByText('This recipe is no longer available');
+  expect(screen.queryByText(/^Couldn’t save the recipe/)).toBeNull();
+});
+
 it('copied on another device: the row opens that copy', async () => {
   answer = (url) =>
     url.endsWith('/copy')

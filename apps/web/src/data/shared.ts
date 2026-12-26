@@ -181,7 +181,10 @@ export async function readFridge(db: Db, id: number) {
 
 /** Whether this person's recipe is still open, by the server; throws when it could not be asked. */
 export async function readRecipe(db: Db, personId: number, id: number) {
-  await pullPerson(db, personId);
+  await pullPerson(db, personId).catch((err: unknown) => {
+    // All access is closed: an answer too, `pullPerson` has dropped the local copy.
+    if (!(err instanceof ApiError && err.code === 'not_found')) throw err;
+  });
   return !!(await db.get('sharedRecipes', [personId, id]));
 }
 
