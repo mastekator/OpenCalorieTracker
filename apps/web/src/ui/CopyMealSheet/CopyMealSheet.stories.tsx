@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from 'react';
+import { focusPicker } from '../storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, userEvent, within } from 'storybook/test';
 import { MEALS } from '../../features/kitchen/fixtures';
@@ -92,4 +93,12 @@ export const DesktopDark: Story = { globals: { ...desktop, ...dark } };
 export const Narrow: Story = {
   args: { date: '2026-11-28' },
   globals: { viewport: { value: 'iphoneSE' }, locale: 'ru' },
+};
+/** Reached with Tab: the ring is seen on the date or time. */
+export const KeyboardFocus: Story = {
+  play: ({ canvasElement }) => focusPicker(canvasElement),
+};
+export const KeyboardFocusDark: Story = {
+  ...KeyboardFocus,
+  globals: dark,
 };

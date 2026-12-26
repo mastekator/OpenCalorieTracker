@@ -1,3 +1,4 @@
+import { focusPicker } from '../../ui/storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { DayPager } from './DayPager';
@@ -60,4 +61,12 @@ export const MonthRussian: Story = {
 export const WeekRussian: Story = {
   args: { mode: 'week', date: '2026-10-28' },
   globals: { locale: 'ru' },
+};
+/** Reached with Tab: the ring is seen on the date or time. */
+export const KeyboardFocus: Story = {
+  play: ({ canvasElement }) => focusPicker(canvasElement),
+};
+export const KeyboardFocusDark: Story = {
+  ...KeyboardFocus,
+  globals: { theme: 'dark' },
 };

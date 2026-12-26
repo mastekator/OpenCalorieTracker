@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from 'react';
+import { focusPicker } from '../storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { largerText, pastBox } from '../../../.storybook/largeText';
@@ -179,4 +180,13 @@ export const RecipeGoneDark: Story = { ...RecipeGone, globals: dark };
 export const RecipeGoneRussian: Story = {
   ...RecipeGone,
   globals: { locale: 'ru' },
+};
+/** Reached with Tab: the ring is seen on the date or time. */
+export const TimeKeyboardFocus: Story = {
+  args: noServings,
+  play: ({ canvasElement }) => focusPicker(canvasElement),
+};
+export const TimeKeyboardFocusDark: Story = {
+  ...TimeKeyboardFocus,
+  globals: dark,
 };

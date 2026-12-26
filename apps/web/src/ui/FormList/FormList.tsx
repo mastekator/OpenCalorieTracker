@@ -197,7 +197,7 @@ export function InlineDate({
     : null;
   return (
     <span
-      className={`inline-field inline-field--date${error ? ' inline-field--error' : ''}${readOnly ? ' inline-field--ro' : ''}${text ? '' : ' inline-field--empty'}`}
+      className={`inline-field inline-field--date picker-cover${error ? ' inline-field--error' : ''}${readOnly ? ' inline-field--ro' : ''}${text ? '' : ' inline-field--empty'}`}
     >
       <span className="inline-field__text" aria-hidden="true">
         {text ?? placeholder ?? t('field.empty')}

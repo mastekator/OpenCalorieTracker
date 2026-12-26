@@ -426,7 +426,7 @@ export function PortionSheet({
               <MealTypeSegment value={mealType} onChange={setMealType} />
             )}
             {/* The time in the app's language; the native picker covers it transparently. */}
-            <label className="portion__when">
+            <label className="portion__when picker-cover">
               <Clock aria-hidden="true" />
               <span aria-hidden="true">
                 {t('portion.today', {

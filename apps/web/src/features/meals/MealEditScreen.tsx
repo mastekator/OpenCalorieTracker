@@ -1925,7 +1925,7 @@ export function MealEditScreen({
             )}
             {meal && (
               // OCT-19 §3.1: the value in the app's language; the native picker covers it transparently.
-              <label className="meal-edit__when">
+              <label className="meal-edit__when picker-cover">
                 <Calendar aria-hidden="true" />
                 <span aria-hidden="true">
                   {new Intl.DateTimeFormat(locale, {
@@ -1961,7 +1961,7 @@ export function MealEditScreen({
             )}
             {date && (
               // The same trick as a saved meal: the time as in the title, the native picker on top.
-              <label className="meal-edit__when">
+              <label className="meal-edit__when picker-cover">
                 <Clock aria-hidden="true" />
                 <span aria-hidden="true">
                   {timeOf(pastAt()).replace(/ /g, '\u00a0')}

@@ -380,11 +380,6 @@
   cursor: pointer;
 }
 
-.meal-edit__when:has(input:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
 /* The kcal shift after «Refine» beside the total (OCT-234 C.1). */
 .meal-edit__delta {
   display: inline-block;

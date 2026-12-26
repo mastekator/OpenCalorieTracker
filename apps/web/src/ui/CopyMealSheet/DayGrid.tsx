@@ -57,7 +57,7 @@ export function DayGrid({ today, date, onDate, skip, labelledBy }: Props) {
           </button>
         );
       })}
-      <label className="copy-meal__day" data-pressed={other}>
+      <label className="copy-meal__day picker-cover" data-pressed={other}>
         <Calendar aria-hidden="true" />
         <small>
           {other

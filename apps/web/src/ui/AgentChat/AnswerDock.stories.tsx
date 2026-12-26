@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { focusPicker } from '../storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Calendar, Hash } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -393,4 +394,14 @@ export const Phone320LongRussian: Story = {
 export const Phone320UsDark: Story = {
   args: { ...phone, field: 'height', units: 'us', state: 'filled', long: true },
   globals: { ...w320, ...dark },
+};
+/** Reached with Tab: one ring, around the whole field. */
+export const DateKeyboardFocus: Story = {
+  args: { field: 'birthDate', state: 'filled' },
+  play: ({ canvasElement }) =>
+    focusPicker(canvasElement, '.chat-answer__field'),
+};
+export const DateKeyboardFocusDark: Story = {
+  ...DateKeyboardFocus,
+  globals: dark,
 };

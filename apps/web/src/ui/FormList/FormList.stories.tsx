@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { focusPicker } from '../storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../List/List';
@@ -198,3 +199,11 @@ export const EmptyDark: Story = { ...Empty, globals: { theme: 'dark' } };
 export const ErrorDark: Story = { ...Error, globals: { theme: 'dark' } };
 export const Russian: Story = { globals: { locale: 'ru' } };
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
+/** Reached with Tab: the ring is seen on the date or time. */
+export const DateKeyboardFocus: Story = {
+  play: ({ canvasElement }) => focusPicker(canvasElement),
+};
+export const DateKeyboardFocusDark: Story = {
+  ...DateKeyboardFocus,
+  globals: { theme: 'dark' },
+};

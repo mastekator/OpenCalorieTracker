@@ -128,11 +128,6 @@
   cursor: pointer;
 }
 
-.portion__when:has(input:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
 /* Where a drink recipe's serving goes (OCT-627 6c, 6d). */
 .portion__note {
   display: flex;
