@@ -2,6 +2,7 @@ import {
   useCallback,
   useMemo,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -142,10 +143,12 @@ export function KitchenScreen() {
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   const photo = useIngredientPhoto();
   const barcodePhoto = useBarcodePhoto(photo);
-  const remove = async (item: FridgeItem) => {
+  const remove = async (item: FridgeItem, track: TrackItem) => {
+    const failed = track(false);
     try {
       await deleteFridgeItem(db, item.id, person);
     } catch (err) {
+      failed();
       const closed = person !== undefined && isGone(err);
       return toast({
         text: t(closed ? 'fridge.closed' : 'fridge.delete_error'),
@@ -156,16 +159,19 @@ export function KitchenScreen() {
       ms: UNDO_MS,
       action: {
         label: t('common.undo'),
-        onClick: () =>
-          void restoreFridgeItem(db, item.id, person).catch((err) =>
+        onClick: () => {
+          const failed = track(true);
+          void restoreFridgeItem(db, item.id, person).catch((err) => {
+            failed();
             toast({
               text: isLimitError(err)
                 ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
                 : person !== undefined && isGone(err)
                   ? t('fridge.closed')
                   : t('fridge.restore_error'),
-            }),
-          ),
+            });
+          });
+        },
       },
     });
   };
@@ -286,6 +292,9 @@ export function KitchenScreen() {
   );
 }
 
+/** Focus follows an item being deleted, or brought back (`back`); call the result when that failed. */
+type TrackItem = (back: boolean) => () => void;
+
 /** The chosen fridge from the local copy; changes are online only (ADR-0055 §4). */
 export type FridgeData = {
   items: FridgeItem[] | undefined;
@@ -333,7 +342,7 @@ export type FridgeData = {
     creates: FridgeItemInput[],
     adds: { id: number; qty: number }[],
   ) => Promise<unknown>;
-  onDelete: (item: FridgeItem) => Promise<unknown>;
+  onDelete: (item: FridgeItem, track: TrackItem) => Promise<unknown>;
   /** «Cooking, last 7 days» (OCT-791 M); none: no row. */
   cooks?: () => Promise<Cook[]>;
   onUndoCook?: (id: number) => Promise<Cook>;
@@ -418,6 +427,27 @@ export function KitchenView({
     );
     if (tab) restore(tab, true);
   };
+  /** The title of the fridge list; none: the list is not on the screen. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  /** The change of the list after which focus is lost with the pressed control. */
+  const awaited = useRef<
+    { kind: 'gone' | 'back'; id: number } | { kind: 'loaded' } | null
+  >(null);
+  const trackItem =
+    (id: number): TrackItem =>
+    (back) => {
+      if (back && !titleRef.current) {
+        focusTop();
+        return () => {};
+      }
+      const mine = { kind: back ? ('back' as const) : ('gone' as const), id };
+      awaited.current = mine;
+      // «Undo» goes away at once with its message.
+      if (back && titleRef.current) restore(titleRef.current, true);
+      return () => {
+        if (awaited.current === mine) awaited.current = null;
+      };
+    };
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
   const [edit, setEdit] = useState<{
@@ -442,6 +472,30 @@ export function KitchenView({
   const filterId = useId();
   const whoseId = useId();
   const items = fridge?.items;
+  // Another list is on the screen: nothing to wait for. Before the effect that moves focus.
+  useLayoutEffect(() => {
+    awaited.current = null;
+  }, [tab, fridge?.person]);
+  useLayoutEffect(() => {
+    const next = awaited.current;
+    const title = titleRef.current;
+    if (!next || !title) return;
+    if (
+      next.kind !== 'loaded' &&
+      !!items?.some((i) => i.id === next.id) !== (next.kind === 'back')
+    )
+      return;
+    awaited.current = null;
+    const active = document.activeElement;
+    const back = next.kind === 'back';
+    // The user has moved focus meanwhile: it stays there.
+    if (active !== document.body && !(back && active === title)) return;
+    // Under «N more items» there is no row: the title.
+    const row =
+      back &&
+      mainRef.current?.querySelector<HTMLElement>(`[data-item="${next.id}"]`);
+    restore(row || title, true);
+  }, [items]);
   const home = useMemo(
     () => items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [],
     [items],
@@ -660,7 +714,10 @@ export function KitchenView({
               <FridgeWait
                 online={fridge.online}
                 failed={fridge.failed}
-                onRetry={fridge.onRetry}
+                onRetry={() => {
+                  awaited.current = { kind: 'loaded' };
+                  fridge.onRetry?.();
+                }}
               />
             )
           ) : (
@@ -683,7 +740,10 @@ export function KitchenView({
                 start();
                 setEdit({ item });
               }}
-              onDelete={(item) => void fridge.onDelete(item)}
+              titleRef={titleRef}
+              onDelete={(item) =>
+                void fridge.onDelete(item, trackItem(item.id))
+              }
               move={
                 fridge.move && (fridge.move.items || fridge.move.dishes)
                   ? {
@@ -991,7 +1051,7 @@ export function KitchenView({
             edit.item &&
             (() => {
               setEdit(null);
-              void target.onDelete(edit.item!);
+              void target.onDelete(edit.item!, trackItem(edit.item!.id));
             })
           }
           onClose={() => setEdit(null)}

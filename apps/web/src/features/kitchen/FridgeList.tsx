@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   ArrowRight,
   Camera,
@@ -47,6 +47,8 @@ type Props = {
   ideas?: { onOpen: () => void; offline: boolean };
   /** When the items were last read: the offline banner says how fresh the copy is. */
   syncedAt?: number;
+  /** The first title on the screen, to move focus to it. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
 };
 
 /** «Needs internet» under «Ideas from what I have»: one fridge list per screen. */
@@ -131,6 +133,7 @@ export function FridgeList({
   onHistory,
   ideas,
   syncedAt,
+  titleRef,
 }: Props) {
   const { t, locale } = useT();
   const [all, setAll] = useState(false);
@@ -187,6 +190,7 @@ export function FridgeList({
       <>
         {offline}
         <ScreenState
+          titleRef={titleRef}
           icon={<Refrigerator aria-hidden="true" />}
           title={t(theirs ? 'fridge.empty.title_theirs' : 'fridge.empty.title')}
           action={
@@ -242,7 +246,10 @@ export function FridgeList({
       )}
       <div className="fridge">
         {!!home.length && (
-          <List title={t('fridge.at_home', { n: home.length })}>
+          <List
+            title={t('fridge.at_home', { n: home.length })}
+            titleRef={titleRef}
+          >
             {shown.map(row)}
             {shown.length < home.length && (
               <ListRow expanded={false} onClick={() => setAll(true)}>
@@ -253,6 +260,7 @@ export function FridgeList({
         )}
         <List
           title={out.length ? t('fridge.out') : undefined}
+          titleRef={home.length ? undefined : titleRef}
           footer={
             online ? (
               // No swipe on the desktop: just the note (OCT-791 §6).
@@ -340,6 +348,7 @@ function FridgeRow({
           <button
             type="button"
             className="list-row list-row--interactive fridge-row__main"
+            data-item={item.id}
             aria-label={label}
             aria-disabled={!online || undefined}
             // Offline rows don't open: the banner above says why (OCT-791 D).
