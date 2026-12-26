@@ -240,8 +240,7 @@ const theirs: Story = {
     lighter: undefined,
     onDelete: undefined,
     onSaveWeight: undefined,
-    onKeep: undefined,
-    onDiscard: undefined,
+    onCopy: fn(async () => 51),
   },
 };
 export const Theirs: Story = theirs;
@@ -265,4 +264,88 @@ export const TheirsGoneDark: Story = { ...TheirsGone, globals: dark };
 export const TheirsGoneRussian: Story = {
   ...TheirsGone,
   globals: { locale: 'ru' },
+};
+
+/** The copy is saved: the row leads to it, «⋯» has one more save. */
+const copied: Story = { args: { ...theirs.args, copyId: 51 } };
+export const TheirsCopied: Story = copied;
+export const TheirsCopiedDark: Story = { ...copied, globals: dark };
+/** From «⋯»: nothing is overwritten, so it asks first. */
+const again: Story = {
+  ...copied,
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(More|Ещё)$/ }),
+    );
+    await userEvent.click(
+      await body.findByRole('button', {
+        name: /^(Save to my recipes|Сохранить себе)$/,
+      }),
+    );
+    const dialog = await body.findByRole('alertdialog');
+    // The safe answer has the focus.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(
+        /^(Open the copy|Открыть копию)$/,
+      ),
+    );
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+  },
+};
+export const TheirsCopyAgain: Story = { ...again, globals: phone320 };
+export const TheirsCopyAgainDark: Story = { ...again, globals: dark };
+export const TheirsCopyAgainRussian: Story = {
+  ...again,
+  globals: { ...phone320, locale: 'ru' },
+};
+/** Saved from the keyboard: the focus stays on the row. */
+export const TheirsCopying: Story = {
+  args: { ...theirs.args, onCopy: fn(() => new Promise<never>(() => {})) },
+  play: async ({ canvas, userEvent }) => {
+    const row = await canvas.findByRole('button', {
+      name: /^(Save to my recipes|Сохранить себе)/,
+    });
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByText(/^(Saving…|Сохраняем…)$/);
+    await expect(document.activeElement).toBe(row);
+  },
+};
+/** AC-B.13: a serving is logged and the steps are read; the rest waits, with the reason. */
+export const TheirsOffline: Story = {
+  args: { ...theirs.args, online: false },
+};
+export const TheirsOfflineDark: Story = { ...TheirsOffline, globals: dark };
+export const TheirsOfflineRussian: Story = {
+  ...TheirsOffline,
+  globals: { ...phone320, locale: 'ru' },
+};
+
+/** OCT-1233 A3: the own recipe is hidden — the mark, and the way back in «⋯». */
+const hidden: Story = {
+  args: { recipe: { ...PILAF, hidden: true }, onHide: fn(async () => {}) },
+};
+export const Hidden: Story = hidden;
+export const HiddenDark: Story = { ...hidden, globals: dark };
+export const HiddenRussian: Story = { ...hidden, globals: { locale: 'ru' } };
+const openMenu: Story['play'] = async ({ canvas, userEvent }) => {
+  await userEvent.click(
+    await canvas.findByRole('button', { name: /^(More|Ещё)$/ }),
+  );
+};
+export const HideMenu: Story = {
+  args: { onHide: fn(async () => {}) },
+  play: openMenu,
+};
+export const HideMenuDark: Story = { ...HideMenu, globals: dark };
+export const HideMenuRussian: Story = {
+  ...HideMenu,
+  globals: { locale: 'ru' },
+};
+export const HideMenuHidden: Story = { ...hidden, play: openMenu };
+export const HideMenuOffline: Story = {
+  args: { ...HideMenu.args, online: false },
+  globals: phone320,
+  play: openMenu,
 };

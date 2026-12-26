@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import {
   BookOpen,
+  Check,
   CookingPot,
+  Copy,
   Droplet,
   Ellipsis,
+  Eye,
+  EyeOff,
   Feather,
   Info,
   Play,
@@ -26,15 +30,22 @@ import {
   type Units,
 } from '@oct/shared';
 import {
+  copyRecipe,
   deleteRecipe,
   estimateRecipeMicros,
+  hideRecipe,
+  isRecipeChanged,
+  RecipeGone as GoneError,
   saveRecipe,
   useAiStatus,
   useDb,
   useDrinkEntries,
   useOtherRecipe,
+  usePeople,
   useProfile,
+  useReadyDishes,
   useRecipe,
+  useRecipes,
   useSettings,
   type OtherRecipe,
   type ReadyLeft,
@@ -48,6 +59,7 @@ import { usePhotoSrc } from '../../data/thumbs';
 import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
 import { useAiConsent } from '../ai/AiConsent';
+import { Badge } from '../../ui/Badge/Badge';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -67,9 +79,10 @@ import { useToday } from '../diary/useToday';
 import { useVolume } from '../water/format';
 import { useWeightFormat } from '../weight/format';
 import { useWeight } from '../../ui/weightUnits';
-import { withCookedG } from './CookMode';
+import { Cooking, withCookedG } from './CookMode';
 import { FinishSheet, useLeftText } from './FinishSheet';
 import { useChosenReady, useCookFridges } from './useChosenFridge';
+import { otherRecipePath } from './otherRecipePath';
 import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
@@ -95,6 +108,7 @@ export function RecipeScreen({ id }: { id: string }) {
   const ready = useChosenReady(Number(id));
   const cooking = useCookFridges(Number(id));
   const withConsent = useAiConsent();
+  const people = usePeople();
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
   const key = `recipe:${recipe.id}`;
@@ -158,6 +172,11 @@ export function RecipeScreen({ id }: { id: string }) {
         await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
       }}
       {...cooking}
+      onHide={
+        recipe.hidden || people?.some((p) => p.shares.recipes)
+          ? (hidden) => hideRecipe(db, recipe.id, hidden)
+          : undefined
+      }
       onDelete={async () => {
         try {
           await deleteRecipe(db, recipe.id);
@@ -170,14 +189,55 @@ export function RecipeScreen({ id }: { id: string }) {
   );
 }
 
-/** Address of another person's recipe: found only through the link to them (ADR-0075 §1). */
-export const otherRecipePath = (r: { personId: number; id: number }) =>
-  `/kitchen/people/${r.personId}/${r.id}`;
-
 /**
- * Another person's recipe from the local copy: read and logged, never changed or sent to the AI.
- * Gone, hidden and closed look the same. Mount it with a key per address.
+ * Another person's recipe, by the parts of its address; gone, hidden and closed look the same:
+ * no `recipe`, unless it was read before. Mount the screen with a key per address.
  */
+function useKeptRecipe(person: string, id: string) {
+  const read = useOtherRecipe(Number(person), Number(id));
+  const online = useOnline();
+  // The last one read: what is being logged or cooked when the recipe goes is not lost (AC-B.10).
+  const last = useRef<OtherRecipe>(undefined);
+  if (read?.recipe) last.current = read.recipe;
+  const kept = last.current;
+  if (!read || (!kept && read.loading && online)) return { waiting: true };
+  if (read.recipe || !kept) return { recipe: read.recipe, gone: false };
+  // Without the access there are no photos either, not even ones on the screen.
+  return {
+    gone: true,
+    recipe: {
+      ...kept,
+      photoId: null,
+      steps: kept.steps.map((s) => ({ ...s, photoId: null })),
+    },
+  };
+}
+
+/** /kitchen/people/:person/:id/cook: the weight and the steps stay when the recipe goes meanwhile. */
+export function OtherCookScreen({
+  person,
+  id,
+}: {
+  person: string;
+  id: string;
+}) {
+  const { recipe, gone, waiting } = useKeptRecipe(person, id);
+  const cooking = useCookFridges(Number(id), Number(person));
+  const dishes = useReadyDishes();
+  if (waiting) return null;
+  if (!recipe) return <RecipeGone />;
+  return (
+    <Cooking
+      recipe={recipe}
+      gone={gone}
+      card={otherRecipePath(recipe)}
+      dishes={dishes}
+      {...cooking}
+    />
+  );
+}
+
+/** Another person's recipe from the local copy: cooked, logged and copied, never changed or sent to the AI. */
 export function OtherRecipeScreen({
   person,
   id,
@@ -186,28 +246,22 @@ export function OtherRecipeScreen({
   id: string;
 }) {
   const db = useDb();
-  const read = useOtherRecipe(Number(person), Number(id));
+  const { recipe, gone, waiting } = useKeptRecipe(person, id);
   const online = useOnline();
   const today = useToday();
   const units = useUnits();
+  const cooking = useCookFridges(Number(id), Number(person));
+  const dishes = useReadyDishes();
+  const copies = useRecipes()?.filter((r) => r.copiedFrom === Number(id));
   const settings = useSettings();
   const diet = useProfile()?.diet;
-  // The last one read: a serving being logged when the recipe goes is not lost (AC-B.10).
-  const last = useRef<OtherRecipe>(undefined);
-  if (read?.recipe) last.current = read.recipe;
-  if (!read) return null;
-  const kept = last.current;
-  if (!kept) return read.loading && online ? null : <RecipeGone />;
-  // Without the access there are no photos either, not even ones on the screen.
-  const recipe = read.recipe ?? {
-    ...kept,
-    photoId: null,
-    steps: kept.steps.map((s) => ({ ...s, photoId: null })),
-  };
+  // The copies too: «Save to my recipes» must not turn into «You already have a copy» at once.
+  if (waiting || !copies) return null;
+  if (!recipe) return <RecipeGone />;
   return (
     <RecipeView
       recipe={recipe}
-      gone={!read.recipe}
+      gone={gone}
       unchecked={
         !!diet &&
         (diet.type !== 'none' || !!diet.avoid.length || !!diet.custom?.trim())
@@ -216,10 +270,15 @@ export function OtherRecipeScreen({
       today={today}
       online={online}
       water={!!settings?.waterEnabled}
-      onLogDrink={(ml, at) => {
+      {...cooking}
+      dishes={dishes}
+      copyId={copies.length ? Math.max(...copies.map((r) => r.id)) : undefined}
+      onCopy={(again) => copyRecipe(db, recipe.personId, recipe.id, again)}
+      onUndoLog={(clientId) => deleteMeal(db, clientId)}
+      onLogDrink={(ml, at, cooked) => {
         // A snapshot without a key: `recipe:<id>` would tie the entry to the author's recipe.
         const { ml: amount, ...photo } = entryFrom(
-          { name: recipe.name, illustration: 'drinks', per100: per100(recipe) },
+          { name: recipe.name, illustration: 'drinks', per100: per100(cooked) },
           ml,
         );
         return createDrinkEntry(db, {
@@ -282,7 +341,7 @@ export const missingFiber = (recipe: Recipe) =>
 type Props = {
   /** With `author` it is another person's: read-only, without the menu (OCT-1233 A2). */
   recipe: Recipe & Partial<Pick<OtherRecipe, 'personId' | 'author'>>;
-  /** Another person's recipe is no longer open: only a serving already being logged stays. */
+  /** Another person's recipe is no longer open: only a serving or a cooking already started stays. */
   gone?: boolean;
   /** The user has food restrictions this recipe was not checked against (AC-B.12). */
   unchecked?: boolean;
@@ -297,6 +356,12 @@ type Props = {
   /** «Estimate fiber and vitamins» (ADR-0063 §3): no link without it; online only. */
   onMicros?: () => Promise<void>;
   onDelete?: () => Promise<void>;
+  /** «Hide from others» and back, online only; no menu item without it. */
+  onHide?: (hidden: boolean) => Promise<void>;
+  /** «Save to my recipes», online only: the id of the copy, none when it is not on the device yet. */
+  onCopy?: (again?: boolean) => Promise<number | undefined>;
+  /** The user's latest copy of this recipe. */
+  copyId?: number;
   /** Water tracking is on: a drink recipe's serving is a drink entry (ADR-0046 §2). */
   water?: boolean;
   /** ml of the latest entry of this recipe, for a drink recipe without servings. */
@@ -304,7 +369,7 @@ type Props = {
   /** «It's a drink» changed: saves the recipe, online only. */
   onDrink?: (isDrink: boolean) => Promise<void>;
   /** A drink recipe's serving to Drinks through the outbox; resolves to the entry id. */
-  onLogDrink?: (ml: number, at: Date) => Promise<string>;
+  onLogDrink?: (ml: number, at: Date, recipe: Recipe) => Promise<string>;
   onUndoDrink?: (clientId: string) => void;
   /** «Log to {meal}»: a new meal through the outbox, so it works offline; resolves to its id. */
   onLog: (
@@ -315,7 +380,9 @@ type Props = {
   onUndoLog?: (clientId: string) => Promise<unknown>;
   /** The recipe's visible leftovers, oldest first: the «Left ≈» row. */
   ready?: ReadyLeft[];
-  /** «Cooked»: the «Done!» sheet outside cooking mode; no button without it. */
+  /** Where the kept dish is looked up, when `ready` does not have it. */
+  dishes?: ReadyLeft[];
+  /** «Cooked»: the «Done!» sheet outside cooking mode; no button without it or `onKeep`. */
   onSaveWeight?: (cookedG: number) => Promise<void>;
   onKeep?: ComponentProps<typeof FinishSheet>['onKeep'];
   onDiscard?: ComponentProps<typeof FinishSheet>['onDiscard'];
@@ -335,6 +402,9 @@ export function RecipeView({
   lighter = false,
   onMicros,
   onDelete,
+  onHide,
+  onCopy,
+  copyId,
   onLog,
   onUndoLog,
   water = false,
@@ -343,6 +413,7 @@ export function RecipeView({
   onLogDrink,
   onUndoDrink,
   ready = [],
+  dishes = ready,
   onSaveWeight,
   onKeep,
   onDiscard,
@@ -400,6 +471,11 @@ export function RecipeView({
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
   const [cooked, setCooked] = useState(false);
+  /** Weighed in this cooking of another person's recipe: it is not saved there. */
+  const [cookedG, setCookedG] = useState<number>();
+  const portionOf = cookedG === undefined ? recipe : { ...recipe, cookedG };
+  const [copying, setCopying] = useState(false);
+  const [askCopy, setAskCopy] = useState(false);
   const leftText = useLeftText(units, isDrink ? 'ml' : 'g');
   const { when } = useWeightFormat('metric');
   const [menu, setMenu] = useState(false);
@@ -414,6 +490,7 @@ export function RecipeView({
   const [brokenSteps, setBrokenSteps] = useState<ReadonlySet<number>>(
     new Set(),
   );
+  const offlineId = useId();
   const nameRef = useRef<HTMLHeadingElement>(null);
   // 2.2: the navbar shows the name only once the page title is scrolled under it.
   const [nameUnder, setNameUnder] = useState(false);
@@ -433,7 +510,49 @@ export function RecipeView({
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  if (gone && portion === false) return <RecipeGone focusTitle />;
+  if (gone && portion === false && !cooked) return <RecipeGone focusTitle />;
+  const copy = async (again?: boolean) => {
+    if (!onCopy || copying || !online) return;
+    setCopying(true);
+    try {
+      const id = await onCopy(again);
+      toast({
+        text: t('recipe.copy.done'),
+        action:
+          id === undefined
+            ? undefined
+            : {
+                label: t('recipe.copy.open'),
+                onClick: () => navigate(`/kitchen/${id}`),
+              },
+      });
+    } catch (err) {
+      let text = t('recipe.copy.error');
+      if (err instanceof GoneError) text = t('recipe.gone_banner');
+      else if (isRecipeChanged(err)) text = t('recipe.copy.changed');
+      else if (err instanceof ApiError && err.code === 'already_copied')
+        text = t('errors.already_copied');
+      toast({ text });
+    } finally {
+      setCopying(false);
+    }
+  };
+  const hide = async (hidden: boolean, undo = false) => {
+    try {
+      await onHide!(hidden);
+      if (undo) return;
+      toast({
+        text: t(hidden ? 'recipe.hide.done' : 'recipe.hide.shown'),
+        ms: 6000,
+        action: {
+          label: t('common.undo'),
+          onClick: () => void hide(!hidden, true),
+        },
+      });
+    } catch {
+      toast({ text: t('recipe.hide.error') });
+    }
+  };
   const serving = servingG(recipe);
   const totalKcal = recipeTotals(recipe.ingredients).kcal;
   const meta = [
@@ -466,7 +585,7 @@ export function RecipeView({
         titleHidden={!nameUnder}
         back={{ href: '/kitchen', label: t('kitchen.title') }}
         action={
-          theirs
+          theirs && copyId === undefined
             ? undefined
             : {
                 icon: Ellipsis,
@@ -515,6 +634,14 @@ export function RecipeView({
             {recipe.name}
           </h2>
           {meta && <p className="recipe__meta">{meta}</p>}
+          {recipe.hidden && (
+            <div>
+              <Badge>
+                <EyeOff aria-hidden="true" />
+                {t('recipe.hide.badge')}
+              </Badge>
+            </div>
+          )}
           {theirs && (
             <div className="recipe__author">
               <PersonMark name={author} />
@@ -627,27 +754,40 @@ export function RecipeView({
         <div className="recipe__actions">
           {/* With leftovers, the serving comes from the oldest cooking (OCT-629 3). */}
           <Button
-            onClick={() => setPortion((!toWater && ready[0]?.dish.id) || true)}
+            onClick={() => {
+              setCookedG(undefined);
+              setPortion((!toWater && ready[0]?.dish.id) || true);
+            }}
           >
             {t('recipe.log')}
           </Button>
           <div className="recipe__cook">
-            {!theirs && recipe.steps.length > 0 && (
+            {(!theirs || onKeep) && recipe.steps.length > 0 && (
               <Link
-                href={`/kitchen/${recipe.id}/cook`}
+                href={`${personId === undefined ? `/kitchen/${recipe.id}` : otherRecipePath({ personId, id: recipe.id })}/cook`}
                 className="button button--tonal"
               >
                 <Play aria-hidden="true" />
                 {t('recipe.cooking')}
               </Link>
             )}
-            {onSaveWeight && (
-              <Button variant="tonal" onClick={() => setCooked(true)}>
+            {(onSaveWeight || onKeep) && (
+              <Button
+                variant="tonal"
+                disabled={theirs && !online}
+                aria-describedby={theirs && !online ? offlineId : undefined}
+                onClick={() => setCooked(true)}
+              >
                 <CookingPot aria-hidden="true" />
                 {t('recipe.cooked_btn')}
               </Button>
             )}
           </div>
+          {theirs && onKeep && !online && (
+            <p id={offlineId} className="recipe__meta">
+              {t('recipe.cooked_offline')}
+            </p>
+          )}
         </div>
         {lighter && (
           <div className="recipe__lighter">
@@ -668,8 +808,39 @@ export function RecipeView({
             </List>
           </div>
         )}
-        {theirs && (unchecked || recipe.note) && (
+        {theirs && (onCopy || unchecked || recipe.note) && (
           <div className="recipe__theirs">
+            {onCopy && (
+              <List>
+                {copyId === undefined ? (
+                  <ListRow
+                    key="copy"
+                    icon={<Copy aria-hidden="true" />}
+                    description={t(
+                      copying
+                        ? 'recipe.copy.busy'
+                        : online
+                          ? 'recipe.copy.sub'
+                          : 'recipe.copy.offline',
+                    )}
+                    disabled={!online || copying}
+                    onClick={() => void copy()}
+                  >
+                    {t('recipe.copy.save')}
+                  </ListRow>
+                ) : (
+                  // The same button on purpose: the focus stays on it once the copy is saved.
+                  <ListRow
+                    key="copy"
+                    icon={<Check aria-hidden="true" />}
+                    description={t('recipe.copy.have_sub')}
+                    onClick={() => navigate(`/kitchen/${copyId}`)}
+                  >
+                    {t('recipe.copy.have')}
+                  </ListRow>
+                )}
+              </List>
+            )}
             {unchecked && (
               <p className="recipe__unchecked">
                 <Info aria-hidden="true" />
@@ -778,46 +949,85 @@ export function RecipeView({
         title={recipe.name}
         onClose={() => setMenu(false)}
         footer={
-          <>
-            <Button
-              variant="plain"
-              onClick={() => {
-                setMenu(false);
-                navigate(`/kitchen/${recipe.id}/edit`);
-              }}
-            >
-              {t('recipe.edit')}
-            </Button>
-            {lighter && !recipe.per100 && (
+          theirs ? (
+            <>
+              <Button
+                variant="plain"
+                disabled={!online || copying}
+                onClick={() => {
+                  setMenu(false);
+                  setAskCopy(true);
+                }}
+              >
+                {t('recipe.copy.save')}
+              </Button>
+              <Button variant="plain" onClick={() => setMenu(false)}>
+                {t('common.cancel')}
+              </Button>
+            </>
+          ) : (
+            <>
               <Button
                 variant="plain"
                 onClick={() => {
                   setMenu(false);
-                  navigate(`/kitchen/${recipe.id}/lighter`);
+                  navigate(`/kitchen/${recipe.id}/edit`);
                 }}
               >
-                {t('lighter.title')}
+                {t('recipe.edit')}
               </Button>
-            )}
-            <Button
-              variant="danger-plain"
-              disabled={!online}
-              onClick={() => {
-                setMenu(false);
-                setConfirm(true);
-              }}
-            >
-              {t('recipe.delete.action')}
-            </Button>
-            <Button variant="plain" onClick={() => setMenu(false)}>
-              {t('common.cancel')}
-            </Button>
-          </>
+              {lighter && !recipe.per100 && (
+                <Button
+                  variant="plain"
+                  onClick={() => {
+                    setMenu(false);
+                    navigate(`/kitchen/${recipe.id}/lighter`);
+                  }}
+                >
+                  {t('lighter.title')}
+                </Button>
+              )}
+              {onHide && (
+                <Button
+                  variant="plain"
+                  disabled={!online}
+                  onClick={() => {
+                    setMenu(false);
+                    void hide(!recipe.hidden);
+                  }}
+                >
+                  {recipe.hidden ? (
+                    <Eye aria-hidden="true" />
+                  ) : (
+                    <EyeOff aria-hidden="true" />
+                  )}
+                  {t(recipe.hidden ? 'recipe.hide.off' : 'recipe.hide.on')}
+                </Button>
+              )}
+              <Button
+                variant="danger-plain"
+                disabled={!online}
+                onClick={() => {
+                  setMenu(false);
+                  setConfirm(true);
+                }}
+              >
+                {t('recipe.delete.action')}
+              </Button>
+              <Button variant="plain" onClick={() => setMenu(false)}>
+                {t('common.cancel')}
+              </Button>
+            </>
+          )
         }
       >
-        {null}
+        {!online && (theirs || onHide) && (
+          <p className="recipe__meta">
+            {t(theirs ? 'recipe.copy.offline' : 'recipe.hide.offline')}
+          </p>
+        )}
       </Sheet>
-      {onSaveWeight && (
+      {(onSaveWeight || onKeep) && (
         <FinishSheet
           open={cooked}
           cooked
@@ -828,8 +1038,10 @@ export function RecipeView({
           onClose={() => setCooked(false)}
           onExit={() => setCooked(false)}
           onSave={onSaveWeight}
-          onLog={(readyDishId) => {
+          gone={gone}
+          onLog={(readyDishId, cookedG) => {
             setCooked(false);
+            setCookedG(cookedG);
             setPortion(readyDishId ?? true);
           }}
           onKeep={onKeep}
@@ -842,21 +1054,27 @@ export function RecipeView({
       {portion !== false && (
         <PortionSheet
           open
-          recipe={recipe}
+          recipe={portionOf}
           units={units}
           log
-          ready={ready.find((r) => r.dish.id === portion)}
+          ready={dishes.find((r) => r.dish.id === portion)}
           online={online}
           gone={gone}
           drink={isDrink ? (toWater ? 'water' : 'meal') : undefined}
           startG={
-            isDrink ? (recipeDrinkEntry(recipe, lastMl)?.ml ?? 250) : undefined
+            isDrink
+              ? (recipeDrinkEntry(portionOf, lastMl)?.ml ?? 250)
+              : undefined
           }
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
             if (toWater)
-              return void onLogDrink!(Math.round(item.grams), when.at).then(
+              return void onLogDrink!(
+                Math.round(item.grams),
+                when.at,
+                portionOf,
+              ).then(
                 (clientId) => {
                   setPortion(false);
                   const amount = volume(item.grams);
@@ -908,6 +1126,21 @@ export function RecipeView({
           }}
         />
       )}
+      <ConfirmDialog
+        open={askCopy}
+        tone="primary"
+        title={t('recipe.copy.ask_title')}
+        body={t('recipe.copy.ask')}
+        confirmLabel={t('recipe.copy.ask_open')}
+        onConfirm={() => navigate(`/kitchen/${copyId}`)}
+        secondaryLabel={t('recipe.copy.ask_again')}
+        secondaryVariant="tonal"
+        onSecondary={() => {
+          setAskCopy(false);
+          void copy(true);
+        }}
+        onCancel={() => setAskCopy(false)}
+      />
       <ConfirmDialog
         open={confirm}
         title={t('recipe.delete.title', { name: recipe.name })}

@@ -494,6 +494,117 @@ test('a shared fridge is closed: each keeps their own, theirs leaves the device 
   await other.close();
 });
 
+test('another person’s recipe is cooked and copied, and leaves when its author hides it (OCT-1360)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const saved = await anna.request.post('/api/recipes', {
+    data: {
+      name: 'Solyanka',
+      cookedG: 1200,
+      servings: 4,
+      note: null,
+      photoId: null,
+      steps: [{ text: 'Simmer for an hour', photoId: null }],
+      per100: null,
+      servingG: null,
+      ingredients: [
+        {
+          name: 'Beetroot',
+          grams: 600,
+          kcal: 100,
+          proteinG: 1,
+          fatG: 1,
+          carbsG: 1,
+          source: 'manual',
+        },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const { id } = (await saved.json()) as { id: number };
+  const { people } = (await (
+    await anna.request.get('/api/sync?since=0')
+  ).json()) as { people: { id: number }[] };
+  const access = await anna.request.patch(`/api/people/${people[0]!.id}`, {
+    data: { shareRecipes: true },
+  });
+  expect(access.ok()).toBe(true);
+  const item = await boris.request.post('/api/fridge/items', {
+    data: {
+      items: [
+        {
+          name: 'Beetroot',
+          qty: 1000,
+          unit: 'g',
+          source: 'manual',
+          kcal: 40,
+          proteinG: 1,
+          fatG: 0,
+          carbsG: 9,
+        },
+      ],
+    },
+  });
+  expect(item.ok(), await item.text()).toBe(true);
+  type Synced = {
+    recipes: { id: number; cookedG: number; copiedFrom?: number | null }[];
+    fridgeItems: { qty: number }[];
+    readyDishes: { poolG: number; recipeId: number | null }[];
+  };
+  const synced = async (page: Page) =>
+    (await (await page.request.get('/api/sync?since=0')).json()) as Synced;
+
+  // He cooks it: his fridge goes down, the leftovers are his, her recipe stays as it was.
+  await boris.goto('/kitchen');
+  await boris.getByRole('link', { name: /Solyanka.*Author: Anna/ }).click();
+  await boris.getByRole('link', { name: 'Cook', exact: true }).click();
+  await boris.getByRole('button', { name: 'Done' }).click();
+  await boris.getByRole('textbox', { name: 'Cooked weight' }).fill('1000');
+  await boris.getByRole('button', { name: /^Use up ingredients/ }).click();
+  await boris.getByRole('button', { name: 'Use up 1 item' }).click();
+  await expect(boris.getByText('Fridge amounts went down')).toBeVisible();
+  await boris.getByRole('button', { name: 'Save and close' }).click();
+  await expect(boris.getByText(/^Solyanka\s— kept$/)).toBeVisible();
+  const his = await synced(boris);
+  expect(his.fridgeItems.map((i) => i.qty)).toEqual([400]);
+  expect(his.readyDishes).toMatchObject([{ poolG: 1000, recipeId: null }]);
+  expect((await synced(anna)).recipes.find((r) => r.id === id)?.cookedG).toBe(
+    1200,
+  );
+
+  await boris.getByRole('button', { name: /^Save to my recipes/ }).click();
+  await expect(boris.getByText('Recipe saved')).toBeVisible();
+  await expect(
+    boris.getByRole('button', { name: /^You already have a copy/ }),
+  ).toBeVisible();
+  expect((await synced(boris)).recipes.map((r) => r.copiedFrom)).toEqual([id]);
+
+  // She hides it: gone for him, the copy stays.
+  await anna.goto('/kitchen');
+  await anna.getByRole('link', { name: /Solyanka/ }).click();
+  await anna.getByRole('button', { name: 'More' }).click();
+  await anna.getByRole('button', { name: 'Hide from others' }).click();
+  await expect(
+    anna.getByText('Hidden from others', { exact: true }),
+  ).toBeVisible();
+  await boris.reload();
+  await expect(boris.getByText('Recipe unavailable')).toBeVisible();
+  await boris.getByRole('button', { name: 'Back to recipes' }).click();
+  await expect(boris.getByRole('link', { name: /Solyanka/ })).toHaveCount(1);
+  await anna.getByRole('button', { name: 'More' }).click();
+  await anna.getByRole('button', { name: 'Show to others again' }).click();
+  await expect(
+    anna.getByText('Hidden from others', { exact: true }),
+  ).toHaveCount(0);
+  await boris.reload();
+  await expect(boris.getByRole('link', { name: /Solyanka/ })).toHaveCount(2);
+  await other.close();
+});
+
 /** What waits for the person's answer, as the server has it. */
 async function offersOf(page: Page) {
   const res = await page.request.get('/api/sync?since=0');

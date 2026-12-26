@@ -87,6 +87,7 @@ import {
   dropSharedItem,
   loadFailed,
   readFridge,
+  readRecipe,
   storeSharedItem,
   storeSharedReady,
   type FridgeChoice,
@@ -1037,7 +1038,8 @@ export async function saveReadyDish(
         body.leftG + unsentReadyG(await db.getAll('outbox'), id),
       ),
     };
-  const dish = await inFridge(db, person, () =>
+  const recipe = 'recipeId' in body ? body : undefined;
+  const dish = await byRecipe(db, recipe, person, () =>
     id
       ? api(path, readyDishSchema, { method: 'PATCH', body }).catch(
           async (err: unknown) => {
@@ -1087,6 +1089,32 @@ async function inFridge<T>(
     return await write();
   } catch (err) {
     if (person !== undefined) void pullFresh(db).catch(() => {});
+    throw err;
+  }
+}
+
+/** Another person's recipe was deleted, hidden or closed before it was cooked or copied. */
+export class RecipeGone extends Error {}
+
+/** `inFridge` for a write by a recipe: a 404 with another person's one may be about the recipe. */
+async function byRecipe<T>(
+  db: Db,
+  recipe: { recipeId: number; recipePersonId?: number } | undefined,
+  person: number | undefined,
+  write: () => Promise<T>,
+) {
+  try {
+    return await inFridge(db, person, write);
+  } catch (err) {
+    if (
+      recipe?.recipePersonId !== undefined &&
+      err instanceof ApiError &&
+      err.status === 404 &&
+      !(await readRecipe(db, recipe.recipePersonId, recipe.recipeId).catch(
+        () => true,
+      ))
+    )
+      throw new RecipeGone();
     throw err;
   }
 }
@@ -1198,7 +1226,7 @@ const cooksPath = (person: number | undefined, path = '') =>
  * The new amounts come with the next sync, pulled right away.
  */
 export function cook(db: Db, input: CookInput, person?: number) {
-  return inFridge(db, person, async () => {
+  return byRecipe(db, input, person, async () => {
     // The path is the slot: the same cooking from two fridges is two requests.
     const path = cooksPath(person);
     const done = await once(db, path, input, (body) =>
@@ -1335,6 +1363,51 @@ export async function deleteRecipe(db: Db, id: number) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
   await db.delete('recipes', id);
+  emitChange();
+}
+
+/**
+ * «Save to my recipes» (ADR-0075 §3): POST, online only, then the new recipe with a sync. Returns its
+ * id, none when the sync did not bring it yet. `again`: one more copy next to the one there is.
+ */
+export async function copyRecipe(
+  db: Db,
+  personId: number,
+  recipeId: number,
+  again?: boolean,
+) {
+  const path = `/api/people/${personId}/recipes/${recipeId}/copy`;
+  try {
+    const { recipeId: id } = await byRecipe(
+      db,
+      { recipeId, recipePersonId: personId },
+      undefined,
+      () =>
+        once(db, path, { again }, (body) =>
+          api(path, z.object({ recipeId: z.number() }), {
+            method: 'POST',
+            body,
+          }),
+        ),
+    );
+    await pullFresh(db).catch(() => {});
+    return (await db.get('recipes', id))?.id;
+  } catch (err) {
+    // A copy made on another device, or a newer version of the recipe.
+    if (err instanceof ApiError && err.status === 409)
+      await pullFresh(db).catch(() => {});
+    throw err;
+  }
+}
+
+/** «Hide from others»: PUT, online only, then the server's recipe into the local copy. */
+export async function hideRecipe(db: Db, id: number, hidden: boolean) {
+  const recipe = await api(
+    `/api/recipes/${id}/hidden`,
+    z.custom<Recipe>((v) => typeof (v as Recipe | null)?.id === 'number'),
+    { method: 'PUT', body: { hidden } },
+  );
+  await db.put('recipes', recipe);
   emitChange();
 }
 

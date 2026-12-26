@@ -19,7 +19,7 @@ import { deleteMeal } from '../../data/outbox';
 import { clearLocal } from '../../data/user';
 import { I18nProvider } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import { OTHER_PILAF as OTHER, PILAF, PILAF_READY } from '../kitchen/fixtures';
 import { logPortion } from '../kitchen/portion';
 import { ReadyBlock } from './ReadyBlock';
 
@@ -263,4 +263,39 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     );
     expect(await screen.findByText('Open recipe')).toBeTruthy();
   });
+
+  it.each([
+    ['open to the user', [OTHER], `/kitchen/people/1/${OTHER.id}`],
+    ['not open', [], null],
+  ])(
+    '«Open recipe» of another person’s recipe that is %s (AC-C.31)',
+    async (_, others, path) => {
+      render(
+        <I18nProvider>
+          <ToastProvider>
+            <ReadyBlock
+              ready={[
+                { dish: { ...PILAF_READY, recipeId: OTHER.id }, leftG: 500 },
+              ]}
+              title="Cooked"
+              recipes={[PILAF]}
+              others={others}
+              today="2026-11-18"
+              online
+              onSave={async () => {}}
+            />
+          </ToastProvider>
+        </I18nProvider>,
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
+      );
+      await screen.findByText('Change leftovers');
+      const open = screen.queryByText('Open recipe');
+      if (!path) return expect(open).toBeNull();
+      fireEvent.click(open!);
+      expect(location.pathname).toBe(path);
+      history.replaceState(null, '', '/');
+    },
+  );
 });

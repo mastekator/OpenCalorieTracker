@@ -39,6 +39,7 @@ import {
   saveDrink,
   saveReadyDish,
   useCustomDrinks,
+  useOtherRecipes,
   useRecipes,
   useDb,
   useDrinkEntries,
@@ -373,6 +374,7 @@ export function TodayScreen() {
   const units = settings?.units ?? user?.units ?? 'metric';
   const readyDishes = useChosenReady();
   const allRecipes = useRecipes();
+  const otherRecipes = useOtherRecipes();
   const profile = useProfile();
   const weighings = useWeighings();
   const energy = useEnergyDay(today);
@@ -481,6 +483,7 @@ export function TodayScreen() {
               ready={readyDishes}
               title={t('ready.block_today')}
               recipes={allRecipes}
+              others={otherRecipes}
               today={today}
               units={units}
               online={online}

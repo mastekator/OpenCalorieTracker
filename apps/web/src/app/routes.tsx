@@ -104,6 +104,7 @@ import { AiPasteScreen } from '../features/kitchen/AiPasteScreen';
 import { LighterScreen } from '../features/kitchen/LighterScreen';
 import { RecipeEditorScreen } from '../features/kitchen/RecipeEditor';
 import {
+  OtherCookScreen,
   OtherRecipeScreen,
   RecipeScreen,
 } from '../features/kitchen/RecipeScreen';
@@ -937,6 +938,15 @@ function SignedIn() {
               {/* Cooking mode: full screen too (OCT-160 4.1). */}
               <Route path="/kitchen/:id/cook">
                 {({ id }) => <CookScreen id={id} />}
+              </Route>
+              <Route path="/kitchen/people/:person/:id/cook">
+                {({ person, id }) => (
+                  <OtherCookScreen
+                    key={`${person}:${id}`}
+                    person={person}
+                    id={id}
+                  />
+                )}
               </Route>
               {/* An assistant's OAuth consent: a page of its own, no app chrome (ADR-0063 §4). */}
               <Route path="/oauth/authorize">

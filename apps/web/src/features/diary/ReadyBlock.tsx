@@ -9,7 +9,7 @@ import {
   type Recipe,
   type Units,
 } from '@oct/shared';
-import type { ReadyLeft } from '../../data/DataContext';
+import type { OtherRecipe, ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
@@ -20,6 +20,7 @@ import { useToast } from '../../ui/Toast/Toast';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useWeight } from '../../ui/weightUnits';
 import { useLeftText } from '../kitchen/FinishSheet';
+import { otherRecipePath } from '../kitchen/otherRecipePath';
 import { isGone } from '../kitchen/useChosenFridge';
 import { useWeightFormat } from '../weight/format';
 import { ReadyLeftSheet } from './ReadyLeftSheet';
@@ -37,6 +38,8 @@ type Props = {
   unnamed?: boolean;
   /** For the photo; a dish whose recipe is gone shows its illustration. */
   recipes?: Recipe[];
+  /** Recipes of others open to the user: a dish cooked by one of them opens it too (AC-C.31). */
+  others?: OtherRecipe[];
   /** `YYYY-MM-DD`: «today», «yesterday» or the date of cooking. */
   today: string;
   units?: Units;
@@ -70,6 +73,7 @@ export function ReadyBlock({
   title,
   unnamed = false,
   recipes,
+  others,
   today,
   units,
   online,
@@ -90,10 +94,17 @@ export function ReadyBlock({
   if (!ready.length && !changing && !open) return null;
   const recipeOf = (r: ReadyLeft) =>
     recipes?.find((x) => x.id === r.dish.recipeId);
+  /** None: the recipe is gone or not open to the user. */
+  const recipeHref = (r: ReadyLeft) => {
+    if (recipeOf(r)) return `/kitchen/${r.dish.recipeId}`;
+    const other = others?.find((x) => x.id === r.dish.recipeId);
+    return other && otherRecipePath(other);
+  };
   const byId = (id: number | null) => ready.find((r) => r.dish.id === id);
   const fresh = byId(open?.dish.id ?? null);
   const current = fresh ?? open;
   const acting = byId(menu);
+  const actingHref = acting && recipeHref(acting);
 
   const log = (r: ReadyLeft) => (onOpen ? onOpen(r) : setOpen(r));
 
@@ -178,13 +189,12 @@ export function ReadyBlock({
             >
               {t('ready.act.edit')}
             </ListRow>
-            {/* Only one's own recipe: the id may be another person's, there is no screen for it yet.
-                Over an unsaved meal (`onOpen`) leaving for the recipe would drop the draft. */}
-            {recipeOf(acting) && !onOpen && (
+            {/* Over an unsaved meal (`onOpen`) leaving for the recipe would drop the draft. */}
+            {actingHref && !onOpen && (
               <ListRow
                 icon={<BookOpen />}
                 chevron={false}
-                onClick={() => navigate(`/kitchen/${acting.dish.recipeId}`)}
+                onClick={() => navigate(actingHref)}
               >
                 {t('ready.act.recipe')}
               </ListRow>

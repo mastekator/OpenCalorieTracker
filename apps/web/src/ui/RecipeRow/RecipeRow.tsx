@@ -1,4 +1,4 @@
-import { ChevronRight, TriangleAlert, Users } from 'lucide-react';
+import { ChevronRight, EyeOff, TriangleAlert, Users } from 'lucide-react';
 import { Link } from 'wouter';
 import { per100, servingG, fromPer100, type Recipe } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -49,6 +49,14 @@ export function RecipeRow({ recipe, href, note }: Props) {
             <span className="recipe-row__note">
               <TriangleAlert aria-hidden="true" />
               {note}
+            </span>
+          )}
+          {recipe.hidden && (
+            <span>
+              <Badge>
+                <EyeOff aria-hidden="true" />
+                {t('recipe.hide.badge')}
+              </Badge>
             </span>
           )}
           {recipe.per100 && (

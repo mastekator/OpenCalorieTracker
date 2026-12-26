@@ -5521,6 +5521,33 @@ export const en = {
     author_only: 'Only the author can change this recipe',
     unchecked:
       'This recipe hasn’t been checked against your food restrictions.',
+    cooked_offline: '“Cooked” needs a connection. You can log a serving now.',
+    copy: {
+      save: 'Save to my recipes',
+      sub: 'Your own copy that you can edit',
+      offline: 'Needs a connection',
+      busy: 'Saving…',
+      have: 'You already have a copy',
+      have_sub: 'Open yours',
+      done: 'Recipe saved',
+      open: 'Open',
+      error: 'Couldn’t save the recipe. Try again.',
+      changed:
+        'The author has just changed this recipe. Check it and save it again',
+      ask_title: 'You already have a copy',
+      ask: 'It was saved earlier and won’t change. Open it or save another one.',
+      ask_open: 'Open the copy',
+      ask_again: 'Save another',
+    },
+    hide: {
+      on: 'Hide from others',
+      off: 'Show to others again',
+      badge: 'Hidden from others',
+      done: 'Recipe hidden from others',
+      shown: 'Others can see the recipe again',
+      error: 'That didn’t work. Nothing changed, try again.',
+      offline: 'You can hide, show or delete a recipe when you’re back online.',
+    },
     gone_title: 'Recipe unavailable',
     gone_body:
       'It’s gone or no longer open to you. Your diary entries are still there.',
@@ -5600,6 +5627,7 @@ export const en = {
         lighter:
           'Check the weight: cooked is {x}× lighter than the ingredients ({w}\u00a0{u}).',
       },
+      only_now: 'For this cooking only: the author’s recipe stays as it is.',
       offline: 'The weight can be saved when you’re back online.',
       offline_old:
         'The weight can be saved when you’re back online. A serving is counted from the saved weight.',
@@ -5650,6 +5678,7 @@ export const en = {
     badge: 'from cooked',
     keep: 'Keep leftovers',
     keep_sub: '{left}\u00a0— on Today and in Kitchen; servings are subtracted',
+    keep_off_theirs: 'No leftovers kept',
     keep_off_sub: 'Cooked weight only\u00a0— no leftovers kept',
     keep_shared: 'Everyone in this fridge will see the dish and leftovers',
     keep_hidden:
