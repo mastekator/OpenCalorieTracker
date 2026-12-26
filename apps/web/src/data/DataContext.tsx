@@ -852,6 +852,12 @@ const mutualIds = (people: Person[]) =>
     .filter((p) => p.shares.fridge && p.sharesWithMe.fridge)
     .map((p) => p.id);
 
+/** Whether this person's fridge is still open to the user, by the local copy. */
+export const isFridgeOpen = async (db: Db, id: number) =>
+  (((await db.get('kv', 'people')) ?? []) as Person[]).some(
+    (p) => p.id === id && p.sharesWithMe.fridge,
+  );
+
 /** «Got it» of the hint, on this device: it comes back only for another person. */
 export async function closeMutual(db: Db) {
   const people = ((await db.get('kv', 'people')) ?? []) as Person[];
@@ -1080,7 +1086,7 @@ async function storeFridgeItem(
  * Runs a write in a fridge. In another person's one a failure may mean that the access was closed
  * (a 404) or that the answer was lost: the list of people and what they opened are read anew.
  */
-async function inFridge<T>(
+export async function inFridge<T>(
   db: Db,
   person: number | undefined,
   write: () => Promise<T>,

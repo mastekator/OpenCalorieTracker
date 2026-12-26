@@ -121,6 +121,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* A single row fills the card: no dead half that can't be pressed. */
+  .ideas .list__item:only-child {
+    grid-column: 1 / -1;
+  }
+
   /* Rows sit side by side: the inset separator would cut the second column's top. */
   .ideas .list__item + .list__item::before,
   .ideas .list__item + .list__item .list-row::before {

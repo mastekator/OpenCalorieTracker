@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn, userEvent, within } from 'storybook/test';
+import { FRIDGE } from '../kitchen/fixtures';
 import { FORM, FRIDGE_IDEA, IDEAS, LEFT, manyIdeas, own } from './fixtures';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 
@@ -35,6 +36,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
+const phone320 = { viewport: { value: 'phone320' } };
 const desktop = { viewport: { value: 'desktop' } };
 
 /** D: opened; «From your dishes» at once, the AI still thinking. */
@@ -306,3 +308,126 @@ export const FromKitchenNoNormDark: Story = {
   ...FROM_KITCHEN_NO_NORM,
   globals: dark,
 };
+
+const ANNA_LONG =
+  'Anastasia-Alexandra Konstantinopolskaya, my sister from the second floor, flat 7';
+/** Whose fridge it is, with the choice of another (OCT-1233 B3); the row opens «Which fridge?». */
+const ANNA_FRIDGE: Story = {
+  args: {
+    ...FROM_KITCHEN.args,
+    form: { ...FORM, fridge: true, rest: false, whose: 1 },
+    fridge: 1,
+    fridges: {
+      list: [
+        { items: [FRIDGE[0]!, FRIDGE[1]!] },
+        { person: 1, name: 'Anna', items: [FRIDGE[0]!] },
+      ],
+      person: 1,
+      name: 'Anna',
+      closed: false,
+      onChoose: fn(),
+    },
+  },
+};
+export const OtherFridge: Story = ANNA_FRIDGE;
+export const OtherFridgeDark: Story = { ...ANNA_FRIDGE, globals: dark };
+export const OtherFridgeDesktop: Story = { ...ANNA_FRIDGE, globals: desktop };
+export const OtherFridgeRu: Story = {
+  ...ANNA_FRIDGE,
+  globals: { ...phone320, locale: 'ru' },
+};
+
+/** Switched to the own one: the ideas of the other fridge dim under their own title, nothing is asked. */
+export const FridgeSwitched: Story = {
+  args: {
+    ...ANNA_FRIDGE.args,
+    form: { ...FORM, fridge: true, rest: false, whose: 'mine' },
+    asked: { ...FORM, fridge: true, rest: false, whose: 1 },
+    fridge: 2,
+    fridges: {
+      ...ANNA_FRIDGE.args!.fridges!,
+      person: undefined,
+      name: 'Mine',
+    },
+    stale: true,
+  },
+};
+export const FridgeSwitchedDark: Story = { ...FridgeSwitched, globals: dark };
+
+/** Its access was closed: the message, and the row to choose another one. */
+export const FridgeClosed: Story = {
+  args: {
+    ...ANNA_FRIDGE.args,
+    fridge: undefined,
+    canCook: undefined,
+    fridges: {
+      ...ANNA_FRIDGE.args!.fridges!,
+      list: [{ items: [FRIDGE[0]!] }],
+      closed: true,
+    },
+    ai: { state: 'error', code: 'fridge_closed' },
+    ideas: [],
+  },
+};
+export const FridgeClosedDark: Story = { ...FridgeClosed, globals: dark };
+export const FridgeClosedRu: Story = {
+  ...FridgeClosed,
+  globals: { ...phone320, locale: 'ru' },
+};
+
+/** Then the own one is chosen, the only one left: no message about the closed one, no row. */
+export const FridgeClosedSwitched: Story = {
+  args: {
+    ...FridgeSwitched.args,
+    canCook: undefined,
+    fridges: undefined,
+    ai: { state: 'error', code: 'fridge_closed' },
+    ideas: [],
+  },
+};
+export const FridgeClosedSwitchedDark: Story = {
+  ...FridgeClosedSwitched,
+  globals: dark,
+};
+
+/** An 80-character name and a 40-character word at 320 px. */
+export const LongFridgeNames: Story = {
+  globals: phone320,
+  args: {
+    ...ANNA_FRIDGE.args,
+    fridges: {
+      ...ANNA_FRIDGE.args!.fridges!,
+      name: ANNA_LONG,
+      list: [
+        { items: [FRIDGE[0]!] },
+        { person: 1, name: ANNA_LONG, items: [FRIDGE[0]!] },
+        { person: 2, name: 'Donaudampfschifffahrtselektrizitaetenxyz' },
+      ],
+    },
+  },
+};
+export const LongFridgeNamesDark: Story = {
+  ...LongFridgeNames,
+  globals: { ...dark, ...phone320 },
+};
+
+/** «Which fridge?», the same as in cooking. */
+export const WhichFridge: Story = {
+  ...LongFridgeNames,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(Fridge|Холодильник)/ }),
+    );
+    await body.findByRole('radiogroup');
+  },
+};
+export const WhichFridgeDark: Story = {
+  ...WhichFridge,
+  globals: { ...dark, ...phone320 },
+};
+export const WhichFridgeRu: Story = {
+  ...WhichFridge,
+  globals: { ...phone320, locale: 'ru' },
+};
+export const WhichFridgeDesktop: Story = { ...WhichFridge, globals: desktop };

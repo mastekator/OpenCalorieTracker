@@ -10,16 +10,17 @@ import { useLocation, useSearch } from 'wouter';
 import {
   useAiStatus,
   useFrequentDishes,
-  useFridge,
   useProfile,
   useRecipes,
 } from '../../data/DataContext';
+import { useT } from '../../i18n';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { MEAL_NEW_PATH } from '../meals/CaptureContext';
 import type { MealDraftState } from '../meals/MealEditScreen';
 import { toRow, type Row } from '../meals/refine';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 import { ownIdeas, type OwnDish } from './ownIdeas';
+import type { useChosenFridge } from '../kitchen/useChosenFridge';
 import { NEW_RECIPE_PATH } from '../kitchen/KitchenScreen';
 import type { RecipeEditorState } from '../kitchen/RecipeEditor';
 import { ideaRecipe, ideaRows } from './draft';
@@ -56,17 +57,20 @@ const rowOf = (o: OwnDish): Row => {
 
 /**
  * «What to eat?» (ADR-0054 §3): the button, with AI set up (from Today also a norm), and the
- * sheet. `eaten`: today's totals; undefined while loading. From the Kitchen the sheet offers
- * the recipes cookable from the fridge, `onCanCook` opens that filter.
+ * sheet. `eaten`: today's totals; undefined while loading. `chosen`: the screen's own, a second
+ * one would read the shared fridge twice. From the Kitchen the sheet offers the recipes cookable
+ * from the fridge, `onCanCook` opens that filter.
  */
 export function useIdeas(
   norm: Macros | null | undefined,
-  eaten?: Macros,
-  from: IdeasFrom = 'today',
+  eaten: Macros | undefined,
+  from: IdeasFrom,
+  chosen: ReturnType<typeof useChosenFridge>,
 ) {
   // No request from Today (one per mount breaks the sign-in flow): the last stored answer.
   const { status } = useAiStatus(false);
   const online = useOnline();
+  const { t } = useT();
   const [, navigate] = useLocation();
   const open = new URLSearchParams(useSearch()).has('ideas');
   const [form, setForm] = useState(() => kept ?? fresh(from));
@@ -74,7 +78,18 @@ export function useIdeas(
   const recipes = useRecipes();
   const goal = useProfile()?.profile.goal;
   // ADR-0055 §5: no chip while nothing was ever put in the fridge; N counts what is left at home.
-  const stored = useFridge();
+  const { whose } = form;
+  // Whose fridge the sheet is about is fixed on opening: once its access is closed, nothing may
+  // be asked from another one without a choice.
+  if (open && whose === undefined && chosen.own)
+    setForm({ ...form, whose: chosen.person ?? 'mine' });
+  const person = whose === undefined ? chosen.person : whose;
+  const other = chosen.others.find((o) => o.id === person);
+  const mine = person === undefined || person === 'mine';
+  const closed = !!chosen.own && !mine && !other;
+  // Closed too: the way to another fridge.
+  const several = chosen.others.length > 0 || closed;
+  const stored = mine ? chosen.own : other?.items;
   const fridgeRows = useMemo(
     () => stored?.filter((i) => !i.deletedAt),
     [stored],
@@ -83,7 +98,8 @@ export function useIdeas(
     () => fridgeRows?.filter((i) => i.qty > 0),
     [fridgeRows],
   );
-  const fridge = fridgeRows?.length ? home!.length : undefined;
+  const fridge =
+    fridgeRows && (fridgeRows.length || several) ? home!.length : undefined;
   const kitchen = from === 'kitchen';
 
   const left = norm && eaten && remainingOf(norm, eaten);
@@ -110,8 +126,8 @@ export function useIdeas(
   // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
   // From the Kitchen a missing norm is fine: the fridge alone is the input.
   const loaded = !!remaining || (kitchen && norm === null);
-  const { ai, ideas, stale, retry, more, update, keep } = useAiIdeas(
-    open && aiOn && loaded,
+  const { ai, ideas, asked, stale, retry, more, update, keep } = useAiIdeas(
+    open && aiOn && loaded && whose !== undefined,
     form,
     remaining,
     dishes,
@@ -153,6 +169,27 @@ export function useIdeas(
         onClose={close}
         remaining={remaining}
         fridge={fridge}
+        fridges={
+          several
+            ? {
+                list: [
+                  { items: chosen.own },
+                  ...chosen.others.map(({ id, ...o }) => ({
+                    ...o,
+                    person: id,
+                  })),
+                ],
+                person: mine ? undefined : person,
+                name: mine ? t('fridge.mine') : chosen.names?.get(person),
+                closed,
+                // Asks nothing by itself, to save the AI limit: «Update ideas» does.
+                onChoose: (choice) => {
+                  setForm({ ...form, whose: choice });
+                  chosen.onChoose(choice);
+                },
+              }
+            : undefined
+        }
         own={
           !kitchen && open && dishes && recipes && remaining
             ? ownIdeas(dishes, recipes, form.mealType, remaining, goal)
@@ -178,6 +215,7 @@ export function useIdeas(
         }}
         ai={ai}
         ideas={ideas}
+        asked={asked}
         stale={stale}
         onRetry={retry}
         onAddFood={() => {
