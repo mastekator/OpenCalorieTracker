@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
@@ -15,8 +16,10 @@ import type {
 import type { HistoryDish } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
 import { FRIDGE } from '../../features/kitchen/fixtures';
+import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
+import type { SearchFoods } from '../ManualDishSheet/FoodSearch';
 import { IngredientPickerSheet } from './IngredientPickerSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -212,6 +215,123 @@ describe('IngredientPickerSheet «Product database» and barcode digits (OCT-837
     const back = await screen.findByRole('searchbox');
     expect((back as HTMLInputElement).value).toBe(BAR.code);
     expect(document.activeElement).toBe(back);
+  });
+});
+
+describe('IngredientPickerSheet without an exact match (OCT-1391)', () => {
+  const LOIN: FoodHit = { ...APPLE, id: 'usda:2', name: 'Pork loin, raw' };
+  const open = async (
+    q: string,
+    foods: SearchFoods,
+    props: Partial<ComponentProps<typeof IngredientPickerSheet>> = {},
+  ) => {
+    const onManual = vi.fn<(q: string) => void>();
+    const asked = vi.fn(foods);
+    await renderLoaded(
+      <I18nProvider>
+        <IngredientPickerSheet
+          search={async () => []}
+          onPick={vi.fn()}
+          onManual={onManual}
+          onClose={vi.fn()}
+          foods={asked}
+          onFood={vi.fn()}
+          onProduct={vi.fn()}
+          onPickFridge={vi.fn()}
+          {...props}
+        />
+      </I18nProvider>,
+    );
+    const box = await screen.findByRole('searchbox');
+    box.focus();
+    fireEvent.change(box, { target: { value: q } });
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    return { onManual, box };
+  };
+  const answer =
+    (foods: FoodHit[], exact?: boolean): SearchFoods =>
+    async () => ({ foods, more: false, exact });
+  // The only one: getByRole fails on a second row.
+  const manual = () =>
+    screen.getByRole('button', { name: /^Enter .*manually/ });
+  const above = (a: Node, b: Node) =>
+    !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it.each(['Pork bones', 'свиные кости'])(
+    '%s: says so and offers to enter it above the similar foods',
+    async (q) => {
+      const photo = { kind: 'ai' as const, online: true, onPick: vi.fn() };
+      const { onManual, box } = await open(q, answer([LOIN], false), { photo });
+      const note = await screen.findByText('No exact match');
+      expect(note.closest('[role="status"]')).toBeTruthy();
+      const similar = screen.getByText(LOIN.name);
+      expect(above(note, manual())).toBe(true);
+      expect(above(manual(), similar)).toBe(true);
+      expect(above(similar, screen.getByText('Take a photo'))).toBe(true);
+      expect(document.activeElement).toBe(box);
+      fireEvent.click(manual());
+      expect(onManual).toHaveBeenCalledWith(q);
+    },
+  );
+
+  it('an empty answer: one message, not «Nothing found» too', async () => {
+    await open('Pork bones', answer([], false));
+    await screen.findByText('No exact match');
+    expect(screen.queryByText('Nothing found')).toBeNull();
+    expect(manual()).toBeTruthy();
+  });
+
+  it('goes away with new text', async () => {
+    const { box } = await open('Pork bones', answer([LOIN], false));
+    await screen.findByText('No exact match');
+    fireEvent.change(box, { target: { value: 'Pork bone' } });
+    expect(screen.queryByText('No exact match')).toBeNull();
+  });
+
+  it.each([
+    ['an exact match in the database', true],
+    ['an older server without the flag', undefined],
+  ])('%s: «Enter manually» stays last', async (_, exact) => {
+    await open('pork', answer([LOIN], exact));
+    const row = (await screen.findByText(/loin, raw/)).closest('button')!;
+    expect(screen.queryByText('No exact match')).toBeNull();
+    expect(above(row, manual())).toBe(true);
+  });
+
+  it('found in the fridge or the diary: «Enter manually» stays last', async () => {
+    const dish: HistoryDish = {
+      name: 'Carrot pie',
+      grams: 100,
+      kcal: 200,
+      proteinG: 1,
+      fatG: 1,
+      carbsG: 1,
+      eatenAt: '2026-12-20T08:00:00.000Z',
+    };
+    for (const [props, name] of [
+      [{ fridge: FRIDGE }, 'Carrots'],
+      [{ search: async () => [dish] }, dish.name],
+    ] as const) {
+      await open('carr', answer([LOIN], false), props);
+      await screen.findByText(LOIN.name);
+      expect(screen.queryByText('No exact match')).toBeNull();
+      expect(above(screen.getByText(name), manual())).toBe(true);
+      cleanup();
+    }
+  });
+
+  it.each([
+    ['no network', new ApiError(0, 'network')],
+    ['a server error', new Error('boom')],
+  ])('%s: does not say there is no match', async (_, error) => {
+    await open('Pork bones', () => Promise.reject(error));
+    await waitFor(() =>
+      expect(document.querySelector('.food-search__note')).toBeTruthy(),
+    );
+    expect(screen.queryByText('No exact match')).toBeNull();
+    expect(above(document.querySelector('.food-search__note')!, manual())).toBe(
+      true,
+    );
   });
 });
 

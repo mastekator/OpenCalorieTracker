@@ -81,6 +81,26 @@ describe('GET /api/foods/search', () => {
     expect((await t.search('apple')).body.foods[0]!.name).toBe('Яблоко');
   });
 
+  it('says whether any found food is an exact match, on every page and in both languages', async () => {
+    const t = await setup();
+    const bones = await t.search('Pork bones');
+    expect(bones.body.foods).toHaveLength(10);
+    expect(bones.body.exact).toBe(false);
+    expect((await t.search('Pork bones', 10)).body.exact).toBe(false);
+    expect((await t.search('zzzzzz')).body).toEqual({
+      foods: [],
+      more: false,
+      exact: false,
+    });
+    t.db.prepare("UPDATE users SET locale = 'ru' WHERE id = ?").run(t.userId);
+    expect((await t.search('apples')).body.exact).toBe(true);
+    expect((await t.search('raw', 1000)).body).toEqual({
+      foods: [],
+      more: false,
+      exact: true,
+    });
+  });
+
   it('pages by 10 with more', async () => {
     const t = await setup();
     const p1 = await t.search('raw');

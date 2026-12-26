@@ -158,6 +158,10 @@ const aiArgs = {
 };
 export const AiDraft: Story = { args: aiArgs };
 export const AiDraftDark: Story = { args: aiArgs, globals: dark };
+export const AiDraft320Russian: Story = {
+  args: aiArgs,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
 export const AiDraftDesktop: Story = { args: aiArgs, globals: desktop };
 /** 3.7: a draft from a meal — the notice says which meal; the name is the dish with the most kcal. */
 const fromMealArgs = recipeFromMeal(MEALS[0]!);

@@ -14,3 +14,7 @@
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
+
+.ingredient-picker__no-exact {
+  margin-block-start: var(--space-4);
+}
