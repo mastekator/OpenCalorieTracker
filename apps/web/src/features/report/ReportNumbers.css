@@ -133,7 +133,8 @@
 }
 
 .report-details__list {
-  overflow: hidden;
+  /* Not hidden: Chromium 143 then loses the scroll margin, and the title goes under the navbar. */
+  overflow: clip;
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
