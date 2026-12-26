@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
+import './ui/keyboard';
 import { App } from './app/App';
 import { initWhatsNewSeen } from './features/whatsnew/seen';
 import { ErrorBoundary } from './app/ErrorBoundary';

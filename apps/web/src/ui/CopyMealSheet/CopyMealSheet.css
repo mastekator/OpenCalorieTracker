@@ -97,11 +97,6 @@
   color: var(--color-accent);
 }
 
-.copy-meal__day:has(.copy-meal__input:focus-visible) {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
 .copy-meal__input {
   position: absolute;
   inset: 0;

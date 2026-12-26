@@ -74,7 +74,7 @@ function DayMode({ date, today, onChange }: Omit<Props, 'mode'>) {
       >
         <ChevronLeft aria-hidden="true" />
       </button>
-      <span className="day-pager__date">
+      <span className="day-pager__date picker-cover">
         <span className="day-pager__label" aria-hidden="true">
           {label}
           <ChevronDown />

@@ -478,6 +478,7 @@
 /* The date input covers the whole field, so a tap anywhere opens the picker. */
 .chat-answer__field .inline-field--date {
   position: static;
+  outline: none; /* the field shows focus */
 }
 
 .chat-answer__field .inline-field__text {

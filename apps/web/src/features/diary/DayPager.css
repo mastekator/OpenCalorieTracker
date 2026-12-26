@@ -46,11 +46,6 @@
   border-radius: var(--radius-md);
 }
 
-.day-pager__date:has(:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
 .day-pager__label {
   display: inline-flex;
   align-items: center;

@@ -67,6 +67,18 @@ dialog {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* A date or time reached with the keyboard: WebKit never matches :focus-visible on it, nor does Chromium
+   on its picker button. .picker-cover holds a transparent field over a text and shows the ring for it.
+   :where(): a field whose box shows focus itself turns the ring off. */
+:where([data-keyboard])
+  :where(
+    .picker-cover,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  ):where(:focus-within) {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* Keyboard focus stops between the top and bottom bars (OCT-1387). Not inside the bars, where the page
    would jump, nor in what scrolls by itself. :where(): a screen's own scroll-margin wins. */
 :where(

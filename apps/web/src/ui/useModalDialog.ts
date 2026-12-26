@@ -4,6 +4,7 @@ import {
   type KeyboardEvent,
   type SyntheticEvent,
 } from 'react';
+import { viaKeyboard } from './keyboard';
 
 /** Set on a Sheet's scrolling content while it is a Tab stop itself (useScrollStop). */
 export const SCROLL_STOP = 'data-scroll-stop';
@@ -13,13 +14,10 @@ export const FOCUSABLE =
 // Safari (iOS and macOS) doesn't focus a button on click, so the opener would be
 // <body>: remember what was pressed last and return focus there instead.
 let pressed: HTMLElement | null = null;
-// Whether the last input was a key: only then may the returned focus show a ring.
-let viaKeyboard = false;
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'pointerdown',
     (event) => {
-      viaKeyboard = false;
       pressed =
         event.target instanceof Element
           ? event.target.closest<HTMLElement>(FOCUSABLE)
@@ -27,7 +25,6 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  document.addEventListener('keydown', () => (viaKeyboard = true), true);
 }
 
 // A sheet that replaces another in the same commit (one closes, the next opens)
@@ -58,13 +55,14 @@ function pass(next: Handoff) {
 // focused button even after a tap: base.css hides it while data-pointer-focus is
 // set (until blur). `still`: after a tap the page does not scroll to it.
 export function restore(el: HTMLElement, still = false) {
-  if (!viaKeyboard) {
+  // Only after a key may the returned focus show a ring.
+  if (!viaKeyboard()) {
     el.dataset.pointerFocus = '';
     el.addEventListener('blur', () => delete el.dataset.pointerFocus, {
       once: true,
     });
   }
-  el.focus({ preventScroll: still && !viaKeyboard });
+  el.focus({ preventScroll: still && !viaKeyboard() });
 }
 
 // Background scroll lock shared by every open modal: a nested ConfirmDialog over a
