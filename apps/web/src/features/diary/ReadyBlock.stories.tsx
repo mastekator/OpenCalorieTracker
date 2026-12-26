@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, within } from 'storybook/test';
+import { largeText, swipeOpen } from '../../../.storybook/largeText';
 import { ApiError } from '../../api/client';
 import { OTHER_PILAF, PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { LargeText } from '../kitchen/LargeText';
@@ -197,4 +198,32 @@ export const SharedLong320LargeText: Story = {
       <ReadyBlock {...args} />
     </LargeText>
   ),
+};
+
+/** OCT-1399: a swipe uncovers «Throw out»: 96 px, wider only when large text needs it. */
+const swipe = (check: (width: number) => Promise<void>): Story => ({
+  parameters: { layout: 'padded' },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText('Borscht');
+    const row = canvasElement.querySelector<HTMLElement>('.ready-row')!;
+    await check(await swipeOpen(row, '.ready-row__discard'));
+  },
+});
+const SWIPE = swipe((width) => expect(width).toBe(96));
+const SWIPE_LARGE: Story = {
+  ...swipe((width) => expect(width).toBeGreaterThanOrEqual(96)),
+  decorators: [largeText],
+};
+const ru320 = { ...SWIPE.globals, locale: 'ru' };
+export const SwipeOpen: Story = SWIPE;
+export const SwipeOpenRussian: Story = { ...SWIPE, globals: ru320 };
+export const SwipeOpenLargeText: Story = SWIPE_LARGE;
+export const SwipeOpenLargeTextRussian: Story = {
+  ...SWIPE_LARGE,
+  globals: ru320,
+};
+export const SwipeOpenLargeTextRussianDark: Story = {
+  ...SWIPE_LARGE,
+  globals: { ...ru320, ...dark },
 };

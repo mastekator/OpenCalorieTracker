@@ -1,4 +1,5 @@
 import { useLayoutEffect, type ReactNode } from 'react';
+import { expect, fireEvent, waitFor } from 'storybook/test';
 
 /** Root font at `size`, as with large text in the browser; reset on leaving the story. */
 function LargeText({ size, children }: { size: string; children: ReactNode }) {
@@ -132,4 +133,21 @@ export const textRect = (el: Element, hidden = '.micros-sr') => {
     top: Math.min(...rects.map((r) => r.top)),
     bottom: Math.max(...rects.map((r) => r.bottom)),
   };
+};
+
+/** Swipes `row` left by touch: it opens by the whole width of `action`, whose label isn't cut. Returns that width (OCT-1399). */
+export const swipeOpen = async (row: HTMLElement, action: string) => {
+  const button = row.querySelector<HTMLElement>(action)!;
+  const width = button.offsetWidth;
+  const at = (clientX: number) => ({ pointerType: 'touch', clientX });
+  fireEvent.pointerDown(row, at(300));
+  fireEvent.pointerMove(row, at(300 - width * 0.75));
+  fireEvent.pointerUp(row, at(300 - width * 0.75));
+  await waitFor(() =>
+    expect(row.style.getPropertyValue('--swipe-offset')).toBe(`-${width}px`),
+  );
+  await expect(pastBox(row, action)).toEqual([]);
+  // Past 60 % of the row a swipe deletes at once: the button must open before that.
+  await expect(width).toBeLessThan(row.offsetWidth * 0.6);
+  return width;
 };

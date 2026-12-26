@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, fn, within } from 'storybook/test';
-import { largerText, pastWindow } from '../../../.storybook/largeText';
+import {
+  largerText,
+  largestText,
+  largeText,
+  pastBox,
+  pastWindow,
+  swipeOpen,
+} from '../../../.storybook/largeText';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { KitchenView, type FridgeData } from './KitchenScreen';
 import {
@@ -177,6 +184,72 @@ export const FridgeEmptyWithAiDark: Story = {
 export const FridgeEmptyWithAiOffline: Story = {
   ...FRIDGE_EMPTY_AI,
   args: { ai: true, fridge: fridge({ items: [], online: false }) },
+};
+/** OCT-1399: large text — a long word on a button wraps, the page doesn't scroll sideways. */
+const FRIDGE_EMPTY_LARGE: Story = {
+  ...FRIDGE_EMPTY_AI,
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' } },
+  play: async (context) => {
+    await FRIDGE_TAB.play!(context);
+    const root = context.canvasElement;
+    await within(root).findByRole('button', {
+      name: /Photograph the groceries|Сфотографировать продукты/,
+    });
+    await expect(pastWindow(root, '.screen-state *')).toEqual([]);
+    await expect(pastBox(root, '.screen-state__action .button')).toEqual([]);
+  },
+};
+export const FridgeEmptyLargeText320: Story = FRIDGE_EMPTY_LARGE;
+export const FridgeEmptyLargeText320Russian: Story = {
+  ...FRIDGE_EMPTY_LARGE,
+  globals: { ...FRIDGE_EMPTY_LARGE.globals, locale: 'ru' },
+};
+export const FridgeEmptyLargeText320RussianDark: Story = {
+  ...FRIDGE_EMPTY_LARGE,
+  globals: { ...FRIDGE_EMPTY_LARGE.globals, locale: 'ru', ...dark },
+};
+export const FridgeEmptyLargestText390: Story = {
+  ...FRIDGE_EMPTY_LARGE,
+  decorators: [largestText],
+  globals: {},
+};
+export const FridgeEmptyLargestText390Russian: Story = {
+  ...FRIDGE_EMPTY_LARGE,
+  decorators: [largestText],
+  globals: { locale: 'ru' },
+};
+/** OCT-1399: a swipe uncovers «Delete»: 96 px, wider only when large text needs it. */
+const swipe = (check: (width: number) => Promise<void>): Story => ({
+  ...FRIDGE_TAB,
+  globals: { viewport: { value: 'phone320' } },
+  play: async (context) => {
+    await FRIDGE_TAB.play!(context);
+    const root = context.canvasElement;
+    await within(root).findByText('Eggs');
+    const row = root.querySelector<HTMLElement>('.fridge-row')!;
+    await check(await swipeOpen(row, '.fridge-row__delete'));
+  },
+});
+const FRIDGE_SWIPE = swipe((width) => expect(width).toBe(96));
+const FRIDGE_SWIPE_LARGE: Story = {
+  ...swipe((width) => expect(width).toBeGreaterThanOrEqual(96)),
+  decorators: [largeText],
+};
+const ru320 = { ...FRIDGE_SWIPE.globals, locale: 'ru' };
+export const FridgeSwipeOpen: Story = FRIDGE_SWIPE;
+export const FridgeSwipeOpenRussian: Story = {
+  ...FRIDGE_SWIPE,
+  globals: ru320,
+};
+export const FridgeSwipeOpenLargeText: Story = FRIDGE_SWIPE_LARGE;
+export const FridgeSwipeOpenLargeTextRussian: Story = {
+  ...FRIDGE_SWIPE_LARGE,
+  globals: ru320,
+};
+export const FridgeSwipeOpenLargeTextRussianDark: Story = {
+  ...FRIDGE_SWIPE_LARGE,
+  globals: { ...ru320, ...dark },
 };
 /** OCT-791 D: offline — from the cache, «+» and rows greyed, the reason on top. */
 const FRIDGE_OFFLINE: Story = {
