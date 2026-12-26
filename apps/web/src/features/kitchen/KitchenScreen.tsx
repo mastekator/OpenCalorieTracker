@@ -139,6 +139,7 @@ export function KitchenScreen() {
     useNorm(today),
     meals && drinks && sumDay([...meals, ...drinks]),
     'kitchen',
+    chosen,
   );
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   const photo = useIngredientPhoto();
@@ -281,8 +282,7 @@ export function KitchenScreen() {
       )}
       hasReady={!!ready?.length}
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
-      // The ideas from another person's fridge: OCT-1287.
-      ideas={person === undefined ? ideas : { sheet: ideas?.sheet }}
+      ideas={ideas}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
         ?.filter((m) => m.items.length)

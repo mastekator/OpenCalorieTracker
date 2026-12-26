@@ -81,7 +81,14 @@ export function useChosenFridge() {
 
 /** Visible leftovers of the chosen fridge (AC-C.3). */
 export function useChosenReady(recipeId?: number) {
-  const { own, person } = useChosenFridge();
+  return useReadyOf(useChosenFridge(), recipeId);
+}
+
+/** The same for a screen that has the chosen fridge already: a second one would read it twice. */
+export function useReadyOf(
+  { own, person }: ReturnType<typeof useChosenFridge>,
+  recipeId?: number,
+) {
   const ready = useReadyDishes(recipeId);
   // Before the choice is known the own ones would flash.
   return own && ready?.filter((r) => r.person === person);

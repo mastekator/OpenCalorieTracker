@@ -229,7 +229,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(screen.getAllByRole('img', { name: 'At home' })).toHaveLength(2);
     expect(screen.getByText('not at home')).toBeTruthy();
     expect(
-      screen.getByText(/^The provider gets your fridge items/),
+      screen.getByText(/^The provider gets the fridge items/),
     ).toBeTruthy();
     expect(
       screen.getByText('AI ideas · one meal, from your foods'),

@@ -32,7 +32,7 @@ import {
 } from '@oct/shared';
 import { CopyDay, CopyDayButton } from '../meals/CopyDay';
 import { logPortion } from '../kitchen/portion';
-import { useChosenReady } from '../kitchen/useChosenFridge';
+import { useChosenFridge, useReadyOf } from '../kitchen/useChosenFridge';
 import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
@@ -372,7 +372,8 @@ export function TodayScreen() {
   const [deviceAi] = useDeviceAi(user?.id);
   const settings = useSettings();
   const units = settings?.units ?? user?.units ?? 'metric';
-  const readyDishes = useChosenReady();
+  const chosen = useChosenFridge();
+  const readyDishes = useReadyOf(chosen);
   const allRecipes = useRecipes();
   const otherRecipes = useOtherRecipes();
   const profile = useProfile();
@@ -406,6 +407,8 @@ export function TodayScreen() {
   const ideas = useIdeas(
     norm,
     meals && drinks && sumDay([...meals, ...drinks]),
+    'today',
+    chosen,
   );
   const micros = useMicros(
     today,

@@ -9,8 +9,9 @@ import {
   type MealType,
   type Ranked,
 } from '@oct/shared';
-import { ChevronDown, CircleCheck, Lock } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, CircleCheck, Lock, Refrigerator } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { FridgeChoice } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
 import type { Key } from '../../i18n/translate';
@@ -24,6 +25,8 @@ import { Field } from '../../ui/Field/Field';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
+import { FridgeChoiceStep } from '../kitchen/FridgeChoiceStep';
+import type { CookFridge } from '../kitchen/useChosenFridge';
 import { IdeaCard, LeftAfter, MACROS } from './IdeaCard';
 import type { OwnDish } from './ownIdeas';
 import { EXCLUDE_MAX, type AiIdeas } from './useAiIdeas';
@@ -41,6 +44,8 @@ export type IdeasForm = {
   wish: string;
   fridge: boolean;
   rest: boolean;
+  /** Whose fridge; none: not known yet. */
+  whose?: FridgeChoice;
 };
 type Chip = IdeaChip | 'rest' | 'fridge';
 
@@ -51,6 +56,15 @@ type Props = {
   remaining?: IdeaRemaining;
   /** Items at home for «From fridge · N»; 0 disables it; undefined: no fridge, no chip (OCT-791 P3–P4). */
   fridge?: number;
+  /** Whose fridge it is and the choice of another; none: the user has only their own (AC-C.3). */
+  fridges?: {
+    list: readonly CookFridge[];
+    person?: number;
+    name?: string;
+    /** No longer open to the user: nothing is chosen in the list. */
+    closed: boolean;
+    onChoose: (choice: FridgeChoice) => void;
+  };
   /** «From your dishes», ranked; empty: no block. */
   own: readonly Ranked<OwnDish>[];
   /** From the Kitchen, instead of `own`: «Your recipes: everything at home · N», opens «Can cook» (OCT-791 P). */
@@ -67,6 +81,8 @@ type Props = {
   ai: AiIdeas;
   /** Every AI idea so far; stays through loading and errors of «More ideas». */
   ideas: readonly MealIdea[];
+  /** The form `ideas` were asked with, for their title; none: `form`. */
+  asked?: IdeasForm;
   /** The form or what is left changed since the last request: its ideas dim, the footer offers «Update ideas». */
   stale: boolean;
   onRetry: () => void;
@@ -82,6 +98,7 @@ export function IdeasSheet({
   onClose,
   remaining,
   fridge,
+  fridges,
   own,
   canCook,
   form,
@@ -91,6 +108,7 @@ export function IdeasSheet({
   onRecipe,
   ai,
   ideas,
+  asked = form,
   stale,
   onRetry,
   onAddFood,
@@ -106,6 +124,22 @@ export function IdeasSheet({
   // «Fit today's budget» needs a norm and enough left (OCT-791 P).
   const restOk = !!remaining && remaining.kcal >= IDEA_MIN_KCAL;
   const r = (n: number) => num(Math.round(n));
+  const [choosing, setChoosing] = useState(false);
+  const whoseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) setChoosing(false);
+  }, [open]);
+  // The pressed row is gone with its step: the focus must not fall out of the sheet.
+  const wasChoosing = useRef(false);
+  useEffect(() => {
+    if (choosing === wasChoosing.current) return;
+    wasChoosing.current = choosing;
+    if (open)
+      (choosing
+        ? document.querySelector<HTMLElement>('dialog[open] [data-autofocus]')
+        : whoseRef.current
+      )?.focus();
+  }, [choosing, open]);
   const titleRef = useRef<HTMLParagraphElement>(null);
   const fullRef = useRef<HTMLParagraphElement>(null);
   // With ideas shown the footer button is «Try again» itself.
@@ -171,6 +205,8 @@ export function IdeasSheet({
           return (
             <Banner tone="warning" title={t('ideas.invalid')} actions={retry} />
           );
+        if (ai.code === 'fridge_closed')
+          return <Banner tone="warning" title={t('fridge.closed')} />;
         return (
           <Banner
             tone="danger"
@@ -214,7 +250,8 @@ export function IdeasSheet({
   const again =
     ai.state === 'offline' ||
     ai.state === 'declined' ||
-    (ai.state === 'error' && ai.code !== 'empty' && ai.code !== 'fridge_empty');
+    (ai.state === 'error' &&
+      !['empty', 'fridge_empty', 'fridge_closed'].includes(ai.code));
   const footer = (ideas.length > 0 || stale) && (
     <>
       {/* Outdated ideas: only «Update ideas», or ideas for two different requests would mix. */}
@@ -250,216 +287,254 @@ export function IdeasSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={t('ideas.title')}
+      title={t(choosing ? 'fridge.writeoff.which' : 'ideas.title')}
       full
       fit
       wide
-      footer={footer}
-    >
-      <div className="ideas">
-        {remaining && (
-          <p className="ideas__left">
-            {kcalOnly
-              ? t('ideas.left_kcal', { kcal: r(remaining.kcal) })
-              : t('ideas.left', {
-                  kcal: r(remaining.kcal),
-                  p: r(remaining.proteinG ?? 0),
-                  f: r(remaining.fatG ?? 0),
-                  c: r(remaining.carbsG ?? 0),
-                })}
-          </p>
-        )}
-        <div className="ideas__filters">
-          {/* A chip with the system menu keeps the filters in one row on a phone (OCT-783). */}
-          <span className="ideas__meal">
-            <select
-              className="ideas__meal-select"
-              aria-label={t('edit.meal_label')}
-              value={form.mealType}
-              onChange={(e) =>
-                onForm({ ...form, mealType: e.target.value as MealType })
-              }
-            >
-              {mealTypeSchema.options.map((type) => (
-                <option key={type} value={type}>
-                  {t(`meal.type.${type}`)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" />
-          </span>
-          <span id={chipsId} className="sr-only">
-            {t('ideas.options')}
-          </span>
-          <ChoiceChips
-            multiple
-            labelledBy={chipsId}
-            options={[
-              // OCT-791 P–P3: the fridge first, then the budget, then the dish filters.
-              ...(fridge === undefined
-                ? []
-                : [
-                    {
-                      value: 'fridge' as const,
-                      label: t('ideas.chip_fridge', { n: num(fridge) }),
-                      // Without a norm the fridge is the only input: it stays on.
-                      disabled: form.fridge ? !remaining : !fridge,
-                    },
-                  ]),
-              // Without the fridge, what is left today is the only input: no chip to turn it off.
-              ...(form.fridge
-                ? [
-                    {
-                      value: 'rest' as const,
-                      label: t('ideas.chip_rest'),
-                      disabled: !form.rest && !restOk,
-                    },
-                  ]
-                : []),
-              { value: 'noCook', label: t('ideas.no_cook') },
-              { value: 'quick', label: t('ideas.quick') },
-            ]}
-            value={chips}
-            onChange={(next: Chip[]) =>
-              onForm({
-                ...form,
-                chips: next.filter(
-                  (c): c is IdeaChip => c !== 'rest' && c !== 'fridge',
-                ),
-                fridge: next.includes('fridge'),
-                // Turning the fridge on keeps the budget; with it off, the budget is back on.
-                rest:
-                  !next.includes('fridge') ||
-                  !form.fridge ||
-                  next.includes('rest'),
-              })
+      back={
+        choosing
+          ? {
+              label: t('fridge.writeoff.back'),
+              onClick: () => setChoosing(false),
             }
-          />
-          {fridge === 0 && (
-            <p className="ideas__hint">{t('ideas.fridge_empty')}</p>
+          : undefined
+      }
+      footer={!choosing && footer}
+    >
+      {choosing && fridges ? (
+        <FridgeChoiceStep
+          list={fridges.list}
+          person={fridges.person}
+          closed={fridges.closed}
+          onPick={(f) => {
+            fridges.onChoose(f.person ?? 'mine');
+            setChoosing(false);
+          }}
+        />
+      ) : (
+        <div className="ideas">
+          {remaining && (
+            <p className="ideas__left">
+              {kcalOnly
+                ? t('ideas.left_kcal', { kcal: r(remaining.kcal) })
+                : t('ideas.left', {
+                    kcal: r(remaining.kcal),
+                    p: r(remaining.proteinG ?? 0),
+                    f: r(remaining.fatG ?? 0),
+                    c: r(remaining.carbsG ?? 0),
+                  })}
+            </p>
           )}
-          <Field
-            label={t('ideas.wish')}
-            hideLabel
-            placeholder={t('ideas.wish_placeholder')}
-            maxLength={IDEA_WISH_MAX}
-            value={form.wish}
-            onChange={(e) => onForm({ ...form, wish: e.target.value })}
-            // Return on the keyboard = «Update ideas» (OCT-783 F).
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && stale) onUpdate();
-            }}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-          />
-        </div>
-        {remaining && remaining.kcal > IDEA_KCAL_CAP && (
-          <p className="ideas__hint">
-            {t('ideas.one_meal', { max: num(IDEA_KCAL_CAP) })}
-          </p>
-        )}
-        {canCook && !(typing && !desktop) && (
-          <List>
-            <ListRow
-              icon={<CircleCheck />}
-              description={canCook.names.join(', ')}
-              onClick={canCook.onOpen}
-            >
-              {t('ideas.can_cook', { n: num(canCook.names.length) })}
-            </ListRow>
-          </List>
-        )}
-        {own.length > 0 && !(typing && !desktop) && (
-          <List title={t('ideas.mine')}>
-            {own.map((o) => (
-              <ListRow
-                key={o.name}
-                description={
-                  <>
-                    <span className="ideas__line">
-                      {'recipe' in o
-                        ? t('ideas.serving')
-                        : t('ideas.grams', { n: r(o.grams) })}
-                      {SEP}
-                      <b>{t('ideas.kcal', { n: r(o.totals.kcal) })}</b>
-                    </span>
-                    {!kcalOnly && (
-                      <span className="ideas__line">
-                        {MACROS.map(([k, key]) =>
-                          t(`ideas.${k}`, { n: r(o.totals[key]) }),
-                        ).join(SEP)}
-                        {'\u00a0'}
-                        {t('ideas.g')}
-                      </span>
-                    )}
-                    <span className="ideas__line">
-                      <LeftAfter left={o.left} kcalOnly={kcalOnly} />
-                    </span>
-                  </>
-                }
-                action={
-                  <Button
-                    variant="plain"
-                    small
-                    aria-label={t('ideas.log_label', { name: o.name })}
-                    onClick={() => onLog(o)}
-                  >
-                    {t('ideas.log')}
-                  </Button>
+          <div className="ideas__filters">
+            {/* A chip with the system menu keeps the filters in one row on a phone (OCT-783). */}
+            <span className="ideas__meal">
+              <select
+                className="ideas__meal-select"
+                aria-label={t('edit.meal_label')}
+                value={form.mealType}
+                onChange={(e) =>
+                  onForm({ ...form, mealType: e.target.value as MealType })
                 }
               >
-                {o.name}{' '}
-                <Badge>{t('recipe' in o ? 'ideas.recipe' : 'ideas.had')}</Badge>
-              </ListRow>
-            ))}
-          </List>
-        )}
-        {ai.state !== 'idle' && (
-          <section className="ideas__block" aria-label={t('ideas.ai')}>
-            {/* The demo row names the AI ideas itself. */}
-            {ai.state !== 'demo' && (
-              <p ref={titleRef} className="list__title" tabIndex={-1}>
-                {t(
-                  !ideas.length
-                    ? 'ideas.ai'
-                    : !form.fridge
-                      ? 'ideas.ai_taste'
-                      : form.rest
-                        ? 'ideas.ai_both'
-                        : 'ideas.ai_fridge',
-                )}
-              </p>
-            )}
-            {lock}
-            {ideas.length > 0 && (
-              <div className="ideas__ai">
-                {ideas.map((idea) => (
-                  <IdeaCard
-                    key={idea.name}
-                    idea={idea}
-                    kcalOnly={kcalOnly}
-                    dim={stale}
-                    onLog={() => onLogIdea(idea)}
-                    onRecipe={() => onRecipe(idea)}
-                  />
+                {mealTypeSchema.options.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`meal.type.${type}`)}
+                  </option>
                 ))}
-              </div>
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </span>
+            <span id={chipsId} className="sr-only">
+              {t('ideas.options')}
+            </span>
+            <ChoiceChips
+              multiple
+              labelledBy={chipsId}
+              options={[
+                // OCT-791 P–P3: the fridge first, then the budget, then the dish filters.
+                ...(fridge === undefined
+                  ? []
+                  : [
+                      {
+                        value: 'fridge' as const,
+                        label: t('ideas.chip_fridge', { n: num(fridge) }),
+                        // Without a norm the fridge is the only input: it stays on.
+                        disabled: form.fridge ? !remaining : !fridge,
+                      },
+                    ]),
+                // Without the fridge, what is left today is the only input: no chip to turn it off.
+                ...(form.fridge
+                  ? [
+                      {
+                        value: 'rest' as const,
+                        label: t('ideas.chip_rest'),
+                        disabled: !form.rest && !restOk,
+                      },
+                    ]
+                  : []),
+                { value: 'noCook', label: t('ideas.no_cook') },
+                { value: 'quick', label: t('ideas.quick') },
+              ]}
+              value={chips}
+              onChange={(next: Chip[]) =>
+                onForm({
+                  ...form,
+                  chips: next.filter(
+                    (c): c is IdeaChip => c !== 'rest' && c !== 'fridge',
+                  ),
+                  fridge: next.includes('fridge'),
+                  // Turning the fridge on keeps the budget; with it off, the budget is back on.
+                  rest:
+                    !next.includes('fridge') ||
+                    !form.fridge ||
+                    next.includes('rest'),
+                })
+              }
+            />
+            {fridge === 0 && (
+              <p className="ideas__hint">{t('ideas.fridge_empty')}</p>
             )}
-            {(!ideas.length || ai.state === 'busy') && aiBlock()}
-            {/* Always here, so a screen reader hears the changes. */}
-            <p
-              role="status"
-              className={ai.state === 'busy' ? 'ideas__hint' : 'sr-only'}
-            >
-              {ai.state === 'busy'
-                ? t('ideas.thinking')
-                : ai.state === 'ok' && ai.added
-                  ? t('ideas.added', { count: ai.added })
-                  : ''}
+            <Field
+              label={t('ideas.wish')}
+              hideLabel
+              placeholder={t('ideas.wish_placeholder')}
+              maxLength={IDEA_WISH_MAX}
+              value={form.wish}
+              onChange={(e) => onForm({ ...form, wish: e.target.value })}
+              // Return on the keyboard = «Update ideas» (OCT-783 F).
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && stale) onUpdate();
+              }}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+            />
+          </div>
+          {fridges && (
+            <List>
+              <ListRow
+                ref={whoseRef}
+                icon={<Refrigerator aria-hidden="true" />}
+                description={fridges.name}
+                onClick={() => setChoosing(true)}
+              >
+                {t('fridge.writeoff.fridge')}
+              </ListRow>
+            </List>
+          )}
+          {remaining && remaining.kcal > IDEA_KCAL_CAP && (
+            <p className="ideas__hint">
+              {t('ideas.one_meal', { max: num(IDEA_KCAL_CAP) })}
             </p>
-          </section>
-        )}
-      </div>
+          )}
+          {canCook && !(typing && !desktop) && (
+            <List>
+              <ListRow
+                icon={<CircleCheck />}
+                description={canCook.names.join(', ')}
+                onClick={canCook.onOpen}
+              >
+                {t('ideas.can_cook', { n: num(canCook.names.length) })}
+              </ListRow>
+            </List>
+          )}
+          {own.length > 0 && !(typing && !desktop) && (
+            <List title={t('ideas.mine')}>
+              {own.map((o) => (
+                <ListRow
+                  key={o.name}
+                  description={
+                    <>
+                      <span className="ideas__line">
+                        {'recipe' in o
+                          ? t('ideas.serving')
+                          : t('ideas.grams', { n: r(o.grams) })}
+                        {SEP}
+                        <b>{t('ideas.kcal', { n: r(o.totals.kcal) })}</b>
+                      </span>
+                      {!kcalOnly && (
+                        <span className="ideas__line">
+                          {MACROS.map(([k, key]) =>
+                            t(`ideas.${k}`, { n: r(o.totals[key]) }),
+                          ).join(SEP)}
+                          {'\u00a0'}
+                          {t('ideas.g')}
+                        </span>
+                      )}
+                      <span className="ideas__line">
+                        <LeftAfter left={o.left} kcalOnly={kcalOnly} />
+                      </span>
+                    </>
+                  }
+                  action={
+                    <Button
+                      variant="plain"
+                      small
+                      aria-label={t('ideas.log_label', { name: o.name })}
+                      onClick={() => onLog(o)}
+                    >
+                      {t('ideas.log')}
+                    </Button>
+                  }
+                >
+                  {o.name}{' '}
+                  <Badge>
+                    {t('recipe' in o ? 'ideas.recipe' : 'ideas.had')}
+                  </Badge>
+                </ListRow>
+              ))}
+            </List>
+          )}
+          {ai.state !== 'idle' && (
+            <section className="ideas__block" aria-label={t('ideas.ai')}>
+              {/* The demo row names the AI ideas itself. */}
+              {ai.state !== 'demo' && (
+                <p ref={titleRef} className="list__title" tabIndex={-1}>
+                  {t(
+                    !ideas.length
+                      ? 'ideas.ai'
+                      : !asked.fridge
+                        ? 'ideas.ai_taste'
+                        : typeof asked.whose === 'number'
+                          ? asked.rest
+                            ? 'ideas.ai_both_shared'
+                            : 'ideas.ai_fridge_shared'
+                          : asked.rest
+                            ? 'ideas.ai_both'
+                            : 'ideas.ai_fridge',
+                  )}
+                </p>
+              )}
+              {lock}
+              {ideas.length > 0 && (
+                <div className="ideas__ai">
+                  {ideas.map((idea) => (
+                    <IdeaCard
+                      key={idea.name}
+                      idea={idea}
+                      kcalOnly={kcalOnly}
+                      dim={stale}
+                      onLog={() => onLogIdea(idea)}
+                      onRecipe={() => onRecipe(idea)}
+                    />
+                  ))}
+                </div>
+              )}
+              {(!ideas.length || ai.state === 'busy') && aiBlock()}
+              {/* Always here, so a screen reader hears the changes. */}
+              <p
+                role="status"
+                className={ai.state === 'busy' ? 'ideas__hint' : 'sr-only'}
+              >
+                {ai.state === 'busy'
+                  ? t('ideas.thinking')
+                  : ai.state === 'ok' && ai.added
+                    ? t('ideas.added', { count: ai.added })
+                    : ''}
+              </p>
+            </section>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }
