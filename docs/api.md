@@ -271,6 +271,8 @@ standard MCP hints, so the client asks the user before anything that changes or 
   Under 18 this is not checked.
 - An edit needs the `rev` the assistant last read. If the entry changed since, nothing is saved and the answer is
   `conflict` with the entry as it is now.
+- In `save_recipe`, food cooked only for flavour and taken out (bones for broth, a bay leaf) keeps its full weight, with
+  kcal and macros only of what passes into the dish.
 - In `edit_meal`, `dishes` replaces the list: `{index, …changes}` keeps a dish of the meal (grams alone rescale its kcal
   and macros), anything else is a new dish as in `log_meal`.
 - **Only the assistant's own entries can be deleted**: one it logged that nobody changed in the app since (its own

@@ -173,6 +173,26 @@ it('picks the edible share without asking (AC-B7)', async () => {
   expect(body).not.toHaveProperty('questions');
 });
 
+it('OCT-1390: bones for broth, without an edible share, keep the weight read', async () => {
+  const bones = {
+    ...row,
+    name: 'Pork bones',
+    readValue: 560,
+    readUnit: 'g',
+    kcal100: 15,
+    protein100: 1.5,
+    fat100: 1,
+    carbs100: 0,
+    fiber100: 0,
+    food: null,
+  };
+  const t = await setup(mockModel({ items: [bones] }));
+  const res = await t.ingredients(await t.upload());
+  const { items } = (await res.json()) as { items: object[] };
+  expect(items).toMatchObject([{ name: 'Pork bones', grams: 560, kcal: 84 }]);
+  expect(items[0]).not.toHaveProperty('edible');
+});
+
 it('takes nutrients from the product by barcode; one lookup per code; a failed lookup is the estimate', async () => {
   const off = vi.fn(async () => new Response('', { status: 500 }));
   const t = await setup(
