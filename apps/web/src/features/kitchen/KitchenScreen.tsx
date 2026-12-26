@@ -59,7 +59,7 @@ import {
   type OtherFridge,
   type OtherRecipe,
 } from '../../data/DataContext';
-import { deleteMeal } from '../../data/outbox';
+import { deleteMeal, patchSettings } from '../../data/outbox';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
 import { searchFoods, searchOff } from '../../api/foods';
 import type {
@@ -264,6 +264,8 @@ export function KitchenScreen() {
         cooks: () => listCooks(person),
         onUndoCook: (id) => undoCook(db, id, person),
         move: move || undefined,
+        ended: settings?.fridgeEnded,
+        onEndedSeen: () => void patchSettings(db, { fridgeEnded: null }),
       }}
       ready={cooked(ready)}
       // A fridge nobody else uses keeps them with the recipes only.
@@ -300,6 +302,9 @@ export type FridgeData = {
   /** The hint for fridges opened to each other, until «Got it» (E-1). */
   mutual?: boolean;
   onMutualSeen?: () => void;
+  /** Someone's fridge closed to the user: what was copied here, until «Got it» (AC-C.28). */
+  ended?: MoveCounts | null;
+  onEndedSeen?: () => void;
   /** «Move mine here» (AC-C.10); `onOpen` brings fresh numbers, `run` closes the sheet when moved; `focus`: to the choice of the fridge. */
   move?: MoveCounts & {
     onOpen: () => void;
@@ -404,6 +409,14 @@ export function KitchenView({
   const focusWhose = (which = '[aria-checked="true"]') => {
     const chip = whoseRef.current?.querySelector<HTMLElement>(which);
     if (chip) restore(chip, true);
+  };
+  const mainRef = useRef<HTMLElement>(null);
+  /** The same where there may be no choice of a fridge: to the open tab. */
+  const focusTop = () => {
+    const tab = mainRef.current?.querySelector<HTMLElement>(
+      '[role="radio"][aria-checked="true"]',
+    );
+    if (tab) restore(tab, true);
   };
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
@@ -547,7 +560,7 @@ export function KitchenView({
           )
         }
       />
-      <main className="screen__body kitchen">
+      <main className="screen__body kitchen" ref={mainRef}>
         {fridge && (
           // Always shown: the first item is added through it (OCT-791 §1).
           <Segment
@@ -581,6 +594,31 @@ export function KitchenView({
               }
             />
           </div>
+        )}
+        {onFridge && fridge.person === undefined && fridge.ended && (
+          <Banner
+            title={t('fridge.ended.title')}
+            actions={
+              <Button
+                small
+                variant="plain"
+                onClick={() => {
+                  focusTop();
+                  fridge.onEndedSeen?.();
+                }}
+              >
+                {t('common.got_it')}
+              </Button>
+            }
+          >
+            {fridge.ended.dishes
+              ? t('fridge.ended.copied_dishes', {
+                  what: moveText(fridge.ended),
+                })
+              : fridge.ended.items
+                ? t('fridge.ended.copied', { what: moveText(fridge.ended) })
+                : t('fridge.ended.none')}
+          </Banner>
         )}
         {onFridge && fridge.person === undefined && fridge.mutual && (
           <Banner

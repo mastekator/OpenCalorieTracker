@@ -541,3 +541,50 @@ it('the dish is gone while a serving is typed: it can still be logged', async ()
     }),
   );
 });
+
+it.each([
+  [
+    { items: 4, dishes: 1 },
+    'You got a copy of what you added: 4 items, 1 cooked dish. Cooked dishes are on the Recipes tab. Remove what you don’t need.',
+  ],
+  [
+    { items: 4, dishes: 0 },
+    'What you added was copied here: 4 items. Remove what you don’t need.',
+  ],
+  [
+    { items: 0, dishes: 0 },
+    'You hadn’t added anything there, so there was nothing to copy.',
+  ],
+])(
+  'a shared fridge ended: a message in «Mine» until «Got it» (AC-C.28), %o',
+  async (fridgeEnded, text) => {
+    people = [];
+    await db.put('fridgeItems', item(1, 'Apples'));
+    await db.put('kv', { locale: 'en', fridgeEnded } as never, 'settings');
+    await show();
+    expect(await screen.findByText('The shared fridge is closed')).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() =>
+      expect(screen.queryByText('The shared fridge is closed')).toBeNull(),
+    );
+    expect(document.activeElement?.textContent).toBe('Fridge');
+    expect((await db.getAll('outbox')).map((o) => o.kind)).toEqual([
+      'patchSettings',
+    ]);
+    expect(await db.get('kv', 'settings')).toMatchObject({ fridgeEnded: null });
+  },
+);
+
+it('the message about an ended fridge is not in another person’s one', async () => {
+  await db.put(
+    'kv',
+    { locale: 'en', fridgeEnded: { items: 1, dishes: 0 } } as never,
+    'settings',
+  );
+  await show();
+  await chosen('Anna');
+  expect(screen.queryByText('The shared fridge is closed')).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
+  expect(await screen.findByText('The shared fridge is closed')).toBeTruthy();
+});
