@@ -19,6 +19,16 @@ export const EDIBLE_PROMPT = `Inedible parts (peel, pits, seeds, shells, bones):
 - Eaten a share of a read weight ("ate half of 772 g"): "grossG" is that share of the weight (386).
 - Eaten with the peel or whole: "grossG" is null and "grams" is the whole weight. Eaten peeled with no new numbers: "grossG" is the dish's previous weight and "edibleRef" its key.`;
 
+/** Recipes: food cooked only for its flavour is not eaten, so only what it gives to the dish counts (OCT-1390). */
+export const BROTH_RULE =
+  'Food cooked only for flavour and then taken out (bones for broth, a bay leaf, a bunch of herbs) keeps its full weight, but its values per 100 g are only what passes from 100 g of it into the dish, much lower than the values of the food itself. Meat that is boiled in the broth and then eaten counts as usual.';
+/** Not for the ingredients photo: there the edible share already takes the bone off the weight. */
+export const BONE_IN_RULE =
+  'Meat eaten off the bone (ribs, shank, legs): the values per 100 g are per 100 g of the weight with the bone, counting only the edible part.';
+/** Without it the row would get the vitamins of raw meat for the whole weight. */
+export const BROTH_FOOD_RULE =
+  'For food cooked only for flavour and then taken out "food" is null and "fiber100" is 0.';
+
 /** Answers of the server's «How much is edible?» (AC-4.4). */
 export const EDIBLE_STEPS = [90, 75, 50, 25, 10];
 const MAX_QUESTIONS = 3;

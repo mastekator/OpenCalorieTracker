@@ -59,6 +59,17 @@ Cooking Instructions
 3. Add the diced potatoes to the broth and cook until they begin to soften.
 4. Add the vegetables, peas, cauliflower, bay leaves and peppercorns. Season with salt.
 5. Simmer until tender, remove the bay leaves and serve hot.`;
+// Bones only give flavour, the ribs and the beef are eaten (OCT-1390).
+const broth = `Broth with ribs and beef
+
+* Pork bones for the broth – 560 g
+* Pork ribs, bone-in – 500 g
+* Beef chuck – 400 g
+* Water – 3 l
+
+1. Simmer the bones, the ribs and the beef in the water for 3 hours.
+2. Take the bones out and throw them away.
+3. Serve the broth with the ribs and the sliced beef.`;
 const profile = {
   sex: null,
   birthDate: null,
@@ -147,6 +158,22 @@ const calls: [string, () => Promise<unknown>][] = [
       // Meat with grams must come with kcal, not zeros (OCT-670).
       if (!r.draft.ingredients.slice(0, 2).every((i) => i.kcal > 0))
         throw new Error('parse: weighed meat came with 0 kcal');
+    },
+  ],
+  [
+    'parse broth',
+    async () => {
+      const { draft } = await parseRecipe({ model }, broth, 'en');
+      const rows = draft.ingredients.slice(0, 3);
+      const [bones, ribs, beef] = rows.map((i) => (i.kcal * 100) / i.grams);
+      console.log(
+        `live-contract parse broth grams=${rows.map((i) => i.grams)} kcal100=${[bones, ribs, beef].map((k) => Math.round(k ?? NaN))}`,
+      );
+      // 150 is what the bones got before the rule.
+      if (rows[0]?.grams !== 560 || !(bones! < 75))
+        throw new Error('parse broth: the bones count as eaten');
+      if (!(ribs! > 100 && beef! > 100))
+        throw new Error('parse broth: eaten meat came with too few kcal');
     },
   ],
   ['lighter', () => lighterRecipe({ model }, recipe, 'en')],

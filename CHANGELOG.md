@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Recipes with AI: bones for broth, a bay leaf and other food that is taken out keep their weight but count only what passes into the dish. Saved recipes stay as they are
 - iPhone and iPad app: blocks on Today and other screens no longer stay stretched in height after the screen width changes
 - With a keyboard, date and time fields show the focus ring in Safari too, and on their calendar button in Chrome
 - Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does

@@ -666,7 +666,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
     },
     save_recipe: {
       description:
-        'Save a new recipe (`key`), or edit one by `id` and `rev` of find_recipes: the given fields replace, steps keep their photos, `conflict` — it changed since, nothing saved; an edit answers `before` and `after`. Each ingredient is a dish of log_meal with grams: {name, grams, kcal, proteinG?, fatG?, carbsG?} or {recipeId | readyDishId | foodId | productCode, grams}. Steps are texts in order. All is saved or nothing. Answers the recipe id and `created`; `deleted: true` — the user deleted it in the app.',
+        'Save a new recipe (`key`), or edit one by `id` and `rev` of find_recipes: the given fields replace, steps keep their photos, `conflict` — it changed since, nothing saved; an edit answers `before` and `after`. Each ingredient is a dish of log_meal with grams. Bones for broth, a bay leaf: full grams, kcal and macros only of what passes into the dish. Steps are texts in order. All is saved or nothing. Answers the recipe id and `created`; `deleted: true` — the user deleted it in the app.',
       args: saveRecipeArgs,
       annotations: CHANGE,
       visible: canWrite,

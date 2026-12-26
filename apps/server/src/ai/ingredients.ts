@@ -8,11 +8,16 @@ import {
   type RecognizedIngredient,
 } from '@oct/shared';
 import { languageName, type AiCall } from './common.js';
-import { edibleKey, pickEdible } from './edible.js';
+import {
+  BROTH_FOOD_RULE,
+  BROTH_RULE,
+  edibleKey,
+  pickEdible,
+} from './edible.js';
 import { askVision, INGREDIENT_FOOD_RULE, PET_FOOD_RULE } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const INGREDIENTS_PROMPT_VERSION = 3;
+export const INGREDIENTS_PROMPT_VERSION = 4;
 
 /** Rules only, no user data (ADR-0020 §7, ADR-0040 §3). */
 export function ingredientsPrompt(locale: string) {
@@ -26,11 +31,13 @@ Weight — only read, never convert units or count portions:
 Always set "estimateG" to your estimate of the product's weight in grams (millilitres for a liquid).
 For a product counted in whole items (eggs, apples, garlic cloves) set "pieces" to how many whole items you see; otherwise null.
 Set "unit" to "ml" for a liquid, otherwise null.
-kcal100, protein100, fat100 and carbs100 are kcal and grams per 100 g (100 ml) of the raw product.
+kcal100, protein100, fat100 and carbs100 are kcal and grams per 100 g (100 ml) of the raw product; the exception is food cooked only for flavour.
+${BROTH_RULE}
 "fiber100": dietary fiber in grams per 100 g (100 ml) of the raw product, as you estimate carbohydrates; null when you cannot tell.
 ${INGREDIENT_FOOD_RULE}
+${BROTH_FOOD_RULE}
 Confidence is 0..1; blurry, dark or partial photos: below 0.5.
-For a product sold with inedible parts (peel, pits, seeds, shells, bones) set "edibleRef" to the matching key from this list, or null when none matches: ${EDIBLE_KEYS}. Only when no key matches set "ediblePct" to your estimate of the edible share in percent (10 to 100); otherwise null. Packaged and already peeled products: both null.
+For a product sold with inedible parts (peel, pits, seeds, shells, bones) set "edibleRef" to the matching key from this list, or null when none matches: ${EDIBLE_KEYS}. Only when no key matches set "ediblePct" to your estimate of the edible share in percent (10 to 100); otherwise null. Packaged and already peeled products, and food cooked only for flavour (bones for broth): both null.
 ${PET_FOOD_RULE}
 The message may have a <barcodes> tag with retail barcodes read from packages on the photo.
 For a product that is one of these packages set barcode to its number exactly as listed, otherwise null.
