@@ -1,0 +1,17 @@
+# From Today to the Fridge tab of the kitchen: on a phone it opens from Profile.
+appId: io.github.mastekator.opencalorietracker
+---
+- runFlow: open-profile.yaml
+# The tab bar covers the bottom of the page: a row just scrolled in is centered.
+- scrollUntilVisible:
+    element: '.*Kitchen.*'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: '.*Kitchen.*'
+- extendedWaitUntil:
+    visible: 'Fridge'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Fridge'

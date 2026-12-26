@@ -1,0 +1,18 @@
+# Waits for the element with aria-label LABEL (a regex); on Android the label is in the id, as in tap-label.yaml.
+appId: io.github.mastekator.opencalorietracker
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: '${LABEL}'
+          timeout: 15000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: '${LABEL}'
+          timeout: 15000

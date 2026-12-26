@@ -76,6 +76,8 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
   it ends with the test samples deleted and «Water» off. Editing a log is covered by unit tests (`planWater`), not here.
 - `split.yaml` splits dishes between two accounts. `scripts/split.js` makes both through the API, new ones each run, and
   acts for the other person.
+- `fridge.yaml` runs another person's fridge on two accounts: an item, a serving of a cooked dish, the access closed.
+  It takes its data from `scripts/split.js` too.
 
 After its launch with `clearState` a flow runs `common/address-screen.yaml`: it closes an iOS permission alert that a failed
 flow left open, which hides the app even after a reinstall, and waits for the address screen.

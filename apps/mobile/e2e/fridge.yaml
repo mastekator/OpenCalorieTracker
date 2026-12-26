@@ -1,0 +1,142 @@
+# A shared fridge on two accounts (OCT-1288, ADR-0075): the app's user Boris runs Anna's fridge, changes an item and logs
+# a serving from her pot, sees what she took, and keeps his own when she closes it. Anna acts through the API:
+# scripts/split.js, which also makes both accounts.
+appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
+---
+- runScript:
+    file: scripts/split.js
+    env:
+      STEP: fridge
+- stopApp
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+    permissions:
+      all: deny
+- runFlow: common/address-screen.yaml
+- runFlow:
+    file: common/login.yaml
+    env:
+      ADMIN_EMAIL: ${output.boris.email}
+      ADMIN_PASSWORD: ${output.boris.password}
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 30000
+- waitForAnimationToEnd
+
+# He has a fridge of his own, so hers is chosen by hand.
+- runFlow: common/open-fridge.yaml
+- extendedWaitUntil:
+    visible: 'Anna'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Anna'
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Rice, .*900.*'
+
+# An item of hers.
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Rice, .*'
+- extendedWaitUntil:
+    visible: 'How much you have.*'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'How much you have.*'
+- eraseText
+- inputText: '600'
+# Closes the keyboard, which covers «Save»: iOS's hideKeyboard does not close the decimal pad.
+- tapOn: 'Item'
+- waitForAnimationToEnd
+- tapOn: 'Save'
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Rice, .*600.*'
+
+# A serving of her pot: 300 g of 1200.
+- tapOn: 'Today'
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Cooked at home.*'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- waitForAnimationToEnd
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Borscht, .*'
+- extendedWaitUntil:
+    visible: 'Log to .*'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Log to .*'
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Borscht, .*900.*'
+
+# She changes the rice and eats 400 g: a cold start brings both.
+- runScript:
+    file: scripts/split.js
+    env:
+      STEP: eat
+- stopApp
+- launchApp:
+    stopApp: false
+    # Keeps the permissions: without it Maestro grants all of them, and an «Always» location crashes the app on iOS.
+    permissions: {}
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 60000
+- scrollUntilVisible:
+    element: 'Cooked at home.*'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Borscht, .*500.*'
+- runFlow: common/open-fridge.yaml
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Rice, .*250.*'
+
+# She closes it: his own fridge with a copy of what he had added, and nothing of hers.
+- runScript:
+    file: scripts/split.js
+    env:
+      STEP: close
+- stopApp
+- launchApp:
+    stopApp: false
+    permissions: {}
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow: common/open-fridge.yaml
+- extendedWaitUntil:
+    visible: 'The shared fridge is closed'
+    timeout: 15000
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Tea, .*50.*'
+- runFlow:
+    file: common/see-label.yaml
+    env:
+      LABEL: 'Oats, .*500.*'
+- assertNotVisible: 'Rice.*'
+- assertNotVisible: 'Anna'

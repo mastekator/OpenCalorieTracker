@@ -642,6 +642,24 @@ describe('a portion of a shared dish', () => {
     expect(await left(t, dish)).toEqual([800, 800]);
   });
 
+  it('overdrawn by two shows 0 and loses nothing: an edit and a deletion give the exact amount back', async () => {
+    const t = await setup();
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    // Never below 0, as `readyLeftG` shows it.
+    const shown = async () => (await left(t, dish)).map((g) => Math.max(0, g));
+    await eat(t.ann, dish, 300);
+    const meal = await eat(t.bob, dish, 1000);
+    expect(meal.items).toMatchObject([{ grams: 1000, readyDishId: dish.id }]);
+    expect(await shown()).toEqual([0, 0]);
+    await t.bob.call('PATCH', `/meals/${meal.id}`, {
+      baseRev: meal.editRev,
+      items: [portion(dish, 600)],
+    });
+    expect(await shown()).toEqual([300, 300]);
+    await t.bob.call('DELETE', `/meals/${meal.id}`);
+    expect(await shown()).toEqual([900, 900]);
+  });
+
   it('comes back from «Split» still linked', async () => {
     const t = await setup();
     const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
