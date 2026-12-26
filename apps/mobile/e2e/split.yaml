@@ -29,7 +29,7 @@ androidWebViewHierarchy: devtools
 # iOS reads a row as one text, so the patterns below start with «.*».
 # The tab bar covers the bottom of the page: a tap on a row just scrolled in hits the camera, so rows are centered.
 # The code, typed by hand.
-- tapOn: 'Profile'
+- runFlow: common/open-profile.yaml
 - runFlow:
     file: common/tap-label.yaml
     env:
@@ -95,6 +95,8 @@ androidWebViewHierarchy: devtools
 - stopApp
 - launchApp:
     stopApp: false
+    # Keeps the permissions: without it Maestro grants all of them, and an «Always» location crashes the app on iOS.
+    permissions: {}
 - extendedWaitUntil:
     visible: '.*Shared soup.*'
     timeout: 60000

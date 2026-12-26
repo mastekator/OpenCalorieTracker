@@ -32,10 +32,7 @@ androidWebViewHierarchy: devtools
 - assertNotVisible: 'Connect to another server.*'
 
 # From the background on another tab: going back to Today shows that the link worked.
-- tapOn: 'Profile'
-- extendedWaitUntil:
-    notVisible: 'Eaten today'
-    timeout: 15000
+- runFlow: common/open-profile.yaml
 - runFlow:
     file: common/open-link-from-background.yaml
     env:
@@ -76,10 +73,7 @@ androidWebViewHierarchy: devtools
 - assertNotVisible: 'Connect to another server.*'
 
 # The app is still connected to the first server: its link asks nothing.
-- tapOn: 'Profile'
-- extendedWaitUntil:
-    notVisible: 'Eaten today'
-    timeout: 15000
+- runFlow: common/open-profile.yaml
 - runFlow:
     file: common/open-link-from-background.yaml
     env:
@@ -116,6 +110,7 @@ androidWebViewHierarchy: devtools
       - killApp
       - launchApp:
           stopApp: false
+          permissions: {}
       - extendedWaitUntil:
           visible: 'Eaten today'
           timeout: 60000
