@@ -52,13 +52,14 @@ export async function register(page: Page, locale: 'en' | 'ru' = 'en') {
   return email;
 }
 
-/** Connects two new accounts through the API, named Anna and Boris; either can send the other a dish. */
+/** Connects two new accounts through the API, named Anna and Boris; either can send the other a dish. Returns their addresses. */
 export async function connect(anna: Page, boris: Page) {
+  const emails: string[] = [];
   for (const [page, name] of [
     [anna, 'Anna'],
     [boris, 'Boris'],
   ] as const) {
-    await register(page);
+    emails.push(await register(page));
     const named = await page.request.put('/api/account/name', {
       data: { name },
     });
@@ -71,6 +72,7 @@ export async function connect(anna: Page, boris: Page) {
     data: { code },
   });
   expect(accepted.ok()).toBe(true);
+  return { anna: emails[0]!, boris: emails[1]! };
 }
 
 /** Adds a meal by hand, with a photo if given; with `sent`, waits until the server has it. */

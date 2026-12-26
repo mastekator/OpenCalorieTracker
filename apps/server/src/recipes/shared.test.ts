@@ -493,6 +493,40 @@ describe('shared recipes', () => {
     expect(await t.ann.sync()).toEqual(before);
   });
 
+  it('leave one entry when a serving is sent twice, also after the access is closed (AC-D.3)', async () => {
+    const t = await setup();
+    const r = await t.create();
+    await t.share();
+    const rows = () =>
+      t.db.prepare('SELECT name, recipe_id FROM meal_items ORDER BY id').all();
+    const saved = { name: 'Stew', recipe_id: null };
+    const first = meal(r.id);
+    const sent = await t.bob.call('POST', '/meals', first);
+    expect(sent.status).toBe(201);
+    const again = await t.bob.call('POST', '/meals', first);
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(sent.body);
+    expect(rows()).toEqual([saved]);
+
+    // Logged offline, sent once Ann has closed the recipes.
+    const late = meal(r.id);
+    await t.share(false);
+    expect((await t.bob.call('POST', '/meals', late)).status).toBe(201);
+    await t.bob.call('POST', '/meals', late);
+    expect(rows()).toEqual([saved, saved]);
+  });
+
+  it('leave the serving in the diary when the author’s account is deleted (AC-E.1)', async () => {
+    const t = await setup();
+    const r = await t.create();
+    await t.share();
+    await t.bob.call('POST', '/meals', meal(r.id));
+    const before = (await t.bob.sync()).meals;
+    expect(before).toHaveLength(1);
+    t.db.prepare('DELETE FROM users WHERE id = ?').run(t.ann.id);
+    expect((await t.bob.sync()).meals).toEqual(before);
+  });
+
   it('stay out of the recipient’s sync, AI, export and API v1 (AC-B.8, E.3, E.4)', async () => {
     const t = await setup();
     await t.create({ name: 'Zebra stew' });

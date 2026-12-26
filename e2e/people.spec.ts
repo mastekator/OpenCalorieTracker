@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, addMeal, connect, register, serverMeals } from './app';
+import { ADMIN, addMeal, connect, login, register, serverMeals } from './app';
 
 const PHOTO = resolve('apps/server/test-photos/crepes-salad.jpg');
 
@@ -503,6 +503,295 @@ test('another person’s recipe is cooked and copied, and leaves when its author
   ).toHaveCount(0);
   await boris.reload();
   await expect(boris.getByRole('link', { name: /Solyanka/ })).toHaveCount(2);
+  await other.close();
+});
+
+/** Another person's recipes with a photo and a step, as their author saved them; the ids in the same order. */
+async function recipesOf(page: Page, names: string[]) {
+  const ids: number[] = [];
+  for (const name of names) {
+    const photo = await page.request.post('/api/photos', {
+      data: readFileSync(PHOTO),
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    const { photoId } = (await photo.json()) as { photoId: string };
+    const saved = await page.request.post('/api/recipes', {
+      data: {
+        name,
+        cookedG: null,
+        servings: null,
+        note: null,
+        photoId,
+        steps: [{ text: 'Simmer for an hour', photoId: null }],
+        per100: { kcal: 50, proteinG: 2, fatG: 1, carbsG: 8 },
+        servingG: 250,
+        ingredients: [],
+      },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    ids.push(((await saved.json()) as { id: number }).id);
+  }
+  return ids;
+}
+
+/** The photo of the recipe on screen has loaded; its address. */
+async function heroPhoto(page: Page) {
+  const hero = page.locator('.recipe__photo img');
+  await expect
+    .poll(() => hero.evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+  return (await hero.getAttribute('src'))!;
+}
+
+async function logServing(page: Page) {
+  await page.getByRole('button', { name: 'Log a serving' }).click();
+  await page.getByRole('button', { name: /^Log to / }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function saveCopy(page: Page) {
+  await page.getByRole('button', { name: /^Save to my recipes/ }).click();
+  await expect(
+    page.getByRole('button', { name: /^You already have a copy/ }),
+  ).toBeVisible();
+}
+
+/** The person's own recipes and diary entries, as the server has them. */
+async function ownOf(page: Page) {
+  const res = await page.request.get('/api/sync?since=0');
+  expect(res.ok()).toBe(true);
+  const { recipes, meals } = (await res.json()) as {
+    recipes: { name: string; per100: { kcal: number } | null }[];
+    meals: { items: { name: string; kcal: number }[] }[];
+  };
+  return {
+    recipes: recipes.map((r) => [r.name, r.per100?.kcal]),
+    entries: meals.flatMap((m) => m.items.map((i) => [i.name, i.kcal])),
+  };
+}
+
+test('shared recipes from the first look to the closed access; a third person sees nothing (OCT-1279)', async ({
+  page: anna,
+  browser,
+}) => {
+  const others = [await browser.newContext(), await browser.newContext()];
+  const [boris, vera] = [
+    await others[0]!.newPage(),
+    await others[1]!.newPage(),
+  ];
+  await connect(anna, boris);
+  await register(vera);
+  const [goulash] = await recipesOf(anna, ['Goulash', 'Pelmeni']);
+  await anna.goto('/settings/people');
+  await anna.getByRole('button', { name: /^Boris/ }).click();
+  const access = anna.getByRole('switch', { name: /Recipes$/ });
+  await access.click();
+  await anna.getByRole('button', { name: 'Open recipes' }).click();
+  await expect(access).toBeChecked();
+
+  // Boris looks at both, logs a serving and saves a copy of each, and cooks one.
+  const theirs = (name: string) =>
+    boris.getByRole('link', { name: new RegExp(`^${name}.*Author: Anna`) });
+  const photos: string[] = [];
+  for (const name of ['Goulash', 'Pelmeni']) {
+    await boris.goto('/kitchen');
+    await theirs(name).click();
+    photos.push(await heroPhoto(boris));
+    await logServing(boris);
+    await saveCopy(boris);
+  }
+  const pelmeniUrl = boris.url();
+  await boris.goto('/kitchen');
+  await theirs('Goulash').click();
+  const goulashUrl = boris.url();
+  await boris.getByRole('link', { name: 'Cook', exact: true }).click();
+  await boris.getByRole('button', { name: 'Done' }).click();
+  await boris.getByRole('textbox', { name: 'Cooked weight' }).fill('1000');
+  await boris.getByRole('button', { name: 'Save and close' }).click();
+  await expect(boris.getByText(/^Goulash\s— kept$/)).toBeVisible();
+  const his = await ownOf(boris);
+  expect(his.recipes.sort()).toEqual([
+    ['Goulash', 50],
+    ['Pelmeni', 50],
+  ]);
+  expect(his.entries.sort()).toEqual([
+    ['Goulash', 125],
+    ['Pelmeni', 125],
+  ]);
+  const hisStays = async () => {
+    const now = await ownOf(boris);
+    expect(now.recipes.sort()).toEqual(his.recipes);
+    expect(now.entries.sort()).toEqual(his.entries);
+  };
+
+  // Vera is linked to nobody: an empty kitchen, and every address is a missing one.
+  const link = /\/people\/(\d+)\//.exec(photos[0]!)![1]!;
+  await vera.goto('/kitchen');
+  await expect(vera.getByRole('heading', { name: 'Kitchen' })).toBeVisible();
+  await expect(vera.getByText(/Goulash|Pelmeni|Anna/)).toHaveCount(0);
+  await vera.goto(new URL(goulashUrl).pathname);
+  await expect(vera.getByText('Recipe unavailable')).toBeVisible();
+  for (const url of [
+    `/api/people/${link}/shared?recipes=0`,
+    photos[0]!,
+    photos[0]!.replace(/^\/api\/people\/\d+/, '/api'),
+  ])
+    expect((await vera.request.get(url)).status(), url).toBe(404);
+  const copy = await vera.request.post(
+    `/api/people/${link}/recipes/${goulash}/copy`,
+    { data: { clientId: randomUUID() } },
+  );
+  expect(copy.status()).toBe(404);
+
+  // Anna edits it: Boris sees the new recipe, his entry and copy stay as they were.
+  await anna.goto(`/kitchen/${goulash}/edit`);
+  await anna.getByRole('textbox', { name: 'Name' }).fill('Spicy goulash');
+  await anna.getByRole('textbox', { name: /^Calories per 100/ }).fill('90');
+  await anna.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    anna.getByRole('main').getByRole('heading', { name: 'Spicy goulash' }),
+  ).toBeVisible();
+  await boris.goto(goulashUrl);
+  await expect(
+    boris.getByRole('main').getByRole('heading', { name: 'Spicy goulash' }),
+  ).toBeVisible();
+  await hisStays();
+
+  // Hides it, shows it again, deletes it.
+  const menu = async (action: string) => {
+    await anna.getByRole('button', { name: 'More' }).click();
+    await anna.getByRole('button', { name: action }).click();
+  };
+  const badge = anna.getByText('Hidden from others', { exact: true });
+  const gone = boris.getByText('Recipe unavailable');
+  await menu('Hide from others');
+  await expect(badge).toBeVisible();
+  await boris.reload();
+  await expect(gone).toBeVisible();
+  await menu('Show to others again');
+  await expect(badge).toHaveCount(0);
+  await boris.goto('/kitchen');
+  await theirs('Spicy goulash').click();
+  await expect(
+    boris.getByRole('main').getByRole('heading', { name: 'Spicy goulash' }),
+  ).toBeVisible();
+  await menu('Delete recipe');
+  await anna
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+  await expect(anna).toHaveURL(/\/kitchen$/);
+  await boris.reload();
+  await expect(gone).toBeVisible();
+  await hisStays();
+
+  // Closes the access: the other recipe leaves with its photo.
+  await boris.goto(pelmeniUrl);
+  await heroPhoto(boris);
+  await anna.goto('/settings/people');
+  await anna.getByRole('button', { name: /^Boris/ }).click();
+  await access.click();
+  await anna.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(access).not.toBeChecked();
+  await boris.reload();
+  await expect(gone).toBeVisible();
+  for (const url of photos)
+    expect(
+      await boris.evaluate(async (u) => (await fetch(u)).status, url),
+    ).toBe(404);
+  await boris.goto('/kitchen');
+  await expect(boris.getByRole('link', { name: /^Goulash/ })).toHaveCount(1);
+  await boris.getByRole('link', { name: /^Pelmeni/ }).click();
+  expect(await heroPhoto(boris)).toMatch(/^\/api\/photos\//);
+  await boris.goto('/');
+  for (const name of ['Goulash', 'Pelmeni'])
+    await expect(
+      boris.getByRole('button', { name: new RegExp(`${name} 125`) }),
+    ).toBeVisible();
+  await hisStays();
+  for (const context of others) await context.close();
+});
+
+test('a serving of another person’s recipe logged offline is saved once and outlives their account (OCT-1279)', async ({
+  page: anna,
+  browser,
+}) => {
+  // WebKit does not route requests of a page under a service worker.
+  const other = await browser.newContext({ serviceWorkers: 'block' });
+  const boris = await other.newPage();
+  const emails = await connect(anna, boris);
+  await recipesOf(anna, ['Ramen']);
+  const { people } = (await (
+    await anna.request.get('/api/sync?since=0')
+  ).json()) as { people: { id: number }[] };
+  const opened = await anna.request.patch(`/api/people/${people[0]!.id}`, {
+    data: { shareRecipes: true },
+  });
+  expect(opened.ok()).toBe(true);
+
+  await boris.goto('/kitchen');
+  await boris.getByRole('link', { name: /Ramen.*Author: Anna/ }).click();
+  await heroPhoto(boris);
+  await saveCopy(boris);
+
+  // The first answer is lost on the way back: the server has the entry, the app does not know.
+  let online = false;
+  const answers: number[] = [];
+  await boris.route('**/api/meals', async (route) => {
+    if (!online) return route.abort('internetdisconnected');
+    const res = await route.fetch();
+    answers.push(res.status());
+    await (answers.length === 1
+      ? route.abort('connectionreset')
+      : route.fulfill({ response: res }));
+  });
+  // On a scrolled page WebKit moves the scroll by the height of the offline bar only at the next
+  // press, and that click misses the button.
+  await boris.evaluate(() => scrollTo(0, 0));
+  await other.setOffline(true);
+  await expect(boris.getByText(/^Offline/)).toBeVisible();
+  await logServing(boris);
+  expect((await ownOf(boris)).entries).toEqual([]);
+  online = true;
+  await other.setOffline(false);
+  await expect.poll(() => answers).toEqual([201]);
+  // The next start sends it again, sooner than the retry timer.
+  const entry = boris.getByText('Ramen', { exact: true });
+  await boris.goto('/');
+  await expect.poll(() => answers).toEqual([201, 200]);
+  await expect(entry).toHaveCount(1);
+  await boris.reload();
+  await expect(entry).toHaveCount(1);
+  const his = {
+    recipes: [['Ramen', 50]],
+    entries: [['Ramen', 125]],
+  };
+  expect(await ownOf(boris)).toEqual(his);
+
+  // The admin deletes Anna's account, found by her address: other tests have an Anna too.
+  const admin = await (await browser.newContext()).newPage();
+  await login(admin, ADMIN.email);
+  await admin.goto('/settings/admin/users');
+  const account = admin.getByRole('button', { name: emails.anna });
+  await account.click();
+  await expect(
+    admin.getByRole('dialog', { name: 'Anna' }).getByText(emails.anna),
+  ).toBeVisible();
+  await admin.getByRole('button', { name: 'Delete user' }).click();
+  await admin
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete user' })
+    .click();
+  await expect(account).toHaveCount(0);
+  await boris.goto('/kitchen');
+  await expect(boris.getByRole('link', { name: /Ramen/ })).toHaveCount(1);
+  await expect(boris.getByText('Anna')).toHaveCount(0);
+  await boris.getByRole('link', { name: /Ramen/ }).click();
+  expect(await heroPhoto(boris)).toMatch(/^\/api\/photos\//);
+  await boris.goto('/');
+  await expect(entry).toHaveCount(1);
+  expect(await ownOf(boris)).toEqual(his);
+  await admin.context().close();
   await other.close();
 });
 
