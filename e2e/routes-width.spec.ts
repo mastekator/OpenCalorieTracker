@@ -141,6 +141,13 @@ const ROUTES: Row[] = [
     },
   ],
   ['/kitchen/:id/cook', recipe('/cook', '.cook__step', WORD)],
+  [
+    '/kitchen/people/:person/:id/cook',
+    {
+      open: () => `/kitchen/people/${seeded.person}/${seeded.theirRecipe}/cook`,
+      ready: '.cook__step',
+    },
+  ],
   [NO_PATH, { skip: 'the screens with the tab bar' }],
 
   // With the tab bar.

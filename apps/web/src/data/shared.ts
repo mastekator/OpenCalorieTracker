@@ -179,6 +179,12 @@ export async function readFridge(db: Db, id: number) {
   return db.getAll('sharedFridge', ofPerson(id));
 }
 
+/** Whether this person's recipe is still open, by the server; throws when it could not be asked. */
+export async function readRecipe(db: Db, personId: number, id: number) {
+  await pullPerson(db, personId);
+  return !!(await db.get('sharedRecipes', [personId, id]));
+}
+
 async function forget(db: Db, id: number, parts: Part[]) {
   const tx = begin(db);
   const people = ((await tx.objectStore('kv').get('people')) ?? []) as Person[];

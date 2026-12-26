@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, within } from 'storybook/test';
 import { ApiError } from '../../api/client';
-import { PILAF, READY_LEFT } from '../kitchen/fixtures';
+import { OTHER_PILAF, PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { LargeText } from '../kitchen/LargeText';
 import { ReadyBlock } from './ReadyBlock';
 
@@ -141,6 +141,21 @@ export const SharedActionsDark: Story = { ...SHARED_MENU, globals: dark };
 export const SharedActionsRussian: Story = {
   ...SHARED_MENU,
   globals: { locale: 'ru' },
+};
+
+/** Cooked by another person's recipe that is open to the user: «Open recipe» leads to it (AC-C.31). */
+export const SharedActionsTheirRecipe: Story = {
+  args: {
+    ready: SHARED.args!.ready!.map((r) => ({
+      ...r,
+      dish: { ...r.dish, recipeId: OTHER_PILAF.id },
+    })),
+    others: [OTHER_PILAF],
+  },
+  play: async (ctx) => {
+    await menu(/(Actions|Действия): Borscht/)!(ctx);
+    await within(document.body).findByText(/^(Open recipe|Открыть рецепт)$/);
+  },
 };
 
 /** Offline a serving is logged, the shared leftovers come later (AC-C.35). */

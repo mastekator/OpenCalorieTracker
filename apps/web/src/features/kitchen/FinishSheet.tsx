@@ -15,7 +15,7 @@ import {
   type Recipe,
   type Units,
 } from '@oct/shared';
-import { RETRY_MS, type ReadyLeft } from '../../data/DataContext';
+import { RecipeGone, RETRY_MS, type ReadyLeft } from '../../data/DataContext';
 import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
 import {
@@ -85,10 +85,18 @@ type Props = {
   onClose: () => void;
   /** «Just close» / «Save and close»: out of the mode. */
   onExit: () => void;
-  /** PUT /api/recipes/:id with the new cooked weight; throws on failure. */
-  onSave: (cookedG: number) => Promise<void>;
-  /** «Log a serving»; `readyDishId` when the leftovers were kept, the serving comes from them. */
-  onLog?: (readyDishId?: number) => void;
+  /**
+   * PUT /api/recipes/:id with the new cooked weight; throws on failure. None: another person's recipe,
+   * the weight counts for this cooking only.
+   */
+  onSave?: (cookedG: number) => Promise<void>;
+  /** Another person's recipe is no longer open: only a serving can be logged (AC-B.10). */
+  gone?: boolean;
+  /**
+   * «Log a serving»; `readyDishId` when the leftovers were kept, the serving comes from them.
+   * `cookedG`: the weight of this cooking, only without `onSave`.
+   */
+  onLog?: (readyDishId?: number, cookedG?: number) => void;
   /** POST /api/ready-dishes, `person`: into whose fridge; throws on failure. Absent: no «Keep leftovers». */
   onKeep?: (cookedG: number, person?: number) => Promise<ReadyDish>;
   /** «Undo» on «kept»: PATCH discarded, in the fridge it was put in. */
@@ -116,6 +124,7 @@ export function FinishSheet({
   onClose,
   onExit,
   onSave,
+  gone = false,
   onLog,
   onKeep,
   onDiscard,
@@ -148,7 +157,10 @@ export function FinishSheet({
   const [pinned, setPinned] = useState(false);
   const [busy, setBusy] = useState(false);
   // The local copy changed (saved here or synced): start from the new weight.
-  useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
+  useEffect(() => {
+    // Nothing to conflict with in this cooking: the author's edit does not replace what was typed.
+    if (onSave || !pinned) setCookedG(recipe.cookedG);
+  }, [recipe.cookedG]);
   const qtyText = useQtyText();
   /** 'main', 'writeoff', the choice of a fridge or the ingredient index being matched. */
   const [step, setStep] = useState<'main' | 'writeoff' | 'fridge' | number>(
@@ -193,6 +205,8 @@ export function FinishSheet({
     if (!open) return;
     setKeep(null);
     setTo(chosen ?? {});
+    // Another cooking starts from the author's weight; back from the steps it is the same one.
+    if (cooked && !onSave) setCookedG(recipe.cookedG);
     setPinned(false);
     setStep('main');
     setTimes(1);
@@ -248,12 +262,21 @@ export function FinishSheet({
   const shared = !!(target ?? to).shared;
   // Others would see the name of a hidden recipe: only by the user's own choice (AC-C.31).
   const keep = keepSet ?? !(recipe.hidden && shared);
-  const keeping = !!onKeep && online && keep;
+  const keeping = !!onKeep && online && !gone && keep;
   const prev = ready.at(-1);
+
+  const errorText = (
+    err: unknown,
+    person: number | undefined,
+    other: 'ready.error' | 'fridge.writeoff.error',
+  ) => {
+    if (err instanceof RecipeGone) return t('recipe.gone_banner');
+    return t(person !== undefined && isGone(err) ? 'fridge.closed' : other);
+  };
 
   /** True once the weight is saved. */
   const save = async () => {
-    if (!valid) return false;
+    if (!valid || !onSave) return false;
     setBusy(true);
     try {
       await onSave(cookedG);
@@ -271,13 +294,12 @@ export function FinishSheet({
   const keepNow = async () => {
     if (!valid || !onKeep) return null;
     setPinned(true);
-    if (changed && !(await save())) return null;
+    if (onSave && changed && !(await save())) return null;
     setBusy(true);
     try {
       return await onKeep(cookedG, to.person);
     } catch (err) {
-      const closed = to.person !== undefined && isGone(err);
-      toast({ text: t(closed ? 'fridge.closed' : 'ready.error') });
+      toast({ text: errorText(err, to.person, 'ready.error') });
       return null;
     } finally {
       setBusy(false);
@@ -288,9 +310,11 @@ export function FinishSheet({
   const log = async () => {
     if (keeping) {
       const dish = await keepNow();
-      if (dish) onLog?.(dish.id);
+      if (dish && onSave) onLog?.(dish.id);
+      else if (dish) onLog?.(dish.id, cookedG!);
       return;
     }
+    if (!onSave) return onLog?.(undefined, valid ? cookedG : undefined);
     if (online && changed && valid && !(await save())) return;
     onLog?.();
   };
@@ -383,7 +407,8 @@ export function FinishSheet({
     );
 
   const writeOff = async () => {
-    if (!onCook || !from || !n || plan.invalid || busy || !online) return;
+    if (!onCook || !from || !n || plan.invalid || busy || !online || gone)
+      return;
     const { person } = from;
     const input = { recipeId: recipe.id, times, writeoffs: plan.writeoffs };
     const key = JSON.stringify(input);
@@ -459,17 +484,12 @@ export function FinishSheet({
       });
     } catch (err) {
       const refused =
-        err instanceof ApiError && err.status >= 400 && err.status < 500;
+        err instanceof RecipeGone ||
+        (err instanceof ApiError && err.status >= 400 && err.status < 500);
       lost.current = refused ? null : { key, at: Date.now() };
       // It may have been done after all: «already used up» will tell.
       setLosses((l) => l + 1);
-      toast({
-        text: t(
-          person !== undefined && isGone(err)
-            ? 'fridge.closed'
-            : 'fridge.writeoff.error',
-        ),
-      });
+      toast({ text: errorText(err, person, 'fridge.writeoff.error') });
     } finally {
       setBusy(false);
     }
@@ -489,6 +509,10 @@ export function FinishSheet({
         {t('fridge.writeoff.fridge')}
       </ListRow>
     );
+
+  const goneBanner = gone && (
+    <Banner title={t('recipe.gone_banner')}>{t('recipe.gone_log')}</Banner>
+  );
 
   if (step !== 'main') {
     const alreadyBy =
@@ -533,7 +557,7 @@ export function FinishSheet({
             <Button
               type="submit"
               form="writeoff-form"
-              disabled={!n || plan.invalid || !online}
+              disabled={!n || plan.invalid || !online || gone}
               loading={busy}
             >
               {t('fridge.writeoff.button', { count: n })}
@@ -589,8 +613,9 @@ export function FinishSheet({
               void writeOff();
             }}
           >
-            {(!online || changes > 0 || already) && (
+            {(gone || !online || changes > 0 || already) && (
               <div ref={top} tabIndex={-1} className="writeoff__top">
+                {goneBanner}
                 {!online && (
                   <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
                     {t('fridge.writeoff.offline')}
@@ -696,7 +721,7 @@ export function FinishSheet({
   }
 
   let note = t(drink ? 'cook.finish.measure' : 'cook.finish.weigh');
-  if (!online)
+  if (!online && onSave)
     note = t(changed ? 'cook.finish.offline_old' : 'cook.finish.offline');
   else if (changed && cookedG !== null && !valid)
     note = t('cook.finish.weight_err', { u });
@@ -707,8 +732,9 @@ export function FinishSheet({
         : 'cook.finish.check_weight.lighter',
       { x: num(ratio), w: w.fmt(rawG), u },
     );
+  else if (!onSave && changed) note = t('cook.finish.only_now');
 
-  let keepSub = t('ready.keep_off_sub');
+  let keepSub = t(onSave ? 'ready.keep_off_sub' : 'ready.keep_off_theirs');
   if (!online) keepSub = t('ready.keep_offline');
   else if (recipe.hidden && shared) keepSub = t('ready.keep_hidden');
   else if (keep && shared) keepSub = t('ready.keep_shared');
@@ -745,7 +771,7 @@ export function FinishSheet({
           </>
         ) : (
           <>
-            {online && changed && (
+            {onSave && online && changed && (
               <Button
                 disabled={!valid}
                 loading={busy}
@@ -770,9 +796,14 @@ export function FinishSheet({
         )
       }
     >
+      {goneBanner}
       <List
         footer={
-          <span className={warn && online ? 'cook__note--warn' : undefined}>
+          <span
+            className={
+              warn && (online || !onSave) ? 'cook__note--warn' : undefined
+            }
+          >
             {note}
           </span>
         }
@@ -795,22 +826,25 @@ export function FinishSheet({
             unit={u}
             decimals={w.us ? 1 : 0}
             error={changed && cookedG !== null && !valid}
-            readOnly={!online}
+            readOnly={!online && !!onSave}
           />
         </FormRow>
       </List>
-      {(withFridge || (onKeep && whoseRow('main'))) && (
+      {/* What was used up can be undone after the recipe is gone. */}
+      {(gone ? done : withFridge || (onKeep && whoseRow('main'))) && (
         <div className="writeoff__group">
           {/* The row with the choice names the group itself. */}
           <List
-            title={whoseRow('main') ? undefined : t('fridge.writeoff.group')}
+            title={
+              !gone && whoseRow('main') ? undefined : t('fridge.writeoff.group')
+            }
           >
-            {whoseRow('main')}
-            {withFridge && writeOffRow}
+            {!gone && whoseRow('main')}
+            {(done || withFridge) && writeOffRow}
           </List>
         </div>
       )}
-      {onKeep && (
+      {onKeep && !gone && (
         <List>
           <ListRow
             description={keepSub}

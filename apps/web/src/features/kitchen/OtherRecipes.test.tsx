@@ -179,10 +179,10 @@ it('shows everything but no way to change it or to ask the AI', async () => {
   expect(
     document.querySelector('.recipe__photo img')?.getAttribute('src'),
   ).toBe('/api/people/2/photos/pilaf.jpg');
-  for (const name of [/More/, /Cook/, /lighter/, /Estimate/, /ingredients/])
+  for (const name of [/More/, /lighter/, /Estimate/, /ingredients/])
     expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByRole('switch')).toBeNull();
-  expect(screen.queryByRole('link', { name: /Cook|lighter/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: /lighter/ })).toBeNull();
 });
 
 it('without restrictions says nothing of them', async () => {

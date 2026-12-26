@@ -105,7 +105,7 @@ import {
 import { MoveSheet, useMoveText, type MoveCounts } from './MoveSheet';
 import { logPortion } from './portion';
 import { isGone, useChosenFridge } from './useChosenFridge';
-import { otherRecipePath } from './RecipeScreen';
+import { otherRecipePath } from './otherRecipePath';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
 
@@ -232,6 +232,7 @@ export function KitchenScreen() {
         title={t('ready.block_kitchen')}
         unnamed={unnamed}
         recipes={recipes}
+        others={others}
         today={today}
         units={units}
         online={online}
