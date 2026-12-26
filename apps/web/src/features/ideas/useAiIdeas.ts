@@ -9,7 +9,12 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError } from '../../api/client';
-import { useDb, type FrequentDish } from '../../data/DataContext';
+import {
+  inFridge,
+  isFridgeOpen,
+  useDb,
+  type FrequentDish,
+} from '../../data/DataContext';
 import { DEMO } from '../../demo/flag';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useAiConsent } from '../ai/AiConsent';
@@ -32,7 +37,7 @@ export type AiIdeas =
   | { state: 'offline' }
   /** «Not now» in the consent sheet: nothing was sent. */
   | { state: 'declined' }
-  /** `empty`: no idea fits, or no new one; otherwise an ApiError code. */
+  /** `empty`: no idea fits, or no new one; `fridge_closed`: no longer open to the user; otherwise an ApiError code. */
   | { state: 'error'; code: string };
 
 // The server validates the ideas; the client only needs the shape.
@@ -60,6 +65,7 @@ export const forgetIdeas = () => {
 const sameForm = (a: IdeasForm, b: IdeasForm) =>
   a.mealType === b.mealType &&
   a.fridge === b.fridge &&
+  (!a.fridge || a.whose === b.whose) &&
   a.rest === b.rest &&
   a.wish.trim() === b.wish.trim() &&
   [...a.chips].sort().join() === [...b.chips].sort().join();
@@ -126,9 +132,12 @@ export function useAiIdeas(
     if (!online) return setAi({ state: 'offline' });
     const c = (ctrl.current = new AbortController());
     const wish = f.wish.trim();
+    const person = typeof f.whose === 'number' ? f.whose : undefined;
     const body: MealIdeasRequest = {
       ...(rest && left && { remaining: left }),
-      ...(f.fridge && { fromFridge: true as const }),
+      ...(f.fridge && {
+        fromFridge: person === undefined ? (true as const) : { person },
+      }),
       mealType: f.mealType,
       chips: f.chips,
       ...(wish && { wish }),
@@ -146,11 +155,18 @@ export function useAiIdeas(
       const recent = await readRecent(db, f.mealType, localToday());
       // Closed while the database was read: nothing goes out.
       c.signal.throwIfAborted();
-      return api('/api/ai/meal-ideas', responseSchema, {
-        method: 'POST',
-        body: { ...body, ...(recent.length && { recent }) },
-        signal: c.signal,
-      });
+      const ask = () =>
+        api('/api/ai/meal-ideas', responseSchema, {
+          method: 'POST',
+          body: { ...body, ...(recent.length && { recent }) },
+          signal: c.signal,
+        });
+      if (!f.fridge || person === undefined) return ask();
+      const answer = await inFridge(db, person, ask);
+      // Closed while the AI was thinking: its ideas are not shown.
+      if (!(await isFridgeOpen(db, person)))
+        throw new ApiError(404, 'not_found');
+      return answer;
     }).then(
       ({ ideas: batch }) => {
         if (c.signal.aborted) return;
@@ -174,7 +190,13 @@ export function useAiIdeas(
         setAi(
           code === 'ai_consent_required'
             ? { state: 'declined' }
-            : { state: 'error', code },
+            : {
+                state: 'error',
+                code:
+                  f.fridge && person !== undefined && code === 'not_found'
+                    ? 'fridge_closed'
+                    : code,
+              },
         );
       },
     );
@@ -199,6 +221,8 @@ export function useAiIdeas(
   return {
     ai,
     ideas,
+    /** The form of the ideas shown; `form` may have changed since. */
+    asked: sent?.form,
     stale:
       !!sent &&
       // With no ideas: only once the request is over, and if a new one can be sent.

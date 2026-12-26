@@ -3313,7 +3313,7 @@ export const en = {
         'Today’s kcal and macros left, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas',
       what_ideas_sub: 'No photos, dates or dish amounts',
       what_fridge:
-        'Your fridge items with amounts, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas; today’s kcal and macros left if included',
+        'Fridge items with amounts, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas; today’s kcal and macros left if included',
       what_fridge_sub: 'No photos, dates or dish amounts',
       what_report:
         'Meals by day: dishes, grams and times, daily totals and your norm; weight, age, sex, height and goal if included',
@@ -3445,6 +3445,8 @@ export const en = {
     ai_taste: 'AI ideas\u00a0· new dishes you’d like',
     ai_fridge: 'AI ideas\u00a0· from your foods',
     ai_both: 'AI ideas\u00a0· one meal, from your foods',
+    ai_fridge_shared: 'AI ideas\u00a0· from a shared fridge',
+    ai_both_shared: 'AI ideas\u00a0· one meal, from a shared fridge',
     thinking: 'Coming up with 3 ideas…',
     most_protein: 'Most protein',
     more: 'More ideas',
@@ -3462,7 +3464,7 @@ export const en = {
     chip_fridge: 'From fridge\u00a0· {n}',
     fridge_empty: 'From fridge — add items in the Kitchen',
     add_food: 'Add foods',
-    lock: 'The provider gets your fridge items with amounts, your goal, wish, dietary restrictions, and names of your usual dishes and recent ideas; what’s left today if included. No photos, dates or dish amounts.',
+    lock: 'The provider gets the fridge items with amounts, your goal, wish, dietary restrictions, and names of your usual dishes and recent ideas; what’s left today if included. No photos, dates or dish amounts.',
     servings: {
       one: '{count} serving\u00a0· {kcal}\u00a0kcal in total',
       other: '{count} servings\u00a0· {kcal}\u00a0kcal in total',
@@ -5379,7 +5381,7 @@ export const en = {
     writeoff: {
       fridge: 'Fridge',
       which: 'Which fridge?',
-      which_note: 'Applies in Kitchen too.',
+      which_note: 'Applies everywhere: Kitchen, Today, cooking and ideas.',
       changed: 'The fridge has changed, check the list.',
       repeat:
         'This recipe was already used up: {who}, {when}. It may be the same cooking.',

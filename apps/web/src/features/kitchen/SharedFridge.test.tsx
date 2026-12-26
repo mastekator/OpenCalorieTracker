@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { FridgeItem, MeResponse, Person, ReadyDish } from '@oct/shared';
 import { ApiError } from '../../api/client';
@@ -17,6 +18,7 @@ import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { loadDict } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { IDEAS } from '../ideas/fixtures';
 import { FRIDGE, READY_LEFT } from './fixtures';
 import { KitchenScreen } from './KitchenScreen';
 import { MoveSheet, type MoveCounts } from './MoveSheet';
@@ -588,6 +590,144 @@ it('the message about an ended fridge is not in another person’s one', async (
   expect(screen.queryByText('The shared fridge is closed')).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
   expect(await screen.findByText('The shared fridge is closed')).toBeTruthy();
+});
+
+describe('ideas from the chosen fridge (OCT-1373)', () => {
+  let bodies: Record<string, unknown>[];
+  beforeEach(async () => {
+    bodies = [];
+    await db.put(
+      'kv',
+      { recognition: 'ready', interview: 'ready' } as never,
+      'aiStatus',
+    );
+    // The own one: 2 at home; Anna's: 2 too, one of them ran out.
+    await db.put('fridgeItems', item(1, 'Apples'));
+    await db.put('fridgeItems', item(2, 'Eggs'));
+    await db.put('kv', 1, 'fridgeChoice');
+    const base = fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url === '/api/ai/status')
+        return Response.json({
+          recognition: 'ready',
+          interview: 'ready',
+          providerName: 'Test',
+          baseUrlHost: null,
+          refineLimit: null,
+        });
+      if (url === '/api/ai/meal-ideas') {
+        bodies.push(JSON.parse(init!.body as string));
+        const own = answer(url, 'POST');
+        return own ?? Response.json({ ideas: IDEAS });
+      }
+      if (url === '/api/profile')
+        return Response.json({ profile: {}, norm: null });
+      return base(url, init);
+    });
+  });
+  const which = () =>
+    within(screen.getByRole('radiogroup', { name: 'Which fridge?' }));
+  const openIdeas = async () => {
+    fireEvent.click(
+      (
+        await screen.findAllByRole('button', { name: 'Ideas from what I have' })
+      )[0]!,
+    );
+    await screen.findByText(IDEAS[0]!.name);
+  };
+
+  it('asks for its person; another one chosen in the sheet applies everywhere and asks only on «Update ideas»', async () => {
+    await show();
+    await row(/^Milk/);
+    await openIdeas();
+    expect(bodies.map((b) => b.fromFridge)).toEqual([{ person: 1 }]);
+    expect(screen.getByText('AI ideas · from a shared fridge')).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', { name: 'From fridge\u00a0· 2' }),
+    ).toBeTruthy();
+
+    fireEvent.click(await row(/^Fridge\s*Anna$/));
+    expect(
+      screen.getByText(
+        'Applies everywhere: Kitchen, Today, cooking and ideas.',
+      ),
+    ).toBeTruthy();
+    await db.delete('fridgeItems', 2);
+    fireEvent.click(which().getByRole('radio', { name: /^Mine/ }));
+    const whose = await row(/^Fridge\s*Mine$/);
+    expect(document.activeElement).toBe(whose);
+    await screen.findByRole('checkbox', { name: 'From fridge\u00a0· 1' });
+    // Still Anna's ideas, and called so.
+    expect(screen.getByText('AI ideas · from a shared fridge')).toBeTruthy();
+    expect(await db.get('kv', 'fridgeChoice')).toBe('mine');
+    expect(bodies).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
+    await screen.findByText('AI ideas · from your foods');
+    expect(bodies.map((b) => b.fromFridge)).toEqual([{ person: 1 }, true]);
+  });
+
+  it('closed meanwhile: a message, the own one is not taken instead', async () => {
+    await show();
+    await row(/^Milk/);
+    await openIdeas();
+    people = [person(1, 'Anna', false)];
+    answer = (url) =>
+      url === '/api/ai/meal-ideas' ? fail(404, 'not_found') : undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'More ideas' }));
+    await screen.findByText(/no longer open to you/);
+    // The sync took the fridge away; the sheet is still about Anna's.
+    await waitFor(() =>
+      expect(screen.queryByRole('radio', { name: 'Anna' })).toBeNull(),
+    );
+    fireEvent.click(await row(/^Fridge\s*Anna$/));
+    expect(
+      which()
+        .getByRole('radio', { name: /^Mine/ })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(bodies.map((b) => b.fromFridge)).toEqual([
+      { person: 1 },
+      { person: 1 },
+    ]);
+  });
+
+  it('closed, then the own one is chosen: the message and the row go, the focus stays in the sheet, nothing is asked', async () => {
+    await show();
+    await row(/^Milk/);
+    people = [person(1, 'Anna', false)];
+    answer = (url) =>
+      url === '/api/ai/meal-ideas' ? fail(404, 'not_found') : undefined;
+    fireEvent.click(
+      (
+        await screen.findAllByRole('button', { name: 'Ideas from what I have' })
+      )[0]!,
+    );
+    await screen.findByText(/no longer open to you/);
+    fireEvent.click(await row(/^Fridge\s*Anna$/));
+    fireEvent.click(which().getByRole('radio', { name: /^Mine/ }));
+
+    const title = await screen.findByText('AI ideas');
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.queryByText(/no longer open to you/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Fridge/ })).toBeNull();
+    expect(bodies).toHaveLength(1);
+
+    answer = () => undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
+    await screen.findByText('AI ideas · from your foods');
+    expect(bodies.map((b) => b.fromFridge)).toEqual([{ person: 1 }, true]);
+  });
+
+  it('nobody shares: no row', async () => {
+    people = [person(1, 'Anna', false)];
+    await show();
+    await row(/^Apples/);
+    await openIdeas();
+    expect(bodies[0]!.fromFridge).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Fridge/ })).toBeNull();
+    expect(screen.getByText('AI ideas · from your foods')).toBeTruthy();
+  });
 });
 
 /** Focus after a control goes away with the row or the message (OCT-1364). */

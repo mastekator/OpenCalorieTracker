@@ -229,7 +229,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(screen.getAllByRole('img', { name: 'At home' })).toHaveLength(2);
     expect(screen.getByText('not at home')).toBeTruthy();
     expect(
-      screen.getByText(/^The provider gets your fridge items/),
+      screen.getByText(/^The provider gets the fridge items/),
     ).toBeTruthy();
     expect(
       screen.getByText('AI ideas · one meal, from your foods'),
@@ -239,6 +239,26 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     );
     expect(screen.getByText('Log a serving')).toBeTruthy();
     expect(onLogIdea).toHaveBeenCalledWith(FRIDGE_IDEA);
+  });
+
+  it('no fridge chip (closed or not loaded): another chip keeps «From fridge» on', async () => {
+    const onForm = vi.fn();
+    const form = { ...FORM, fridge: true, rest: false, whose: 1 };
+    show({ form, onForm });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Quick' }));
+    expect(onForm).toHaveBeenCalledWith({ ...form, chips: ['quick'] });
+  });
+
+  it('another fridge chosen: «fridge is empty» about the one before goes away', async () => {
+    const asked = { ...FORM, fridge: true, whose: 1 };
+    show({
+      asked,
+      form: { ...asked, whose: 'mine' },
+      ai: { state: 'error', code: 'fridge_empty' },
+      stale: true,
+    });
+    await screen.findByRole('button', { name: 'Update ideas' });
+    expect(screen.queryByRole('button', { name: 'Add foods' })).toBeNull();
   });
 
   it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {

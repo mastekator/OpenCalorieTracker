@@ -594,3 +594,86 @@ describe('recent ideas (ADR-0080)', () => {
     expect(bodyOf(fetch)).not.toHaveProperty('recent');
   });
 });
+
+describe('another person’s fridge (OCT-1373)', () => {
+  const FROM_ANNA: IdeasForm = { ...FORM, fridge: true, whose: 1 };
+  const linked = (fridge: boolean) =>
+    db.put('kv', [{ id: 1, sharesWithMe: { fridge } }] as never, 'people');
+
+  it('its person goes into the request; for the own one the request is as before', async () => {
+    await linked(true);
+    const fetch = serve(
+      () => json(200, { ideas: IDEAS }),
+      () => json(200, { ideas: IDEAS }),
+    );
+    const { result, rerender } = hook({ form: FROM_ANNA });
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(bodyOf(fetch).fromFridge).toEqual({ person: 1 });
+
+    const mine: IdeasForm = { ...FROM_ANNA, whose: 'mine' };
+    rerender({ open: true, form: mine, remaining: LEFT });
+    expect(result.current.stale).toBe(true);
+    expect(result.current.asked).toEqual(FROM_ANNA);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    act(() => result.current.update());
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(bodyOf(fetch, 1).fromFridge).toBe(true);
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('without «From fridge» another choice changes nothing', async () => {
+    const fetch = serve(() => json(200, { ideas: IDEAS }));
+    const { result, rerender } = hook({ form: { ...FORM, whose: 1 } });
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(bodyOf(fetch)).not.toHaveProperty('fromFridge');
+    rerender({
+      open: true,
+      form: { ...FORM, whose: 'mine' },
+      remaining: LEFT,
+    });
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('closed before the request: says so, and the people are read anew', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url === '/api/ai/meal-ideas'
+        ? error(404, 'not_found')
+        : error(500, 'internal'),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { result } = hook({ form: FROM_ANNA });
+    await waitFor(() =>
+      expect(result.current.ai).toEqual({
+        state: 'error',
+        code: 'fridge_closed',
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(([url]) => url.startsWith('/api/sync')),
+      ).toBe(true),
+    );
+  });
+
+  it('closed while the AI was thinking: its ideas are not shown', async () => {
+    await linked(true);
+    let answer!: (r: Response) => void;
+    const fetch = vi.fn((url: string) =>
+      url === '/api/ai/meal-ideas'
+        ? new Promise<Response>((r) => (answer = r))
+        : Promise.resolve(error(500, 'internal')),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { result } = hook({ form: FROM_ANNA });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await linked(false);
+    answer(json(200, { ideas: IDEAS }));
+    await waitFor(() =>
+      expect(result.current.ai).toEqual({
+        state: 'error',
+        code: 'fridge_closed',
+      }),
+    );
+    expect(result.current.ideas).toEqual([]);
+  });
+});

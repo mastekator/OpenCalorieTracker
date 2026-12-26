@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { CookFridge } from './useChosenFridge';
+import './WriteOffStep.css';
 
 /** «Which fridge?» (OCT-1233 B3): the user's own and the ones opened to them. */
 export function FridgeChoiceStep({
