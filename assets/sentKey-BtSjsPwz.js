@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";var t;function n(){return(n=e((()=>{t=(e,t)=>e?t?`checkin.ai.sent_activity`:`checkin.ai.sent`:t?`checkin.ai.sent_no_weight_activity`:`checkin.ai.sent_no_weight`})))()}export{t as n,n as t};
