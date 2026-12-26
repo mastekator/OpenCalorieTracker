@@ -17,6 +17,19 @@ export function applyTextSize() {
   if (px > 0) document.documentElement.style.fontSize = `${rootSize(px)}px`;
 }
 
+/**
+ * WebKit on iOS keeps block heights from the previous width when the web view is resized:
+ * a first layout in a narrow view leaves tall empty blocks. A root font size moved by 0.01 px
+ * lays the whole page out again; it is put back at once, so nothing blinks.
+ */
+function relayout() {
+  const root = document.documentElement;
+  const size = root.style.fontSize;
+  root.style.fontSize = `${parseFloat(getComputedStyle(root).fontSize) + 0.01}px`;
+  void root.offsetHeight;
+  root.style.fontSize = size;
+}
+
 /** Native iOS only: Android's WebView already follows its font scale. */
 export function followTextSize() {
   if (healthAndroid()) return;
@@ -24,5 +37,12 @@ export function followTextSize() {
   // A size changed in iOS Settings applies when the user comes back to the app.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') applyTextSize();
+  });
+  // Width only: the keyboard changes the height.
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    relayout();
   });
 }
