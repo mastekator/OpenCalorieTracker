@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { followTextSize, rootSize } from './textSize';
 
 const bodySize = (px: string) =>
@@ -25,8 +25,20 @@ const layouts = () => {
   return sizes;
 };
 const { innerWidth, innerHeight } = window;
+const listen = window.addEventListener.bind(window);
+let stop = new AbortController();
+
+beforeEach(() => {
+  // followTextSize listens for the life of the app; here each test drops its listeners.
+  stop = new AbortController();
+  vi.spyOn(window, 'addEventListener').mockImplementation(
+    (type: string, listener: EventListenerOrEventListenerObject) =>
+      listen(type, listener, { signal: stop.signal }),
+  );
+});
 
 afterEach(() => {
+  stop.abort();
   vi.restoreAllMocks();
   window.innerWidth = innerWidth;
   window.innerHeight = innerHeight;
