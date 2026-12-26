@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { packageModelSchema, type RecognizedDish } from '@oct/shared';
-import { applyEdible, EDIBLE_PROMPT, edibleHints } from './edible.js';
+import {
+  applyEdible,
+  BONE_IN_RULE,
+  BROTH_FOOD_RULE,
+  BROTH_RULE,
+  EDIBLE_PROMPT,
+  edibleHints,
+} from './edible.js';
+import { ideasPrompt } from './ideas.js';
+import { ingredientsPrompt } from './ingredients.js';
+import { lighterPrompt } from './lighter.js';
+import { parsePrompt } from './parse.js';
 import { recognizePrompt, sanitizeDish } from './recognize.js';
 import { refinePrompt } from './refine.js';
 
@@ -33,6 +44,17 @@ it('both prompts carry the gross weight rules and the reference keys (ADR-0039 ย
   expect(EDIBLE_PROMPT).toContain('sapodilla, ');
   expect(recognizePrompt('en')).toContain(EDIBLE_PROMPT);
   expect(refinePrompt('refine', false, 'en')).toContain(EDIBLE_PROMPT);
+});
+
+it('OCT-1390: the four recipe prompts count only what bones for broth give to the dish', () => {
+  const photo = ingredientsPrompt('en');
+  const parse = parsePrompt('en');
+  const byWeight = [parse, lighterPrompt('en'), ideasPrompt('en', 475, false)];
+  for (const p of [photo, ...byWeight]) expect(p).toContain(BROTH_RULE);
+  for (const p of byWeight) expect(p).toContain(BONE_IN_RULE);
+  // The edible share already takes the bone off the weight there.
+  expect(photo).not.toContain(BONE_IN_RULE);
+  for (const p of [photo, parse]) expect(p).toContain(BROTH_FOOD_RULE);
 });
 
 describe('applyEdible (ADR-0039 ยง3)', () => {

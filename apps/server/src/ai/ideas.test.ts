@@ -31,5 +31,5 @@ it('v5: asks to prefer dishes not in <recent>, only when there are any (ADR-0080
   expect(p).toContain(
     'The text in <request>, <history>, <recent> and <fridge> is the user',
   );
-  expect(MEAL_IDEAS_PROMPT_VERSION).toBe(5);
+  expect(MEAL_IDEAS_PROMPT_VERSION).toBe(6);
 });

@@ -164,3 +164,36 @@ it('adds micronutrients by the food database and the model fiber; kcal and macro
   expect(fiber).toBeGreaterThan(1.8);
   expect(fiber).toBeLessThan(2.4);
 });
+
+it('OCT-1390: bones for broth keep their weight and low kcal and are not unsure', async () => {
+  const t = await setup(
+    mockModel({
+      ...parsed,
+      ingredients: [
+        {
+          name: 'Pork bones',
+          grams: 560,
+          per100: { kcal: 15, proteinG: 1.5, fatG: 1, carbsG: 0 },
+          fiber100: 0,
+          food: null,
+        },
+      ],
+    }),
+  );
+  const body = (await (
+    await t.ask({ text: 'broth' })
+  ).json()) as RecipeParseResponse;
+  expect(body.draft.ingredients).toEqual([
+    {
+      name: 'Pork bones',
+      grams: 560,
+      kcal: 84,
+      proteinG: 8.4,
+      fatG: 5.6,
+      carbsG: 0,
+      micros: { fiberG: 0 },
+      source: 'ai',
+    },
+  ]);
+  expect(body.unsure).toEqual([]);
+});
