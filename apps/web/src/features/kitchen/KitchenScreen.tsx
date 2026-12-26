@@ -431,19 +431,27 @@ export function KitchenView({
   const titleRef = useRef<HTMLHeadingElement>(null);
   /** The change of the list after which focus is lost with the pressed control. */
   const awaited = useRef<
-    { kind: 'gone' | 'back'; id: number } | { kind: 'loaded' } | null
+    | { kind: 'gone'; id: number }
+    // `title`: where focus waits. Another title may be the first one by then.
+    | { kind: 'back'; id: number; title: HTMLElement }
+    | { kind: 'loaded' }
+    | null
   >(null);
   const trackItem =
     (id: number): TrackItem =>
     (back) => {
-      if (back && !titleRef.current) {
+      const title = titleRef.current;
+      if (back && !title) {
         focusTop();
         return () => {};
       }
-      const mine = { kind: back ? ('back' as const) : ('gone' as const), id };
+      const mine =
+        back && title
+          ? { kind: 'back' as const, id, title }
+          : { kind: 'gone' as const, id };
       awaited.current = mine;
       // «Undo» goes away at once with its message.
-      if (back && titleRef.current) restore(titleRef.current, true);
+      if (back && title) restore(title, true);
       return () => {
         if (awaited.current === mine) awaited.current = null;
       };
@@ -489,7 +497,7 @@ export function KitchenView({
     const active = document.activeElement;
     const back = next.kind === 'back';
     // The user has moved focus meanwhile: it stays there.
-    if (active !== document.body && !(back && active === title)) return;
+    if (active !== document.body && !(back && active === next.title)) return;
     // Under «N more items» there is no row: the title.
     const row =
       back &&

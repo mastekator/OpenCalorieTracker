@@ -695,11 +695,15 @@ describe.each([
     expect(focused()).toBe(back);
   });
 
-  it('only ran out items are left: their title', async () => {
+  it('only ran out items are left: their title, then the row', async () => {
     await open([MILK, OUT]);
     await viaMenu('Milk');
     await gone('Milk');
     expect(focused()).toBe(heading(/^Ran out/));
+    press(await undo());
+    expect(focused()).toBe(heading(/^Ran out/));
+    const back = await row(/^Milk,/);
+    expect(focused()).toBe(back);
   });
 
   it('the row comes back under «N more items»: the title', async () => {
