@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { largestText, pastWindow } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { ExplainNote, type ExplainState } from './CheckinExplain';
 import {
@@ -225,4 +227,34 @@ export const StaleNextActivity: Story = {
 export const AddActivity320LargeTextRussian: Story = {
   ...StaleRussian320LargeText,
   args: AddActivity.args,
+};
+/** 320 px, text at 200 %: every line of the wrapped button starts at the text's edge (OCT-1381). */
+export const AddActivity320LargestText: Story = {
+  ...AddActivity320,
+  decorators: [largestText, ...at320],
+  play: async ({ canvasElement, canvas }) => {
+    const button = await canvas.findByRole('button');
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const lefts = [...range.getClientRects()].map((r) => Math.round(r.left));
+    // «Include activity» still fits one line; the Russian label takes two.
+    if (button.textContent === 'Учитывать активность')
+      await expect(lefts.length).toBeGreaterThan(1);
+    const text = canvasElement.querySelector('.ain__meta')!;
+    const edge = Math.round(text.getBoundingClientRect().left);
+    await expect(new Set(lefts)).toEqual(new Set([edge]));
+    await expect(pastWindow(canvasElement, '.ain *')).toEqual([]);
+  },
+};
+export const AddActivity320LargestTextDark: Story = {
+  ...AddActivity320LargestText,
+  globals: { ...phone320, ...dark },
+};
+export const AddActivity320LargestTextRussian: Story = {
+  ...AddActivity320LargestText,
+  globals: { ...ru, ...phone320 },
+};
+export const AddActivity320LargestTextRussianDark: Story = {
+  ...AddActivity320LargestText,
+  globals: { ...ru, ...phone320, ...dark },
 };
