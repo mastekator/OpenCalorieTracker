@@ -124,23 +124,32 @@ export function IdeasSheet({
   // «Fit today's budget» needs a norm and enough left (OCT-791 P).
   const restOk = !!remaining && remaining.kcal >= IDEA_MIN_KCAL;
   const r = (n: number) => num(Math.round(n));
-  const [choosing, setChoosing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const hasRow = !!fridges;
+  // The last shared fridge may close while the step is open: there is nothing to choose then.
+  const choosing = picking && hasRow;
   const whoseRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!open) setChoosing(false);
-  }, [open]);
-  // The pressed row is gone with its step: the focus must not fall out of the sheet.
-  const wasChoosing = useRef(false);
-  useEffect(() => {
-    if (choosing === wasChoosing.current) return;
-    wasChoosing.current = choosing;
-    if (open)
-      (choosing
-        ? document.querySelector<HTMLElement>('dialog[open] [data-autofocus]')
-        : whoseRef.current
-      )?.focus();
-  }, [choosing, open]);
+    if (!open || !hasRow) setPicking(false);
+  }, [open, hasRow]);
+  // The pressed row is gone with its step, or for good: the focus must not fall out of the sheet.
   const titleRef = useRef<HTMLParagraphElement>(null);
+  const was = useRef({ choosing, hasRow });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { choosing, hasRow };
+    if (!open) return;
+    if (choosing) {
+      if (!before.choosing)
+        document
+          .querySelector<HTMLElement>('dialog[open] [data-autofocus]')
+          ?.focus();
+    } else if (
+      before.choosing ||
+      (before.hasRow && !hasRow && document.activeElement === document.body)
+    )
+      (whoseRef.current ?? titleRef.current)?.focus();
+  }, [choosing, hasRow, open]);
   const fullRef = useRef<HTMLParagraphElement>(null);
   // With ideas shown the footer button is «Try again» itself.
   const retry = ideas.length ? undefined : (
@@ -195,6 +204,8 @@ export function IdeasSheet({
       case 'declined':
         return <Banner title={t('ideas.declined')} actions={retry} />;
       case 'error':
+        // Another fridge is chosen: the message was about the one before.
+        if (asked.fridge && asked.whose !== form.whose) return null;
         if (ai.code === 'empty')
           return (
             <Banner
@@ -295,7 +306,7 @@ export function IdeasSheet({
         choosing
           ? {
               label: t('fridge.writeoff.back'),
-              onClick: () => setChoosing(false),
+              onClick: () => setPicking(false),
             }
           : undefined
       }
@@ -308,7 +319,7 @@ export function IdeasSheet({
           closed={fridges.closed}
           onPick={(f) => {
             fridges.onChoose(f.person ?? 'mine');
-            setChoosing(false);
+            setPicking(false);
           }}
         />
       ) : (
@@ -415,7 +426,7 @@ export function IdeasSheet({
                 ref={whoseRef}
                 icon={<Refrigerator aria-hidden="true" />}
                 description={fridges.name}
-                onClick={() => setChoosing(true)}
+                onClick={() => setPicking(true)}
               >
                 {t('fridge.writeoff.fridge')}
               </ListRow>

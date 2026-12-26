@@ -692,6 +692,33 @@ describe('ideas from the chosen fridge (OCT-1373)', () => {
     ]);
   });
 
+  it('closed, then the own one is chosen: the message and the row go, the focus stays in the sheet, nothing is asked', async () => {
+    await show();
+    await row(/^Milk/);
+    people = [person(1, 'Anna', false)];
+    answer = (url) =>
+      url === '/api/ai/meal-ideas' ? fail(404, 'not_found') : undefined;
+    fireEvent.click(
+      (
+        await screen.findAllByRole('button', { name: 'Ideas from what I have' })
+      )[0]!,
+    );
+    await screen.findByText(/no longer open to you/);
+    fireEvent.click(await row(/^Fridge\s*Anna$/));
+    fireEvent.click(which().getByRole('radio', { name: /^Mine/ }));
+
+    const title = await screen.findByText('AI ideas');
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.queryByText(/no longer open to you/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Fridge/ })).toBeNull();
+    expect(bodies).toHaveLength(1);
+
+    answer = () => undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
+    await screen.findByText('AI ideas · from your foods');
+    expect(bodies.map((b) => b.fromFridge)).toEqual([{ person: 1 }, true]);
+  });
+
   it('nobody shares: no row', async () => {
     people = [person(1, 'Anna', false)];
     await show();

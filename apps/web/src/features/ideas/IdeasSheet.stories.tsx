@@ -375,6 +375,21 @@ export const FridgeClosedRu: Story = {
   globals: { ...phone320, locale: 'ru' },
 };
 
+/** Then the own one is chosen, the only one left: no message about the closed one, no row. */
+export const FridgeClosedSwitched: Story = {
+  args: {
+    ...FridgeSwitched.args,
+    canCook: undefined,
+    fridges: undefined,
+    ai: { state: 'error', code: 'fridge_closed' },
+    ideas: [],
+  },
+};
+export const FridgeClosedSwitchedDark: Story = {
+  ...FridgeClosedSwitched,
+  globals: dark,
+};
+
 /** An 80-character name and a 40-character word at 320 px. */
 export const LongFridgeNames: Story = {
   globals: phone320,

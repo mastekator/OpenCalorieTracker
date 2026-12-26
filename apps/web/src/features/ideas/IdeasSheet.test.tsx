@@ -249,6 +249,18 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(onForm).toHaveBeenCalledWith({ ...form, chips: ['quick'] });
   });
 
+  it('another fridge chosen: «fridge is empty» about the one before goes away', async () => {
+    const asked = { ...FORM, fridge: true, whose: 1 };
+    show({
+      asked,
+      form: { ...asked, whose: 'mine' },
+      ai: { state: 'error', code: 'fridge_empty' },
+      stale: true,
+    });
+    await screen.findByRole('button', { name: 'Update ideas' });
+    expect(screen.queryByRole('button', { name: 'Add foods' })).toBeNull();
+  });
+
   it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {
     const onUpdate = vi.fn();
     show({ ai: { state: 'ok' }, ideas: IDEAS, stale: true, onUpdate });
