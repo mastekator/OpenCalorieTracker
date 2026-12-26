@@ -82,6 +82,25 @@
   }
 }
 
+/* What keyboard focus stays above (base.css): the tab bar with its camera button, or the screen's own
+   pinned block (bottomBar.ts). */
+:root {
+  --above-bottom-bars: calc(
+    max(
+        var(--tabbar-height) + var(--camera-button-lift) +
+          env(safe-area-inset-bottom),
+        var(--bottom-bar-pinned, 0px)
+      ) +
+      var(--space-2)
+  );
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --above-bottom-bars: calc(var(--bottom-bar-pinned, 0px) + var(--space-2));
+  }
+}
+
 /* App shell (app/AppShell): tab bar below 1024px, sidebar from 1024px. */
 .app-shell .sidebar {
   display: none;
