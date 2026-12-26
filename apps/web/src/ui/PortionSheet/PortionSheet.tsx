@@ -94,10 +94,13 @@ type Props = {
   ready?: ReadyLeft;
   /** Offline a serving from shared leftovers says that they are counted later (AC-C.35). */
   online?: boolean;
-  /** `ready` is no longer there: eaten up, thrown out or the fridge was closed. */
+  /**
+   * `ready` is no longer there: eaten up, thrown out or the fridge was closed. Without `ready`:
+   * another person's recipe is, and the serving can still be logged (AC-B.10).
+   */
   gone?: boolean;
   /** Required without `ready`; from Today the leftovers' recipe may be gone (ADR-0047 §5). */
-  recipe?: Recipe | null;
+  recipe?: (Recipe & { personId?: number }) | null;
 };
 
 /** A serving of a recipe (OCT-160 §5, 3.1–3.3): servings or grams, live kcal and macros. */
@@ -229,6 +232,11 @@ export function PortionSheet({
       }
     >
       <div className="portion">
+        {gone && !ready && (
+          <Banner title={t('recipe.gone_banner')}>
+            {t('recipe.gone_log')}
+          </Banner>
+        )}
         {ready && (
           <p className="portion__from">
             {t('ready.from', {

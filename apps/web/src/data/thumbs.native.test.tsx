@@ -139,3 +139,22 @@ it('prefetchThumbs fetches with Bearer into the cache; sign-out clears it', asyn
   await clearLocal(1);
   expect(store.size).toBe(0);
 });
+
+it('a photo of another person’s recipe is never kept: gone as soon as the access is closed (ADR-0075 §3)', async () => {
+  serve();
+  function Theirs({ size }: { size?: 'full' }) {
+    const src = usePhotoSrc('p1', size, 7);
+    return src ? <img src={src} alt="" /> : null;
+  }
+  const { src } = await srcOf(<Theirs />);
+  expect(src).toMatch(/^blob:/);
+  await srcOf(<Theirs size="full" />);
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+    `${SERVER}/api/people/7/photos/p1`,
+    `${SERVER}/api/people/7/photos/p1?size=full`,
+  ]);
+  expect(store.size).toBe(0);
+
+  serve(404);
+  expect((await srcOf(<Theirs />)).src).toBe(BROKEN_SRC);
+});

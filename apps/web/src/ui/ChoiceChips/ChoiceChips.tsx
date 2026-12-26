@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { Check, Users } from 'lucide-react';
+import { SEP } from '../../i18n/translate';
 import './ChoiceChips.css';
 
 type Option<T extends string> = {
@@ -8,6 +9,8 @@ type Option<T extends string> = {
   disabled?: boolean;
   /** The label is someone's name: marked with an icon, a long one is cut on one line (OCT-1233). */
   person?: boolean;
+  /** After a cut name, always whole: « · 4». */
+  count?: string;
 };
 
 type Props<T extends string> = {
@@ -84,6 +87,12 @@ export function ChoiceChips<T extends string>(props: Props<T>) {
               <>
                 <Users aria-hidden="true" />
                 <span className="choice-chips__name">{o.label}</span>
+                {o.count !== undefined && (
+                  <span className="choice-chips__count">
+                    {SEP}
+                    {o.count}
+                  </span>
+                )}
               </>
             ) : (
               <>

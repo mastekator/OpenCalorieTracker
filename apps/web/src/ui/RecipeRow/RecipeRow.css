@@ -11,6 +11,29 @@
   overflow-wrap: anywhere;
 }
 
+/* Another person's recipe: the people icon and a name cut on one line (OCT-1233 A2). */
+.recipe-row__author {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.recipe-row__author svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.recipe-row__author-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .recipe-row__kcal {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

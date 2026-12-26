@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { List } from '../List/List';
-import { CHEESECAKE, PILAF, SALAD } from '../../features/kitchen/fixtures';
+import {
+  CHEESECAKE,
+  OTHER_PILAF,
+  PILAF,
+  SALAD,
+} from '../../features/kitchen/fixtures';
 import { RecipeRow } from './RecipeRow';
 
 const meta = {
@@ -51,3 +56,10 @@ export const MissingDark: Story = {
   args: { note: 'Missing: rice, carrots' },
   globals: dark,
 };
+
+/** OCT-1233 A2: another person's recipe — the icon and the name, read out as «Author: …». */
+export const Theirs: Story = {
+  args: { recipe: OTHER_PILAF, href: '/kitchen/people/1/21' },
+};
+export const TheirsDark: Story = { ...Theirs, globals: dark };
+export const TheirsRussian: Story = { ...Theirs, globals: { locale: 'ru' } };

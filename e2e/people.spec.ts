@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, addMeal, connect, register, serverMeals } from './app';
@@ -319,6 +320,78 @@ test('recipes are opened to a person and leave their device when closed, given u
     boris.getByRole('heading', { name: 'Share food with people you know' }),
   ).toBeVisible();
   await expect.poll(kept).toEqual([]);
+  await other.close();
+});
+
+test('another person’s recipe is found by its author, logged, and leaves with its photo when closed (OCT-1359)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const photo = await anna.request.post('/api/photos', {
+    data: readFileSync(PHOTO),
+    headers: { 'content-type': 'image/jpeg' },
+  });
+  const { photoId } = (await photo.json()) as { photoId: string };
+  const saved = await anna.request.post('/api/recipes', {
+    data: {
+      name: 'Borscht',
+      cookedG: null,
+      servings: null,
+      note: null,
+      photoId,
+      steps: [],
+      per100: { kcal: 50, proteinG: 2, fatG: 1, carbsG: 8 },
+      servingG: 250,
+      ingredients: [],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const share = async (on: boolean) => {
+    const sync = await anna.request.get('/api/sync?since=0');
+    const { people } = (await sync.json()) as { people: { id: number }[] };
+    const res = await anna.request.patch(`/api/people/${people[0]!.id}`, {
+      data: { shareRecipes: on },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+  };
+  await share(true);
+
+  await boris.goto('/kitchen');
+  await boris.getByRole('radio', { name: /^Anna/ }).click();
+  await boris.getByRole('link', { name: /Borscht.*Author: Anna/ }).click();
+  const hero = boris.locator('.recipe__photo img');
+  await expect
+    .poll(() => hero.evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+  const src = (await hero.getAttribute('src'))!;
+  expect(src).toMatch(/^\/api\/people\/\d+\/photos\//);
+  await boris.getByRole('button', { name: 'Log a serving' }).click();
+  await boris.getByRole('button', { name: /^Log to / }).click();
+  await expect(boris.getByRole('dialog')).toHaveCount(0);
+
+  const cached = () =>
+    boris.evaluate(async () => {
+      const urls: string[] = [];
+      for (const name of await caches.keys())
+        for (const r of await (await caches.open(name)).keys())
+          urls.push(r.url);
+      return urls.filter((u) => u.includes('/api/people/'));
+    });
+  expect(await cached()).toEqual([]);
+  await share(false);
+  await boris.reload();
+  await expect(boris.getByText('Recipe unavailable')).toBeVisible();
+  expect(
+    await boris.evaluate(async (url) => (await fetch(url)).status, src),
+  ).toBe(404);
+  await boris.getByRole('button', { name: 'Back to recipes' }).click();
+  await expect(boris.getByText('Borscht')).toHaveCount(0);
+  // The entry stays.
+  await boris.goto('/');
+  await expect(boris.getByText('Borscht')).toBeVisible();
   await other.close();
 });
 

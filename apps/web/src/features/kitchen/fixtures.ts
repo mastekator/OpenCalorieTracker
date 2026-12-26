@@ -1,4 +1,4 @@
-import type { ReadyLeft } from '../../data/DataContext';
+import type { OtherRecipe, ReadyLeft } from '../../data/DataContext';
 import type {
   Cook,
   FridgeItem,
@@ -304,4 +304,39 @@ export const COOKS: Cook[] = [
     by: 'me' as const,
     products: [],
   },
+];
+
+/** The longest a recipe's author and name may be, and a word that does not break (OCT-1233). */
+export const LONG_AUTHOR =
+  'Maximiliana-Alexandra Featherstonehaugh-Cholmondeley';
+const theirs = (
+  recipe: Recipe,
+  id: number,
+  personId: number,
+  author: string,
+): OtherRecipe => ({ ...recipe, id, personId, author, lastLoggedAt: null });
+export const OTHER_PILAF = theirs(PILAF, 21, 1, 'Anna');
+/** Sorted as `useOtherRecipes` does; the pilaf has the name of an own one. */
+export const OTHERS = [
+  OTHER_PILAF,
+  theirs(SALAD, 22, 1, 'Anna'),
+  theirs(CHEESECAKE, 23, 2, 'Boris'),
+];
+export const LONG_OTHERS = [
+  theirs(
+    {
+      ...PILAF,
+      name: 'Slow-cooked homemade lamb pilaf with carrots, chickpea, raisins and whole garlic',
+      note: `Longgrainbasmatirice${'Longgrainbasmatirice'} keeps its shape`,
+    },
+    31,
+    3,
+    LONG_AUTHOR,
+  ),
+  theirs(
+    { ...SALAD, name: 'Longgrainbasmatirice'.repeat(2) },
+    32,
+    3,
+    LONG_AUTHOR,
+  ),
 ];

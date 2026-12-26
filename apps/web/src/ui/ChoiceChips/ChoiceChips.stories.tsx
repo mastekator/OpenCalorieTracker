@@ -83,7 +83,12 @@ export const People: Story = {
         options={[
           { value: 'mine', label: 'Mine' },
           { value: '1', label: 'Anna', person: true },
-          { value: '2', label: 'Without spaces '.repeat(6), person: true },
+          {
+            value: '2',
+            label: 'Without spaces '.repeat(6),
+            person: true,
+            count: '1,000',
+          },
         ]}
         value="1"
         onChange={() => {}}
@@ -98,6 +103,9 @@ export const People320LargeText: Story = {
   decorators: [largerText],
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('radio', { name: 'Anna' });
+    // The name is cut, the number after it is whole.
+    const count = canvasElement.querySelector('.choice-chips__count')!;
+    await expect(count.scrollWidth).toBeLessThanOrEqual(count.clientWidth);
     // Not `pastBox`: it counts the cut end of the name too.
     await expect(pastWindow(canvasElement, '.choice-chips *')).toEqual([]);
   },

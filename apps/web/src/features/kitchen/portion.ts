@@ -31,11 +31,15 @@ export function portionMeal(
 /**
  * The recipe photo as a Blob for the meal's own copy: one owner per photo (409
  * photo_in_use), so the diary entry outlives the recipe's photo. Full size, else the
- * cached preview offline, else none — the portion is saved either way.
+ * cached preview offline, else none — the portion is saved either way. `personId`: another
+ * person's recipe; its photo is never cached.
  */
-export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
+export async function recipePhoto(
+  photoId: string,
+  personId?: number,
+): Promise<Blob | undefined> {
   try {
-    const res = await apiFetch(thumbUrl(photoId, 'full'), {
+    const res = await apiFetch(thumbUrl(photoId, 'full', personId), {
       signal: AbortSignal.timeout(4000),
     });
     if (res.ok) return await res.blob();
@@ -44,7 +48,7 @@ export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
   }
   try {
     if (typeof caches === 'undefined') return;
-    const hit = await caches.match(thumbUrl(photoId), {
+    const hit = await caches.match(thumbUrl(photoId, undefined, personId), {
       cacheName: THUMBS_CACHE,
     });
     return hit ? await hit.blob() : undefined;
@@ -62,13 +66,14 @@ export async function logPortion(
   item: DishItemInput,
   when: { mealType: MealType; at: Date },
   photoId?: string | null,
+  personId?: number,
 ) {
   const meal = portionMeal(item, when.mealType, when.at);
   await createMeal(
     db,
     // The tap; the queue sends this very value later (ADR-0032 §2).
     { ...meal, loggedAt: new Date().toISOString() },
-    photoId ? await recipePhoto(photoId) : undefined,
+    photoId ? await recipePhoto(photoId, personId) : undefined,
   );
   return meal.clientId;
 }
