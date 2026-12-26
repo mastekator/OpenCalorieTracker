@@ -60,3 +60,28 @@ it('the old block leaving after the new one came keeps the new offset', () => {
   second();
   expect(offset()).toBe('');
 });
+
+it('counts what a pinned block covers, wherever it is now, and nothing for one in the flow', () => {
+  const pinned = () =>
+    document.documentElement.style.getPropertyValue('--bottom-bar-pinned');
+  const { el, resize } = bar(80);
+  el.style.cssText = 'position: sticky; bottom: 49px';
+  const detach = bottomBar(el)!;
+  notify();
+  expect(pinned()).toBe('129px');
+  // Back in the flow, 300px above the window's bottom edge.
+  vi.mocked(el.getBoundingClientRect).mockReturnValue(
+    new DOMRect(0, -300, 320, 80),
+  );
+  notify();
+  expect(offset()).toBe('300px');
+  expect(pinned()).toBe('129px');
+  el.style.position = 'static';
+  notify();
+  expect(pinned()).toBe('');
+  el.style.position = 'fixed';
+  resize(80);
+  expect(pinned()).toBe('129px');
+  detach();
+  expect(pinned()).toBe('');
+});

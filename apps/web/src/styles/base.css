@@ -67,6 +67,63 @@ dialog {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Keyboard focus stops between the top and bottom bars (OCT-1387). Not inside the bars, where the page
+   would jump, nor in what scrolls by itself. :where(): a screen's own scroll-margin wins. */
+:where(
+  :focus-visible:not(
+    [data-pointer-focus],
+    dialog *,
+    .navbar *,
+    .offline-bar *,
+    .tabbar *,
+    .sidebar *,
+    .save-bar *,
+    .report-bar *,
+    .cook__bar *,
+    .consent__foot *,
+    .meal-edit__body *,
+    .meal-edit__footer *,
+    .toast *,
+    .award-toast *,
+    :is(input, textarea):read-write,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  )
+) {
+  scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+}
+
+/* Fields. Not on touch screens, where this would change the scroll with the on-screen keyboard. */
+@media (pointer: fine) {
+  /* WebKit scrolls to the caret and ignores the field's margin, so there is extra room for the field
+     around it. Chromium does the same with the parts of a date or time. */
+  html:has(
+    :is(
+      :is(input, textarea):read-write,
+      input:is([type='date'], [type='datetime-local'], [type='time'])
+    ):focus-visible
+  ) {
+    scroll-padding-block: calc(var(--under-navbar) + var(--space-2))
+      calc(var(--above-bottom-bars) + var(--space-4));
+  }
+
+  /* Where a date or time does not match :focus-visible: any part of it in WebKit, the picker button in
+     Chromium. */
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  ),
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  )::-webkit-calendar-picker-indicator {
+    scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+  }
+}
+
 /* Programmatic focus targets (headings moved to for screen readers) are not controls. */
 [tabindex='-1']:focus-visible {
   outline: none;
