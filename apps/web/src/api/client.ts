@@ -28,6 +28,10 @@ export class ApiError extends Error {
   }
 }
 
+/** No answer from the server itself: the write may have been done. */
+export const isUnanswered = (err: unknown) =>
+  !(err instanceof ApiError && err.status > 0 && err.status < 502);
+
 /** Whose AI failed (ADR-0031 §2): `details.aiSource` of an AI error, to word the message. */
 export function aiSourceOf(err: unknown) {
   const details = err instanceof ApiError ? err.details : undefined;
