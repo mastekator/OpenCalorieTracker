@@ -21,13 +21,15 @@
 /* «Can cook» group titles (OCT-791 N): an icon before the text. */
 .kitchen__cook-title {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
 }
 
+/* As tall as a line: beside the first one when a long name wraps. */
 .kitchen__cook-title svg {
+  flex: none;
   inline-size: 1em;
-  block-size: 1em;
+  block-size: calc(var(--text-footnote-lh) * 1em);
 }
 
 .kitchen__cook-title svg.kitchen__warn {

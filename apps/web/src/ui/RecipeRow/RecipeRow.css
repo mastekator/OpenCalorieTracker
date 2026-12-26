@@ -47,6 +47,7 @@
   gap: var(--space-1);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
   color: var(--color-warning);
 }
 

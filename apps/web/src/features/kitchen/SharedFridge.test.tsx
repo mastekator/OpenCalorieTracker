@@ -19,7 +19,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { loadDict } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { IDEAS } from '../ideas/fixtures';
-import { FRIDGE, READY_LEFT } from './fixtures';
+import { FRIDGE, PILAF, READY_LEFT } from './fixtures';
 import { KitchenScreen } from './KitchenScreen';
 import { MoveSheet, type MoveCounts } from './MoveSheet';
 
@@ -485,6 +485,57 @@ it('cooked dishes of another person’s fridge: first on its tab, with who cooke
 
   fireEvent.click(screen.getByRole('radio', { name: 'Recipes' }));
   await screen.findByRole('heading', { name: /^Cooked\s·\sAnna$/ });
+});
+
+it('«Can cook»: both titles say whose fridge is checked, only for another person’s (OCT-1398)', async () => {
+  const uses = (id: number, name: string, ...ingredients: string[]) => ({
+    ...PILAF,
+    id,
+    name,
+    ingredients: ingredients.map((i) => ({
+      ...PILAF.ingredients[0]!,
+      name: i,
+    })),
+  });
+  await db.put('recipes', uses(31, 'Porridge', 'Rice'));
+  await db.put('recipes', uses(32, 'Pudding', 'Rice', 'Feta'));
+  await db.put('fridgeItems', { ...RICE, qty: 5000, unit: 'g' });
+  await db.put('kv', 1, 'fridgeChoice');
+  answer = (url) =>
+    url.includes('/shared?')
+      ? Response.json({
+          fridge: {
+            cursor: 5,
+            items: url.endsWith('=0')
+              ? [{ ...RICE, qty: 5000, unit: 'g' }]
+              : [],
+            ready,
+          },
+        })
+      : undefined;
+  await show();
+  await chosen('Anna');
+  await row(/^Rice/);
+  const titles = () =>
+    [...document.querySelectorAll('.kitchen__cook-title')].map((e) =>
+      e.textContent!.replace(/\s/g, ' '),
+    );
+  const canCook = async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'Recipes' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Can cook/ }));
+  };
+  await canCook();
+  expect(titles()).toEqual([
+    'Everything’s at home · Anna',
+    'Almost — 1–2 missing · Anna',
+  ]);
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Fridge' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Mine' }));
+  await chosen('Mine');
+  await row(/^Rice/);
+  await canCook();
+  expect(titles()).toEqual(['Everything’s at home', 'Almost — 1–2 missing']);
 });
 
 it('the own fridge: cooked dishes are on its tab only when others use it', async () => {
