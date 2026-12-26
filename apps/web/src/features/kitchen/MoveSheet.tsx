@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CookingPot, Refrigerator } from 'lucide-react';
-import { ApiError } from '../../api/client';
+import { isUnanswered } from '../../api/client';
 import { UnsentPortions } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -29,10 +29,7 @@ type Failed = 'error' | 'lost' | 'unsent' | 'closed';
 const reason = (err: unknown): Failed => {
   if (err instanceof UnsentPortions) return 'unsent';
   if (isGone(err)) return 'closed';
-  // No answer from the server itself: it may have moved everything.
-  return err instanceof ApiError && err.status > 0 && err.status < 502
-    ? 'error'
-    : 'lost';
+  return isUnanswered(err) ? 'lost' : 'error';
 };
 
 /** «Move mine here?» (OCT-1233 B, AC-C.10): what goes, what changes; all or nothing. Mounted while open. */

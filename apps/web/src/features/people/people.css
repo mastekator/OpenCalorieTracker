@@ -100,6 +100,11 @@
   color: var(--color-text-secondary);
 }
 
+.people-facts__icon--warn {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
 .people-facts__hint {
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
@@ -109,4 +114,26 @@
 .people-sheet__name {
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+/* What each keeps when a shared fridge ends; one under the other when narrow. */
+.people-sides {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--text-body-size) * 9)), 1fr)
+  );
+  gap: var(--space-2);
+}
+
+.people-sides__side {
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  overflow-wrap: anywhere;
+}
+
+.people-sides__side b {
+  display: block;
 }

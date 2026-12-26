@@ -77,14 +77,16 @@ export function PeopleDemo() {
   );
 }
 
-const sharedKey = ({ dishes, recipes }: PersonShares) =>
-  dishes && recipes
-    ? 'people.you_share_both'
-    : dishes
-      ? 'people.you_share'
-      : recipes
-        ? 'people.you_share_recipes'
-        : 'people.you_share_no';
+const SHARES = ['dishes', 'recipes', 'fridge'] as const;
+/** «You share: dishes, fridge». */
+const sharedText = (t: ReturnType<typeof useT>['t'], shares: PersonShares) => {
+  const what = SHARES.filter((k) => shares[k]);
+  return what.length
+    ? t('people.you_share', {
+        what: what.map((k) => t(`people.you_share_${k}`)).join(', '),
+      })
+    : t('people.you_share_no');
+};
 
 function People() {
   const { t } = useT();
@@ -208,7 +210,7 @@ function People() {
                   key={p.id}
                   ref={p.id === joined ? joinedRow : undefined}
                   icon={<PersonMark name={p.name} />}
-                  description={t(sharedKey(p.shares))}
+                  description={sharedText(t, p.shares)}
                   onClick={() => navigate(`${PEOPLE_PATH}/${p.id}`)}
                 >
                   {p.name}

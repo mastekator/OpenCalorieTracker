@@ -44,8 +44,8 @@ test('two people connect by a link through the sign-in, then one removes the con
   // The other side sees it, but cannot change it.
   await boris.reload();
   await boris.getByRole('button', { name: /^Anna/ }).click();
-  // Dishes and recipes.
-  await expect(boris.getByText('Closed', { exact: true })).toHaveCount(3);
+  // Recipes and the fridge both ways, and her dishes.
+  await expect(boris.getByText('Closed', { exact: true })).toHaveCount(5);
 
   await boris.getByRole('button', { name: 'Remove connection' }).click();
   await boris.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -319,6 +319,105 @@ test('recipes are opened to a person and leave their device when closed, given u
     boris.getByRole('heading', { name: 'Share food with people you know' }),
   ).toBeVisible();
   await expect.poll(kept).toEqual([]);
+  await other.close();
+});
+
+test('a shared fridge is closed: each keeps their own, theirs leaves the device (OCT-1362)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const add = async (page: Page, name: string, person?: number) => {
+    const res = await page.request.post(
+      `/api/fridge/items${person === undefined ? '' : `?person=${person}`}`,
+      {
+        data: {
+          clientId: randomUUID(),
+          items: [{ name, qty: 500, unit: 'g', source: 'manual' }],
+        },
+      },
+    );
+    expect(res.ok(), await res.text()).toBe(true);
+  };
+  await add(anna, 'Milk');
+
+  await anna.goto('/settings/people');
+  await anna.getByRole('button', { name: /^Boris/ }).click();
+  const share = anna.getByRole('switch', { name: /Fridge$/ });
+  await share.click();
+  await expect(
+    anna.getByText('Leftovers can hint at how much you ate'),
+  ).toBeVisible();
+  await anna.getByRole('button', { name: 'Share the fridge' }).click();
+  await expect(share).toBeChecked();
+
+  await boris.goto('/settings/people');
+  await boris.getByRole('button', { name: /^Anna/ }).click();
+  await boris.getByRole('button', { name: /^Fridge/ }).click();
+  await boris.getByRole('button', { name: 'Go to the fridge' }).click();
+  await expect(boris.getByRole('radio', { name: 'Anna' })).toBeChecked();
+  const row = (page: Page, name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name},`) });
+  await expect(row(boris, 'Milk')).toBeVisible();
+  const sync = await boris.request.get('/api/sync?since=0');
+  const { people } = (await sync.json()) as { people: { id: number }[] };
+  await add(boris, 'Oats', people[0]!.id);
+
+  await share.click();
+  const ask = anna.getByRole('dialog', { name: 'Stop sharing the fridge?' });
+  await expect(ask.getByText('2 items', { exact: true })).toBeVisible();
+  await expect(ask.getByText('1 item', { exact: true })).toBeVisible();
+  await ask.getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(share).not.toBeChecked();
+
+  await boris.reload();
+  await expect(boris.getByText('The shared fridge is closed')).toBeVisible();
+  await expect(
+    boris.getByText('What you added was copied here: 1 item.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(row(boris, 'Oats')).toBeVisible();
+  await expect(row(boris, 'Milk')).toHaveCount(0);
+  const theirs = () =>
+    boris.evaluate(async () => {
+      let left = 0;
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('oct-')) continue;
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        for (const store of ['sharedFridge', 'sharedReady'])
+          if (db.objectStoreNames.contains(store))
+            left += await new Promise<number>((resolve) => {
+              const count = db.transaction(store).objectStore(store).count();
+              count.onsuccess = () => resolve(count.result);
+            });
+        db.close();
+      }
+      return left;
+    });
+  await expect.poll(theirs).toBe(0);
+
+  const saved = boris.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/account/settings') &&
+      r.request().method() === 'PATCH',
+  );
+  await boris.getByRole('button', { name: 'Got it' }).click();
+  expect((await saved).ok()).toBe(true);
+  await boris.reload();
+  await expect(row(boris, 'Oats')).toBeVisible();
+  await expect(boris.getByText('The shared fridge is closed')).toHaveCount(0);
+  await anna.goto('/kitchen');
+  await anna.getByRole('radio', { name: 'Fridge', exact: true }).click();
+  await expect(row(anna, 'Oats')).toBeVisible();
+  await expect(row(anna, 'Milk')).toBeVisible();
   await other.close();
 });
 

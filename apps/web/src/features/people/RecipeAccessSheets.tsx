@@ -8,13 +8,19 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useSubmit } from './PeopleSheets';
 import './people.css';
 
-function Facts({ items }: { items: [ReactNode, string, string][] }) {
+/** `warn`: the one that must not be missed. */
+type Fact = [icon: ReactNode, title: string, hint: string, warn?: boolean];
+
+export function Facts({ items }: { items: Fact[] }) {
   return (
     // Safari drops the list role with `list-style: none`.
     <ul className="people-facts" role="list">
-      {items.map(([icon, title, hint]) => (
+      {items.map(([icon, title, hint, warn]) => (
         <li key={title} className="people-facts__item">
-          <span className="people-facts__icon" aria-hidden="true">
+          <span
+            className={`people-facts__icon${warn ? ' people-facts__icon--warn' : ''}`}
+            aria-hidden="true"
+          >
             {icon}
           </span>
           <div>

@@ -50,11 +50,18 @@ export const shareRecipes = (id: number, on: boolean) =>
     body: { shareRecipes: on },
   });
 
-/** Gives up the recipes the person opened to the user (ADR-0075 §1). */
-export const declineRecipes = (id: number) =>
+/** `false` also leaves each their own (ADR-0075 §7). */
+export const shareFridge = (id: number, on: boolean) =>
+  api(`/api/people/${id}`, z.custom<Person>(), {
+    method: 'PATCH',
+    body: { shareFridge: on },
+  });
+
+/** Gives up what the person opened to the user (ADR-0075 §1). */
+export const declineShare = (id: number, kind: 'recipes' | 'fridge') =>
   api(`/api/people/${id}/decline`, z.custom<Person>(), {
     method: 'POST',
-    body: { kind: 'recipes' },
+    body: { kind },
   });
 
 export const removePerson = (id: number) =>

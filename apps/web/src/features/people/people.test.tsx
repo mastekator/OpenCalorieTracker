@@ -10,7 +10,13 @@ import {
 import type { ReactNode } from 'react';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import type { MeResponse, Person, Recipe } from '@oct/shared';
+import type {
+  FridgeItem,
+  MeResponse,
+  Person,
+  ReadyDish,
+  Recipe,
+} from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -18,6 +24,7 @@ import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { JOIN_CODE_KEY } from './joinCode';
+import { FRIDGE, READY_LEFT } from '../kitchen/fixtures';
 import { PeopleDemo, PeopleScreen } from './PeopleScreen';
 import { PersonScreen } from './PersonScreen';
 
@@ -28,18 +35,25 @@ const person = (
   name: string,
   dishes = true,
   recipes: { mine?: boolean; theirs?: boolean } = {},
+  fridge: { mine?: boolean; theirs?: boolean } = {},
 ): Person => ({
   id,
   name,
-  shares: { dishes, recipes: recipes.mine },
-  sharesWithMe: { dishes: true, recipes: recipes.theirs },
+  shares: { dishes, recipes: recipes.mine, fridge: fridge.mine },
+  sharesWithMe: {
+    dishes: true,
+    recipes: recipes.theirs,
+    fridge: fridge.theirs,
+  },
   lastSharedAt: null,
 });
 const fail = (status: number, code: string) =>
   Response.json({ error: { code } }, { status });
 
 type Call = { url: string; method: string; body?: unknown };
-type Answer = (call: Call) => Response | Promise<Response> | undefined;
+type Answer = (
+  call: Call,
+) => Response | undefined | Promise<Response | undefined>;
 let calls: Call[];
 /** The server's list, sent by every sync. */
 let people: Person[];
@@ -500,7 +514,7 @@ describe('without a network and in the demo', () => {
 });
 
 describe('PersonScreen', () => {
-  it('turns my «Dishes» off; theirs is read-only; no fridge yet', async () => {
+  it('turns my «Dishes» off; theirs is read-only', async () => {
     people = [person(3, 'Anna')];
     serve((c) => {
       if (c.url !== '/api/people/3') return;
@@ -520,8 +534,7 @@ describe('PersonScreen', () => {
       shareDishes: false,
     });
     await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('false'));
-    expect(screen.getAllByRole('switch')).toHaveLength(2);
-    expect(screen.queryByText(/Fridge/)).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
   });
 
   it('goes back when a refused switch is answered with an error', async () => {
@@ -699,6 +712,246 @@ describe('PersonScreen: recipes (OCT-1277)', () => {
     serve(() => Promise.reject(new TypeError('offline')));
     await open(<PersonScreen id={3} />);
     await click(/^Recipes/);
+    expect(((await button('Opt out')) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});
+
+describe('PersonScreen: fridge (OCT-1362)', () => {
+  const PATH = '/api/people/3';
+  const mine = () => screen.findByRole('switch', { name: /Fridge$/ });
+  const linked = (own?: boolean, theirs?: boolean) =>
+    person(3, 'Anna', true, {}, { mine: own, theirs });
+  const item = (
+    id: number,
+    addedBy: FridgeItem['addedBy'],
+    qty = 100,
+  ): FridgeItem => ({ ...FRIDGE[0]!, id, qty, addedBy, fridgeRev: 1 });
+  const dish = (
+    id: number,
+    addedBy: ReadyDish['addedBy'],
+    poolG = 500,
+  ): ReadyDish => ({ ...READY_LEFT[0]!.dish, id, poolG, addedBy });
+
+  /** On the device: 3 items and 2 dishes in the own fridge, 2 items and a dish in Anna's. */
+  const stock = async () => {
+    const db = await openUserDb(USER);
+    // The last one ran out and is counted nowhere.
+    for (const i of [item(1, 3), item(2, 'me'), item(3, 'me'), item(4, 3, 0)])
+      await db.put('fridgeItems', i);
+    for (const d of [dish(1, 3), dish(2, 'me'), dish(3, 3, 0)])
+      await db.put('readyDishes', d);
+    for (const i of [item(11, 'me'), item(12, 3)])
+      await db.put('sharedFridge', { ...i, personId: 3 });
+    await db.put('sharedReady', { ...dish(11, 'me'), personId: 3 });
+    // Eaten up by the user: not a leftover any more.
+    await db.put('sharedReady', { ...dish(12, 'me', 200), personId: 3 });
+    await db.put('meals', {
+      clientId: 'm',
+      eatenAt: '2026-12-01T08:00:00.000Z',
+      localDate: '2026-12-01',
+      items: [{ readyDishId: 12, grams: 200 }],
+    } as never);
+    await db.put('kv', { 3: { cursor: 5, edits: 0, at: 1 } }, 'fridgeReads');
+    db.close();
+  };
+  /** Until the write, the shared fridge has nothing new to say. */
+  const live = (first: Person, answer: Answer = () => undefined) => {
+    people = [first];
+    serve(async (c) => {
+      const own = await answer(c);
+      if (own) return own;
+      if (c.url.startsWith(`${PATH}/shared`)) return fail(500, 'internal');
+      if (c.url === PATH && c.method === 'PATCH')
+        people = [linked((c.body as { shareFridge: boolean }).shareFridge)];
+      else if (c.url === `${PATH}/decline`) people = [linked()];
+      else if (c.url === PATH && c.method === 'DELETE') {
+        people = [];
+        return new Response(null, { status: 204 });
+      } else return;
+      return Response.json(people[0]);
+    });
+  };
+  const sheet = (name: string) => screen.findByRole('dialog', { name });
+  const sides = (within: HTMLElement) =>
+    [...within.querySelectorAll('.people-sides__side')].map((s) =>
+      [...s.children].map((c) => c.textContent),
+    );
+  const WHOLE = 'the whole fridge';
+  const OWN = [
+    ['You keep', '3 items', '2 cooked dishes', WHOLE],
+    ['Anna', '1 item', '1 cooked dish', 'a copy of what they added'],
+  ];
+  const THEIRS = [
+    ['Anna', '2 items', '1 cooked dish', WHOLE],
+    ['You get', '1 item', '1 cooked dish', 'a copy of what you added'],
+  ];
+  const kept = async () => {
+    const db = await openUserDb(USER);
+    const n =
+      (await db.count('sharedFridge')) + (await db.count('sharedReady'));
+    const choice = (await db.get('kv', 'fridgeChoice')) as unknown;
+    db.close();
+    return { n, choice };
+  };
+
+  it('shares only by the button, after all four facts (AC-A.3)', async () => {
+    live(linked());
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await mine());
+    for (const fact of [
+      'One shared list',
+      'Cooked dishes are shared too',
+      'Leftovers can hint at how much you ate',
+      'The list can be used for AI ideas',
+    ])
+      expect(await screen.findByText(fact)).toBeTruthy();
+    await click('Not now');
+    expect(sent(PATH, 'PATCH')).toEqual([]);
+    fireEvent.click(await mine());
+    await click('Share the fridge');
+    expect(
+      await screen.findByText('You run it together, cooked dishes too'),
+    ).toBeTruthy();
+    expect(sent(PATH, 'PATCH').map((c) => c.body)).toEqual([
+      { shareFridge: true },
+    ]);
+  });
+
+  it('closing says what each keeps, then closes (AC-C.27)', async () => {
+    await stock();
+    live(linked(true));
+    await open(<PersonScreen id={3} />);
+    const own = await mine();
+    own.focus();
+    fireEvent.click(own);
+    const ask = await sheet('Stop sharing the fridge?');
+    await waitFor(() => expect(sides(ask)).toEqual(OWN));
+    await click('Cancel');
+    expect(sent(PATH, 'PATCH')).toEqual([]);
+    expect(document.activeElement).toBe(own);
+    fireEvent.click(own);
+    await click('Stop sharing');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('false'));
+    expect(sent(PATH, 'PATCH')[0]!.body).toEqual({ shareFridge: false });
+    expect(document.activeElement).toBe(own);
+  });
+
+  it('nothing of theirs: says so, without the note about copies', async () => {
+    const db = await openUserDb(USER);
+    await db.put('fridgeItems', item(2, 'me'));
+    db.close();
+    live(linked(true));
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await mine());
+    const ask = await sheet('Stop sharing the fridge?');
+    await waitFor(() =>
+      expect(sides(ask)[1]).toEqual([
+        'Anna',
+        'Nothing',
+        'nothing of theirs is here',
+      ]),
+    );
+    expect(screen.queryByText(/^Copied items/)).toBeNull();
+  });
+
+  it('the recipient sees the warning and leaves: theirs is off the device, «Mine» is open (AC-A.4, C.28)', async () => {
+    await stock();
+    live(linked(false, true));
+    await open(<PersonScreen id={3} />);
+    const row = await button(/^Fridge/);
+    row.focus();
+    fireEvent.click(row);
+    expect(
+      await screen.findByText('They can hint at how much you ate.', {
+        exact: false,
+      }),
+    ).toBeTruthy();
+    await click('Opt out');
+    const ask = await sheet('Leave this fridge?');
+    await waitFor(() => expect(sides(ask)).toEqual(THEIRS));
+    expect(sent(`${PATH}/decline`)).toEqual([]);
+    await click('Leave');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Fridge/ })).toBeNull(),
+    );
+    expect(sent(`${PATH}/decline`)[0]!.body).toEqual({ kind: 'fridge' });
+    expect(await kept()).toEqual({ n: 0, choice: 'mine' });
+    expect(focused()).toBe('Fridge');
+  });
+
+  it('«Go to the fridge» opens that fridge', async () => {
+    await stock();
+    live(linked(false, true));
+    const location = await open(<PersonScreen id={3} />);
+    await click(/^Fridge/);
+    await click('Go to the fridge');
+    await waitFor(() => expect(location.history.at(-1)).toBe('/kitchen'));
+    expect((await kept()).choice).toBe(3);
+  });
+
+  it('removing the connection: a pair of numbers for each open fridge', async () => {
+    await stock();
+    live(linked(true, true));
+    await open(<PersonScreen id={3} />);
+    await click('Remove connection');
+    const ask = await sheet('Remove connection?');
+    await waitFor(() => expect(sides(ask)).toEqual([...OWN, ...THEIRS]));
+    expect(within(ask).getByText('My fridge')).toBeTruthy();
+    expect(within(ask).getByText('Fridge: Anna')).toBeTruthy();
+    fireEvent.click(
+      within(ask).getByRole('button', { name: 'Remove connection' }),
+    );
+    expect(await screen.findByText('Connection removed')).toBeTruthy();
+    expect(sent(PATH, 'DELETE')).toHaveLength(1);
+    expect(await kept()).toEqual({ n: 0, choice: 'mine' });
+  });
+
+  it.each([
+    ['the server refused', () => fail(500, 'internal'), /Nothing changed/],
+    [
+      'no answer',
+      () => Promise.reject(new TypeError('offline')),
+      /it’s unclear if access was closed/,
+    ],
+  ])(
+    '%s: the sheet stays with the reason (AC-A.9)',
+    async (_, answer, text) => {
+      await stock();
+      live(linked(true, true), (c) =>
+        c.url === PATH && c.method !== 'GET' ? answer() : undefined,
+      );
+      await open(<PersonScreen id={3} />);
+      fireEvent.click(await mine());
+      await click('Stop sharing');
+      expect((await screen.findByRole('alert')).textContent).toMatch(text);
+      expect(await sheet('Stop sharing the fridge?')).toBeTruthy();
+      await click('Cancel');
+      await click('Remove connection');
+      const ask = await sheet('Remove connection?');
+      fireEvent.click(
+        within(ask).getByRole('button', { name: 'Remove connection' }),
+      );
+      expect((await screen.findByRole('alert')).textContent).toMatch(text);
+      expect((await kept()).n).toBe(4);
+    },
+  );
+
+  it('offline: the switch does nothing, and leaving is off', async () => {
+    await stock();
+    const db = await openUserDb(USER);
+    await db.put('kv', [linked(true, true)], 'people');
+    db.close();
+    goOffline();
+    serve(() => Promise.reject(new TypeError('offline')));
+    await open(<PersonScreen id={3} />);
+    const own = await mine();
+    fireEvent.click(own);
+    expect(own.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await click(/^Fridge/);
     expect(((await button('Opt out')) as HTMLButtonElement).disabled).toBe(
       true,
     );

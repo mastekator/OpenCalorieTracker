@@ -360,6 +360,32 @@ export const SharedFridgeMutualRussian: Story = {
   ...SharedFridgeMutual,
   globals: { locale: 'ru' },
 };
+/** Someone's fridge closed to the user: the message in «Mine» until «Got it» (OCT-1362). */
+const ended = {
+  person: undefined,
+  others: [],
+  items: FRIDGE,
+  ended: { items: 4, dishes: 1 },
+};
+export const SharedFridgeEnded = sharedState(ended);
+export const SharedFridgeEndedDark: Story = {
+  ...SharedFridgeEnded,
+  globals: dark,
+};
+export const SharedFridgeEndedRussian: Story = {
+  ...SharedFridgeEnded,
+  globals: { locale: 'ru' },
+};
+export const SharedFridgeEndedNothing = sharedState({
+  ...ended,
+  items: [],
+  ended: { items: 0, dishes: 0 },
+});
+export const SharedFridgeEndedLargeText: Story = {
+  ...sharedState({ ...ended, ended: { items: 1000, dishes: 24 } }),
+  decorators: [largerText],
+  globals: { viewport: { value: 'phone320' } },
+};
 export const SharedFridgeLoading = sharedState({ items: undefined });
 export const SharedFridgeLoadingDark: Story = {
   ...SharedFridgeLoading,
