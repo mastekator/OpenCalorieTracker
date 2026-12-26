@@ -134,10 +134,8 @@
   cursor: pointer;
 }
 
-.inline-field--date:has(.inline-field__date:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-sm);
+.inline-field--date {
+  border-radius: var(--radius-sm); /* of the focus ring */
 }
 
 /* A read-only empty date (deadline without a target): an inactive hint, not an accent prompt. */

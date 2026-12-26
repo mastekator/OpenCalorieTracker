@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- With a keyboard, date and time fields show the focus ring in Safari too, and on their calendar button in Chrome
 - Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does
 - Period report: on a phone, a link about calories no longer hides the «Calories» heading under the top bar in older versions of Chrome
 - Fridge: with a keyboard or a screen reader you keep your place after deleting an item, «Undo» and a successful «Try again»

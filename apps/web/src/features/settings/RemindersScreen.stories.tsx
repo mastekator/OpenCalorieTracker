@@ -1,3 +1,4 @@
+import { focusPicker } from '../../ui/storyFocus';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { DEFAULT_REMINDERS } from '../../native/reminders';
@@ -38,4 +39,13 @@ export const Denied: Story = {
 /** Android until OCT-737: no «Open Settings», the text says where. */
 export const DeniedAndroid: Story = {
   args: { ...Denied.args, canOpenSettings: false },
+};
+/** Reached with Tab: the ring is seen on the date or time. */
+export const KeyboardFocus: Story = {
+  ...On,
+  play: ({ canvasElement }) => focusPicker(canvasElement, 'input'),
+};
+export const KeyboardFocusDark: Story = {
+  ...KeyboardFocus,
+  globals: { theme: 'dark' },
 };

@@ -4,6 +4,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../src/i18n';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 import '../src/styles/layout.css';
+import '../src/ui/keyboard';
 
 const preview: Preview = {
   globalTypes: {
