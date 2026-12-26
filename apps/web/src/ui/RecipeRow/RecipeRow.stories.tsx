@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { pastBox } from '../../../.storybook/largeText';
 import { List } from '../List/List';
 import {
   CHEESECAKE,
@@ -55,6 +57,20 @@ export const Missing: Story = {
 export const MissingDark: Story = {
   args: { note: 'Missing: rice, carrots' },
   globals: dark,
+};
+
+/** OCT-1398: a 40-letter word wraps inside the card. */
+export const MissingLongWord: Story = {
+  args: { note: 'Missing: Superlongnamewithoutanyspacesatallforty0, rice' },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(/Superlong/);
+    await expect(pastBox(canvasElement, '.recipe-row__main')).toEqual([]);
+  },
+};
+export const MissingLongWordDark: Story = {
+  ...MissingLongWord,
+  globals: { ...MissingLongWord.globals, ...dark },
 };
 
 /** OCT-1233 A2: another person's recipe — the icon and the name, read out as «Author: …». */

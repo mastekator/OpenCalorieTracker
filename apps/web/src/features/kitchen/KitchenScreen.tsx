@@ -68,6 +68,7 @@ import type {
   SearchOff,
 } from '../../ui/ManualDishSheet/FoodSearch';
 import { useT } from '../../i18n';
+import { SEP } from '../../i18n/translate';
 import { isLimitError } from '../supplements/LimitBanner';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -523,6 +524,8 @@ export function KitchenView({
   const canCount = found ? found.all.length + found.almost.length : 0;
   // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
   const cook = canCount ? found : undefined;
+  /** Whose fridge «Can cook» is checked against, when not the user's own (OCT-1398). */
+  const whose = fridge?.others?.find((o) => o.id === fridge.person)?.name;
   const authors = [...new Map(others.map((r) => [r.personId, r.author]))];
   const ofPerson = (id: number) => others.filter((r) => r.personId === id);
   const filters: {
@@ -838,7 +841,9 @@ export function KitchenView({
                           className="kitchen__ok"
                           aria-hidden="true"
                         />
-                        {t('kitchen.all_home')}
+                        {[t('kitchen.all_home'), whose]
+                          .filter(Boolean)
+                          .join(SEP)}
                       </span>
                     }
                     footer={!cook.almost.length && t('kitchen.cook_note')}
@@ -856,7 +861,7 @@ export function KitchenView({
                           className="kitchen__warn"
                           aria-hidden="true"
                         />
-                        {t('kitchen.almost')}
+                        {[t('kitchen.almost'), whose].filter(Boolean).join(SEP)}
                       </span>
                     }
                     footer={t('kitchen.cook_note')}
