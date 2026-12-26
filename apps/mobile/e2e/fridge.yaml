@@ -28,12 +28,7 @@ androidWebViewHierarchy: devtools
 - waitForAnimationToEnd
 
 # He has a fridge of his own, so hers is chosen by hand.
-- tapOn: 'Kitchen'
-- extendedWaitUntil:
-    visible: 'Fridge'
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: 'Fridge'
+- runFlow: common/open-fridge.yaml
 - extendedWaitUntil:
     visible: 'Anna'
     timeout: 15000
@@ -112,12 +107,7 @@ androidWebViewHierarchy: devtools
     file: common/see-label.yaml
     env:
       LABEL: 'Borscht, .*500.*'
-- tapOn: 'Kitchen'
-- extendedWaitUntil:
-    visible: 'Fridge'
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: 'Fridge'
+- runFlow: common/open-fridge.yaml
 - runFlow:
     file: common/see-label.yaml
     env:
@@ -136,12 +126,7 @@ androidWebViewHierarchy: devtools
     visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
-- tapOn: 'Kitchen'
-- extendedWaitUntil:
-    visible: 'Fridge'
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: 'Fridge'
+- runFlow: common/open-fridge.yaml
 - extendedWaitUntil:
     visible: 'The shared fridge is closed'
     timeout: 15000
