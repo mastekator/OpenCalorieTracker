@@ -341,6 +341,14 @@
   }
 }
 
+/* Large text on a narrow screen (from 125 % at 320 px): a label word can be wider than the whole row
+   («Холодильник» at 200 %), so it breaks with a hyphen, not at any letter (OCT-1382). */
+@container list (max-width: 15rem) {
+  .list-row__label {
+    hyphens: auto;
+  }
+}
+
 /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):
    from the default text size at 320 px, where the list is 18rem wide (OCT-1330). */
 @container list (max-width: 19rem) {

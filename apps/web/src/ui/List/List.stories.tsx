@@ -16,6 +16,7 @@ import { expect, waitFor } from 'storybook/test';
 import {
   brokenWords,
   largerText,
+  largestText,
   pastBox,
 } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
@@ -525,4 +526,30 @@ export const Narrow320ValuesDark: Story = {
 export const Narrow320ValuesRussian: Story = {
   ...Narrow320Values,
   globals: { ...Narrow320Values.globals, locale: 'ru' },
+};
+
+/** OCT-1382: with 200 % text «Холодильник» is wider than its row and breaks with a hyphen.
+    Chromium on Linux has no Russian hyphenation, so the play checks the style: look at the break in WebKit. */
+export const Narrow320ValuesLargestTextRussian: Story = {
+  render: () => <ShortValues />,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const labels = [...canvasElement.querySelectorAll('.list-row__label')];
+      expect(labels).toHaveLength(7);
+      for (const label of labels)
+        expect(getComputedStyle(label).hyphens).toBe('auto');
+      const values = [...canvasElement.querySelectorAll('.list-row__value')];
+      expect(
+        values.flatMap(brokenWords).filter((word) => word !== WORD_40),
+      ).toEqual([]);
+      expect(
+        pastBox(
+          canvasElement,
+          '.list__item:not(:has(.list-row__description--nowrap))',
+        ),
+      ).toEqual([]);
+    });
+  },
 };
