@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import './ScreenState.css';
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
   role?: 'status' | 'alert';
   /** Moves focus to the title on mount (a state the screen switched to). */
   focusTitle?: boolean;
+  /** The title, to move focus to it later. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
 };
 
 /** Whole-screen state: empty / error / offline without cache / invalid link (OCT-13 §3). */
@@ -29,20 +31,22 @@ export function ScreenState({
   action,
   role,
   focusTitle = false,
+  titleRef,
 }: Props) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const ownRef = useRef<HTMLHeadingElement>(null);
+  const ref = titleRef ?? ownRef;
   useEffect(() => {
-    if (focusTitle) titleRef.current?.focus();
-  }, [focusTitle]);
+    if (focusTitle) ref.current?.focus();
+  }, [focusTitle, ref]);
   return (
     <div className={`screen-state screen-state--${tone}`} role={role}>
       <span className="screen-state__icon" aria-hidden="true">
         {icon}
       </span>
       <h2
-        ref={titleRef}
+        ref={ref}
         className="screen-state__title"
-        tabIndex={focusTitle ? -1 : undefined}
+        tabIndex={focusTitle || titleRef ? -1 : undefined}
       >
         {title}
       </h2>

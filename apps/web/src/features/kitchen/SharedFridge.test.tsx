@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   cleanup,
@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import type { FridgeItem, MeResponse, Person, ReadyDish } from '@oct/shared';
 import { ApiError } from '../../api/client';
+import { emitChange } from '../../data/changes';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb, type Db } from '../../data/db';
 import { storePerson } from '../../data/people';
@@ -587,4 +588,273 @@ it('the message about an ended fridge is not in another person’s one', async (
   expect(screen.queryByText('The shared fridge is closed')).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
   expect(await screen.findByText('The shared fridge is closed')).toBeTruthy();
+});
+
+/** Focus after a control goes away with the row or the message (OCT-1364). */
+describe.each([
+  ['Mine', undefined],
+  ['Anna', 1],
+])('focus in the fridge: %s', (whose, from) => {
+  let status: { DELETE: number; restore: number };
+  /** Holds the answers until called. */
+  let release: (() => void) | undefined;
+  const open = async (list: FridgeItem[], hold = false) => {
+    status = { DELETE: 204, restore: 200 };
+    const gate = hold && new Promise<void>((r) => (release = r));
+    if (from === undefined) {
+      people = [];
+      for (const i of list) await db.put('fridgeItems', i);
+    }
+    const plain = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const restored = url.includes('/restore');
+      if (!restored && init?.method !== 'DELETE')
+        return from && url.includes('/shared?')
+          ? Response.json({
+              fridge: {
+                cursor: 5,
+                items: url.endsWith('=0') ? list : [],
+                ready,
+              },
+            })
+          : plain(url, init);
+      if (gate) await gate;
+      if (status[restored ? 'restore' : 'DELETE'] >= 400)
+        return fail(500, 'internal');
+      return restored
+        ? Response.json({
+            ...list.find((i) => url.includes(`/${i.id}/`)),
+            fridgeRev: 9,
+          })
+        : new Response(null, { status: 204 });
+    });
+    await show();
+    if (from) await chosen(whose);
+    await row(new RegExp(`^${list[0]!.name},`));
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+  };
+  const press = (el: HTMLElement) => {
+    el.focus();
+    fireEvent.click(el);
+  };
+  const viaMenu = async (name: string) => {
+    press(screen.getByRole('button', { name: `Actions: ${name}` }));
+    press((await screen.findByText('Delete item')).closest('button')!);
+  };
+  const viaCard = async (name: string) => {
+    press(await row(new RegExp(`^${name},`)));
+    press(await screen.findByRole('button', { name: 'Delete item' }));
+  };
+  const gone = (name: string) =>
+    waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: new RegExp(`^${name},`) }),
+      ).toBeNull(),
+    );
+  const focused = () => document.activeElement;
+  const heading = (name: RegExp) => screen.getByRole('heading', { name });
+  /** The item changes in the local copy by a sync, with focus nowhere. */
+  const synced = async (stored: FridgeItem, there: boolean) => {
+    (document.activeElement as HTMLElement).blur();
+    if (there)
+      await (from
+        ? db.put('sharedFridge', { ...stored, personId: from } as never)
+        : db.put('fridgeItems', stored));
+    else if (from) {
+      const tx = db.transaction('sharedFridge', 'readwrite');
+      for (let c = await tx.store.openCursor(); c; c = await c.continue())
+        if (c.value.id === stored.id) await c.delete();
+      await tx.done;
+    } else await db.delete('fridgeItems', stored.id);
+    await act(async () => emitChange());
+  };
+  const undo = () => screen.findByRole('button', { name: 'Undo' });
+  const OUT = { ...RICE, qty: 0 };
+
+  it.each([
+    ['«⋯»', viaMenu],
+    ['the item sheet', viaCard],
+  ])('deleted from %s: the title, then «Undo»: the row', async (_, remove) => {
+    await open([MILK, RICE]);
+    await remove('Milk');
+    await gone('Milk');
+    expect(focused()).toBe(heading(/^At home\s· 1$/));
+    press(await undo());
+    expect(focused()).toBe(heading(/^At home\s· 1$/));
+    const back = await row(/^Milk,/);
+    expect(focused()).toBe(back);
+  });
+
+  it('the last item: the title of the empty state, then the row', async () => {
+    await open([MILK]);
+    await viaMenu('Milk');
+    await gone('Milk');
+    expect(focused()).toBe(heading(/fridge is empty$/));
+    press(await undo());
+    const back = await row(/^Milk,/);
+    expect(focused()).toBe(back);
+  });
+
+  it('only ran out items are left: their title, then the row', async () => {
+    await open([MILK, OUT]);
+    await viaMenu('Milk');
+    await gone('Milk');
+    expect(focused()).toBe(heading(/^Ran out/));
+    press(await undo());
+    expect(focused()).toBe(heading(/^Ran out/));
+    const back = await row(/^Milk,/);
+    expect(focused()).toBe(back);
+  });
+
+  it('the row comes back under «N more items»: the title', async () => {
+    const many = Array.from({ length: 9 }, (_, n) => item(n + 20, `X${n}`));
+    await open(many);
+    fireEvent.click(screen.getByText('3 more items'));
+    const last = screen
+      .getAllByRole('button', { name: /^X\d,/ })
+      .at(-1)!
+      .getAttribute('aria-label')!
+      .slice(0, 2);
+    await viaMenu(last);
+    await gone(last);
+    fireEvent.click(screen.getByRole('radio', { name: 'Recipes' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Fridge' }));
+    press(await undo());
+    await screen.findByText(/^At home\s· 9$/);
+    expect(focused()).toBe(heading(/^At home\s· 9$/));
+  });
+
+  it('«Undo» failed: the title keeps focus, a later change does not move it', async () => {
+    await open([MILK, RICE]);
+    await viaMenu('Milk');
+    await gone('Milk');
+    status.restore = 500;
+    press(await undo());
+    await screen.findByText(/^Couldn’t (restore|bring)/);
+    expect(focused()).toBe(heading(/^At home\s· 1$/));
+    await synced(MILK, true);
+    await row(/^Milk,/);
+    expect(focused()).toBe(document.body);
+  });
+
+  it('deleting failed: focus stays, and is not moved when the item goes later', async () => {
+    await open([MILK, RICE]);
+    status.DELETE = 500;
+    await viaMenu('Milk');
+    await screen.findByText(/^Couldn’t (delete|remove)/);
+    expect(focused()).toBe(
+      screen.getByRole('button', { name: 'Actions: Milk' }),
+    );
+    await synced(MILK, false);
+    await gone('Milk');
+    expect(focused()).toBe(document.body);
+  });
+
+  it('the user moved focus meanwhile: it stays', async () => {
+    await open([MILK, RICE], true);
+    await viaMenu('Milk');
+    const tab = screen.getByRole('radio', { name: 'Fridge' });
+    tab.focus();
+    release!();
+    await gone('Milk');
+    expect(focused()).toBe(tab);
+    press(await undo());
+    tab.focus();
+    await row(/^Milk,/);
+    expect(focused()).toBe(tab);
+  });
+
+  it('«Undo» on «Recipes»: the open tab', async () => {
+    await open([MILK, RICE]);
+    await viaMenu('Milk');
+    await gone('Milk');
+    const button = await undo();
+    fireEvent.click(screen.getByRole('radio', { name: 'Recipes' }));
+    press(button);
+    const tab = screen.getByRole('radio', { name: 'Recipes' });
+    expect(focused()).toBe(tab);
+    fireEvent.click(screen.getByRole('radio', { name: 'Fridge' }));
+    await row(/^Milk,/);
+    expect(focused()).toBe(tab);
+  });
+
+  it('by touch, swipe too: no scroll, no ring', async () => {
+    await open([MILK, RICE]);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    fireEvent.pointerDown(document.body);
+    // The button behind the row, shown by a swipe.
+    const button = (await row(/^Milk,/))
+      .closest('.fridge-row')!
+      .querySelector<HTMLElement>('.fridge-row__delete')!;
+    fireEvent.click(button);
+    await gone('Milk');
+    const title = heading(/^At home\s· 1$/);
+    expect(focused()).toBe(title);
+    expect(title.hasAttribute('data-pointer-focus')).toBe(true);
+    fireEvent.click(await undo());
+    const milk = await row(/^Milk,/);
+    expect(focused()).toBe(milk);
+    expect(milk.hasAttribute('data-pointer-focus')).toBe(true);
+    expect(focus.mock.calls.length).toBeGreaterThan(0);
+    for (const [options] of focus.mock.calls)
+      expect(options).toEqual({ preventScroll: true });
+    focus.mockRestore();
+  });
+});
+
+describe('focus when another person’s fridge is loaded', () => {
+  let down: boolean;
+  beforeEach(() => {
+    down = true;
+    answer = (url) =>
+      down && url.includes('/shared?')
+        ? new Response(null, { status: 500 })
+        : undefined;
+  });
+  const retry = async () => {
+    const button = await screen.findByRole('button', { name: 'Try again' });
+    down = false;
+    button.focus();
+    fireEvent.click(button);
+  };
+
+  it('«Try again»: the title', async () => {
+    await show();
+    await retry();
+    await row(/^Milk/);
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: /^At home\s· 2$/ }),
+    );
+  });
+
+  it('the user moved focus meanwhile: it stays', async () => {
+    await show();
+    await retry();
+    const mine = screen.getByRole('radio', { name: 'Mine' });
+    mine.focus();
+    await row(/^Milk/);
+    expect(document.activeElement).toBe(mine);
+  });
+
+  it('without «Try again» focus is not moved', async () => {
+    down = false;
+    await show();
+    await row(/^Milk/);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('another fridge was chosen after «Try again»: focus is not moved', async () => {
+    people = [ANNA, BOB];
+    await db.put('kv', 1, 'fridgeChoice');
+    await show();
+    const button = await screen.findByRole('button', { name: 'Try again' });
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
+    await chosen('Mine');
+    (document.activeElement as HTMLElement).blur();
+    down = false;
+    fireEvent.click(screen.getByRole('radio', { name: 'Anna' }));
+    await row(/^Milk/);
+    expect(document.activeElement).toBe(document.body);
+  });
 });
