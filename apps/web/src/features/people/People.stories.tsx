@@ -520,11 +520,12 @@ export const GotFridgeOffline: Story = {
   beforeEach: serve({ people: FRIDGES, offline: true }),
 };
 
-/** The numbers come with the sync. */
+/** The numbers come with the sync: 1000 items take over a second on a slow CI machine. */
 const counted: Play = async ({ canvasElement }) => {
   const root = canvasElement.ownerDocument.body;
-  await waitFor(() =>
-    expect(root.querySelector('.people-sides__side b')).not.toBeNull(),
+  await waitFor(
+    () => expect(root.querySelector('.people-sides__side b')).not.toBeNull(),
+    { timeout: 10_000 },
   );
 };
 /** The owner closes: what each keeps. */

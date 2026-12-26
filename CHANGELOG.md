@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Recipes others opened to you are in Kitchen, with the author's name and a filter by person; open one and log a serving, offline too. Only the author can change a recipe, and it leaves your device when the access is closed
 - Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out
 - Active calories go to the AI provider only if you allow it: «Include activity?» asks once before a report, and the answer can be changed in Settings → Reports and Settings → AI. Every existing consent starts as «not asked»
 - The AI consent for reports no longer says that meal times are not sent: they always were, the advice relies on them

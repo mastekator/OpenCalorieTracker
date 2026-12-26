@@ -49,6 +49,7 @@ import {
   useDb,
   useDrinkEntries,
   useNorm,
+  useOtherRecipes,
   usePeriod,
   useReadyDishes,
   useRecipes,
@@ -56,6 +57,7 @@ import {
   type FridgeChoice,
   type HistoryDish,
   type OtherFridge,
+  type OtherRecipe,
 } from '../../data/DataContext';
 import { deleteMeal, patchSettings } from '../../data/outbox';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
@@ -103,6 +105,7 @@ import {
 import { MoveSheet, useMoveText, type MoveCounts } from './MoveSheet';
 import { logPortion } from './portion';
 import { isGone, useChosenFridge } from './useChosenFridge';
+import { otherRecipePath } from './RecipeScreen';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
 
@@ -119,6 +122,7 @@ export function KitchenScreen() {
   const period = usePeriod(addDays(today, -29), today);
   const db = useDb();
   const recipes = useRecipes();
+  const others = useOtherRecipes();
   const settings = useSettings();
   const units = settings?.units;
   const chosen = useChosenFridge();
@@ -238,7 +242,9 @@ export function KitchenScreen() {
     );
   return (
     <KitchenView
-      recipes={recipes}
+      // Both at once: the filter must not appear a moment after the list.
+      recipes={others && recipes}
+      others={others}
       fridge={{
         ...chosen,
         units: units ?? 'metric',
@@ -333,7 +339,7 @@ export type FridgeData = {
 };
 
 type Tab = 'recipes' | 'fridge';
-type Filter = 'all' | 'can';
+type Filter = 'all' | 'can' | 'mine' | `person:${number}`;
 type Saved = { kitchenTab?: Tab; kitchenFilter?: Filter } | null;
 // Kept in the history entry, so «Back» from a recipe returns to the same tab (no URL param).
 // «?ideas» is only opened from the fridge tab; the sheet's navigation drops the saved state.
@@ -345,6 +351,10 @@ const savedFilter = (): Filter =>
 const remember = (patch: Saved) =>
   history.replaceState({ ...(history.state as object | null), ...patch }, '');
 
+const NO_RECIPES: OtherRecipe[] = [];
+const hrefOf = (r: Recipe | OtherRecipe) =>
+  'personId' in r ? otherRecipePath(r) : `/kitchen/${r.id}`;
+
 /**
  * The recipe list (OCT-160 1.2, 1.4), recently logged first, and the fridge (OCT-791 A–D).
  * «+» on «Recipes» offers «Enter manually», «From a meal» and, with AI set up, «Recipe from
@@ -352,6 +362,7 @@ const remember = (patch: Saved) =>
  */
 export function KitchenView({
   recipes,
+  others = NO_RECIPES,
   ai = false,
   meals = [],
   ready,
@@ -361,6 +372,8 @@ export function KitchenView({
   ideas,
 }: {
   recipes: Recipe[] | undefined;
+  /** Other people's recipes, by author, then by name; none: the screen says nothing of them (AC-B.1). */
+  others?: OtherRecipe[];
   /** None: no «Recipes / Fridge» segment. */
   fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
@@ -379,7 +392,7 @@ export function KitchenView({
     sheet?: (onCanCook: () => void) => ReactNode;
   };
 }) {
-  const { t } = useT();
+  const { t, num } = useT();
   const toast = useToast();
   const [, navigate] = useLocation();
   const [add, setAdd] = useState(false);
@@ -432,15 +445,64 @@ export function KitchenView({
     () => items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [],
     [items],
   );
+  /** The own ones in their order, then the others'. */
+  const every = useMemo(
+    (): (Recipe | OtherRecipe)[] | undefined =>
+      recipes && [...recipes, ...others],
+    [recipes, others],
+  );
   // «Can cook» only with something at home (ADR-0055 §4); ready dishes canCook skips.
   // Memoized: the recipe filter re-renders on every keystroke.
   const found = useMemo(
-    () => (recipes?.length && home.length ? canCook(recipes, home) : undefined),
-    [recipes, home],
+    () => (every?.length && home.length ? canCook(every, home) : undefined),
+    [every, home],
   );
   const canCount = found ? found.all.length + found.almost.length : 0;
   // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
   const cook = canCount ? found : undefined;
+  const authors = [...new Map(others.map((r) => [r.personId, r.author]))];
+  const ofPerson = (id: number) => others.filter((r) => r.personId === id);
+  const filters: {
+    value: Filter;
+    label: string;
+    person?: boolean;
+    count?: string;
+  }[] = [
+    {
+      value: 'all',
+      label: t('kitchen.filter.all', { n: every?.length ?? 0 }),
+    },
+    ...(cook
+      ? [
+          {
+            value: 'can' as const,
+            label: t('kitchen.filter.can', { n: canCount }),
+          },
+        ]
+      : []),
+    ...(others.length
+      ? [
+          {
+            value: 'mine' as const,
+            label: t('kitchen.filter.mine', { n: recipes?.length ?? 0 }),
+          },
+        ]
+      : []),
+    ...authors.map(([id, name]) => ({
+      value: `person:${id}` as const,
+      label: name,
+      person: true,
+      count: num(ofPerson(id).length),
+    })),
+  ];
+  // A person whose recipes are gone leaves no empty list behind.
+  const shown = filters.some((f) => f.value === filter) ? filter : 'all';
+  const rows =
+    shown === 'mine'
+      ? recipes
+      : shown.startsWith('person:')
+        ? ofPerson(Number(shown.slice('person:'.length)))
+        : every;
   const addItem = () => {
     start();
     setPicker(true);
@@ -643,56 +705,15 @@ export function KitchenView({
         ) : (
           <>
             {ready}
-            {recipes && !recipes.length && (
-              <ScreenState
-                icon={
-                  <DishIllustration
-                    id="soup"
-                    size="calc(var(--space-12) + var(--space-2))"
-                  />
-                }
-                title={t('recipes.empty.title')}
-                action={
-                  <>
-                    <Button onClick={() => navigate(NEW_RECIPE_PATH)}>
-                      {t('recipes.new')}
-                    </Button>
-                    {ai && (
-                      <Button
-                        variant="tonal"
-                        onClick={() => navigate(PASTE_PATH)}
-                      >
-                        <Sparkle aria-hidden="true" />
-                        {t('recipes.paste')}
-                      </Button>
-                    )}
-                    <Button variant="tonal" onClick={fromMeal}>
-                      {t('recipes.from_meal')}
-                    </Button>
-                  </>
-                }
-              >
-                {t('recipes.empty.body')}
-              </ScreenState>
-            )}
-            {cook && (
+            {filters.length > 1 && (
               <>
                 <span id={filterId} hidden>
                   {t('kitchen.filter.label')}
                 </span>
                 <ChoiceChips
                   labelledBy={filterId}
-                  options={[
-                    {
-                      value: 'all' as Filter,
-                      label: t('kitchen.filter.all', { n: recipes!.length }),
-                    },
-                    {
-                      value: 'can' as Filter,
-                      label: t('kitchen.filter.can', { n: canCount }),
-                    },
-                  ]}
-                  value={filter}
+                  options={filters}
+                  value={shown}
                   onChange={(next) => {
                     setFilter(next);
                     remember({ kitchenFilter: next });
@@ -700,7 +721,41 @@ export function KitchenView({
                 />
               </>
             )}
-            {cook && filter === 'can' ? (
+            {recipes &&
+              !recipes.length &&
+              (shown === 'mine' || !others.length) && (
+                <ScreenState
+                  icon={
+                    <DishIllustration
+                      id="soup"
+                      size="calc(var(--space-12) + var(--space-2))"
+                    />
+                  }
+                  title={t('recipes.empty.title')}
+                  action={
+                    <>
+                      <Button onClick={() => navigate(NEW_RECIPE_PATH)}>
+                        {t('recipes.new')}
+                      </Button>
+                      {ai && (
+                        <Button
+                          variant="tonal"
+                          onClick={() => navigate(PASTE_PATH)}
+                        >
+                          <Sparkle aria-hidden="true" />
+                          {t('recipes.paste')}
+                        </Button>
+                      )}
+                      <Button variant="tonal" onClick={fromMeal}>
+                        {t('recipes.from_meal')}
+                      </Button>
+                    </>
+                  }
+                >
+                  {t('recipes.empty.body')}
+                </ScreenState>
+              )}
+            {cook && shown === 'can' ? (
               <>
                 {!!cook.all.length && (
                   <List
@@ -716,11 +771,7 @@ export function KitchenView({
                     footer={!cook.almost.length && t('kitchen.cook_note')}
                   >
                     {cook.all.map((r) => (
-                      <RecipeRow
-                        key={r.id}
-                        recipe={r}
-                        href={`/kitchen/${r.id}`}
-                      />
+                      <RecipeRow key={hrefOf(r)} recipe={r} href={hrefOf(r)} />
                     ))}
                   </List>
                 )}
@@ -739,9 +790,9 @@ export function KitchenView({
                   >
                     {cook.almost.map(({ recipe: r, missing }) => (
                       <RecipeRow
-                        key={r.id}
+                        key={hrefOf(r)}
                         recipe={r}
-                        href={`/kitchen/${r.id}`}
+                        href={hrefOf(r)}
                         note={t('kitchen.missing', {
                           list: missing.map((i) => i.name).join(', '),
                         })}
@@ -751,18 +802,18 @@ export function KitchenView({
                 )}
               </>
             ) : (
-              !!recipes?.length && (
+              !!rows?.length && (
                 <List
                   // Under «Cooked» the recipes need their own heading (OCT-629 §2).
                   title={hasReady ? t('recipes.title') : undefined}
-                  footer={t('recipes.sort_note')}
+                  footer={
+                    !!recipes?.length &&
+                    (shown === 'all' || shown === 'mine') &&
+                    t('recipes.sort_note')
+                  }
                 >
-                  {recipes.map((r) => (
-                    <RecipeRow
-                      key={r.id}
-                      recipe={r}
-                      href={`/kitchen/${r.id}`}
-                    />
+                  {rows.map((r) => (
+                    <RecipeRow key={hrefOf(r)} recipe={r} href={hrefOf(r)} />
                   ))}
                 </List>
               )

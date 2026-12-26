@@ -184,6 +184,14 @@ const ROUTES: Row[] = [
   ['/kitchen/:id/edit', recipe('/edit', '.recipe-editor__ingredients', WORD)],
   ['/kitchen/:id/lighter', recipe('/lighter', '.lighter__card', WORD)],
   ['/kitchen/:id', recipe('', '.recipe__name', WORD)],
+  [
+    '/kitchen/people/:person/:id',
+    {
+      open: () => `/kitchen/people/${seeded.person}/${seeded.theirRecipe}`,
+      ready: '.recipe__author',
+      text: WORD,
+    },
+  ],
   ['/settings', { open: '/settings', ready: '.settings--columns' }],
   ['AI_SETTINGS_PATH', settings('ai', '.settings--columns', MODEL)],
   ['ABOUT_PATH', settings('about', '.about')],
@@ -331,7 +339,7 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
     });
     await send('PUT', `/weighings/${day(ago)}`, { weightKg: 80 + ago });
   }
-  const { id: recipe } = await post<{ id: number }>('/recipes', {
+  const longRecipe = {
     name: LONG,
     cookedG: 400,
     servings: 2,
@@ -341,7 +349,8 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
     steps: [{ text: NOTE, photoId: null }],
     per100: null,
     servingG: null,
-  });
+  };
+  const { id: recipe } = await post<{ id: number }>('/recipes', longRecipe);
   await post('/drinks', {
     name: WORD,
     illustration: 'drinks',
@@ -385,6 +394,16 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
   const { id: person } = await post<{ id: number }>('/people/invites/accept', {
     code,
   });
+  // They opened their recipes.
+  const { people } = (await (await anon.get('/api/sync?since=0')).json()) as {
+    people: { id: number }[];
+  };
+  await send('PATCH', `/people/${people[0]!.id}`, { shareRecipes: true }, anon);
+  const { id: theirRecipe } = await post<{ id: number }>(
+    '/recipes',
+    longRecipe,
+    anon,
+  );
   await post('/people/invites');
   const users = (await (await api.get('/api/admin/users')).json()) as {
     id: string | number;
@@ -400,6 +419,7 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
     recipe,
     webhook,
     person,
+    theirRecipe,
     invite: await invite(),
     recover: new URL(link.url).hash,
   };

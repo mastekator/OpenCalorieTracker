@@ -103,7 +103,10 @@ import {
 import { AiPasteScreen } from '../features/kitchen/AiPasteScreen';
 import { LighterScreen } from '../features/kitchen/LighterScreen';
 import { RecipeEditorScreen } from '../features/kitchen/RecipeEditor';
-import { RecipeScreen } from '../features/kitchen/RecipeScreen';
+import {
+  OtherRecipeScreen,
+  RecipeScreen,
+} from '../features/kitchen/RecipeScreen';
 import { GOAL_PATH } from '../features/profile/goalPath';
 import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { useToday } from '../features/diary/useToday';
@@ -449,6 +452,11 @@ export function AppScreens() {
       </Route>
       <Route path="/kitchen/:id/lighter">
         {({ id }) => <LighterScreen id={id} />}
+      </Route>
+      <Route path="/kitchen/people/:person/:id">
+        {({ person, id }) => (
+          <OtherRecipeScreen key={`${person}:${id}`} person={person} id={id} />
+        )}
       </Route>
       <Route path="/kitchen/:id">{({ id }) => <RecipeScreen id={id} />}</Route>
       <Route path="/settings">

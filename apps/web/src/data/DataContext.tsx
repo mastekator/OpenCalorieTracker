@@ -71,6 +71,7 @@ import {
   type Conflict,
   type Db,
   type Op,
+  type StoredSharedRecipe,
 } from './db';
 import {
   flush,
@@ -90,6 +91,7 @@ import {
   storeSharedReady,
   type FridgeChoice,
   type FridgeReads,
+  type SharedCursors,
 } from './shared';
 import { streaks } from './streaks';
 import { pull, pullFresh } from './sync';
@@ -736,6 +738,56 @@ export const useRecipes = () =>
   useLocal('recipes', async (db) =>
     (await db.getAll('recipes')).sort(byLastLogged),
   );
+
+/**
+ * Another person's recipe with their name. Read by its own hooks only, so that it never gets into
+ * a request to the AI, the history or the export (ADR-0075 §2).
+ */
+export type OtherRecipe = Recipe & { personId: number; author: string };
+
+const withAuthor = (r: StoredSharedRecipe, author: string): OtherRecipe => ({
+  ...r,
+  author,
+  // Not shared: they would tell when the author eats and edits.
+  lastLoggedAt: null,
+  updatedAt: '',
+});
+
+/** Recipes opened to the user by others, by author, then by name. */
+export const useOtherRecipes = () =>
+  useLocal('otherRecipes', async (db) => {
+    const people = ((await db.get('kv', 'people')) ?? []) as Person[];
+    const names = new Map(people.map((p) => [p.id, p.name]));
+    return (await db.getAll('sharedRecipes'))
+      .flatMap((r) => {
+        const author = names.get(r.personId);
+        return author === undefined ? [] : [withAuthor(r, author)];
+      })
+      .sort(
+        (a, b) =>
+          a.author.localeCompare(b.author) ||
+          a.personId - b.personId ||
+          a.name.localeCompare(b.name),
+      );
+  });
+
+/** One of them; without `recipe` it is gone or closed, or, with `loading`, not here yet. */
+export const useOtherRecipe = (personId: number, id: number) =>
+  useLocal(`otherRecipe:${personId}:${id}`, async (db) => {
+    const people = (await db.get('kv', 'people')) as Person[] | undefined;
+    const person = people?.find((p) => p.id === personId);
+    const stored = person && (await db.get('sharedRecipes', [personId, id]));
+    const cursors = ((await db.get('kv', 'sharedCursors')) ??
+      {}) as SharedCursors;
+    return {
+      recipe: stored && withAuthor(stored, person.name),
+      loading: people
+        ? !!person?.sharesWithMe.recipes &&
+          cursors[personId] === undefined &&
+          !loadFailed(db, personId)
+        : !(await db.get('kv', 'fullSyncAt')),
+    };
+  });
 
 /** What is at home (ADR-0055 §4), from the local copy, by name. */
 export const useFridge = () =>

@@ -1252,7 +1252,7 @@ export const en = {
     remove: 'Remove connection',
     remove_title: 'Remove connection?',
     remove_body:
-      '{name}: access ends for both of you and unanswered offers are canceled. Accepted entries stay. You’ll need a new invitation to reconnect.',
+      '{name}: all access closes for both of you and unanswered offers are canceled. You stop seeing each other’s recipes; saved copies and diary entries stay. You’ll need a new invitation to reconnect.',
     remove_ok: 'Remove',
     removed: 'Connection removed',
   },
@@ -5223,6 +5223,7 @@ export const en = {
       label: 'Show recipes',
       all: 'All\u00a0· {n}',
       can: 'Can cook\u00a0· {n}',
+      mine: 'Mine\u00a0· {n}',
     },
     all_home: 'Everything’s at home',
     almost: 'Almost — 1–2 missing',
@@ -5445,6 +5446,7 @@ export const en = {
   },
   recipes: {
     title: 'Recipes',
+    author: 'Author: {name}',
     new: 'New recipe',
     manual: 'Enter manually',
     paste: 'Recipe from text',
@@ -5514,6 +5516,15 @@ export const en = {
     micros_busy: 'Estimating…',
     micros_done: 'Fiber and vitamins added',
     zero_kcal: 'not counted in kcal',
+    author_only: 'Only the author can change this recipe',
+    unchecked:
+      'This recipe hasn’t been checked against your food restrictions.',
+    gone_title: 'Recipe unavailable',
+    gone_body:
+      'It’s gone or no longer open to you. Your diary entries are still there.',
+    gone_back: 'Back to recipes',
+    gone_banner: 'This recipe is no longer available',
+    gone_log: 'You can still log this serving from the data already loaded.',
     delete: {
       action: 'Delete recipe',
       title: 'Delete “{name}”?',
