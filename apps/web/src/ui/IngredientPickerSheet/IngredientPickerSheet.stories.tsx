@@ -232,3 +232,71 @@ export const BarcodeDesktopDark: Story = {
   play: scan,
   globals: { ...dark, viewport: { value: 'desktop' } },
 };
+
+const LOIN: FoodHit = {
+  ...CARROT,
+  id: 'usda:167820',
+  name: 'Pork loin, raw',
+  kcal100: 143,
+  protein100: 21,
+  fat100: 5.7,
+  carbs100: 0,
+};
+/** Nothing is exactly «Pork bones»: said on top, with «Enter manually», the similar ones below (OCT-1391). */
+const noExact = {
+  ...base,
+  off: undefined,
+  foods: async () => ({ foods: [LOIN], more: false, exact: false }),
+  photo: ai,
+};
+const LOIN_RU = {
+  ...noExact,
+  foods: async () => ({
+    foods: [{ ...LOIN, name: 'Свиная корейка, сырая' }],
+    more: false,
+    exact: false,
+  }),
+};
+const phone320 = { viewport: { value: 'phone320' } };
+export const NoExact: Story = { args: noExact, play: type('Pork bones') };
+export const NoExactDark: Story = { ...NoExact, globals: dark };
+export const NoExactRussian: Story = {
+  args: LOIN_RU,
+  play: type('Свиные кости'),
+  globals: { locale: 'ru' },
+};
+export const NoExactRussianDark: Story = {
+  ...NoExactRussian,
+  globals: { ...dark, locale: 'ru' },
+};
+/** Nothing similar either: one message, not two. */
+export const NoExactEmpty: Story = {
+  args: {
+    ...noExact,
+    foods: async () => ({ foods: [], more: false, exact: false }),
+  },
+  play: type('Pork bones'),
+};
+export const NoExactEmptyDark: Story = { ...NoExactEmpty, globals: dark };
+/** 80 characters typed at 320 px. */
+export const NoExactLong320: Story = {
+  args: LOIN_RU,
+  play: type(
+    'Свиные кости для бульона с остатками мяса, рубленые, с фермы у дома, замороженны',
+  ),
+  globals: { ...phone320, locale: 'ru' },
+};
+export const NoExactLong320Dark: Story = {
+  ...NoExactLong320,
+  globals: { ...dark, ...phone320, locale: 'ru' },
+};
+/** A 40-character word breaks instead of scrolling the sheet sideways. */
+export const NoExactWord320: Story = {
+  args: noExact,
+  play: type('Porkbonesandmarrowforaverylongslowbroths'),
+  globals: phone320,
+};
+export const NoExactWord320Dark: Story = {
+  ...NoExactWord320,
+  globals: { ...dark, ...phone320 },
+};

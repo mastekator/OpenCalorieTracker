@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { isStaple, searchKey, type Food } from '@oct/shared';
 import {
   indexFoods,
+  isExactMatch,
   headWord,
   loadFoods,
   matchFood,
@@ -179,6 +180,30 @@ describe('searchFoods', () => {
     expect(performance.now() - start).toBeLessThan(50);
     expect(found.length).toBeGreaterThan(0);
   });
+});
+
+describe('isExactMatch (OCT-1391)', () => {
+  const exact = (q: string) =>
+    searchFoods(index, searchKey(q), 'ru').some((m) =>
+      isExactMatch(m.food, searchKey(q)),
+    );
+
+  it.each([
+    'apples',
+    'pork loin',
+    'бульон куриный',
+    'куриный бульон',
+    'tvorog',
+    'яблако',
+    'T-bone steak',
+    'low fat',
+    'свекла',
+  ])('%s: exact', (q) => expect(exact(q)).toBe(true));
+
+  it.each(['Pork bones', 'beef bones', 'свиные кости'])(
+    '%s: only similar foods or none',
+    (q) => expect(exact(q)).toBe(false),
+  );
 });
 
 describe('matchFood (ADR-0056 §2)', () => {

@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   type FoodHit,
   type FridgeItem,
   type Product,
   type Units,
 } from '@oct/shared';
-import { Camera, History, Pencil, Refrigerator, Search } from 'lucide-react';
+import {
+  Camera,
+  History,
+  Info,
+  Pencil,
+  Refrigerator,
+  Search,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
@@ -94,7 +101,17 @@ export function IngredientPickerSheet({
       live = false;
     };
   }, [q, search]);
-  const found = useHeld(q, liveFound);
+  // The query the database has answered without an exact match (OCT-1391).
+  const [liveMiss, setMiss] = useState<string | null>(null);
+  const searchBase = useCallback<SearchFoods>(
+    async (text, offset, signal) => {
+      const r = await foods!(text, offset, signal);
+      if (!signal.aborted) setMiss(r.exact === false ? text : null);
+      return r;
+    },
+    [foods],
+  );
+  const { found, miss } = useHeld(q, { found: liveFound, miss: liveMiss });
   const key = q.toLocaleLowerCase(locale);
   const home = (fridge ?? []).filter(
     (i) =>
@@ -103,9 +120,18 @@ export function IngredientPickerSheet({
       i.name.toLocaleLowerCase(locale).includes(key),
   );
 
+  // The fridge and the history are searched by the typed text as is: what they find is exact.
+  const noExact =
+    !!q && miss === q && !found.length && !(onPickFridge && home.length);
+
+  const manual = (
+    <ListRow accent icon={<Pencil />} onClick={() => onManual(q)}>
+      {q ? t('editor.enter_manually', { q }) : t('recipes.manual')}
+    </ListRow>
+  );
   // Empty search: «Take a photo» and «Enter manually» right under it, above the keyboard (OCT-1055).
   const actions = (
-    <List footer={t('editor.picker_note')}>
+    <List footer={noExact ? undefined : t('editor.picker_note')}>
       {photo && (
         <ListRow
           accent={photo.online}
@@ -128,9 +154,7 @@ export function IngredientPickerSheet({
           )}
         </ListRow>
       )}
-      <ListRow accent icon={<Pencil />} onClick={() => onManual(q)}>
-        {q ? t('editor.enter_manually', { q }) : t('recipes.manual')}
-      </ListRow>
+      {!noExact && manual}
     </List>
   );
 
@@ -160,15 +184,27 @@ export function IngredientPickerSheet({
   return (
     <Sheet open onClose={onClose} title={t('editor.ingredient')}>
       <div className="ingredient-picker">
-        <Field
-          label={t('editor.search')}
-          type="search"
-          autoComplete="off"
-          maxLength={80}
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div>
+          <Field
+            label={t('editor.search')}
+            type="search"
+            autoComplete="off"
+            maxLength={80}
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {/* Always there: a screen reader announces what appears inside. */}
+          <div role="status">
+            {noExact && (
+              <p className="food-search__note ingredient-picker__no-exact">
+                <Info aria-hidden="true" />
+                {t('editor.no_exact')}
+              </p>
+            )}
+          </div>
+        </div>
+        {noExact && <List footer={t('editor.picker_note')}>{manual}</List>}
         {!q && actions}
         {onPickFridge && home.length > 0 && (
           <List
@@ -231,16 +267,17 @@ export function IngredientPickerSheet({
             units={units}
             recipes={[]}
             products={[]}
-            foods={foods}
+            foods={searchBase}
             off={off}
             onBarcode={lookup && ((code) => setScan({ code, find: true }))}
             onHistory={() => {}}
             onFood={onFood}
             onProduct={(p) => onProduct(p, false)}
             hint={false}
+            none={!noExact}
           />
         )}
-        {q && actions}
+        {q && (photo || !noExact) && actions}
       </div>
     </Sheet>
   );
