@@ -286,11 +286,43 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Large text on a narrow screen (from 125 % at 320 px): a value that does not fit beside the label
-   moves under it with its chevron, pushed to the end, instead of a letter per line (OCT-1185). */
+/* Large text on a narrow screen (from 125 % at 320 px): the parts of any row wrap. */
 @container list (max-width: 15rem) {
   .list-row {
     flex-wrap: wrap;
+  }
+}
+
+/* A narrow list (320 px with the default text size, wider with large text): a value that does not fit
+   beside the label moves under it with its chevron, pushed to the end, instead of breaking inside
+   a word (OCT-1185, OCT-1382). */
+@container list (max-width: 20rem) {
+  .list-row:where(:has(> .list-row__value)) {
+    flex-wrap: wrap;
+  }
+
+  /* The label asks for its longest word («Холодильник»), so it is the value that moves, not a letter of
+     the label. Not beside controls, which never wrap, nor with a one-line description, which is cut.
+     `:where` keeps the lists' own label rules stronger. */
+  .list-row__label:where(
+    :has(+ .list-row__value):not(
+      :has(
+        + .list-row__value :is(button, input, select),
+        .list-row__description--nowrap
+      )
+    )
+  ) {
+    flex-basis: min-content;
+    max-width: var(--list-row-label-max, 100%);
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon {
+    --list-row-label-max: calc(
+      100% - var(--icon-size) * 1.25 - var(--space-3) - 1px
+    );
   }
 
   .list-row__value {
@@ -306,6 +338,14 @@
 
   .list-row__value + .list-row__chevron {
     margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): a label word can be wider than the whole row
+   («Холодильник» at 200 %), so it breaks with a hyphen, not at any letter (OCT-1382). */
+@container list (max-width: 15rem) {
+  .list-row__label {
+    hyphens: auto;
   }
 }
 
