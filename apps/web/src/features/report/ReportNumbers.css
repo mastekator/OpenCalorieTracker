@@ -83,6 +83,12 @@
   margin-block: auto;
 }
 
+/* So the value reserves no room for it in a narrow list. */
+.report-numbers__rows .list-row__value:has(+ .list-row__chevron) {
+  max-width: none;
+  margin-inline-end: 0;
+}
+
 .report-numbers__sum {
   margin: 0;
   font-size: var(--text-body-size);

@@ -9,6 +9,11 @@
   gap: var(--space-1);
 }
 
+/* «Choose» goes under «Not in the fridge» with large text, not past the row. */
+.writeoff__match:has(> .writeoff__choose) {
+  flex-wrap: wrap;
+}
+
 .writeoff__match .lucide {
   flex: none;
   width: var(--icon-size-sm);
