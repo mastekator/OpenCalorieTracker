@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import {
+  BookOpen,
   CalendarPlus,
   Globe,
   KeyRound,
@@ -8,10 +9,16 @@ import {
   Mail,
   Moon,
   Plus,
+  Refrigerator,
   Users,
 } from 'lucide-react';
 import { expect, waitFor } from 'storybook/test';
-import { largerText } from '../../../.storybook/largeText';
+import {
+  brokenWords,
+  largerText,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -447,4 +454,102 @@ export const Narrow320LargeTextDark: Story = {
 export const Narrow320LargeTextRussian: Story = {
   ...Narrow320LargeText,
   globals: { ...Narrow320LargeText.globals, locale: 'ru' },
+};
+
+/** The person screen's pairs, a one-line description, and the edge copy as a value. */
+function ShortValues() {
+  const { t } = useT();
+  return (
+    <List>
+      {(['people.on', 'people.off'] as const).flatMap((state) => [
+        <ListRow
+          key={`recipes ${state}`}
+          icon={<BookOpen />}
+          value={t(state)}
+          onClick={noop}
+        >
+          {t('people.recipes')}
+        </ListRow>,
+        <ListRow
+          key={`fridge ${state}`}
+          icon={<Refrigerator />}
+          value={t(state)}
+          onClick={noop}
+        >
+          {t('people.fridge')}
+        </ListRow>,
+      ])}
+      <ListRow icon={<Globe />} value={NAME_80} onClick={noop}>
+        {t('people.recipes')}
+      </ListRow>
+      <ListRow icon={<Mail />} value={WORD_40} onClick={noop}>
+        {t('people.fridge')}
+      </ListRow>
+      <ListRow value={t('people.on')} description={NAME_80} descriptionNowrap>
+        {t('people.recipes')}
+      </ListRow>
+    </List>
+  );
+}
+
+/** OCT-1382: 320 px with the default text size — no word breaks in a short value or its label. */
+export const Narrow320Values: Story = {
+  render: () => <ShortValues />,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const texts = [
+        ...canvasElement.querySelectorAll('.list-row__label, .list-row__value'),
+      ];
+      expect(texts).toHaveLength(14);
+      expect(
+        texts.flatMap(brokenWords).filter((word) => word !== WORD_40),
+      ).toEqual([]);
+      expect(
+        pastBox(
+          canvasElement,
+          '.list__item:not(:has(.list-row__description--nowrap))',
+        ),
+      ).toEqual([]);
+      // The cut description leaves the value beside the label.
+      const [label, value] = texts
+        .slice(-2)
+        .map((el) => el.getBoundingClientRect());
+      expect(value!.top).toBeLessThan(label!.bottom);
+    });
+  },
+};
+export const Narrow320ValuesDark: Story = {
+  ...Narrow320Values,
+  globals: { ...Narrow320Values.globals, theme: 'dark' },
+};
+export const Narrow320ValuesRussian: Story = {
+  ...Narrow320Values,
+  globals: { ...Narrow320Values.globals, locale: 'ru' },
+};
+
+/** OCT-1382: with 200 % text «Холодильник» is wider than its row and breaks with a hyphen.
+    Chromium on Linux has no Russian hyphenation, so the play checks the style: look at the break in WebKit. */
+export const Narrow320ValuesLargestTextRussian: Story = {
+  render: () => <ShortValues />,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const labels = [...canvasElement.querySelectorAll('.list-row__label')];
+      expect(labels).toHaveLength(7);
+      for (const label of labels)
+        expect(getComputedStyle(label).hyphens).toBe('auto');
+      const values = [...canvasElement.querySelectorAll('.list-row__value')];
+      expect(
+        values.flatMap(brokenWords).filter((word) => word !== WORD_40),
+      ).toEqual([]);
+      expect(
+        pastBox(
+          canvasElement,
+          '.list__item:not(:has(.list-row__description--nowrap))',
+        ),
+      ).toEqual([]);
+    });
+  },
 };
