@@ -46,7 +46,6 @@ import {
   useDb,
   useProducts,
   useRecipe,
-  useFridge,
   useSettings,
   type HistoryDish,
 } from '../../data/DataContext';
@@ -80,6 +79,7 @@ import { ImageDecodeError, prepareImage } from '../meals/prepareImage';
 import '../../ui/WeightStepper/WeightStepper.css';
 import { unitOf, useWeight, weightIn } from '../../ui/weightUnits';
 import { useUnits } from './units';
+import { useChosenFridge } from './useChosenFridge';
 import {
   IngredientPhotoSheet,
   useBarcodePhoto,
@@ -122,7 +122,8 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   // 0 is never a recipe id: a new recipe reads nothing.
   const recipe = useRecipe(Number(id ?? 0));
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
-  const fridge = useFridge();
+  const { t } = useT();
+  const { items: fridge, others, person } = useChosenFridge();
   const units = useUnits();
   const settings = useSettings();
   const photo = useIngredientPhoto();
@@ -148,6 +149,11 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       units={units}
       search={search}
       fridge={fridge}
+      fridgeName={
+        others.length
+          ? (others.find((o) => o.id === person)?.name ?? t('fridge.mine'))
+          : undefined
+      }
       lookup={(code) => lookupProduct(db, code)}
       onSave={(input, base) =>
         saveRecipe(db, input, base).catch((err: unknown) => {
@@ -226,6 +232,8 @@ type Props = {
   search: (query: string) => Promise<HistoryDish[]>;
   /** What is at home: «From the fridge» in «+ Ingredient». */
   fridge?: readonly FridgeItem[];
+  /** Whose it is, when there is more than one. */
+  fridgeName?: string;
   /** Barcode lookup in the manual sheet, as in a meal (ADR-0040 §1); none: no «Barcode» field. */
   lookup?: (code: string) => Promise<BarcodeResult>;
   /** POST / PUT and the local copy; throws on failure. */
@@ -296,6 +304,7 @@ export function RecipeEditor({
   units,
   search,
   fridge,
+  fridgeName,
   lookup,
   onSave,
   onSaved,
@@ -1168,6 +1177,7 @@ export function RecipeEditor({
           search={search}
           onPick={(d) => addRow({ ...d, source: 'history' })}
           fridge={fridge}
+          fridgeName={fridgeName}
           onPickFridge={pickFridge}
           onManual={(q) => setSheet({ kind: 'manual', name: q })}
           units={units ?? 'metric'}

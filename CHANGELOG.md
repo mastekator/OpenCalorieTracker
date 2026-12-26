@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Recipe editor: «+ Ingredient» offers what is in the fridge chosen in Kitchen, a shared one too, and says whose it is when there is more than one
 - Recipes others opened to you: cook by them step by step, use up ingredients and keep leftovers, with the cooked weight counted for that cooking only; «Save to my recipes» makes your own copy that you can edit. «Hide from others» in the menu of your recipe keeps it out of what you share, and a cooked dish opens the recipe it was made by, when it is open to you
 - Recipes others opened to you are in Kitchen, with the author's name and a filter by person; open one and log a serving, offline too. Only the author can change a recipe, and it leaves your device when the access is closed
 - Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out

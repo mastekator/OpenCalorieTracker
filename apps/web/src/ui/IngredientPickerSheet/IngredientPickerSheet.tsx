@@ -39,6 +39,8 @@ type Props = {
   /** What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group. */
   fridge?: readonly FridgeItem[];
   onPickFridge?: (item: FridgeItem) => void;
+  /** Whose fridge it is, when there is more than one (AC-C.3). */
+  fridgeName?: string;
   /** «Product database» (ADR-0055 §4); none: no group. */
   foods?: SearchFoods;
   /** Open Food Facts under the database; only when the user turned OFF on. */
@@ -64,6 +66,7 @@ export function IngredientPickerSheet({
   onClose,
   fridge,
   onPickFridge,
+  fridgeName,
   foods,
   off,
   onFood,
@@ -172,7 +175,9 @@ export function IngredientPickerSheet({
             title={
               <span className="ingredient-picker__group">
                 <Refrigerator aria-hidden="true" />
-                {t('editor.from_fridge')}
+                {fridgeName
+                  ? t('fridge.history.whose', { name: fridgeName })
+                  : t('editor.from_fridge')}
               </span>
             }
           >
