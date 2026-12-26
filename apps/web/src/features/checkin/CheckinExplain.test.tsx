@@ -710,4 +710,153 @@ describe('CheckinExplain (OCT-1128)', () => {
       expect(posts).toHaveLength(1);
     });
   });
+
+  describe('focus when its button goes away (OCT-1381)', () => {
+    const week = checkinOf({ energy: CHECKIN_ENERGY.dropped });
+    const without = () => row({ useActivity: false });
+    const card = () => document.activeElement === block();
+    const consent = (activity: boolean | null) => ({
+      ...NO_CONSENT,
+      consents: [{ providerKey: 'google', grantedAt: 1, activity }],
+    });
+    /** The server keeps the sheet's answer. */
+    const allow = (activity: boolean | null) => {
+      consents = consent(activity);
+      localStorage.setItem(
+        `oct.aiConsents.${USER.id}`,
+        JSON.stringify(consents),
+      );
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (url === '/api/ai/consents' && init?.method === 'POST')
+          consents = consent(
+            (JSON.parse(init.body as string) as { activity: boolean }).activity,
+          );
+        // As over a network: the sheet's closing is on the page before the reply.
+        await new Promise((r) => setTimeout(r, 20));
+        return inner(url, init);
+      });
+    };
+    const press = async (name: string) => {
+      const button = await screen.findByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      return button;
+    };
+    beforeEach(() => {
+      answer = () =>
+        Response.json(
+          row({
+            useActivity: true,
+            fingerprint: checkinFingerprint(week, true),
+            calls: 2,
+          }),
+          { status: 202 },
+        );
+    });
+
+    it.each([
+      ['Send', 1],
+      ['Don’t send', 0],
+    ])('«Include activity» → «%s»: the card', async (reply, sent) => {
+      allow(null);
+      await mount({ week, kept: without() });
+      const button = await press('Include activity');
+      await press(reply);
+      await waitFor(() => expect(button.isConnected).toBe(false));
+      await settle();
+      expect(card()).toBe(true);
+      expect(posts).toHaveLength(sent);
+    });
+
+    it('«Include activity» without a sheet: the card', async () => {
+      allow(true);
+      await mount({ week, kept: without() });
+      const button = await press('Include activity');
+      await waitFor(() => expect(button.isConnected).toBe(false));
+      await settle();
+      expect(card()).toBe(true);
+    });
+
+    it('Esc in the sheet: back to the button', async () => {
+      allow(null);
+      await mount({ week, kept: without() });
+      const button = await press('Include activity');
+      fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await settle();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('«Update»: the card while waiting and with the text, «ready» said once', async () => {
+      let reply: (r: Response) => void = () => {};
+      await mount({ kept: row({ fingerprint: 'changed' }) });
+      const status = await screen.findByRole('status');
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation((url, init) =>
+        url === '/api/checkin/explanation' && init?.method === 'POST'
+          ? new Promise<Response>((r) => (reply = r))
+          : inner(url, init),
+      );
+      const said: string[] = [];
+      const seen = new MutationObserver(() => said.push(status.textContent!));
+      seen.observe(status, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      await press('Update');
+      await waitFor(() =>
+        expect(block()!.getAttribute('aria-busy')).toBe('true'),
+      );
+      expect(card()).toBe(true);
+      await settle();
+      reply(Response.json(row({ calls: 2 }), { status: 202 }));
+      await waitFor(() =>
+        expect(block()!.getAttribute('aria-busy')).toBeNull(),
+      );
+      await settle();
+      seen.disconnect();
+      expect(card()).toBe(true);
+      expect(screen.getAllByRole('status')).toEqual([status]);
+      expect(said).toEqual(['Writing the explanation…', 'Explanation ready']);
+    });
+
+    it.each(['Allow', 'Not now'])(
+      'the first consent → «%s»: the card, its button is gone',
+      async (reply) => {
+        const replies = [denied, () => Response.json(row(), { status: 202 })];
+        answer = () => replies.shift()!();
+        await mount({ consent: true });
+        await press('Explain in words');
+        await press(reply);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await settle();
+        expect(block()!.getAttribute('aria-busy')).toBeNull();
+        expect(card()).toBe(true);
+      },
+    );
+
+    it('focus elsewhere or nowhere is left alone', async () => {
+      const outside = document.body.appendChild(
+        document.createElement('input'),
+      );
+      try {
+        for (const el of [outside, null]) {
+          await mount({ kept: row({ fingerprint: 'changed' }) });
+          const update = await screen.findByRole('button', { name: 'Update' });
+          el?.focus();
+          fireEvent.click(update);
+          await waitFor(() => expect(update.isConnected).toBe(false));
+          await settle();
+          expect(document.activeElement).toBe(el ?? document.body);
+          outside.blur();
+          cleanup();
+          await clearLocal(USER.id);
+        }
+      } finally {
+        outside.remove();
+      }
+    });
+  });
 });
