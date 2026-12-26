@@ -43,7 +43,7 @@ androidWebViewHierarchy: devtools
             LABEL: 'Close'
 
 # The Health screen shows «Water» only with the Water module on.
-- tapOn: 'Profile'
+- runFlow: common/open-profile.yaml
 - runFlow:
     file: common/tap-label.yaml
     env:
