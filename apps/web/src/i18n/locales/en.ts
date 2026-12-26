@@ -5286,6 +5286,8 @@ export const en = {
       title: 'The shared fridge is closed',
       copied:
         'What you added was copied here: {what}. Remove what you don’t need.',
+      copied_dishes:
+        'You got a copy of what you added: {what}. Cooked dishes are on the Recipes tab. Remove what you don’t need.',
       none: 'You hadn’t added anything there, so there was nothing to copy.',
     },
     together: 'You run it together',

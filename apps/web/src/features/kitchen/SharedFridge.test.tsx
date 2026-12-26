@@ -545,7 +545,11 @@ it('the dish is gone while a serving is typed: it can still be logged', async ()
 it.each([
   [
     { items: 4, dishes: 1 },
-    'What you added was copied here: 4 items, 1 cooked dish. Remove what you don’t need.',
+    'You got a copy of what you added: 4 items, 1 cooked dish. Cooked dishes are on the Recipes tab. Remove what you don’t need.',
+  ],
+  [
+    { items: 4, dishes: 0 },
+    'What you added was copied here: 4 items. Remove what you don’t need.',
   ],
   [
     { items: 0, dishes: 0 },

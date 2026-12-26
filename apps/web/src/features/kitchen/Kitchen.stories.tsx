@@ -378,6 +378,15 @@ export const SharedFridgeEndedRussian: Story = {
   ...SharedFridgeEnded,
   globals: { locale: 'ru' },
 };
+/** Only items were copied: nothing to look for on the Recipes tab. */
+export const SharedFridgeEndedItems = sharedState({
+  ...ended,
+  ended: { items: 4, dishes: 0 },
+});
+export const SharedFridgeEndedItemsRussian: Story = {
+  ...SharedFridgeEndedItems,
+  globals: { locale: 'ru' },
+};
 export const SharedFridgeEndedNothing = sharedState({
   ...ended,
   items: [],

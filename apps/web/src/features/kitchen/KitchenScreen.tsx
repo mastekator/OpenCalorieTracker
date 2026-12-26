@@ -610,9 +610,13 @@ export function KitchenView({
               </Button>
             }
           >
-            {fridge.ended.items || fridge.ended.dishes
-              ? t('fridge.ended.copied', { what: moveText(fridge.ended) })
-              : t('fridge.ended.none')}
+            {fridge.ended.dishes
+              ? t('fridge.ended.copied_dishes', {
+                  what: moveText(fridge.ended),
+                })
+              : fridge.ended.items
+                ? t('fridge.ended.copied', { what: moveText(fridge.ended) })
+                : t('fridge.ended.none')}
           </Banner>
         )}
         {onFridge && fridge.person === undefined && fridge.mutual && (
