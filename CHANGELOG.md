@@ -38,6 +38,7 @@ All notable changes to this project are documented in this file.
 - Cooked dishes of a shared fridge are shared too: they show on Today, in Kitchen and when adding a dish, with who cooked them, and a serving logged by anyone reduces what is left for everyone. «Keep leftovers» puts the dish into the chosen fridge and says who will see it; for a hidden recipe it stays off until you decide
 - Burned calories: the mobile app also sends the days you did not open it, up to 30, and the server knows which days are complete; the export has it as `final`
 - With a keyboard, the focused item no longer hides under the top bar, the tab bar or a block pinned to the bottom of the screen
+- Large text: an empty fridge no longer runs past the edge of the screen, and «Throw out» under a swiped row is shown whole
 
 ## 0.9.0 — 2026-12-21
 

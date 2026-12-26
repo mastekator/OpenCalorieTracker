@@ -124,8 +124,9 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  width: var(--swipe-action-width);
-  padding: 0;
+  /* Grows with large text: the swipe opens it by its real width (OCT-1399). */
+  min-width: var(--swipe-action-width);
+  padding: 0 var(--space-2);
   border: none;
   background: var(--color-danger);
   color: var(--color-on-danger);
