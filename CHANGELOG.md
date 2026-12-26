@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 - Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does
+- Period report: on a phone, a link about calories no longer hides the «Calories» heading under the top bar in older versions of Chrome
 - Fridge: with a keyboard or a screen reader you keep your place after deleting an item, «Undo» and a successful «Try again»
 - Recipe editor: «+ Ingredient» offers what is in the fridge chosen in Kitchen, a shared one too, and says whose it is when there is more than one
 - Recipes others opened to you: cook by them step by step, use up ingredients and keep leftovers, with the cooked weight counted for that cooking only; «Save to my recipes» makes your own copy that you can edit. «Hide from others» in the menu of your recipe keeps it out of what you share, and a cooked dish opens the recipe it was made by, when it is open to you
