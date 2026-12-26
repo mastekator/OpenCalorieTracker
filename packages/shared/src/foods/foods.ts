@@ -69,6 +69,8 @@ export interface FoodHit {
 export interface FoodSearchResponse {
   foods: FoodHit[];
   more: boolean;
+  /** Some found food, on any page, is what was typed and not only like it (OCT-1391). None: an older server. */
+  exact?: boolean;
 }
 
 /** Search form of a text: no diacritics (ё → е), lower case, anything but letters and digits → one space. */

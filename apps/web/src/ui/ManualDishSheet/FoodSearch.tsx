@@ -173,6 +173,8 @@ type Props = {
   grams?: number;
   /** False: nothing under an empty query, not «type a name» (the ingredient picker). */
   hint?: boolean;
+  /** False: no «Nothing found» — the ingredient picker says it above the results. */
+  none?: boolean;
 };
 
 /**
@@ -195,6 +197,7 @@ export function FoodSearch({
   onManual,
   grams,
   hint = true,
+  none = true,
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units);
@@ -324,6 +327,7 @@ export function FoodSearch({
     off?.state !== 'wait' &&
     !offFound.length;
 
+  if (nothing && !none) return null;
   if (nothing)
     return (
       <div className="food-search__none" role="status">

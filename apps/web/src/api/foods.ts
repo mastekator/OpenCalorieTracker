@@ -24,6 +24,7 @@ const hitSchema = z.object({
 const responseSchema: z.ZodType<FoodSearchResponse> = z.object({
   foods: z.array(hitSchema),
   more: z.boolean(),
+  exact: z.boolean().optional(),
 });
 
 /** One food of the built-in database by its id (OCT-890). */
