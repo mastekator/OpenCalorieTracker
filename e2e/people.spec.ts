@@ -489,14 +489,18 @@ test('another person’s recipe is cooked and copied, and leaves when its author
   await anna.getByRole('link', { name: /Solyanka/ }).click();
   await anna.getByRole('button', { name: 'More' }).click();
   await anna.getByRole('button', { name: 'Hide from others' }).click();
-  await expect(anna.getByText('Hidden from others')).toBeVisible();
+  await expect(
+    anna.getByText('Hidden from others', { exact: true }),
+  ).toBeVisible();
   await boris.reload();
   await expect(boris.getByText('Recipe unavailable')).toBeVisible();
   await boris.getByRole('button', { name: 'Back to recipes' }).click();
   await expect(boris.getByRole('link', { name: /Solyanka/ })).toHaveCount(1);
   await anna.getByRole('button', { name: 'More' }).click();
   await anna.getByRole('button', { name: 'Show to others again' }).click();
-  await expect(anna.getByText('Hidden from others')).toHaveCount(0);
+  await expect(
+    anna.getByText('Hidden from others', { exact: true }),
+  ).toHaveCount(0);
   await boris.reload();
   await expect(boris.getByRole('link', { name: /Solyanka/ })).toHaveCount(2);
   await other.close();
