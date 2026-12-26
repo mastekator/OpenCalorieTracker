@@ -91,6 +91,32 @@ function nameScore(query: string[], words: string[]): number | null {
   return missingNumber * 4 + fuzzy * 2 + firstWord;
 }
 
+/** The query words, and the same in Cyrillic when typed in Latin. */
+const queriesOf = (key: string) =>
+  (/[a-z]/.test(key) ? [key, searchKey(translit(key))] : [key]).map((k) =>
+    k.split(' '),
+  );
+
+/**
+ * Every query word starts a word of the food's name in one language, or is one edit from a whole
+ * word. "T-bone" is whole here, so "bones" is not a typo of its "bone" (OCT-1391).
+ */
+export function isExactMatch(food: Food, key: string): boolean {
+  const queries = queriesOf(key);
+  return [food.names.en, food.names.ru].some((name) => {
+    const words = name.split(/\s+/).map(searchKey);
+    return queries.some((query) =>
+      query.every((q) =>
+        words.some(
+          (w) =>
+            ` ${w}`.includes(` ${q}`) ||
+            (q.length >= MIN_FUZZY && withinOneEdit(q, w)),
+        ),
+      ),
+    );
+  });
+}
+
 export interface FoodMatch {
   food: Food;
   name: string;
@@ -106,8 +132,7 @@ export function searchFoods(
   key: string,
   locale: Locale,
 ): FoodMatch[] {
-  const queries = [key.split(' ')];
-  if (/[a-z]/.test(key)) queries.push(searchKey(translit(key)).split(' '));
+  const queries = queriesOf(key);
   const found: { score: number; name: string; rank: number; food: Food }[] = [];
   for (const { food, rank, words } of index) {
     let score: number | null = null;

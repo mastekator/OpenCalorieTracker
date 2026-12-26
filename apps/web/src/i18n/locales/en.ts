@@ -5833,6 +5833,7 @@ export const en = {
     fridge_sub_none: '{have} at home',
     from_history: 'From history',
     history_sub: '{k}\u00a0kcal/100\u00a0g\u00a0· {date}',
+    no_exact: 'No exact match',
     enter_manually: 'Enter “{q}” manually',
     picker_note: 'Next — the grams.',
     search_by_name: 'Search by name',
@@ -5928,7 +5929,7 @@ export const en = {
     },
     ai: {
       title: 'AI draft',
-      body: 'Grams are estimates — please check. The app calculates kcal from ingredients.',
+      body: 'Grams are estimates — please check. The app calculates kcal from ingredients. Bones for broth count only what passed into the dish; enter the cooked weight without them.',
       estimate: 'estimate',
       zero: '“{q}” — couldn’t estimate, enter it or keep 0\u00a0g',
     },

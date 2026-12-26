@@ -12,7 +12,7 @@ import { offClient } from '../barcodes/off.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { offNameSearch } from './off.js';
-import { foodIndex, searchFoods } from './search.js';
+import { foodIndex, isExactMatch, searchFoods } from './search.js';
 
 export const PAGE = 10;
 const MAX_QUERY = 100;
@@ -93,6 +93,7 @@ export function foodRoutes({ db, config, fetch }: RouteDeps) {
             hitOf(food, name, last.get(food.id) ?? null),
           ),
           more: found.length > offset + PAGE,
+          exact: found.some((m) => isExactMatch(m.food, key)),
         } satisfies FoodSearchResponse);
       })
       // One food by its id, e.g. a fridge item's `foodId` for its micronutrients (OCT-890).
