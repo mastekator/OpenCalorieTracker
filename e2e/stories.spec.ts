@@ -62,6 +62,24 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
     ].map((name) => [`screens-weight-weighinsheet--${name}`, RULER]),
   ),
   'diary-mealrow--swipe-open': SWIPED_ROW,
+  ...Object.fromEntries(
+    [
+      'features-diary-readyblock--swipe-open',
+      'features-diary-readyblock--swipe-open-russian',
+      'features-diary-readyblock--swipe-open-large-text',
+      'features-diary-readyblock--swipe-open-large-text-russian',
+      'screens-kitchen-kitchenscreen--fridge-swipe-open',
+      'screens-kitchen-kitchenscreen--fridge-swipe-open-russian',
+      'screens-kitchen-kitchenscreen--fridge-swipe-open-large-text',
+      'screens-kitchen-kitchenscreen--fridge-swipe-open-large-text-russian',
+    ].map((id) => [
+      id,
+      {
+        ...SWIPED_ROW,
+        selector: '.ready-row--shifted, .fridge-row--shifted',
+      },
+    ]),
+  ),
 };
 
 test('every exception names a story that exists', () => {

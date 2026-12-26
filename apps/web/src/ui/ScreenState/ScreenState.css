@@ -83,4 +83,6 @@
   gap: var(--space-3);
   align-self: stretch;
   margin-top: var(--space-4);
+  /* With large text a long word on a button wraps instead of widening the screen (OCT-1399). */
+  overflow-wrap: anywhere;
 }
