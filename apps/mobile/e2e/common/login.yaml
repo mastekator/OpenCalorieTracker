@@ -54,7 +54,7 @@ appId: io.github.mastekator.opencalorietracker
           commands:
             # A cold start of SafariViewService on a slow runner took 70 s.
             - extendedWaitUntil:
-                visible: 'Continue|Email'
+                visible: 'Continue|Email|Try again'
                 timeout: 120000
             - runFlow:
                 when:
@@ -62,6 +62,19 @@ appId: io.github.mastekator.opencalorietracker
                 commands:
                   - tapOn: 'Continue'
       # The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
+      - extendedWaitUntil:
+          visible: 'Email|Try again'
+          timeout: 30000
+      # The page gives up on a server that takes over 4 s to answer, and then waits for a tap (OCT-1393).
+      - repeat:
+          while:
+            visible: 'Try again'
+          times: 5
+          commands:
+            - tapOn: 'Try again'
+            - extendedWaitUntil:
+                visible: 'Email|Try again'
+                timeout: 30000
       - extendedWaitUntil:
           visible: 'Email'
           timeout: 30000

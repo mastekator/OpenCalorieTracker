@@ -1,0 +1,24 @@
+# Opens the «Profile» tab from Today. On a slow runner the tap sometimes reaches the app and the page stays on Today,
+# for an unknown reason (OCT-1393): tap again. «Settings» is only in Profile; «Profile» and «Today» are tab names too.
+appId: io.github.mastekator.opencalorietracker
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: 'Profile'
+      # On Android the label is in the id, as in tap-label.yaml.
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  id: 'Settings'
+                timeout: 15000
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - extendedWaitUntil:
+                visible: 'Settings'
+                timeout: 15000
