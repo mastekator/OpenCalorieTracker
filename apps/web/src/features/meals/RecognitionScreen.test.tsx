@@ -379,6 +379,24 @@ describe('RecognitionScreen', () => {
   });
 
   describe('barcodes (OCT-313 §1)', () => {
+    it('passes the question about a whole dish on (OCT-1427)', async () => {
+      const wholeQuestions = [
+        {
+          partOfId: 'a',
+          guess: 0,
+          options: [
+            { label: 'Bowl', name: 'Bowl' },
+            { label: 'Mine', name: 'Mine', recipeId: 1 },
+          ],
+        },
+      ];
+      respond(json(200, { dishes: [dish], wholeQuestions }));
+      const location = await setup();
+      await waitFor(() =>
+        expect(location.state).toMatchObject({ wholeQuestions }),
+      );
+    });
+
     it('glues the AI dishes with the product found by its barcode (ADR-0034 §2)', async () => {
       barcodes = codes({
         code: CODE,

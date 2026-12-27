@@ -8,14 +8,19 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import type { DishItemInput, Meal, MealInput } from '@oct/shared';
+import type {
+  DishItemInput,
+  Meal,
+  MealInput,
+  PreviousWhole,
+} from '@oct/shared';
 import { isDirty } from '../../app/dirty';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { illustrationLabel } from '../../ui/DishIllustration/DishIllustration';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
-import { BOWL_MEAL } from './parts.fixtures';
+import { BOWL_MEAL, CAMPUR_MEAL, lastWhole } from './parts.fixtures';
 import { PILAF } from '../kitchen/fixtures';
 
 beforeEach(() => {
@@ -453,5 +458,283 @@ describe('the «Dish» sheet and the weight of the whole (OCT-1424)', () => {
     expect((await saved()).map((i) => i.partOf?.name)).toEqual(
       Array(6).fill('Rice bowl'),
     );
+  });
+});
+
+describe('the whole dish: «What is it?» and «Same as last time» (OCT-1427)', () => {
+  const NAME = 'Nasi campur';
+  const dish = (name = NAME) =>
+    screen.getByRole('button', { name: new RegExp(`^${name}, `) });
+  const facts = (name?: string) => plain(dish(name).getAttribute('aria-label'));
+  const what = () => screen.getByRole('radiogroup', { name: /What is it\?/ });
+  const counter = () =>
+    plain(document.querySelector('.meal-edit__estimate')?.textContent ?? '');
+  const recipe = { ...PILAF, id: 1, name: 'My nasi campur' };
+  const undo = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  const type = (el: HTMLElement, value: string) =>
+    fireEvent.change(el, { target: { value } });
+  const partHint = {
+    mealId: 1,
+    eatenAt: '2026-11-10T12:00:00Z',
+    grams: 200,
+    kcal: 260,
+    proteinG: 5,
+    fatG: 1,
+    carbsG: 56,
+    illustration: 'grains',
+  };
+  const last = lastWhole(CAMPUR_MEAL.dishes, 1.5);
+  /** Answers by name; `whole`: what `previous-whole` says, every part has its own hint. */
+  const serve = (
+    whole: (
+      name: string,
+    ) => PreviousWhole | null | Promise<PreviousWhole | null>,
+    status = 200,
+  ) => {
+    const asked: string[][] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        names?: string[];
+        dishes?: unknown[];
+      };
+      if (String(url) !== '/api/dishes/previous-whole')
+        return Response.json((body.dishes ?? []).map(() => partHint));
+      asked.push(body.names!);
+      if (status !== 200)
+        return Response.json({ error: { code: 'not_found' } }, { status });
+      return Response.json(await Promise.all(body.names!.map(whole)));
+    });
+    return asked;
+  };
+  const strip = () =>
+    screen.queryByRole('group', { name: /Replaces all parts/ });
+  const findStrip = () =>
+    screen.findByRole('group', { name: /Replaces all parts/ });
+  const partHints = () => document.querySelectorAll('.history-hint').length;
+  const none = { ...CAMPUR_MEAL, questions: [], wholeQuestions: [] };
+
+  it('asks under the folded dish; an answer changes only the name, «Undo» brings the guess back', async () => {
+    const { saved } = await setup(CAMPUR_MEAL);
+    expect(facts()).toContain('5 parts, 2 more questions');
+    expect(counter()).toContain('3 questions');
+    const numbers = facts().match(/\d+ g, \d+ kcal/)![0];
+    fireEvent.click(within(what()).getByRole('radio', { name: 'Nasi kuning' }));
+    expect(facts('Nasi kuning')).toContain(`${numbers}, 5 parts, 2 questions`);
+    expect(dish('Nasi kuning').getAttribute('aria-expanded')).toBe('false');
+    expect(counter()).toContain('2 questions');
+    await undo();
+    expect(facts()).toContain('2 more questions');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(what()).getByRole('radio', { name: /^Nasi campur/ }),
+      ),
+    );
+    fireEvent.click(within(what()).getByRole('radio', { name: 'Nasi kuning' }));
+    const items = await saved();
+    expect(items.map((i) => i.partOf)).toEqual(
+      Array(5).fill({ id: 'campur', name: 'Nasi kuning' }),
+    );
+    expect(items.map((i) => i.kcal)).toEqual(
+      CAMPUR_MEAL.dishes.map((d) => d.kcal),
+    );
+  });
+
+  it('a recipe replaces the dish with one row of its weight; «Undo» keeps other edits', async () => {
+    const tea = { ...CAMPUR_MEAL.dishes[0]!, name: 'Tea', partOf: undefined };
+    const [first, ...rest] = CAMPUR_MEAL.dishes;
+    const { saved } = await setup({
+      ...none,
+      wholeQuestions: CAMPUR_MEAL.wholeQuestions,
+      dishes: [first!, tea, ...rest],
+      recipes: [recipe],
+    });
+    fireEvent.click(dish());
+    type(screen.getByRole('textbox', { name: /^Whole dish weight/ }), '820');
+    fireEvent.click(within(what()).getByRole('radio', { name: /^My nasi/ }));
+    expect(names()).toEqual(['My nasi campur', 'Tea']);
+    const weights = () =>
+      screen
+        .getAllByRole('textbox', { name: /^Weight/ })
+        .map((w) => (w as HTMLInputElement).value);
+    expect(weights()).toEqual(['820', '170']);
+    type(screen.getByRole('textbox', { name: /Tea/ }), '99');
+    await undo();
+    expect(within(what()).getAllByRole('radio')).toHaveLength(3);
+    // The weight typed before is still the dish's own: going back gives the first numbers.
+    type(screen.getByRole('textbox', { name: /^Whole dish weight/ }), '410');
+    const items = await saved();
+    expect(items.map((i) => [i.name, i.grams])).toEqual([
+      ['Steamed rice', 170],
+      ['Tea', 99],
+      ['Chicken in sauce', 90],
+      ['Tempeh with peanuts', 40],
+      ['Vegetables with coconut', 60],
+      ['Boiled egg', 50],
+    ]);
+  });
+
+  it('a deleted recipe is not offered; one option left: no question', async () => {
+    await setup({
+      ...none,
+      wholeQuestions: [
+        {
+          ...CAMPUR_MEAL.wholeQuestions[0]!,
+          options: CAMPUR_MEAL.wholeQuestions[0]!.options.slice(1),
+        },
+      ],
+    });
+    expect(screen.queryByRole('radiogroup', { name: /What is it/ })).toBeNull();
+    expect(counter()).not.toContain('question');
+  });
+
+  it('renamed by hand: the question goes', async () => {
+    await setup(CAMPUR_MEAL);
+    fireEvent.click(dish());
+    click(`Edit ${NAME}`);
+    const sheet = within(screen.getByRole('dialog'));
+    type(sheet.getByRole('textbox', { name: 'Name' }), 'Rice plate');
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('radiogroup', { name: /What is it/ })).toBeNull();
+    expect(facts('Rice plate')).toContain('5 parts, 2 questions');
+  });
+
+  it('«Same as last time» replaces every part, the dish keeps its id; no hints at the parts', async () => {
+    const asked = serve(() => last);
+    const { saved } = await setup(none);
+    const group = await findStrip();
+    expect(plain(group.textContent)).toMatch(/Like Nov 12\s*615 g · 981 kcal/);
+    fireEvent.click(dish());
+    expect(partHints()).toBe(0);
+    click('Same as last time');
+    expect(facts()).toMatch(/615 g, 981 kcal, 5 parts/);
+    expect(strip()).toBeNull();
+    await screen.findByText(/^Parts same as/);
+    expect(asked).toEqual([[NAME]]);
+    const items = await saved();
+    expect(items.map((i) => [i.source, i.grams])).toEqual(
+      last.items.map((i) => ['history', i.grams]),
+    );
+    expect(items.map((i) => i.partOf)).toEqual(
+      Array(5).fill({ id: 'campur', name: NAME }),
+    );
+  });
+
+  it('«Undo» brings the parts, the question and the strip back', async () => {
+    serve(() => last);
+    const { saved } = await setup(CAMPUR_MEAL);
+    await findStrip();
+    click('Same as last time');
+    expect(counter()).not.toContain('question');
+    await undo();
+    expect(strip()).toBeTruthy();
+    expect(facts()).toContain('2 more questions');
+    expect((await saved()).map((i) => i.grams)).toEqual(
+      CAMPUR_MEAL.dishes.map((d) => d.grams),
+    );
+  });
+
+  it('«Keep estimate»: the focus is on the dish, the parts show their hints', async () => {
+    serve(() => last);
+    await setup(none);
+    await findStrip();
+    click('Keep estimate');
+    expect(strip()).toBeNull();
+    expect(document.activeElement).toBe(dish());
+    fireEvent.click(dish());
+    await waitFor(() => expect(partHints()).toBe(5));
+  });
+
+  it('an older server (404): no strip, no error, the parts have their hints', async () => {
+    serve(() => null, 404);
+    await setup(none);
+    fireEvent.click(dish());
+    await waitFor(() => expect(partHints()).toBe(5));
+    expect(strip()).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a late answer for the old name is not shown; the parts keep their hints while the new one is asked', async () => {
+    const wait: Record<string, (p: PreviousWhole | null) => void> = {};
+    serve((name) => new Promise((done) => (wait[name] = done)));
+    await setup({ ...none, wholeQuestions: CAMPUR_MEAL.wholeQuestions });
+    fireEvent.click(dish());
+    await waitFor(() => expect(wait[NAME]).toBeTruthy());
+    expect(partHints()).toBe(0);
+    fireEvent.click(within(what()).getByRole('radio', { name: 'Nasi kuning' }));
+    await waitFor(() => expect(wait['Nasi kuning']).toBeTruthy());
+    await act(async () => wait[NAME]!(last));
+    expect(strip()).toBeNull();
+    await act(async () => wait['Nasi kuning']!(null));
+    await waitFor(() => expect(partHints()).toBe(5));
+    // Back to the guess: asked again, the hints stay until the dish has its own.
+    fireEvent.click(
+      within(what()).getByRole('radio', { name: /^Nasi campur/ }),
+    );
+    expect(partHints()).toBe(5);
+    await act(async () => wait[NAME]!(last));
+    await findStrip();
+    expect(partHints()).toBe(0);
+  });
+
+  it('asks each name once and 20 at most; a dish past that has no strip', async () => {
+    const asked = serve(() => last);
+    const pair = CAMPUR_MEAL.dishes.slice(0, 2);
+    await setup({
+      ...none,
+      dishes: Array.from({ length: 22 }, (_, n) =>
+        // Two dishes share the first name.
+        pair.map((d) => ({
+          ...d,
+          partOf: { id: `d${n}`, name: `Plate ${n || 1}` },
+        })),
+      ).flat(),
+    });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('group', { name: /Replaces all parts/ }),
+      ).toHaveLength(21),
+    );
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(20);
+    expect(
+      dish('Plate 21').closest('li')!.querySelector('.dish-group-hint'),
+    ).toBeNull();
+  });
+
+  it('no strip: the same meal, the same weight and kcal, no room for the parts, a split meal', async () => {
+    const past = { ...last, items: Array(50).fill(last.items[0]) };
+    const same = lastWhole(CAMPUR_MEAL.dishes, 1);
+    const saved5 = { ...meal(), split: true };
+    const tea = { ...CAMPUR_MEAL.dishes[0]!, name: 'Tea', partOf: undefined };
+    for (const [prev, props] of [
+      [same, none],
+      [past, { ...none, dishes: [...none.dishes, tea] }],
+      [last, { meal: saved5, dishes: [], questions: [] }],
+      [
+        { ...last, mealId: 5 },
+        { meal: meal(), dishes: [], questions: [] },
+      ],
+    ] as [PreviousWhole, Partial<Props>][]) {
+      const asked = serve(() => prev);
+      await setup(props);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      await act(async () => {});
+      expect(strip()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('comes back with a recalculation', async () => {
+    await setup({
+      meal: meal(),
+      dishes: [],
+      questions: [],
+      recalc: {
+        draft: { rows: [], mealType: 'lunch', when: '2026-11-12T19:55' },
+        ...CAMPUR_MEAL,
+      },
+    });
+    expect(what()).toBeTruthy();
   });
 });

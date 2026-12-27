@@ -185,6 +185,28 @@ describe('demoApi', () => {
     expect(t).not.toHaveProperty('micros');
   });
 
+  it('OCT-1427: finds the latest dish with parts by its name', async () => {
+    await sync(0);
+    const partOf = { id: 'b', name: 'Fruit tea' };
+    await demoApi('/api/meals', meal, {
+      method: 'POST',
+      body: {
+        ...input,
+        eatenAt: new Date().toISOString(),
+        items: input.items.map((i) => ({ ...i, partOf })),
+      },
+    });
+    const [found, none] = await demoApi(
+      '/api/dishes/previous-whole',
+      z.array(any),
+      { method: 'POST', body: { names: ['fruit  TEA', 'Apple'] } },
+    );
+    expect(found).toMatchObject({
+      items: input.items.map(({ name }) => ({ name })),
+    });
+    expect(none).toBeNull();
+  });
+
   it('keeps settings and profile changes for the next sync', async () => {
     const { rev, profile } = await sync(0);
     await demoApi('/api/account/settings', any, {

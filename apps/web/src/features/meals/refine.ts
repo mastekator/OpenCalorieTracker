@@ -16,6 +16,7 @@ import {
   sumDay,
   unitSchema,
   uuid,
+  copyItem,
   type AiQuestion,
   type Amount,
   type DrinkEntryInput,
@@ -32,6 +33,9 @@ import {
   type Recipe,
   type RecognizedDish,
   type RefineDishIn,
+  type MealItem,
+  type PreviousWhole,
+  type WholeQuestion,
 } from '@oct/shared';
 import type { BarcodeResult } from '../../data/products';
 import type { Pack } from '../../ui/AmountPicker/AmountPicker';
@@ -80,6 +84,17 @@ export const previousSchema = z.array(
 /** The fields of `PreviousDish` the hint uses. */
 export type Previous = NonNullable<z.infer<typeof previousSchema>[number]>;
 
+/** `POST /api/dishes/previous-whole`: the rows are the user's own, as in a meal. */
+export const previousWholeResponse = z.array(
+  z
+    .object({
+      mealId: z.number(),
+      eatenAt: z.string(),
+      items: z.array(z.custom<MealItem>()),
+    })
+    .nullable(),
+);
+
 export type Row = {
   /** Stable key: rows are deleted and put back in place (4.5). */
   id: string;
@@ -123,6 +138,8 @@ export type Row = {
   alcohol?: true;
   /** The dish it is a part of (ADR-0084 §1); the picture only when picked by hand. */
   partOf?: DishItemInput['partOf'];
+  /** The question about that whole dish, the same on each of its parts (ADR-0084 §4). */
+  whole?: WholeQuestion & { chosen?: number };
   /** The weight came from the weight of the whole dish: an answer about this part's weight replaces it (E-5). */
   byDish?: true;
   /** The row before «Find in database» replaced it: «Undo» puts it back until the meal is saved. */
@@ -519,6 +536,12 @@ function withQuestions(rows: Row[], questions: AiQuestion[] = []) {
   return rows;
 }
 
+const withWholes = (rows: Row[], questions: WholeQuestion[] = []) =>
+  rows.map((r) => {
+    const whole = questions.find((q) => q.partOfId === r.partOf?.id);
+    return whole?.options[whole.guess] ? { ...r, whole } : r;
+  });
+
 /** A drink row as `createDrinkEntry` takes it, without the day and time. */
 export type PhotoDrink = Pick<
   Extract<DrinkEntryInput, { photo: unknown }>,
@@ -600,41 +623,79 @@ const microsOf = (
       : {};
 
 /** Initial rows of a recognition with its questions. */
-export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
+export const toRows = (
+  dishes: Recognized[],
+  questions?: AiQuestion[],
+  wholeQuestions?: WholeQuestion[],
+) =>
   withQuestions(
-    dishes.map(
-      ({
-        source,
-        barcode,
-        unit,
-        edible,
-        drink,
-        alcohol,
-        mayContain,
-        fiberG,
-        micros,
-        partOf,
-        ...d
-      }) => ({
-        ...toRow(
-          {
-            ...d,
-            ...microsOf(fiberG, micros),
-            ...unitOf(unit),
-            ...(barcode && { barcode }),
-            ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
-            ...((source ?? 'ai') === 'ai' && mayContain && { mayContain }),
-          },
+    withWholes(
+      dishes.map(
+        ({
           source,
-        ),
-        ...(edible && { edible }),
-        ...(drink && { drink: true }),
-        ...(drink && alcohol && { alcohol: true as const }),
-        ...(partOf && { partOf }),
-      }),
+          barcode,
+          unit,
+          edible,
+          drink,
+          alcohol,
+          mayContain,
+          fiberG,
+          micros,
+          partOf,
+          ...d
+        }) => ({
+          ...toRow(
+            {
+              ...d,
+              ...microsOf(fiberG, micros),
+              ...unitOf(unit),
+              ...(barcode && { barcode }),
+              ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
+              ...((source ?? 'ai') === 'ai' && mayContain && { mayContain }),
+            },
+            source,
+          ),
+          ...(edible && { edible }),
+          ...(drink && { drink: true }),
+          ...(drink && alcohol && { alcohol: true as const }),
+          ...(partOf && { partOf }),
+        }),
+      ),
+      wholeQuestions,
     ),
     questions,
   );
+
+/** An answer about a whole dish: only its name changes, the parts stay (AC-B.8). */
+export const answerWhole = (rows: Row[], id: string, option: number): Row[] =>
+  rows.map((r) => {
+    const o = r.whole?.options[option];
+    return r.partOf?.id === id && o
+      ? {
+          ...r,
+          partOf: { ...r.partOf, name: o.name },
+          whole: { ...r.whole!, chosen: option },
+        }
+      : r;
+  });
+
+/** The parts of an earlier dish as new rows of the dish `partOf` (ADR-0084 §7). */
+export const previousRows = (prev: PreviousWhole, partOf: Row['partOf']) =>
+  prev.items.map((item): Row => {
+    // Quick rows are never parts.
+    const { source, grams, unit, recipeId, foodId, ...dish } = copyItem({
+      ...item,
+      partOf: null,
+    }) as DishItemInput;
+    return {
+      ...toRow({ ...dish, grams, ...unitOf(unit) }, source),
+      // May be under 1 g, as in a saved meal: valid until edited.
+      grams,
+      ...(recipeId && { recipeId }),
+      ...(foodId && { foodId }),
+      partOf,
+    };
+  });
 
 /**
  * A tapped option: the dish takes its name and numbers, locally, and is the user's now
@@ -765,11 +826,24 @@ export type ShownQuestion = {
  * no question. The tapped one stays, so the answer can still be seen and switched.
  */
 export function shownQuestion(
-  row: Row,
+  row: Pick<Row, 'question' | 'recipe'>,
   recipes: readonly Recipe[],
 ): ShownQuestion | null {
   const q = row.question;
-  if (!q) return null;
+  const shown = q && shownOptions(q, recipes, row.recipe?.id);
+  return shown ? { text: q.text, ...shown } : null;
+}
+
+/** The same rule for a question about a whole dish, whose text is ours. */
+export function shownOptions(
+  q: {
+    options: { label: string; recipeId?: number }[];
+    guess: number;
+    chosen?: number;
+  },
+  recipes: readonly Recipe[],
+  offered?: number,
+): Omit<ShownQuestion, 'text'> | null {
   const at: number[] = [];
   const options: ShownQuestion['options'] = [];
   q.options.forEach((o, i) => {
@@ -777,7 +851,7 @@ export function shownQuestion(
       ? recipes.find((r) => r.id === o.recipeId)
       : undefined;
     const hidden =
-      o.recipeId !== undefined && (!recipe || o.recipeId === row.recipe?.id);
+      o.recipeId !== undefined && (!recipe || o.recipeId === offered);
     if (hidden && i !== q.chosen) return;
     at.push(i);
     // The local name: the same as the badge and after a rename.
@@ -786,7 +860,7 @@ export function shownQuestion(
   const guess = at.indexOf(q.guess);
   if (at.length < 2 || guess < 0) return null;
   const chosen = q.chosen === undefined ? undefined : at.indexOf(q.chosen);
-  return { text: q.text, options, at, guess, chosen };
+  return { options, at, guess, chosen };
 }
 
 // `ref` belongs to the request only.
