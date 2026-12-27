@@ -7,6 +7,7 @@ import { failureNote } from '../src/ai/common.js';
 import { estimateDayMicros } from '../src/ai/dayMicros.js';
 import { normInterview } from '../src/ai/interview.js';
 import { lighterRecipe } from '../src/ai/lighter.js';
+import { checkRecipe } from '../src/ai/recipe-check.js';
 import { TEST_PHOTOS_DIR } from '../src/ai/model-test/compare.js';
 import { parseRecipe } from '../src/ai/parse.js';
 import { readLabel, recognizeMeal } from '../src/ai/recognize.js';
@@ -178,6 +179,18 @@ const calls: [string, () => Promise<unknown>][] = [
     },
   ],
   ['lighter', () => lighterRecipe({ model }, recipe, 'en')],
+  [
+    'recipe check',
+    async () => {
+      const [flour, , sauce] = await checkRecipe(
+        { model },
+        ['Wheat flour', 'Rice', 'Sauce'],
+        { ...NO_DIET, avoid: ['gluten_free'] },
+      );
+      if (!flour?.mark?.items.includes('gluten') || !sauce?.unclear)
+        throw new Error('recipe check: flour unmarked or sauce not unclear');
+    },
+  ],
   [
     'day micros',
     async () => {
