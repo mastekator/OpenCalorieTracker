@@ -436,6 +436,12 @@ export function ProfileForm({
     };
   // An empty kcal is not an error yet (8.1 style), but there is nothing to save.
   const manualEmpty = manual?.kcal === null;
+  /** The own goal's first field to fix, in form order: the card names it, Save leads to it. */
+  const wrongManual = manualEmpty
+    ? 'kcal'
+    : (Object.keys(manualErrors)[0] as keyof ManualDraft | undefined);
+  const manualLabel = (f: keyof ManualDraft) =>
+    t(f === 'kcal' ? 'manual.kcal' : `macro.${f}`);
   const blocked = errorFields.length > 0 || manualError || manualEmpty;
   // «Save and leave» (8.19) can't save a draft with errors: it stays to show them.
   useDirty(dirty, () =>
@@ -633,10 +639,10 @@ export function ProfileForm({
   const minor = calc?.status === 'minor';
   // Why there is no calculation: a field to fix, under 18, or what is missing.
   const emptyMessage = (missingKey: 'norm.missing' | 'how.missing') =>
-    manual && missingKey === 'norm.missing'
+    wrongManual && missingKey === 'norm.missing'
       ? t(manualEmpty ? 'norm.missing' : 'norm.fix', {
-          field: t('manual.kcal').toLocaleLowerCase(locale),
-          fields: t('manual.kcal').toLocaleLowerCase(locale),
+          field: manualLabel(wrongManual).toLocaleLowerCase(locale),
+          fields: manualLabel(wrongManual).toLocaleLowerCase(locale),
         })
       : errorFields[0]
         ? t('norm.fix', { field: fieldName(errorFields[0]) })
@@ -873,13 +879,10 @@ export function ProfileForm({
   /** Every press of Save: with an error it leads to the first field to fix, in form order. */
   function onSaveClick() {
     if (errorFields[0]) return goTo(fieldElement(errorFields[0]));
-    const wrong = manualEmpty
-      ? 'kcal'
-      : (Object.keys(manualErrors)[0] as keyof ManualDraft | undefined);
-    if (wrong)
+    if (wrongManual)
       return goTo(
         formRef.current?.querySelector<HTMLElement>(
-          `input[aria-label="${t(wrong === 'kcal' ? 'manual.kcal' : `macro.${wrong}`)}"]`,
+          `input[aria-label="${manualLabel(wrongManual)}"]`,
         ),
       );
     if (manual && pctSum !== 100) setFillOpen(true);
