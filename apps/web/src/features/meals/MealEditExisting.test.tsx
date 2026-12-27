@@ -1929,12 +1929,16 @@ describe('recalculation from the photo (OCT-62)', () => {
     });
 
     it('«Withdraw» keeps my part, or saves the edits and brings the whole back (AC-D.3)', async () => {
+      let splits = [offer()];
       await setup(half(), {
-        sync: () => ({ ...linked(), splits: [offer()] }),
+        sync: () => ({ ...linked(), splits }),
         splits: (_, body) => {
           const { restore } = body as { restore: boolean };
+          const split = offer({ status: 'recalled', restored: restore });
+          // The older offer comes only with the sync after the answer: it shows that sync has landed.
+          splits = [offer({ id: 6, toName: 'Mom', status: 'declined' }), split];
           return Response.json({
-            split: offer({ status: 'recalled', restored: restore }),
+            split,
             meal: restore ? { ...whole(), editRev: 6 } : half(),
           });
         },
@@ -1945,6 +1949,8 @@ describe('recalculation from the photo (OCT-62)', () => {
       await screen.findByText('Withdrawn');
       expect(posts().at(-1)!.body).toEqual({ restore: false });
       expect((weight() as HTMLInputElement).value).toBe('100');
+      // The sync that follows the answer is on the screen before the next step.
+      await screen.findByText('Declined');
 
       fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
       await press('Restore the whole: Sasha');
@@ -1958,16 +1964,17 @@ describe('recalculation from the photo (OCT-62)', () => {
     });
 
     it('past its time an offer is restored, not withdrawn, marked by the server or not', async () => {
+      let split = offer({ expiresAt: '2026-12-01T00:00:00Z' });
       await setup(half(), {
-        sync: () => ({
-          splits: [offer({ expiresAt: '2026-12-01T00:00:00Z' })],
-        }),
-        splits: () =>
-          Response.json({
-            split: offer({ status: 'expired', restored: true }),
+        sync: () => ({ splits: [split] }),
+        splits: () => {
+          split = offer({ status: 'expired', restored: true });
+          return Response.json({
+            split,
             // The dish was edited since: the part comes back on its own.
             meal: { ...half(5), items: [...half().items, rice!] },
-          }),
+          });
+        },
       });
       await screen.findByText('Expired');
       await press('Restore the whole: Sasha');
