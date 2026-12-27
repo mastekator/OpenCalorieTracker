@@ -36,14 +36,38 @@ export const fatTrend = (
   return emaTrend(fat)?.map((pct, i) => ({ date: fat[i]!.date, pct })) ?? null;
 };
 
+/** A point older than this many days before the period is not its start (ADR-0083 §1). */
+const START_MAX_AGE_DAYS = 7;
+
 /**
- * Change "over the period by trend" (AC-9.23): last trend value minus the trend at the last
- * weighing on or before `from`, or at the first weighing when the history starts later.
- * Computed over the whole history so the start of the period does not jump (ADR-0016 §6).
+ * Index of the point a change since `from` counts from: the last one on or before `from` unless it
+ * is too old, else the first one inside the period; -1 without either. `measured` is the day the
+ * value was read when it is held from an earlier day. Points are sorted by date.
  */
-export const trendChange = (points: readonly Weighing[], from: string) => {
-  const trend = weightTrend(points);
-  if (!trend) return null;
+export const changeStart = (
+  points: readonly { date: string; measured?: string }[],
+  from: string,
+): number => {
+  const measured = (p: { date: string; measured?: string }) =>
+    p.measured ?? p.date;
   const before = points.findLastIndex((p) => p.date <= from);
-  return trend[trend.length - 1]! - trend[Math.max(before, 0)]!;
+  return before >= 0 &&
+    daysBetween(measured(points[before]!), from) <= START_MAX_AGE_DAYS
+    ? before
+    : points.findIndex((p) => measured(p) >= from);
+};
+
+/**
+ * Change "over the period by trend" (AC-9.23): last trend value minus the trend at `changeStart`,
+ * whose day is `from`. Computed over the whole history so the start of the period does not jump
+ * (ADR-0016 §6). Null without a trend or with nothing after the start.
+ */
+export const trendChange = (
+  points: readonly Weighing[],
+  from: string,
+): { kg: number; from: string } | null => {
+  const trend = weightTrend(points);
+  const start = changeStart(points, from);
+  if (!trend || start < 0 || start === points.length - 1) return null;
+  return { kg: trend.at(-1)! - trend[start]!, from: points[start]!.date };
 };

@@ -4,7 +4,7 @@ import { calculateNorm, type Macros } from '../norm/calculate.js';
 import type { Goal, Profile } from '../norm/schemas.js';
 import { weightJumps } from '../weight/jump.js';
 import type { Weighing } from '../weight/schemas.js';
-import { weightTrend } from '../weight/trend.js';
+import { changeStart, weightTrend } from '../weight/trend.js';
 
 /** The goal and `NormPace.kgPerWeek` (always positive); `kgPerWeek` is 0 for "maintain". */
 export interface ReportPlan {
@@ -69,8 +69,6 @@ export interface ReportWeight {
 }
 
 const KCAL_PER_KG = 7700;
-/** A base weighing older than this many days before `from` is dropped: the span starts in the period. */
-const BASE_MAX_AGE_DAYS = 7;
 const signOf = (plan: ReportPlan | null) =>
   plan?.goal === 'lose' ? -1 : plan?.goal === 'gain' ? 1 : 0;
 
@@ -102,11 +100,7 @@ export function weightOf(
     .filter((w) => w.date <= last)
     .toSorted((a, b) => a.date.localeCompare(b.date));
   if (!points.length) return null;
-  const before = points.findLastIndex((p) => p.date <= from);
-  const base =
-    before >= 0 && daysBetween(points[before]!.date, from) <= BASE_MAX_AGE_DAYS
-      ? before
-      : points.findIndex((p) => p.date >= from);
+  const base = changeStart(points, from);
   // No weighing in the period after a dropped base: few.
   const few =
     base < 0 ||

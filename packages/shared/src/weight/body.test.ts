@@ -59,6 +59,26 @@ describe('bodyChange', () => {
     expect(bodyChange(one, '2026-12-01')).toBeNull();
   });
 
+  it('drops a fat reading over 7 days before the period, even with daily weight (OCT-1406)', () => {
+    const noFat = (p: Weighing) => ({ ...p, bodyFatPct: null });
+    const points = (gap: number) => [
+      ...run(0, 5, 80, 30),
+      ...run(5, gap + 5, 80, 0).map(noFat),
+      ...run(gap + 10, 20, 79, 25),
+    ];
+    // The last old reading is on day 4; the first new one on day gap + 10.
+    const from = (gap: number, start: number) =>
+      bodyChange(points(gap), day(start))!.from;
+    expect(from(10, 11)).toBe(day(11));
+    expect(from(10, 12)).toBe(day(20));
+    expect(from(100, 90)).toBe(day(110));
+  });
+
+  it('is null with one fat reading after a gap', () => {
+    const points = [...run(0, 5, 80, 30), ...run(100, 1, 79, 25)];
+    expect(bodyChange(points, day(90))).toBeNull();
+  });
+
   it('is null without enough fat values or with one day', () => {
     expect(bodyChange(run(0, 10, 80, 25, 5), day(0))).toBeNull();
     expect(bodyChange(run(0, 3, 80, 25), day(5))).toBeNull();

@@ -243,15 +243,12 @@ export function WeightView({
   const target = goalTarget(profile, today);
   const change = trendChange(weighings, from);
   const per = t(`weight_screen.per_${period}`);
-  const diff =
-    change === null ? null : `${f.signed(f.shown(change))}${NB}${f.unit}`;
-  // The history is shorter than the period: say from when (OCT-446 §5).
-  const firstDate = weighings[0]!.date;
+  const diff = change && `${f.signed(f.shown(change.kg))}${NB}${f.unit}`;
+  // Counted from inside the period: say from when (OCT-446 §5, ADR-0083 §2).
+  const sinceDate = change?.from ?? points[0]?.date;
   const since =
-    start === null || firstDate > start
-      ? firstDate.slice(0, 4) === today.slice(0, 4)
-        ? f.short(firstDate)
-        : f.shortYear(firstDate)
+    sinceDate && (start === null || sinceDate > start)
+      ? f.near(sinceDate, today)
       : null;
   const label = t(since ? 'weight_screen.chart_since' : 'weight_screen.chart', {
     period: per,
@@ -364,7 +361,7 @@ export function WeightView({
                 onEdit={onEdit}
               />
             )}
-            {points.length > 0 && (
+            {points.length > 0 && (diff !== null || !trend) && (
               <p className="weight-card__muted">
                 {diff === null
                   ? t('weight_screen.trend_soon')
