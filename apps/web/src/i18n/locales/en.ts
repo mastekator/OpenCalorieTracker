@@ -1628,7 +1628,7 @@ export const en = {
     first: 'First weigh-in',
     goal: 'Goal {weight}',
     to_go: '· {weight} to go',
-    to_go_trend: '· {weight} to go by trend',
+    to_go_trend: '· {weight} to go by\u00a0trend',
     goal_reached: '· reached',
     no_goal: 'No goal set',
     set_goal: 'Set goal',

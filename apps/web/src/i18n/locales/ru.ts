@@ -1713,7 +1713,7 @@ const ru: DeepPartial<typeof en> = {
     first: 'Первое взвешивание',
     goal: 'Цель {weight}',
     to_go: '· осталось {weight}',
-    to_go_trend: '· осталось {weight} по тренду',
+    to_go_trend: '· осталось {weight} по\u00a0тренду',
     goal_reached: '· достигнута',
     no_goal: 'Цель не задана',
     set_goal: 'Задать',
