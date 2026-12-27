@@ -51,6 +51,7 @@ import {
 } from './questions.js';
 import {
   groupPlates,
+  PLATE_DIET_PROMPT,
   PLATE_QUESTIONS_PROMPT,
   PLATE_RECIPES_PROMPT,
   PLATES_RULE,
@@ -59,7 +60,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 29;
+export const RECOGNIZE_PROMPT_VERSION = 30;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -141,7 +142,7 @@ For a dish that is one of these packages set barcode to its number exactly as li
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
 For a package set packG to the net weight of the whole package printed on it, in grams or ml as in unit, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed on the package.
-${QUESTIONS_PROMPT}${PLATE_QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT + PLATE_RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}${withIngredients ? INGREDIENTS_RULE : ''}`;
+${QUESTIONS_PROMPT}${PLATE_QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT + PLATE_RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT + PLATE_DIET_PROMPT : ''}${withIngredients ? INGREDIENTS_RULE : ''}`;
 }
 
 /** `?mode=label` (ADR-0034 §2, ADR-0064 §1): only the nutrition table of one package; `code` names it when known. */

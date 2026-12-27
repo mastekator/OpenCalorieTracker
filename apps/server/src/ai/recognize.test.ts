@@ -104,7 +104,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=29 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=30 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -415,7 +415,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=29 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=30 /);
   });
 
   it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
@@ -613,7 +613,7 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(29);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(30);
     expect(REFINE_PROMPT_VERSION).toBe(22);
   });
 

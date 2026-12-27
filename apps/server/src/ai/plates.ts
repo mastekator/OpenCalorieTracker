@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  nameKey,
   normalizeParts,
   type AiQuestion,
   type PackageModelRecognition,
@@ -20,6 +21,7 @@ export const PLATES_RULE = `First fill "plates": every plate that is one dish ma
 - Two or more different foods that can be told apart on one plate, in one bowl or on one tray with sections are one plate, mixed or side by side, whether or not the dish has a name of its own.
 - A sauce, a dressing or a side in its own small dish belongs to the plate it is served with. One dish served in several small bowls under one name is one plate.
 - Never part of a plate: food on another plate, a drink, a packaged product, food lying without a plate, a dish shared by several people, an assortment in a box, such as a box of pastries. When you cannot see that foods share one plate, keep them apart.
+- A drink always has "plate" -1, also with sugar, a biscuit or a snack beside it on the same tray or saucer.
 - Two equal dishes on two plates are two entries in "plates".
 - No entry for a plate with only one food: several pieces of the same food, or a dish whose parts cannot be weighed apart (a puree soup, an omelette, lasagna, pizza, a burger). With another food next to it on the plate, it is a part.
 - "name": the common name of the whole dish when it has one, otherwise its one to three main parts, such as "cutlet with mashed potatoes and salad"; never just "plate" or "assortment". In the language of the dish names.
@@ -33,11 +35,15 @@ For an entry of "plates" the similar dish goes to its own "confusedWith" in "pla
 - "plate" is the index of the plate, "dish" is the index of its first part, "what" is true;
 - each option is a whole dish with the values of everything on the plate; "guess" is the option with the name of the plate;
 - do not ask the same about a part of that plate.
-In every other question, also one about a part of a plate, "plate" is -1.`;
+In every other question, also one about a part of a plate or about a drink, "plate" is -1.`;
 
 /** After RECIPES_PROMPT, only when the user has recipes. */
 export const PLATE_RECIPES_PROMPT = `
 - a recipe that looks like a whole plate is an option of the "What is it?" question about that plate, asked then even with an empty "confusedWith", never of a question about its part.`;
+
+/** After DIET_PROMPT, which refine and ideas share: a dish split into parts must not lose the mark. */
+export const PLATE_DIET_PROMPT = `
+Judge every part of a plate on its own by its usual ingredients: being next to other foods never removes what it contains. Plain spaghetti beside its sauce still contains gluten.`;
 
 /**
  * Puts the rows of one plate into a dish (ADR-0084 §3). An index out of the list, a plate without a name,
@@ -65,7 +71,8 @@ export function groupPlates<D extends SanitizedPackageDish>(
 /**
  * Splits the model's questions into those about whole dishes and about rows, at most 3 together, whole
  * dishes first (ADR-0084 §4). One about a plate never becomes a row's: its numbers are the whole
- * plate's. The only exception is a plate the model gave a single row, where they are that row's.
+ * plate's. The exceptions are a plate the model gave a single row, where they are that row's, and a
+ * drink, never a part, when the guess has its name: «latte with a croissant» would bring the croissant.
  */
 export function splitQuestions(
   output: PackageModelRecognition,
@@ -83,7 +90,9 @@ export function splitQuestions(
     wholeStats.drop[code] = (wholeStats.drop[code] ?? 0) + 1;
   };
   for (const { plate, ...q } of output.questions) {
-    if (plate < 0) {
+    const drink = dishes[q.dish]?.drink && dishes[q.dish]!.name;
+    const guess = q.options[q.guess]?.name;
+    if (plate < 0 || (drink && guess && nameKey(guess) === nameKey(drink))) {
       single.push(q);
       continue;
     }

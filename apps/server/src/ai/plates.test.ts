@@ -200,6 +200,37 @@ describe('«What is it?» about a dish with parts (ADR-0084 §4)', () => {
     expect(got.stats).toEqual({ raw: 1, drop: { [code]: 1 } });
   });
 
+  const latte = row('Latte', 0, { drink: true, unit: 'ml' });
+  const aboutLatte = (name: string) =>
+    ask({ options: [option(name), option('Flat white', { kcal: 90 })] });
+
+  it.each([
+    ['on one plate', [latte, row('Sugar cubes')]],
+    ['with only the sugar on it', [{ ...latte, plate: -1 }, row('Sugar')]],
+  ])('a drink with sugar keeps its question: %s', async (_, rows) => {
+    const got = await recognize({
+      plates: [{ name: 'Latte', confusedWith: 'Flat white' }],
+      dishes: rows,
+      questions: [aboutLatte('latte')],
+    });
+    expect(got.wholeQuestions).toBeUndefined();
+    expect(got.questions).toMatchObject([
+      { dish: 0, what: true, options: [{ name: 'latte' }, {}] },
+    ]);
+    expect(got.stats).toEqual({ raw: 1, drop: {} });
+  });
+
+  it('a guess naming the drink with its food is dropped', async () => {
+    const got = await recognize({
+      plates: [{ name: 'Latte with a croissant', confusedWith: '' }],
+      dishes: [latte, row('Croissant')],
+      questions: [aboutLatte('Latte with a croissant')],
+    });
+    expect(got.questions).toEqual([]);
+    expect(got.wholeQuestions).toBeUndefined();
+    expect(got.stats).toEqual({ raw: 1, drop: { plate_split: 1 } });
+  });
+
   it('a plate with a single row is that row: its question stays an ordinary one', async () => {
     const got = await recognize({
       plates: [campur],
