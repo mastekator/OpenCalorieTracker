@@ -166,6 +166,7 @@
 }
 
 .chat-composer {
+  min-width: 0;
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
@@ -193,7 +194,16 @@
 }
 
 .chat-composer__field::placeholder {
+  overflow: hidden;
   color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The hint stays on one line (OCT-1255); Chromium draws its ellipsis only when the field clips too. */
+.chat-composer__field:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-composer__field:disabled {
@@ -359,6 +369,7 @@
 }
 
 .chat-answer {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -366,7 +377,6 @@
 
 .chat-answer > .chat-composer {
   flex: 1;
-  min-width: 0;
 }
 
 .chat-answer__mode {
