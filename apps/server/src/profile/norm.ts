@@ -6,8 +6,8 @@ import {
   type ManualNorm,
   type Profile,
   type ProfileResponse,
+  hasDiet,
 } from '@oct/shared';
-import { hasDiet } from '../ai/diet.js';
 import { bumpRev } from '../sync/rev.js';
 
 interface ProfileRow {

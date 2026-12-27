@@ -6,7 +6,13 @@ import './DemoUnavailableSheet.css';
 
 /** What the user tried: it picks the sheet's first line. */
 export type DemoAction =
-  'agent' | 'refine' | 'barcode' | 'recipe' | 'ingredients' | 'server';
+  | 'agent'
+  | 'refine'
+  | 'barcode'
+  | 'check'
+  | 'recipe'
+  | 'ingredients'
+  | 'server';
 
 type Props = {
   /** null: closed. */

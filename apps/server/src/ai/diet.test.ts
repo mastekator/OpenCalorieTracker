@@ -3,11 +3,12 @@ import {
   packageModelSchema,
   refineModelSchema,
   type Diet,
+  hasDiet,
 } from '@oct/shared';
 import { asSchema } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockModel } from '../test/ai.js';
-import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
+import { DIET_PROMPT, dietTag } from './diet.js';
 import { recognizeMeal, recognizePrompt } from './recognize.js';
 import { refineMeal, refinePrompt, type RefineInput } from './refine.js';
 

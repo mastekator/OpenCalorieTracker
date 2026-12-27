@@ -16,20 +16,27 @@ import {
 import { Link, Redirect, useLocation } from 'wouter';
 import {
   addDays,
+  checkedNames,
   entryFrom,
+  hasDiet,
   looksLikeDrink,
   matchIllustration,
+  nameKey,
   per100,
   readyServings,
+  recipeCheckState,
   recipeDrinkEntry,
   recipeTotals,
   servingG,
+  type Diet,
   type DishItemInput,
   type MealType,
   type Recipe,
+  type RecipeCheck as StoredCheck,
   type Units,
 } from '@oct/shared';
 import {
+  checkRecipe,
   copyRecipe,
   deleteRecipe,
   estimateRecipeMicros,
@@ -45,6 +52,7 @@ import {
   useProfile,
   useReadyDishes,
   useRecipe,
+  useRecipeCheck,
   useRecipes,
   useSettings,
   type OtherRecipe,
@@ -65,11 +73,16 @@ import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { List, ListRow } from '../../ui/List/List';
+import {
+  MayContainLine,
+  UnclearLine,
+} from '../../ui/MayContainLine/MayContainLine';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { NutritionCard } from '../../ui/NutritionCard/NutritionCard';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PersonMark } from '../../ui/PersonMark/PersonMark';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
+import { RecipeCheck } from '../../ui/RecipeCheck/RecipeCheck';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
@@ -109,6 +122,8 @@ export function RecipeScreen({ id }: { id: string }) {
   const cooking = useCookFridges(Number(id));
   const withConsent = useAiConsent();
   const people = usePeople();
+  const diet = useProfile()?.diet;
+  const stored = useRecipeCheck(Number(id));
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
   const key = `recipe:${recipe.id}`;
@@ -118,9 +133,21 @@ export function RecipeScreen({ id }: { id: string }) {
       ?.filter((e) => e.drinkKey === key && !e.deleted)
       .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
       .at(-1)?.ml ?? null;
+  const hasAi = !!ai.status && ai.status.recognition !== 'not_configured';
   return (
     <RecipeView
       recipe={recipe}
+      check={
+        diet && hasDiet(diet) && stored !== undefined
+          ? {
+              diet,
+              stored,
+              onCheck: hasAi
+                ? () => withConsent('check', () => checkRecipe(db, recipe.id))
+                : undefined,
+            }
+          : undefined
+      }
       units={units}
       today={today}
       online={online}
@@ -154,14 +181,9 @@ export function RecipeScreen({ id }: { id: string }) {
         })
       }
       onUndoDrink={(clientId) => void deleteDrinkEntry(db, clientId)}
-      lighter={
-        online && !!ai.status && ai.status.recognition !== 'not_configured'
-      }
+      lighter={online && hasAi}
       onMicros={
-        settings?.microsEnabled &&
-        !!ai.status &&
-        ai.status.recognition !== 'not_configured' &&
-        missingFiber(recipe)
+        settings?.microsEnabled && hasAi && missingFiber(recipe)
           ? () => withConsent('text', () => estimateRecipeMicros(db, recipe.id))
           : undefined
       }
@@ -262,10 +284,7 @@ export function OtherRecipeScreen({
     <RecipeView
       recipe={recipe}
       gone={gone}
-      unchecked={
-        !!diet &&
-        (diet.type !== 'none' || !!diet.avoid.length || !!diet.custom?.trim())
-      }
+      unchecked={!!diet && hasDiet(diet)}
       units={units}
       today={today}
       online={online}
@@ -345,6 +364,12 @@ type Props = {
   gone?: boolean;
   /** The user has food restrictions this recipe was not checked against (AC-B.12). */
   unchecked?: boolean;
+  /** «Check against my restrictions» (ADR-0078): only with restrictions; the button only with `onCheck`. */
+  check?: {
+    diet: Diet;
+    stored: StoredCheck | null;
+    onCheck?: () => Promise<StoredCheck>;
+  };
   /** `YYYY-MM-DD`, for «logged yesterday». */
   today: string;
   /** Offline the recipe is read-only: delete is disabled, the offline bar says why (OCT-25). */
@@ -396,6 +421,7 @@ export function RecipeView({
   recipe,
   gone = false,
   unchecked = false,
+  check,
   today,
   online,
   units,
@@ -428,6 +454,20 @@ export function RecipeView({
   const volume = useVolume(units ?? 'metric');
   const [saving, setSaving] = useState(false);
   const [estimating, setEstimating] = useState(false);
+  // The answer before the local copy is read again: no button flashes in between.
+  const [answer, setAnswer] = useState<StoredCheck>();
+  const lastCheck =
+    answer && !(check?.stored && check.stored.checkedAt >= answer.checkedAt)
+      ? answer
+      : check?.stored;
+  const checkState =
+    check &&
+    lastCheck &&
+    recipeCheckState(lastCheck, recipe.ingredients, check.diet);
+  const checked =
+    checkState === 'fresh'
+      ? new Map(lastCheck!.items.map((i) => [nameKey(i.name), i]))
+      : null;
   const estimate = () => {
     if (!onMicros) return;
     setEstimating(true);
@@ -858,6 +898,25 @@ export function RecipeView({
           </div>
         )}
         <div className="recipe__ingredients">
+          {check && recipe.ingredients.length > 0 && !recipe.per100 && (
+            <RecipeCheck
+              // The names as they are written now.
+              items={
+                checked &&
+                checkedNames(recipe.ingredients).map((name) => ({
+                  ...checked.get(nameKey(name)),
+                  name,
+                }))
+              }
+              stale={
+                checkState === 'fresh' ? undefined : (checkState ?? undefined)
+              }
+              diet={check.diet}
+              online={online}
+              onCheck={check.onCheck}
+              onAnswer={setAnswer}
+            />
+          )}
           {recipe.per100 ? (
             <List>
               <ListRow
@@ -896,19 +955,26 @@ export function RecipeView({
                 </span>
               }
             >
-              {recipe.ingredients.map((i, n) => (
-                <ListRow
-                  key={n}
-                  description={
-                    i.grams === 0
-                      ? t('recipe.zero_kcal')
-                      : t('meal.kcal', { n: num(i.kcal) })
-                  }
-                  value={w.as(i.unit).text(i.grams)}
-                >
-                  {i.name}
-                </ListRow>
-              ))}
+              {recipe.ingredients.map((i, n) => {
+                const item = checked?.get(nameKey(i.name));
+                return (
+                  <ListRow
+                    key={n}
+                    description={
+                      <>
+                        {i.grams === 0
+                          ? t('recipe.zero_kcal')
+                          : t('meal.kcal', { n: num(i.kcal) })}
+                        {item?.mark && <MayContainLine mark={item.mark} />}
+                        {item?.unclear && <UnclearLine />}
+                      </>
+                    }
+                    value={w.as(i.unit).text(i.grams)}
+                  >
+                    {i.name}
+                  </ListRow>
+                );
+              })}
             </List>
           )}
         </div>

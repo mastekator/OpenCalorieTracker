@@ -36,6 +36,7 @@ import type {
   Offer,
   Person,
   Recipe,
+  RecipeCheck,
   SharedRecipe,
   Split,
   StoredAward,
@@ -48,7 +49,7 @@ import type { RecentIdea } from '../features/ideas/recentIdeas';
 import type { FridgeReads } from './shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 17;
+export const DB_VERSION = 18;
 
 /** Another person's recipe; `personId` is the user's own link, as `Person.id`. */
 export type StoredSharedRecipe = SharedRecipe & { personId: number };
@@ -140,6 +141,8 @@ export interface OctDb extends DBSchema {
   fridgeItems: { key: number; value: FridgeItem };
   /** Offers the user sent (ADR-0073 §5), apart from the meals: emptied by every full pull. */
   splits: { key: number; value: Split; indexes: { mealClientId: string } };
+  /** Recipes checked against the user's diet (ADR-0078 §5), apart from the recipes: a check changes none. */
+  recipeChecks: { key: number; value: RecipeCheck };
   /** Products found by barcode and the user's own, for the offline lookup (ADR-0034 §7). */
   products: { key: string; value: Product };
   /** Earned awards and the months' challenges (ADR-0032 §4). */
@@ -316,6 +319,10 @@ export function openUserDb(userId: number) {
       // `final` of energy days: the version before dropped it but moved `rev` past them.
       if (oldVersion >= 1 && oldVersion < 17)
         void tx.objectStore('kv').delete('fullSyncAt');
+      if (oldVersion < 18) {
+        db.createObjectStore('recipeChecks', { keyPath: 'recipeId' });
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

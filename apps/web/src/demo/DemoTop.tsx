@@ -19,6 +19,7 @@ export function demoAction(path: string): DemoAction {
   if (path.startsWith('/api/ai/refine')) return 'refine';
   if (path.startsWith('/api/barcodes/') || path.includes('mode=label'))
     return 'barcode';
+  if (/^\/api\/ai\/recipes\/\d+\/check$/.test(path)) return 'check';
   if (path.startsWith('/api/ai/recipes/')) return 'recipe';
   if (path.includes('mode=ingredients')) return 'ingredients';
   return 'server';

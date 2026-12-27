@@ -102,7 +102,7 @@ describe('active energy on the device (ADR-0048 §7)', () => {
 
   it('after the upgrade from version 16 the days come down again with `final`', async () => {
     db = await openUserDb(7);
-    const stores = [...db.objectStoreNames];
+    const stores = [...db.objectStoreNames].filter((n) => n !== 'recipeChecks');
     const keyPaths = stores.map((n) => db!.transaction(n).store.keyPath);
     db.close();
     await clearLocal(7);

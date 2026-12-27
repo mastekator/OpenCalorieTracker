@@ -1,0 +1,52 @@
+/* OCT-1305: the same look for every result, neither green nor red. */
+.recipe-check {
+  display: grid;
+  grid-template-columns: var(--icon-size-sm) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.recipe-check > * {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.recipe-check > svg {
+  grid-area: 1 / 1;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-block-start: calc(
+    (var(--text-body-size) * var(--text-body-lh) - var(--icon-size-sm)) / 2
+  );
+  color: var(--color-text-secondary);
+}
+
+.recipe-check h2 {
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: 600;
+}
+
+.recipe-check p {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.recipe-check .recipe-check__note {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Whole words in the button; with large text on a narrow screen a word can be wider than the row,
+   there the row's own hyphens stay. */
+@container list (min-width: 15.01rem) {
+  .recipe-check__label {
+    hyphens: manual;
+  }
+}
