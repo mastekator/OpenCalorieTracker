@@ -59,6 +59,48 @@ export function groupDishes<T extends Row>(items: readonly T[]) {
 export const dishNames = (items: readonly (Row & { name: string })[]) =>
   groupDishes(items).map((g) => g.partOf?.name ?? g.items[0]!.name);
 
+type WholeRow = Pick<
+  MealItem,
+  'name' | 'grams' | 'kcal' | 'proteinG' | 'fatG' | 'carbsG' | 'illustration'
+> & {
+  source?: string;
+  partOf?: (PartOf & { illustration: IllustrationId }) | null;
+};
+
+/** A dish as one row: its name and picture, the sums of its parts; 1 ml counts as 1 g. */
+export type WholeDish<T> = Omit<WholeRow, 'partOf' | 'source'> & {
+  unit: 'g';
+  parts: T[];
+};
+
+/**
+ * The meal with every dish as one row, for lists, pictures and frequent dishes (ADR-0084 §9).
+ * Not for vitamins, streaks and Health: they read the rows themselves.
+ */
+export const wholeDishes = <T extends WholeRow>(
+  items: readonly T[],
+): (T | WholeDish<T>)[] =>
+  groupDishes(items).map(({ partOf, items: parts }) => {
+    if (!partOf) return parts[0]!;
+    const sum = (k: 'grams' | 'kcal' | 'proteinG' | 'fatG' | 'carbsG') =>
+      parts.reduce((s, p) => s + (p[k] ?? 0), 0);
+    return {
+      name: partOf.name,
+      illustration: partOf.illustration,
+      grams: sum('grams'),
+      unit: 'g',
+      kcal: sum('kcal'),
+      proteinG: sum('proteinG'),
+      fatG: sum('fatG'),
+      carbsG: sum('carbsG'),
+      parts,
+    };
+  });
+
+export const wholeMeals = <M extends { items: readonly WholeRow[] }>(
+  meals: readonly M[],
+) => meals.map((m) => ({ ...m, items: wholeDishes(m.items) }));
+
 /** A row before its dish's picture is known: `illustration` picked by hand, `remembered` for the name. */
 type UnresolvedItem = Pick<MealItem, 'illustration' | 'kcal'> & {
   source?: string;

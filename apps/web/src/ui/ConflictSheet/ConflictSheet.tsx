@@ -2,6 +2,7 @@ import {
   diffMeals,
   groupDishes,
   mealIllustration,
+  wholeDishes,
   type DishGroup,
   type Meal,
   type Units,
@@ -259,7 +260,7 @@ function Thumb({ meal, label }: { meal: Meal; label: string }) {
   return broken || !src ? (
     <span role="img" aria-label={label}>
       <DishIllustration
-        id={mealIllustration(meal.items)}
+        id={mealIllustration(wholeDishes(meal.items))}
         size="var(--meal-thumb-size)"
       />
     </span>

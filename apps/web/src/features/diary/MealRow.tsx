@@ -1,4 +1,10 @@
-import { mealIllustration, type Meal, type Split } from '@oct/shared';
+import {
+  dishNames,
+  mealIllustration,
+  wholeDishes,
+  type Meal,
+  type Split,
+} from '@oct/shared';
 import { useState } from 'react';
 import { CircleAlert, CloudOff, GitCompare, Moon, Trash2 } from 'lucide-react';
 import { useMealSplits, useMealStatus } from '../../data/DataContext';
@@ -82,7 +88,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
           />
         ) : (
           <DishIllustration
-            id={mealIllustration(meal.items)}
+            id={mealIllustration(wholeDishes(meal.items))}
             size="var(--meal-thumb-size)"
           />
         )}
@@ -92,7 +98,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
             <span className="meal-row__time">{time}</span>
           </span>
           <span className="meal-row__dishes">
-            {meal.items.map((item) => item.name).join(', ')}
+            {dishNames(meal.items).join(', ')}
           </span>
           {(queued || shared.length > 0 || isLate(meal)) && (
             <span className="meal-row__badges">

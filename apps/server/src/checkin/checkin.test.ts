@@ -374,6 +374,36 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
     vi.restoreAllMocks();
   });
 
+  it('tells the AI a dish with parts as one dish (ADR-0084 §9)', async () => {
+    const model = mockModel(TEXT);
+    const t = await postSetup(model);
+    const part = (name: string, kcal: number) => ({
+      name,
+      grams: 100,
+      kcal,
+      proteinG: 5,
+      fatG: 5,
+      carbsG: 5,
+      source: 'manual',
+      partOf: { id: 'x', name: 'Siomay' },
+    });
+    const day = addDays(WEEK, 1);
+    const res = await t.call('POST', '/meals', {
+      clientId: randomUUID(),
+      eatenAt: `${day}T08:00:00.000Z`,
+      tzOffsetMin: 0,
+      localDate: day,
+      mealType: 'lunch',
+      items: [part('Tofu', 150), part('Egg', 200)],
+    });
+    expect(res.status).toBe(201);
+    await t.post();
+    await t.settled();
+    const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+    expect(prompt).toContain('[\\"Siomay\\",1,350]');
+    expect(prompt).not.toMatch(/Tofu|Egg\\/);
+  });
+
   it('sends no photo, name, email, birth date or meal time; cuts < > from dish names', async () => {
     const model = mockModel(TEXT);
     const t = await postSetup(model);

@@ -218,6 +218,28 @@ const accept: Play = (context) => press(context, 'split_offer.accept');
 export const One: Story = { beforeEach: serve({ offers: [offer(1)] }) };
 export const OneDark: Story = { ...One, ...dark };
 
+const SIOMAY = {
+  id: 'siomay',
+  name: 'Siomay with peanut sauce',
+  illustration: 'fish' as const,
+};
+/** OCT-1425: a dish with parts goes by its name and picture. */
+export const DishWithParts: Story = {
+  beforeEach: serve({
+    offers: [
+      offer(1, {
+        photo: null,
+        items: [
+          dish({ name: 'Steamed fish dumplings', partOf: SIOMAY }),
+          dish({ name: 'Peanut sauce', grams: 40, partOf: SIOMAY }),
+          SALAD,
+        ],
+      }),
+    ],
+  }),
+};
+export const DishWithPartsDark: Story = { ...DishWithParts, ...dark };
+
 /** The dish's illustration instead of a photo; the day in words. */
 export const NoPhotoYesterday: Story = {
   beforeEach: serve({ offers: [YESTERDAY] }),

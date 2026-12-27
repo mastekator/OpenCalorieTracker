@@ -75,6 +75,30 @@ describe('MealRow', () => {
     expect(row.querySelector('.dish-illo')).toBeTruthy();
   });
 
+  it('a dish with parts goes by its name and picture, even next to a richer latte (ADR-0084 §9)', async () => {
+    const part = (name: string, kcal: number) => ({
+      name,
+      illustration: 'eggs',
+      kcal,
+      partOf: { id: 'x', name: 'Siomay', illustration: 'fish' },
+    });
+    show(
+      meal({
+        photo: null,
+        items: [
+          part('Tofu', 150),
+          { name: 'Latte', illustration: 'coffee', kcal: 200 },
+          part('Egg', 100),
+        ] as Meal['items'],
+      }),
+    );
+    const row = await screen.findByRole('button');
+    expect(row.querySelector('.meal-row__dishes')!.textContent).toBe(
+      'Siomay, Latte',
+    );
+    expect(row.querySelector('.dish-illo')!.outerHTML).toContain('fish');
+  });
+
   it('without a photo shows the illustration of the dish with the most kcal (AC-2.2) and the late badge after midnight', async () => {
     show(
       meal({

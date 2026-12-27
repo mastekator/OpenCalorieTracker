@@ -16,6 +16,7 @@ import {
   isLowIntake,
   reportPlan,
   REPORT_MIN_DAYS,
+  wholeMeals,
   type ReportData,
   type ReportDataV2,
   type ReportMeal,
@@ -362,6 +363,12 @@ export function ReportScreen() {
   return <Draft from={from} to={to} today={today} />;
 }
 
+/** The period's meals with a dish with parts as one row, like the server's snapshot. */
+function useWholePeriod(from: string, to: string) {
+  const meals = usePeriod(from, to);
+  return useMemo(() => meals && wholeMeals(meals), [meals]);
+}
+
 function Draft({
   from,
   to,
@@ -380,7 +387,7 @@ function Draft({
   const userId = useSession().user?.id;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
-  const meals = usePeriod(from, to);
+  const meals = useWholePeriod(from, to);
   const weighings = useWeighings();
   const profile = useProfile();
   const units = useUnits();
@@ -738,7 +745,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const weighings = useWeighings();
   const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
-  const meals = usePeriod(report?.from ?? today, report?.to ?? today);
+  const meals = useWholePeriod(report?.from ?? today, report?.to ?? today);
   const energy = useEnergyDays(report?.from ?? today, report?.to ?? today);
   const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
   const [error, setError] = useState<ClientErrorCode | null>(null);
