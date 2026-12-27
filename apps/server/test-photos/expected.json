@@ -300,6 +300,30 @@
           "mayContain": ["meat"]
         }
       ]
+    },
+    {
+      "file": "siomay.jpg",
+      "level": "notExact",
+      "ref": 668,
+      "dishes": [
+        { "words": ["dumpling", "siomay", "fish cake", "fishcake"] },
+        { "words": ["tofu"] },
+        { "words": ["potato"] },
+        { "words": ["egg"] },
+        { "words": ["cabbage"] },
+        { "words": ["peanut sauce", "sauce"] }
+      ]
+    },
+    {
+      "file": "rice-bowl.jpg",
+      "level": "notExact",
+      "ref": 681,
+      "dishes": [
+        { "words": ["rice"] },
+        { "words": ["chicken"] },
+        { "words": ["sambal", "chili", "chilli"] },
+        { "words": ["egg"] }
+      ]
     }
   ]
 }
