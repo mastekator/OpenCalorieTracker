@@ -1,3 +1,4 @@
+import { groupDishes, sumDay } from '@oct/shared';
 import { useId, type ReactNode } from 'react';
 import type { SplitNews } from '../../data/DataContext';
 import { useT } from '../../i18n';
@@ -30,11 +31,16 @@ export function SplitNewsCard({
   const id = useId();
   const block = useSendBlock(news.mealClientId);
   const { meal, dishName } = news;
-  // Two dishes with one name, or a renamed one: which is mine is unknown.
+  // Two dishes or parts with one name, or a renamed one: which is mine is unknown.
   const [mine, other] =
     dishName === null
       ? [meal]
-      : meal.items.filter((item) => item.name === dishName);
+      : [
+          ...meal.items.filter((item) => item.name === dishName),
+          ...groupDishes(meal.items).flatMap(({ partOf, items }) =>
+            partOf?.name === dishName ? [sumDay(items)] : [],
+          ),
+        ];
   return (
     <section
       className="split-offer split-offer--closed"

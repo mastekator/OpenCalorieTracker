@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Rows3 } from 'lucide-react';
+import { ChartPie, Rows3 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import type { Nutrients, Units } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -21,6 +21,9 @@ type Props = {
   numbersAt: (grams: number) => Nutrients;
   /** «Done» with a non-empty name and a valid weight. */
   onDone: (name: string, grams: number) => void;
+  /** A saved meal: «Split this dish» applies the sheet as «Done» does, then calls this. */
+  onSplit?: () => void;
+  splitDisabled?: boolean;
   /** «Split into separate dishes», at the weight in the sheet. */
   onUngroup: (grams: number) => void;
   onDelete: () => void;
@@ -36,6 +39,8 @@ export function DishGroupSheet({
   units,
   numbersAt,
   onDone,
+  onSplit,
+  splitDisabled = false,
   onUngroup,
   onDelete,
   onClose,
@@ -53,9 +58,11 @@ export function DishGroupSheet({
       // Render the error first, so focusing the field reads it via aria-describedby (WCAG 3.3.1).
       flushSync(() => setNameErr(true));
       nameRef.current?.focus();
-      return;
+      return false;
     }
-    if (grams !== null) onDone(trimmed, grams);
+    if (grams === null) return false;
+    onDone(trimmed, grams);
+    return true;
   };
 
   return (
@@ -113,6 +120,19 @@ export function DishGroupSheet({
           })}
         </p>
         <List>
+          {onSplit && (
+            <ListRow
+              accent
+              chevron
+              icon={<ChartPie />}
+              disabled={splitDisabled || grams === null}
+              onClick={() => {
+                if (!splitDisabled && done()) onSplit();
+              }}
+            >
+              {t('split.dish')}
+            </ListRow>
+          )}
           <ListRow
             accent
             icon={<Rows3 />}

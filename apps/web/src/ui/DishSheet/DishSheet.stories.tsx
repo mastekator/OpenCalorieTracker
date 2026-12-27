@@ -73,6 +73,15 @@ export const WithSplitDark: Story = {
   args: { onSplit: fn() },
   globals: { theme: 'dark' },
 };
+/** A part of a dish with parts (OCT-1429). */
+export const PartWithSplit: Story = {
+  args: {
+    title: 'Part of a dish',
+    splitLabel: 'Split this part',
+    deleteLabel: 'Delete part',
+    onSplit: fn(),
+  },
+};
 export const Ounces: Story = { args: { units: 'us' } };
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const DesktopDark: Story = {

@@ -179,6 +179,38 @@ export const SendDishThreePeople: Story = {
     },
   },
 };
+/** A dish with parts: a tiny part limits the shares and is named (OCT-1429). */
+const plate = {
+  subject: 'Siomay with peanut sauce',
+  items: [
+    { ...pizza, name: 'Fish dumplings', grams: 140 },
+    { ...salt, name: 'Peanut sauce' },
+  ],
+  sending: { ...sending, partial: true },
+};
+export const DishLimited: Story = { args: plate };
+export const DishLimitedDark: Story = { args: plate, globals: dark };
+export const DishTooSmall: Story = {
+  args: {
+    ...plate,
+    items: [plate.items[0]!, { ...salt, name: 'Sesame', grams: 0.1 }],
+  },
+};
+export const DishTooSmallRussian: Story = { ...DishTooSmall, globals: ru };
+/** A server before dishes with parts (OCT-1429). */
+export const DishOldServer: Story = {
+  args: {
+    ...plate,
+    sending: {
+      ...plate.sending,
+      error: {
+        text: 'This server can’t split a whole dish yet. Update it or split the parts one by one. Your entry hasn’t changed.',
+        photo: false,
+      },
+    },
+  },
+};
+export const DishOldServerDark: Story = { ...DishOldServer, globals: dark };
 export const NoPhoto: Story = {
   args: { sending: { ...sending, photo: undefined } },
 };

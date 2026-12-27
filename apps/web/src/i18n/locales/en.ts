@@ -1126,7 +1126,7 @@ export const en = {
     have_code: 'I have a code',
     empty_title: 'Share food with people you know',
     empty_body:
-      'Add someone once. Then split a dish and each of you logs your own part.',
+      'Add someone once. Then split a dish and each of you logs your own share.',
     demo: 'You can’t add people in the demo. On your own server, the people you split dishes and share recipes with appear here.',
     you_share: 'You share: {what}',
     you_share_dishes: 'dishes',
@@ -1175,7 +1175,7 @@ export const en = {
     share_note: 'No notification is sent, so let them know yourself.',
     share_offline: 'You can change access once you’re online.',
     dishes: 'Dishes',
-    dishes_on: 'You can send part of a dish',
+    dishes_on: 'You can send a share of a dish',
     dishes_off: 'You don’t offer parts of dishes',
     recipes: 'Recipes',
     recipes_on: 'All open, future ones too',
@@ -2634,7 +2634,7 @@ export const en = {
     title: 'Split',
     action: 'Split',
     dish: 'Split this dish',
-    total: 'Total parts',
+    total: 'Total shares',
     mine: 'Mine',
     fewer: 'Fewer: {what}',
     more: 'More: {what}',
@@ -2643,8 +2643,8 @@ export const en = {
     of: '{n}\u00a0of\u00a0{total}',
     keep: 'Keep my share',
     limit:
-      'No more than {count} parts: each would have under {min} (“{dish}”).',
-    too_small: 'Can’t be split: each part would have under {min} (“{dish}”).',
+      'No more than {count} shares: each would have under {min} (“{dish}”).',
+    too_small: 'Can’t be split: each share would have under {min} (“{dish}”).',
     done: 'Only your share is left',
     with: 'Split with',
     only: 'Just my share',
@@ -2679,6 +2679,8 @@ export const en = {
       unsynced: 'This entry hasn’t synced yet, so nothing was sent. Try again.',
       no_answer:
         'No answer from the server. Try again: nothing will be split twice.',
+      whole_dish:
+        'This server can’t split a whole dish yet. Update it or split the parts one by one. Your entry hasn’t changed.',
       failed: 'Couldn’t send. Your entry hasn’t changed. Try again.',
     },
     shared: 'Shared',
@@ -2688,7 +2690,7 @@ export const en = {
       dinner: 'Whole dinner',
       snack: 'Whole snack',
     },
-    gave: 'gave {n}\u00a0of\u00a0{total}\u00a0parts',
+    gave: 'gave {n}\u00a0of\u00a0{total}\u00a0shares',
     no_name: 'Deleted account',
     status: {
       waiting: {
@@ -2713,12 +2715,12 @@ export const en = {
     ask: {
       title: 'Withdraw the offer?',
       body: 'What should stay in your diary?',
-      keep: 'Keep my part',
+      keep: 'Keep my share',
       cancel: 'Don’t withdraw',
     },
     recalled: 'Offer withdrawn',
     restored: 'The whole is back in your diary',
-    restored_dish: 'The part you gave was added as a separate dish',
+    restored_dish: 'What you gave was added separately',
     accepted: '{name} has already accepted, so this can’t be withdrawn.',
     closed: '{name} · {status}. Your entry hasn’t changed.',
     restore_unsynced: 'This entry hasn’t synced yet. Try again a bit later.',
@@ -2727,8 +2729,8 @@ export const en = {
       declined: '{name} · offer declined',
       expired: '{name} · offer expired',
       canceled: '{name} · offer canceled',
-      kept: 'Your part is still in your diary.',
-      kept_kcal: 'Your part is still in your diary: {kcal}.',
+      kept: 'Your share is still in your diary.',
+      kept_kcal: 'Your share is still in your diary: {kcal}.',
       keep: 'Leave as is',
       keep_failed: 'Couldn’t save this. Try again a bit later.',
       title: 'Shared dishes',
@@ -3606,6 +3608,7 @@ export const en = {
       ungrouped: 'Dish separated',
       single: 'One part left, now it is a separate row',
       part_title: 'Part of a dish',
+      part_split: 'Split this part',
       part_delete: 'Delete part',
     },
     macros: 'P\u00a0{p}\u00a0· F\u00a0{f}\u00a0· C\u00a0{c}',
@@ -6344,7 +6347,7 @@ export const en = {
     invite_limit:
       'You already have 10 open invitations. Revoke one or wait until it expires',
     already_linked: 'You are already connected with this person',
-    split_too_small: 'This part is too small to split',
+    split_too_small: 'This share is too small',
     split_not_allowed: 'You don’t share dishes with this person',
     split_limit:
       'This person already has 20 of your offers waiting for an answer',

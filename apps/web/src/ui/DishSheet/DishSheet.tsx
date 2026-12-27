@@ -121,6 +121,8 @@ type Props = {
   /** A dish of a saved meal: «Split this dish» applies the sheet as «Done» does, then calls this. */
   onSplit?: () => void;
   splitDisabled?: boolean;
+  /** «Split this part» for a part of a dish; «Split this dish» by default. */
+  splitLabel?: string;
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */
@@ -147,6 +149,7 @@ export function DishSheet({
   packMicros,
   onSplit,
   splitDisabled = false,
+  splitLabel,
 }: Props) {
   const { t, num } = useT();
   const toast = useToast();
@@ -535,7 +538,7 @@ export function DishSheet({
                 if (!splitDisabled && grams !== null && done()) onSplit();
               }}
             >
-              {t('split.dish')}
+              {splitLabel ?? t('split.dish')}
             </ListRow>
           </List>
         )}

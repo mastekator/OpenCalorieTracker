@@ -240,6 +240,37 @@ it('a dish with parts goes by its name (ADR-0084 §9)', async () => {
   );
 });
 
+it('«Details» show the dish and its parts under it (OCT-1429)', async () => {
+  const partOf = { id: 'x', name: 'Siomay', illustration: 'plate' as const };
+  await show([
+    offer(1, {
+      items: [
+        dish({ name: 'Tofu', partOf }),
+        dish({ name: 'Tea', kcal: 2, unit: 'ml' }),
+        dish({ name: 'Egg', grams: 50, kcal: 80, partOf }),
+      ],
+    }),
+  ]);
+  press(/^Where to log/);
+  const parts = within(screen.getByRole('dialog')).getByRole('list', {
+    name: '2 parts',
+  });
+  expect(
+    within(parts)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual([
+    expect.stringMatching(/^Tofu500\skcal200\sg/),
+    expect.stringMatching(/^Egg80\skcal50\sg/),
+  ]);
+  expect(parts.closest('.list__item')!.textContent).toMatch(
+    /^Siomay580\skcal2 parts · 250\sg/,
+  );
+  expect(parts.closest('.list__item')!.nextSibling!.textContent).toMatch(
+    /^Tea/,
+  );
+});
+
 it('the day and the meal can be changed first', async () => {
   await show([offer(1, { eatenAt: at(yesterday, '00:01') })]);
   // 00:01 is a night meal: its day or the one before.
@@ -591,7 +622,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     await start([split(over)]);
     const text = (await news(title)).textContent;
     expect(text).toMatch(/Whole dinner/);
-    expect(text).toMatch(/Your part is still in your diary: 656\s*kcal\./);
+    expect(text).toMatch(/Your share is still in your diary: 656\s*kcal\./);
     expect(text).not.toMatch(/today/);
   });
 
@@ -646,6 +677,24 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     );
   });
 
+  it('a dish with parts: its kcal; no number when a part has the same name', async () => {
+    const partOf = { id: 'x', name: 'Rice plate', illustration: 'plate' };
+    const parts = (name: string) =>
+      [
+        { ...dish({ name }), kcal: 100, partOf },
+        { ...dish({ name: 'Egg' }), kcal: 80, partOf },
+      ] as unknown as Meal['items'];
+    await start([split({ dishName: 'Rice plate' })], { items: parts('Rice') });
+    expect((await news()).textContent).toMatch(/diary: 180\s*kcal\./);
+    cleanup();
+    await clearLocal(USER);
+    db = await openUserDb(USER);
+    await start([split({ dishName: 'Rice plate' })], {
+      items: parts('Rice plate'),
+    });
+    expect((await news()).textContent).toMatch(/in your diary\./);
+  });
+
   it('«Restore the whole»: one request for two taps, the card goes, the focus is on the title', async () => {
     await start([split()]);
     await news();
@@ -665,7 +714,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
       return obey(call);
     };
     press('Restore the whole');
-    await screen.findByText('The part you gave was added as a separate dish');
+    await screen.findByText('What you gave was added separately');
   });
 
   it('«Leave as is»: the card goes for good, the meal stays as it was', async () => {

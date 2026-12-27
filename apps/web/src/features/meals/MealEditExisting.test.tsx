@@ -1703,7 +1703,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       });
       await weightIs('100');
       expect(isDirty()).toBe(false);
-      const row = await screen.findByText('Whole dinner · gave 1 of 2 parts');
+      const row = await screen.findByText('Whole dinner · gave 1 of 2 shares');
       expect(row.closest('li')!.textContent).toMatch(
         /Waiting for a reply · 7\sdays left/,
       );
@@ -1756,8 +1756,196 @@ describe('recalculation from the photo (OCT-62)', () => {
       fireEvent.click(screen.getByRole('switch', { name: 'Include photo' }));
       expect(screen.queryByText(warning)).toBeNull();
       await press('Send');
-      await screen.findByText('Pilaf · gave 1 of 2 parts');
+      await screen.findByText('Pilaf · gave 1 of 2 shares');
       expect(posts()[0]!.body).toMatchObject({ dish: 1, withPhoto: false });
+    });
+
+    describe('a dish with parts (OCT-1429)', () => {
+      const partOf = {
+        id: 'plate',
+        name: 'Rice plate',
+        illustration: 'plate' as const,
+        illustrationManual: false,
+      };
+      const plate = (tea = true) =>
+        withPhoto({
+          recalcOffer: false,
+          editRev: 3,
+          items: [
+            { ...rice!, partOf },
+            ...(tea ? [{ ...rice!, name: 'Tea', kcal: 2 }] : []),
+            { ...rice!, name: 'Chicken', grams: 100, kcal: 180, partOf },
+          ],
+        });
+      const halfPlate = () => ({
+        ...plate(),
+        editRev: 4,
+        split: true,
+        items: plate().items.map((i) =>
+          i.partOf
+            ? {
+                ...i,
+                grams: i.grams! / 2,
+                givenG: i.grams! / 2,
+                kcal: i.kcal / 2,
+              }
+            : i,
+        ),
+      });
+      const toggle = (name = 'Rice plate') =>
+        screen.getByRole('button', { name: new RegExp(`^${name}, `) });
+      const label = () =>
+        toggle().getAttribute('aria-label')!.replaceAll('\u00a0', ' ');
+      const openDish = () => {
+        fireEvent.click(toggle());
+        fireEvent.click(button('Edit Rice plate'));
+      };
+      const setWeight = (g: string) =>
+        fireEvent.change(
+          within(screen.getByRole('dialog')).getByRole('textbox', {
+            name: /^Whole dish weight/,
+          }),
+          { target: { value: g } },
+        );
+      const warning = 'Sasha will see the whole photo, not just this dish.';
+      const grams = async () => {
+        const db = await openUserDb(9);
+        const meal = await db.get('meals', 'm5');
+        db.close();
+        return meal!.items.map((i) => i.grams);
+      };
+
+      it('goes whole, its sheet saved first; «Undo» brings the dish back', async () => {
+        await setup(plate(), {
+          sync: linked,
+          splits: (path) =>
+            path
+              ? Response.json({
+                  split: offer({ status: 'recalled', restored: true }),
+                  meal: { ...plate(), editRev: 5 },
+                })
+              : Response.json({
+                  split: offer({ dishName: 'Rice plate' }),
+                  meal: halfPlate(),
+                }),
+        });
+        openDish();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+          target: { value: 'Big plate' },
+        });
+        fireEvent.click(button('Split this dish'));
+        expect(within(sheet()!).getByText(/^Big plate · 430/)).toBeTruthy();
+        expect(screen.getByText(warning)).toBeTruthy();
+        await press('Send');
+        await screen.findByText('Rice plate · gave 1 of 2 shares');
+        expect(sent.map((s) => s.method)).toEqual(['PATCH', 'POST']);
+        expect(
+          (sent[0]!.body as Meal).items.map((i) => i.partOf?.name),
+        ).toEqual(['Big plate', undefined, 'Big plate']);
+        expect(posts()[0]!.body).toMatchObject({
+          dish: { partOfId: 'plate' },
+        });
+        await waitFor(() =>
+          expect(label()).toBe('Rice plate, 150 g, 215 kcal, 2 parts'),
+        );
+        expect(document.activeElement).toBe(toggle());
+
+        await press('Undo');
+        await waitFor(() =>
+          expect(label()).toBe('Rice plate, 300 g, 430 kcal, 2 parts'),
+        );
+      });
+
+      it('the only dish of the meal: the photo shows nothing else', async () => {
+        await setup(plate(false), { sync: linked });
+        openDish();
+        fireEvent.click(button('Split this dish'));
+        expect(
+          screen.getByRole('switch', { name: 'Include photo' }),
+        ).toBeTruthy();
+        expect(screen.queryByText(warning)).toBeNull();
+      });
+
+      it('one part goes as its row', async () => {
+        await setup(plate(), {
+          sync: linked,
+          splits: () =>
+            Response.json({
+              split: offer({ dishName: 'Chicken' }),
+              meal: halfPlate(),
+            }),
+        });
+        fireEvent.click(toggle());
+        fireEvent.click(button('Edit Chicken'));
+        fireEvent.click(button('Split this part'));
+        expect(within(sheet()!).getByText(/^Chicken · 180/)).toBeTruthy();
+        expect(screen.getByText(warning)).toBeTruthy();
+        await press('Send');
+        await screen.findByText('Sent · Sasha');
+        expect(posts()[0]!.body).toMatchObject({ dish: 2 });
+      });
+
+      it('an older server refuses: says so, sends nothing else, «Keep my share» still works', async () => {
+        await setup(plate(), {
+          sync: linked,
+          splits: () => refuse('validation_failed', 400),
+        });
+        openDish();
+        fireEvent.click(button('Split this dish'));
+        await press('Send');
+        await screen.findByText(/^This server can’t split a whole dish yet/);
+        expect(posts()).toHaveLength(1);
+        expect(await grams()).toEqual([200, 200, 100]);
+        pick(/^Just my share/);
+        await press('Keep my share');
+        await waitFor(() => expect(sheet()).toBeNull());
+        await waitFor(() =>
+          expect(
+            (sent.at(-1)!.body as Meal).items?.map((i) => i.grams),
+          ).toEqual([100, 200, 50]),
+        );
+      });
+
+      it('the same refusal of a whole meal is not about dishes', async () => {
+        await setup(plate(), {
+          sync: linked,
+          splits: () => refuse('validation_failed', 400),
+        });
+        open();
+        await press('Send');
+        await screen.findByText(/^Couldn’t send\. Your entry hasn’t changed/);
+      });
+
+      it('«Keep my share» after a new weight: other rows stay, «Undo» returns the new weight', async () => {
+        await setup(plate(), { offline: true });
+        openDish();
+        setWeight('600');
+        fireEvent.click(button('Split this dish'));
+        await press('Keep my share');
+        await waitFor(() => expect(sheet()).toBeNull());
+        expect(await grams()).toEqual([200, 200, 100]);
+        expect(document.activeElement).toBe(toggle());
+
+        await press('Undo');
+        await waitFor(async () =>
+          expect(await grams()).toEqual([400, 200, 200]),
+        );
+        await waitFor(() => expect(label()).toMatch(/^Rice plate, 600 g/));
+        expect(document.activeElement).toBe(toggle());
+      });
+
+      it('a weight after the split starts from the share', async () => {
+        await setup(plate(), { offline: true });
+        openDish();
+        setWeight('600');
+        fireEvent.click(button('Split this dish'));
+        await press('Keep my share');
+        await waitFor(() => expect(sheet()).toBeNull());
+        fireEvent.click(button('Edit Rice plate'));
+        setWeight('150');
+        fireEvent.click(button('Done'));
+        expect(label()).toBe('Rice plate, 150 g, 215 kcal, 2 parts');
+      });
     });
 
     it('unsaved edits are saved first, then sent on the new revision', async () => {
@@ -1998,7 +2186,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       });
       fireEvent.click(await screen.findByRole('button', { name: /^Withdraw/ }));
       expect(within(dialog()!).getByText('Withdraw the offer?')).toBeTruthy();
-      await press('Keep my part');
+      await press('Keep my share');
       await screen.findByText('Withdrawn');
       expect(posts().at(-1)!.body).toEqual({ restore: false });
       expect((weight() as HTMLInputElement).value).toBe('100');
@@ -2031,7 +2219,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       });
       await screen.findByText('Expired');
       await press('Restore the whole: Sasha');
-      await screen.findByText('The part you gave was added as a separate dish');
+      await screen.findByText('What you gave was added separately');
       expect(posts()[0]!.url).toBe('/api/splits/7/restore');
     });
 

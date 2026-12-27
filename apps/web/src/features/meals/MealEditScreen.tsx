@@ -854,7 +854,7 @@ export function MealEditScreen({
   const dirty =
     changed.items || changed.mealType || changed.when || !!changed.photoId;
 
-  // The whole meal or one dish in the «Split» sheet, by row id.
+  // In the «Split» sheet: the whole meal, a row by its id, or a dish with parts by `partOf.id`.
   const [splitting, setSplitting] = useState<string | null>(null);
   // «Withdraw» waiting for an answer: keep my part or bring the whole back (AC-D.3).
   const [recallAsk, setRecallAsk] = useState<Split | null>(null);
@@ -863,8 +863,13 @@ export function MealEditScreen({
   const isPart = !!meal?.split && !rescanned;
   const ifWhole = (run: () => void) =>
     isPart ? setWholeAsk(() => run) : run();
+  const splitGroup = groupOf(splitting)?.partOf;
   const toSplit =
-    splitting === 'meal' ? rows : rows.filter((r) => r.id === splitting);
+    splitting === 'meal'
+      ? rows
+      : rows.filter((r) =>
+          splitGroup ? r.partOf?.id === splitGroup.id : r.id === splitting,
+        );
   /**
    * Shows the dishes as stored; the rows keep their ids, so focus and an open sheet stay,
    * and what the history found, so an undone split has its hint again.
@@ -1577,13 +1582,18 @@ export function MealEditScreen({
     }
   }
 
-  /** Where focus goes after «Split»: its button, or the dish's pencil. */
-  const splitOpener = (target: string) => ({
-    selector:
-      target === 'meal'
-        ? '.meal-edit__split button'
-        : `[data-row="${target}"] .dish-row__edit`,
-  });
+  /** Where focus goes after «Split»: its button, the row's pencil, or the dish with parts. */
+  const splitOpener = (target: string) => {
+    const part = rows.find((r) => r.partOf?.id === target);
+    return {
+      selector:
+        target === 'meal'
+          ? '.meal-edit__split button'
+          : part
+            ? `[data-dish~="${part.id}"] .dish-group__toggle`
+            : `[data-row="${target}"] .dish-row__edit`,
+    };
+  };
 
   const openSplit = (target: string) => {
     share.setOpen(true);
@@ -1868,10 +1878,16 @@ export function MealEditScreen({
   // An answer of the AI on its way would overwrite the split dishes; an invalid weight has no share.
   const splitOff = locked || uploading || busy;
   /** From a dish's sheet, which replaces that dish's own invalid weight. */
-  const splitOffFor = (row: Row) =>
+  const splitOffFor = (...own: Row[]) =>
     splitOff ||
     !when ||
-    rows.some((r) => r !== row && r.grams === null && forAi(r));
+    rows.some((r) => !own.includes(r) && r.grams === null && forAi(r)) ||
+    groups.some(
+      (g) =>
+        g.partOf &&
+        weightOf(g).grams === null &&
+        !g.at.some((i) => own.includes(rows[i]!)),
+    );
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
   const shown = rows.map((r) => shownQuestion(r, recipes));
   const unanswered = (i: number) => !!shown[i] && shown[i].chosen === undefined;
@@ -2776,7 +2792,8 @@ export function MealEditScreen({
           subject={
             splitting === 'meal'
               ? t(`meal.type.${mealType}`)
-              : toSplit[0]!.original.name || t('quick.untitled')
+              : (splitGroup?.name ?? toSplit[0]!.original.name) ||
+                t('quick.untitled')
           }
           items={share.frozen?.items ?? toSplit.map(itemOf)}
           units={units}
@@ -2787,7 +2804,7 @@ export function MealEditScreen({
               connected: sharing.connected,
               block: share.busy ? undefined : sharing.block,
               photo: serverId ? { src: previewSrc } : undefined,
-              partial: splitting !== 'meal' && rows.length > 1,
+              partial: toSplit.length < rows.length,
               busy: share.busy,
               error: share.error,
               onSend: (choice) =>
@@ -2796,7 +2813,9 @@ export function MealEditScreen({
                   toSplit.map(itemOf),
                   splitting === 'meal'
                     ? undefined
-                    : rows.findIndex((r) => r.id === splitting),
+                    : splitGroup
+                      ? { partOfId: splitGroup.id }
+                      : rows.findIndex((r) => r.id === splitting),
                 ),
               onPeople: (add) => {
                 closeSplit();
@@ -3045,6 +3064,8 @@ export function MealEditScreen({
             )
           }
           onDone={(name, grams) => applyDishSheet(editingDish, name, grams)}
+          onSplit={onSplit && (() => openSplit(editingDish.partOf!.id))}
+          splitDisabled={splitOffFor(...editingDish.at.map((i) => rows[i]!))}
           onUngroup={(grams) => ungroup(editingDish, grams)}
           onDelete={() => {
             setEditing(null);
@@ -3089,6 +3110,7 @@ export function MealEditScreen({
         <DishSheet
           {...(editingPart && {
             title: t('edit.group.part_title'),
+            splitLabel: t('edit.group.part_split'),
             deleteLabel: t('edit.group.part_delete'),
           })}
           original={editingRow.original}

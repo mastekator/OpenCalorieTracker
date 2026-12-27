@@ -278,6 +278,14 @@ export const Details: Story = {
 };
 export const DetailsDark: Story = { ...Details, ...dark };
 
+/** The dish and its parts under it (OCT-1429). */
+export const DetailsParts: Story = { ...DishWithParts, play: openDetails };
+export const DetailsPartsDark: Story = { ...DetailsParts, ...dark };
+export const DetailsPartsRussian: Story = {
+  ...DetailsParts,
+  globals: { locale: 'ru' },
+};
+
 /** The day row opens the days of «Copy to…». */
 export const DetailsDay: Story = {
   ...Details,
@@ -427,6 +435,32 @@ export const LongLargeText: Story = {
   decorators: [largerText],
 };
 export const LongDetails320: Story = { ...Long320, play: fitsDetails };
+/** A dish of 80 characters, a part of 40 without a space (OCT-1429). */
+export const LongPartsDetails320: Story = {
+  ...LongDetails320,
+  beforeEach: serve({
+    offers: [
+      {
+        ...LONG,
+        items: [
+          ...LONG.items.map((i) => ({
+            ...i,
+            partOf: { ...SIOMAY, name: DISH_80 },
+          })),
+          SALAD,
+        ],
+      },
+    ],
+  }),
+};
+export const LongPartsDetails320RussianDark: Story = {
+  ...LongPartsDetails320,
+  globals: { ...phone320, locale: 'ru', theme: 'dark' },
+};
+export const LongPartsDetailsLargeText: Story = {
+  ...LongPartsDetails320,
+  decorators: [largerText],
+};
 export const LongDetailsLargeText: Story = {
   ...LongLargeText,
   play: fitsDetails,
