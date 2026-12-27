@@ -42,3 +42,11 @@
   line-height: var(--text-footnote-lh);
   color: var(--color-text-secondary);
 }
+
+/* Whole words in the button; with large text on a narrow screen a word can be wider than the row,
+   there the row's own hyphens stay. */
+@container list (min-width: 15.01rem) {
+  .recipe-check__label {
+    hyphens: manual;
+  }
+}

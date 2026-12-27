@@ -127,7 +127,9 @@ export function RecipeCheck({
                   : `recipe.check.${stale ?? 'sub'}`,
             )}
           >
-            {t(busy ? 'recipe.check.busy' : 'recipe.check.btn')}
+            <span className="recipe-check__label">
+              {t(busy ? 'recipe.check.busy' : 'recipe.check.btn')}
+            </span>
           </ListRow>
         </List>
       )}
