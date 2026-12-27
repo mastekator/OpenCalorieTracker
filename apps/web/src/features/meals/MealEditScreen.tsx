@@ -596,10 +596,10 @@ export function MealEditScreen({
   const [refineText, setRefineText] = useState('');
   /** Save was pressed with text still in Refine (OCT-776). */
   const [unsent, setUnsent] = useState(false);
-  // The last step's marks, «Removed» and kcal shift; gone with the next edit (OCT-234 C.2).
-  // `answered`: the step was an answer chip, not a request (OCT-234 H.2).
   // Dishes shown with their parts, by `partOf.id`: folded at first, not an edit (AC-B.1).
   const [openDishes, setOpenDishes] = useState<ReadonlySet<string>>(new Set());
+  // The last step's marks, «Removed» and kcal shift; gone with the next edit (OCT-234 C.2).
+  // `answered`: the step was an answer chip, not a request (OCT-234 H.2).
   const [applied, setApplied] = useState<
     (Applied & { answered?: boolean; byRecipe?: boolean }) | null
   >(null);
@@ -1707,7 +1707,6 @@ export function MealEditScreen({
   );
   const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
   const pickingRow = rows.find((r) => r.id === picking);
-  // A meal with a photo has one (AC-4.3); a saved one takes it online only (OCT-126).
   /** An ordinary row or a part: the same row either way (AC-B.3). */
   const dishRow = (i: number) => {
     const row = rows[i]!;
@@ -1828,6 +1827,7 @@ export function MealEditScreen({
     );
   };
 
+  // A meal with a photo has one (AC-4.3); a saved one takes it online only (OCT-126).
   const photoActions = !photo && !uploading && (!meal || online);
   const takePhoto = (input: typeof photoInput) => () => {
     photoRow.current = picking;
