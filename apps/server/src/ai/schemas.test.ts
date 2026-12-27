@@ -21,7 +21,9 @@ import {
 import { generateText, Output } from 'ai';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { nullableFields } from './anthropic.js';
 import { failureNote, providerText } from './common.js';
+import { createModel } from './model.js';
 import { labelModelSchema as supplementLabelSchema } from './supplementLabel.js';
 
 /** The `responseJsonSchema` Gemini gets for a schema, and the error our call raises on a 400. */
@@ -99,44 +101,124 @@ const schemas = {
   ingredients: ingredientsModelSchema,
 };
 
+const claudeSchemas = {
+  ...schemas,
+  'recognize with diet': packageModelDietSchema,
+  'refine with diet': refineModelDietSchema,
+  'recipe micros': recipeMicrosModelSchema,
+  'meal ideas': mealIdeasModelSchema,
+  'supplement label': supplementLabelSchema,
+};
+
+/** The request body Claude gets for a schema: through our model, or the bare SDK one. */
+async function claudeRequest(modelId: string, schema: z.ZodType, bare = false) {
+  let body: Record<string, unknown> = {};
+  const fetch: typeof globalThis.fetch = async (_url, init) => {
+    body = JSON.parse(String(init?.body));
+    return new Response('{}', { status: 400 });
+  };
+  const apiKey = 'test-key';
+  const model = bare
+    ? createAnthropic({ apiKey, fetch })(modelId)
+    : (await createModel(
+        { provider: 'anthropic', model: modelId, apiKey },
+        fetch,
+      ))!;
+  await generateText({
+    model,
+    prompt: 'x',
+    output: Output.object({ schema }),
+    maxRetries: 0,
+  }).catch(() => {});
+  return body as { output_config: { format: { schema: unknown } } };
+}
+
 // Sonnet 5.6 rejects a forced tool call, a temperature and turned-off thinking (OCT-1411).
 describe.each(['claude-sonnet-5-6', 'claude-haiku-5-5'])(
   'requests to %s',
   (modelId) => {
-    it.each(
-      Object.entries({
-        ...schemas,
-        'recognize with diet': packageModelDietSchema,
-        'refine with diet': refineModelDietSchema,
-        'recipe micros': recipeMicrosModelSchema,
-        'meal ideas': mealIdeasModelSchema,
-        'supplement label': supplementLabelSchema,
-      }),
-    )('%s: native structured output, default sampling', async (_, schema) => {
-      let body: Record<string, unknown> = {};
-      const model = createAnthropic({
-        apiKey: 'test-key',
-        fetch: async (_url, init) => {
-          body = JSON.parse(String(init?.body));
-          return new Response('{}', { status: 400 });
-        },
-      })(modelId);
-      await generateText({
-        model,
-        prompt: 'x',
-        output: Output.object({ schema }),
-        maxRetries: 0,
-      }).catch(() => {});
-      expect(body).toMatchObject({
-        model: modelId,
-        max_tokens: 128_000,
-        output_config: { format: { type: 'json_schema' } },
-      });
-      for (const key of ['tools', 'tool_choice', 'temperature', 'thinking'])
-        expect(body).not.toHaveProperty(key);
-    });
+    it.each(Object.entries(claudeSchemas))(
+      '%s: native structured output, default sampling',
+      async (_, schema) => {
+        const body = await claudeRequest(modelId, schema);
+        expect(body).toMatchObject({
+          model: modelId,
+          max_tokens: 128_000,
+          output_config: { format: { type: 'json_schema' } },
+        });
+        for (const key of ['tools', 'tool_choice', 'temperature', 'thinking'])
+          expect(body).not.toHaveProperty(key);
+      },
+    );
   },
 );
+
+// Haiku 5.5 answers 400 to more than 16 nullable fields (OCT-1411).
+describe('nullable fields in requests to Claude', () => {
+  const OVER = ['ingredients', 'label', 'recognize with diet and ingredients'];
+
+  it.each(Object.entries(claudeSchemas))(
+    '%s: at most 16, and only printedBarcode may become optional',
+    async (name, schema) => {
+      const [sent, bare] = await Promise.all(
+        [false, true].map((b) => claudeRequest('claude-haiku-5-5', schema, b)),
+      );
+      const sentSchema = sent!.output_config.format.schema;
+      const bareSchema = bare!.output_config.format.schema;
+      expect(nullableFields(sentSchema)).toBeLessThanOrEqual(16);
+      if (!OVER.includes(name)) {
+        expect(sent).toEqual(bare);
+        return;
+      }
+      expect(nullableFields(bareSchema)).toBe(17);
+      type Row = {
+        properties: Record<string, unknown>;
+        required: string[];
+      };
+      const expected = structuredClone(bareSchema) as {
+        properties: Record<string, { items?: Row }>;
+      };
+      const row = Object.values(expected.properties).find(
+        (p) => p.items?.properties?.printedBarcode,
+      )!.items!;
+      row.properties.printedBarcode = { type: 'string' };
+      row.required = row.required.filter((k) => k !== 'printedBarcode');
+      expect(sentSchema).toEqual(expected);
+    },
+  );
+
+  it('reads a left-out printedBarcode as null', () => {
+    const dish = {
+      name: 'Tea',
+      grams: 200,
+      kcal: 2,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      confidence: 1,
+    };
+    for (const schema of [labelModelSchema, packageModelDietIngredientsSchema])
+      expect(
+        schema.parse({ dishes: [dish] }).dishes[0]!.printedBarcode,
+      ).toBeNull();
+    expect(
+      ingredientsModelSchema.parse({ items: [{ name: 'Rice' }] }).items[0]!
+        .printedBarcode,
+    ).toBeNull();
+  });
+
+  it('the wrapped model keeps its provider and model id', async () => {
+    const model = await createModel({
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      apiKey: 'k',
+    });
+    expect([model!.provider, model!.modelId]).toEqual([
+      'anthropic.messages',
+      'claude-haiku-5-5',
+    ]);
+  });
+});
 
 describe('model response schemas (OCT-437)', () => {
   it.each(Object.entries(schemas))(

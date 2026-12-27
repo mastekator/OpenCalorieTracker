@@ -59,8 +59,19 @@ export async function createModel(
       });
     }
     case 'anthropic': {
-      const { createAnthropic } = await import('@ai-sdk/anthropic');
-      return createAnthropic({ apiKey, baseURL, fetch })(model);
+      const [
+        { createAnthropic },
+        { wrapLanguageModel },
+        { anthropicMiddleware },
+      ] = await Promise.all([
+        import('@ai-sdk/anthropic'),
+        import('ai'),
+        import('./anthropic.js'),
+      ]);
+      return wrapLanguageModel({
+        model: createAnthropic({ apiKey, baseURL, fetch })(model),
+        middleware: anthropicMiddleware,
+      });
     }
     case 'openrouter':
     case 'openai-compatible': {
