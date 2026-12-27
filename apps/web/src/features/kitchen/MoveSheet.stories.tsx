@@ -10,6 +10,7 @@ const meta = {
   component: MoveSheet,
   args: {
     name: 'Anna',
+    losing: [],
     counts: { items: 6, dishes: 1 },
     free: 900,
     online: true,
@@ -34,6 +35,13 @@ export const Russian: Story = { globals: ru };
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const ItemsOnly: Story = { args: { counts: { items: 6, dishes: 0 } } };
 export const Offline: Story = { args: { online: false } };
+
+/** Someone else uses the own fridge: what is moved goes from them too (OCT-1396). */
+export const Losing: Story = { args: { losing: ['Carl'] } };
+export const LosingDark: Story = { ...Losing, globals: dark };
+export const LosingRussian: Story = { ...Losing, globals: ru };
+export const LosingMany: Story = { args: { losing: ['Carl', 'Mom', 'Sasha'] } };
+export const LosingManyRussian: Story = { ...LosingMany, globals: ru };
 
 /** All or nothing: how many places are left there. */
 export const Full: Story = { args: { free: 4 } };
@@ -78,6 +86,16 @@ const long = (name: string): Story => ({
 export const Long320 = long(NAME_80);
 export const Long320LargeText: Story = {
   ...long(WORD_40),
+  decorators: [largerText],
+};
+const LOSING_LONG: Story = {
+  ...long('Anna'),
+  args: { losing: [NAME_80, WORD_40, 'Mom'] },
+};
+export const LosingLong320: Story = LOSING_LONG;
+export const LosingLong320LargeText: Story = {
+  ...LOSING_LONG,
+  globals: { ...LOSING_LONG.globals, ...ru },
   decorators: [largerText],
 };
 export const Unsent320LargeText: Story = {
