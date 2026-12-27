@@ -1,5 +1,5 @@
 {
-  "set": 8,
+  "set": 9,
   "photos": [
     {
       "file": "banana.jpg",
@@ -199,7 +199,31 @@
         }
       ]
     },
-    { "file": "chair.jpg", "empty": true }
+    { "file": "chair.jpg", "empty": true },
+    {
+      "file": "siomay.jpg",
+      "level": "notExact",
+      "ref": 668,
+      "dishes": [
+        { "words": ["dumpling", "siomay", "fish cake", "fishcake"] },
+        { "words": ["tofu"] },
+        { "words": ["potato"] },
+        { "words": ["egg"] },
+        { "words": ["cabbage"] },
+        { "words": ["peanut sauce", "sauce"] }
+      ]
+    },
+    {
+      "file": "rice-bowl.jpg",
+      "level": "notExact",
+      "ref": 681,
+      "dishes": [
+        { "words": ["rice"] },
+        { "words": ["chicken"] },
+        { "words": ["sambal", "chili", "chilli"] },
+        { "words": ["egg"] }
+      ]
+    }
   ],
   "awaiting": [
     {
@@ -299,30 +323,6 @@
           "words": ["sausage", "hot dog", "frankfurter", "wiener"],
           "mayContain": ["meat"]
         }
-      ]
-    },
-    {
-      "file": "siomay.jpg",
-      "level": "notExact",
-      "ref": 668,
-      "dishes": [
-        { "words": ["dumpling", "siomay", "fish cake", "fishcake"] },
-        { "words": ["tofu"] },
-        { "words": ["potato"] },
-        { "words": ["egg"] },
-        { "words": ["cabbage"] },
-        { "words": ["peanut sauce", "sauce"] }
-      ]
-    },
-    {
-      "file": "rice-bowl.jpg",
-      "level": "notExact",
-      "ref": 681,
-      "dishes": [
-        { "words": ["rice"] },
-        { "words": ["chicken"] },
-        { "words": ["sambal", "chili", "chilli"] },
-        { "words": ["egg"] }
       ]
     }
   ]
