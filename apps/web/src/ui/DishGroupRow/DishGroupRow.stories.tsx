@@ -5,6 +5,7 @@ import {
   largerText,
   largestText,
   pastBox,
+  swipeOpen,
 } from '../../../.storybook/largeText';
 import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
 import { DishRow } from '../DishRow/DishRow';
@@ -66,6 +67,11 @@ const meta = {
     parts: 2,
     questions: 0,
     units: 'metric',
+    weight: { grams: 400, limits: { min: 1, max: 9090 } },
+    onGramsChange: fn(),
+    onEdit: fn(),
+    onDelete: fn(),
+    onIllustration: fn(),
     open: false,
     onToggle: fn(),
     onQuestions: fn(),
@@ -152,3 +158,31 @@ export const Questions320LargestTextRussian: Story = {
   ...Questions320LargestText,
   globals: { ...Questions320LargestText.globals, ...ru },
 };
+
+/** 200 %: the weight field, its error and the pencil stay inside the row. */
+export const Weight320LargestTextRussian: Story = {
+  args: {
+    open: true,
+    weight: { grams: 12000, limits: { min: 1, max: 9090 } },
+  },
+  globals: { viewport: { value: 'phone320' }, ...ru },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    await expect(pastBox(canvasElement, '.dish-group')).toEqual([]);
+  },
+};
+
+/** A swipe opens «Delete» of the whole dish; the parts stay in place. */
+export const Swiped: Story = {
+  args: { open: true },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    if (innerWidth < 1024)
+      await swipeOpen(
+        canvasElement.querySelector<HTMLElement>('.dish-group-swipe')!,
+        '.dish-row__delete',
+      );
+  },
+};
+export const SwipedDark: Story = { ...Swiped, globals: dark };

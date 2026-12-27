@@ -1,5 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, Sparkle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil, Sparkle, Trash2 } from 'lucide-react';
 import {
   confidenceLevel,
   type IllustrationId,
@@ -10,9 +10,14 @@ import {
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { ConfidenceBadge } from '../ConfidenceBadge/ConfidenceBadge';
-import { DishIllustration } from '../DishIllustration/DishIllustration';
+import {
+  DishIllustration,
+  illustrationLabel,
+} from '../DishIllustration/DishIllustration';
 import { MarkBadge } from '../DishRow/DishRow';
 import { MayContainLine } from '../MayContainLine/MayContainLine';
+import { useSwipeDelete } from '../useSwipeDelete';
+import { WeightStepper } from '../WeightStepper/WeightStepper';
 import { useWeight } from '../weightUnits';
 import '../DishRow/DishRow.css';
 import './DishGroupRow.css';
@@ -33,6 +38,15 @@ type Props = {
   /** After «Refine»: a part changed, or all are new; the parts say it themselves once open. */
   mark?: 'new' | 'changed';
   units: Units;
+  /** The weight field of the open dish: null while invalid; `limits` — what the parts allow. */
+  weight: { grams: number | null; limits: { min: number; max: number } };
+  onGramsChange: (grams: number | null) => void;
+  /** Opens the «Dish» sheet. */
+  onEdit: () => void;
+  /** Deletes the dish with its parts: a swipe on the phone, a trash button on the open dish on the desktop. */
+  onDelete: () => void;
+  /** Tap on the illustration of the open dish: the «Dish picture» sheet. */
+  onIllustration: () => void;
   open: boolean;
   onToggle: () => void;
   /** «2 questions»: opens the dish at the first of them. */
@@ -49,12 +63,17 @@ export function DishGroupRow({
   mayContain,
   mark,
   units,
+  weight,
+  onGramsChange,
+  onEdit,
+  onDelete,
+  onIllustration,
   open,
   onToggle,
   onQuestions,
   children,
 }: Props) {
-  const { t, num } = useT();
+  const { t, num, locale } = useT();
   const w = useWeight(units);
   const id = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -65,76 +84,135 @@ export function DishGroupRow({
   const level =
     dish.confidence === undefined ? null : confidenceLevel(dish.confidence);
   const marked = !open && mark;
+  const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
   return (
     <>
       <div
-        className={`dish-group${open ? ' dish-group--open' : ''}${marked ? ' dish-row--marked' : ''}`}
+        className={`dish-row-swipe dish-group-swipe${open ? ' dish-group-swipe--open' : ''}${dragging ? ' dish-row-swipe--dragging' : ''}${offset ? ' dish-row-swipe--shifted' : ''}`}
+        {...bind}
       >
         <div
-          className={`dish-group__top${mayContain ? ' dish-group__top--may' : ''}`}
+          className={`dish-row dish-group${open ? ' dish-group--open' : ''}${marked ? ' dish-row--marked' : ''}`}
         >
-          <span className="dish-row__illo">
-            <DishIllustration id={dish.illustration} />
-          </span>
-          <div className="dish-row__head">
-            <button
-              ref={toggle}
-              type="button"
-              className="dish-group__toggle"
-              aria-expanded={open}
-              aria-controls={open ? id : undefined}
-              // The whole row in one phrase; what it repeats on screen is hidden below.
-              aria-label={[
-                dish.name,
-                w.text(dish.grams),
-                kcal,
-                count,
-                ...(questions ? [asks] : []),
-              ].join(', ')}
-              onClick={onToggle}
-            >
-              <span className="dish-group__name">{dish.name}</span>
-            </button>
-            <span className="dish-row__kcal tabular-nums" aria-hidden="true">
-              {kcal}
-            </span>
-          </div>
-          {mayContain && <MayContainLine mark={mayContain} />}
-          <div className="dish-group__facts">
-            <div className="dish-row__meta">
-              {marked && <MarkBadge kind={marked} />}
-              <span className="tabular-nums" aria-hidden="true">
-                {w.text(dish.grams)}
-                {'\u00a0· '}
-                {count}
+          <div
+            className={`dish-group__top${mayContain ? ' dish-group__top--may' : ''}`}
+          >
+            {open ? (
+              <button
+                type="button"
+                className="dish-row__illo dish-row__illo--button"
+                aria-label={t('edit.illo.change', {
+                  name: illustrationLabel(dish.illustration, locale),
+                })}
+                onClick={onIllustration}
+              >
+                <DishIllustration id={dish.illustration} />
+                <span className="dish-row__illo-dot" aria-hidden="true">
+                  <Pencil />
+                </span>
+              </button>
+            ) : (
+              <span className="dish-row__illo">
+                <DishIllustration id={dish.illustration} />
               </span>
-              {questions > 0 && (
+            )}
+            <div className="dish-row__head">
+              <button
+                ref={toggle}
+                type="button"
+                className="dish-group__toggle"
+                aria-expanded={open}
+                aria-controls={open ? id : undefined}
+                // The whole row in one phrase; what it repeats on screen is hidden below.
+                aria-label={[
+                  dish.name,
+                  w.text(dish.grams),
+                  kcal,
+                  count,
+                  ...(questions ? [asks] : []),
+                ].join(', ')}
+                onClick={onToggle}
+              >
+                <span className="dish-group__name">{dish.name}</span>
+              </button>
+              <span className="dish-row__kcal tabular-nums" aria-hidden="true">
+                {kcal}
+              </span>
+            </div>
+            {mayContain && <MayContainLine mark={mayContain} />}
+            <div className="dish-group__facts">
+              <div className="dish-row__meta">
+                {marked && <MarkBadge kind={marked} />}
+                <span className="tabular-nums" aria-hidden="true">
+                  {/* Open: the weight has its own field below. */}
+                  {!open && `${w.text(dish.grams)}\u00a0· `}
+                  {count}
+                </span>
+                {questions > 0 && (
+                  <button
+                    type="button"
+                    className="dish-group__asks"
+                    aria-label={t('edit.group.asks_label', { n: questions })}
+                    onClick={onQuestions}
+                  >
+                    <Sparkle aria-hidden="true" />
+                    {asks}
+                  </button>
+                )}
+                {(level === 'low' || level === 'medium') && (
+                  <ConfidenceBadge source="ai" confidence={dish.confidence} />
+                )}
+                {open && (
+                  <span className="tabular-nums">
+                    {t('edit.macros', {
+                      p: num(dish.proteinG),
+                      f: num(dish.fatG),
+                      c: num(dish.carbsG),
+                    })}
+                  </span>
+                )}
+              </div>
+              <ChevronDown aria-hidden="true" className="dish-group__chevron" />
+            </div>
+          </div>
+          {open && (
+            <div className="dish-group__weight">
+              <span className="dish-group__label" aria-hidden="true">
+                {t('edit.group.weight')}
+              </span>
+              <div className="dish-row__weight">
+                <div className="dish-row__weight-main">
+                  <WeightStepper
+                    grams={weight.grams}
+                    units={units}
+                    limits={weight.limits}
+                    label={t('edit.group.weight_label', { dish: dish.name })}
+                    onChange={onGramsChange}
+                  />
+                </div>
                 <button
                   type="button"
-                  className="dish-group__asks"
-                  aria-label={t('edit.group.asks_label', { n: questions })}
-                  onClick={onQuestions}
+                  className="dish-row__edit"
+                  aria-label={t('edit.edit', { dish: dish.name })}
+                  onClick={onEdit}
                 >
-                  <Sparkle aria-hidden="true" />
-                  {asks}
+                  <Pencil aria-hidden="true" />
                 </button>
-              )}
-              {(level === 'low' || level === 'medium') && (
-                <ConfidenceBadge source="ai" confidence={dish.confidence} />
-              )}
-              {open && (
-                <span className="tabular-nums">
-                  {t('edit.macros', {
-                    p: num(dish.proteinG),
-                    f: num(dish.fatG),
-                    c: num(dish.carbsG),
-                  })}
-                </span>
-              )}
+              </div>
             </div>
-            <ChevronDown aria-hidden="true" className="dish-group__chevron" />
-          </div>
+          )}
         </div>
+        {/* Always in the DOM on the phone: the screen reader's «Delete» reaches it without a swipe. */}
+        <button
+          ref={remove}
+          type="button"
+          className="dish-row__delete"
+          aria-label={t('edit.delete_dish', { dish: dish.name })}
+          onClick={confirm}
+        >
+          <Trash2 aria-hidden="true" />
+          <span className="dish-row__delete-text">{t('edit.delete')}</span>
+        </button>
       </div>
       {open && (
         <>
