@@ -98,6 +98,7 @@ describe('DishesCard (OCT-153 2.9, 2.10)', () => {
     expect(sheet.textContent).toContain('211\u00a0kcal/100\u00a0g');
     const days = within(sheet).getAllByRole('button', { name: /Dinner/ });
     expect(days).toHaveLength(4);
+    expect(days[0]!.textContent).toContain('Mon, Oct 5\u00a0· Dinner');
     fireEvent.click(days[0]!);
     expect(onOpenDay).toHaveBeenCalledWith('2026-10-05');
   });

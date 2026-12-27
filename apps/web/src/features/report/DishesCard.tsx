@@ -172,9 +172,8 @@ export function DishDaysSheet({
                 <span className="report-numbers__date">
                   {capital(dayLabel.format(utc(meal.localDate)))}
                 </span>
-                {'\u00a0'}
                 <span className="dishes-sheet__meal">
-                  ${SEP}
+                  {SEP}
                   {t(`meal.type.${meal.mealType}`)}
                 </span>
               </ListRow>
