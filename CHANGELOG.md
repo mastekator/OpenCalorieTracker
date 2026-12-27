@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file.
 - Recipes with AI: bones for broth, a bay leaf and other food that is taken out keep their weight but count only what passes into the dish. Saved recipes stay as they are
 - iPhone and iPad app: blocks on Today and other screens no longer stay stretched in height after the screen width changes
 - With a keyboard, date and time fields show the focus ring in Safari too, and on their calendar button in Chrome
+- Signing out no longer hangs when the server does not answer: after an offline sign-out the next start opens sign-in within seconds, and the old session is ended on a later start
 - Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does
 - Period report: on a phone, a link about calories no longer hides the «Calories» heading under the top bar in older versions of Chrome
 - Fridge: with a keyboard or a screen reader you keep your place after deleting an item, «Undo» and a successful «Try again»
