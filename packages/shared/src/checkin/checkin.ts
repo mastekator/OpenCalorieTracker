@@ -64,7 +64,8 @@ export type CheckinPace =
   | Extract<WeightWindow, { status: 'insufficient' }>;
 
 export type CheckinConclusion =
-  | { kind: 'goal_reached'; targetKg: number }
+  /** `trendKg`: the trend `goalProgress` judged by; known even while the pace is not. */
+  | { kind: 'goal_reached'; targetKg: number; trendKg: number }
   /** `answered`: «Not now» or a recent «Apply» holds it back; the screen hides the buttons. */
   | { kind: 'suggestion'; suggestion: NormSuggestion; answered: boolean }
   | { kind: 'norm_fits' }
@@ -207,8 +208,16 @@ export function weekCheckin({
   const expenditure = actualExpenditure(days, weighings, today);
   let conclusion: CheckinConclusion | null = null;
   const goal = profile && goalProgress(profile, weighings, today);
-  if (goal?.reached && settings.goalKeptAtKg !== goal.targetKg)
-    conclusion = { kind: 'goal_reached', targetKg: goal.targetKg };
+  if (
+    goal?.reached &&
+    goal.trendKg !== null &&
+    settings.goalKeptAtKg !== goal.targetKg
+  )
+    conclusion = {
+      kind: 'goal_reached',
+      targetKg: goal.targetKg,
+      trendKg: goal.trendKg,
+    };
   else if (profile && norm) {
     const s = suggestNorm(expenditure, profile, norm.kcal, today);
     if (!s) conclusion = { kind: 'insufficient' };

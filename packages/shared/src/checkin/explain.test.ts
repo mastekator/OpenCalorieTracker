@@ -189,6 +189,17 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(i.profile).not.toBeNull();
   });
 
+  it('a goal reached before the pace is ready: no weight and no trend (OCT-1417)', () => {
+    const c = run({
+      weighings: WEIGHINGS.slice(-3).map((w) => ({ ...w, weightKg: 75 })),
+    });
+    expect(c.pace.status).toBe('insufficient');
+    const i = input(true, c);
+    expect(i.conclusion).toBe('goal_reached');
+    expect(i.weight).toBeNull();
+    expect(JSON.stringify(i)).not.toContain('trendKg');
+  });
+
   it('E-2: an insufficient conclusion sends the food alone', () => {
     const c = run({ weighings: WEIGHINGS.slice(0, 5) });
     expect(c.conclusion?.kind).toBe('insufficient');
