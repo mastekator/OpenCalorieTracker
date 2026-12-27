@@ -71,14 +71,17 @@ export function usePackages({
     setRows((rs) => {
       before = rs;
       const fresh = toRows(found);
-      const next = rs.map(
-        (r) =>
-          fresh.find(
-            (f) =>
-              !!f.original.barcode && f.original.barcode === r.original.barcode,
-          ) ?? r,
-      );
-      return [...next, ...fresh.filter((f) => !next.includes(f))];
+      const next = rs.map((r) => {
+        const f = fresh.find(
+          (f) =>
+            !!f.original.barcode && f.original.barcode === r.original.barcode,
+        );
+        return f ? { ...f, partOf: r.partOf } : r;
+      });
+      return [
+        ...next,
+        ...fresh.filter((f) => !next.some((r) => r.id === f.id)),
+      ];
     });
     toast({
       text: t(text),

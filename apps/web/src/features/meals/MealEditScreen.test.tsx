@@ -2263,6 +2263,26 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     expect(item).toMatchObject({ name: 'Oatmeal', kcal: 350, source: 'ai' });
   });
 
+  it('OCT-1423: a part of a dish stays in it, replaced and undone', async () => {
+    const partOf = { id: 'a', name: 'Breakfast bowl' };
+    const whole = [oatmeal, { ...oatmeal, name: 'Egg' }];
+    const { save } = await setup({
+      dishes: whole.map((d) => ({ ...d, partOf })),
+    });
+    const parts = () => document.querySelectorAll('.dish-group__parts > li');
+    fireEvent.click(screen.getByRole('button', { name: /^Breakfast bowl/ }));
+    await pickBuckwheat();
+    done();
+    expect(parts()).toHaveLength(2);
+    open('Buckwheat, boiled');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    expect(parts()).toHaveLength(2);
+    expect(await save()).toMatchObject([
+      { name: 'Oatmeal', partOf },
+      { name: 'Egg', partOf },
+    ]);
+  });
+
   it('«Undo» after «Done» puts back the name, values and source; «before» is not sent', async () => {
     const { save } = await setup();
     await pickBuckwheat();

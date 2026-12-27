@@ -42,7 +42,11 @@ import {
   matchIllustration,
   mealTypeAt,
   scaleItem,
+  groupDishes,
+  normalizeParts,
+  resolveParts,
   splitItems,
+  sumDay,
   nameKey,
   per100,
   recipePortion,
@@ -123,6 +127,7 @@ import { BarcodeConsentSheet } from '../../ui/BarcodeConsentSheet/BarcodeConsent
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import type { Pack } from '../../ui/AmountPicker/AmountPicker';
+import { DishGroupRow } from '../../ui/DishGroupRow/DishGroupRow';
 import { DishRow } from '../../ui/DishRow/DishRow';
 import { MayContainDisclaimer } from '../../ui/MayContainLine/MayContainLine';
 import { DishSheet, type Replaced } from '../../ui/DishSheet/DishSheet';
@@ -228,7 +233,7 @@ export type MealDraftState = MealEditState & {
 
 /** The saved dishes in the form the screen compares its own with. */
 const keyOf = (meal: Meal) =>
-  JSON.stringify(meal.items.map(savedRow).map(itemOf));
+  JSON.stringify(normalizeParts(meal.items.map(savedRow).map(itemOf)));
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
 export type Draft = { rows: Row[]; mealType: MealType; when: string };
@@ -322,6 +327,15 @@ const savedRow = (item: Meal['items'][number]): Row =>
         ...(item.readyDishId && { readyDishId: item.readyDishId }),
         ...(item.givenG && { givenG: item.givenG }),
         ...(item.foodId && { foodId: item.foodId }),
+        ...(item.partOf && {
+          partOf: {
+            id: item.partOf.id,
+            name: item.partOf.name,
+            ...(item.partOf.illustrationManual && {
+              illustration: item.partOf.illustration,
+            }),
+          },
+        }),
       };
 
 type Props = {
@@ -584,11 +598,17 @@ export function MealEditScreen({
   const [unsent, setUnsent] = useState(false);
   // The last step's marks, «Removed» and kcal shift; gone with the next edit (OCT-234 C.2).
   // `answered`: the step was an answer chip, not a request (OCT-234 H.2).
+  // Dishes shown with their parts, by `partOf.id`: folded at first, not an edit (AC-B.1).
+  const [openDishes, setOpenDishes] = useState<ReadonlySet<string>>(new Set());
   const [applied, setApplied] = useState<
     (Applied & { answered?: boolean; byRecipe?: boolean }) | null
   >(null);
   // Where focus goes once rendered: the field after «Other…» (H.6), the restored chip or the field after «Undo» (WCAG 2.4.3).
-  const [focusOn, setFocusOn] = useState<{ selector: string } | null>(null);
+  const [focusOn, setFocusOn] = useState<{
+    selector: string;
+    /** Shows the whole dish row, not only the focused control. */
+    row?: true;
+  } | null>(null);
   const answeredRow = useRef<string | null>(null);
   const lastRefine = useRef<RefineInput>(null);
   const [photoGone, setPhotoGone] = useState(!!meal?.photo && !meal.photo.full);
@@ -674,7 +694,7 @@ export function MealEditScreen({
     return () => pending.forEach((c) => c.abort());
   }, []);
 
-  const items = rows.map(itemOf);
+  const items = normalizeParts(rows.map(itemOf));
   // Follows the name live (AC-3.6, AC-4.5): hand-picked, then remembered for the name, then matched.
   const illustrationOf = ({ original: { name, illustration } }: Row) =>
     illustration ?? choices?.[nameKey(name)] ?? matchIllustration(name);
@@ -683,6 +703,29 @@ export function MealEditScreen({
   const isDrink = (r: Row) => chip(r) && r.drink === true;
   const total = (k: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') =>
     items.reduce((s, i) => s + i[k], 0);
+  // The list as shown: ordinary rows and dishes with parts; `at` — indexes into `rows`.
+  const groups = groupDishes(
+    resolveParts(
+      rows.map((row, i) => ({
+        source: row.source,
+        kcal: items[i]!.kcal,
+        illustration: illustrationOf(row),
+        partOf: row.partOf && {
+          ...row.partOf,
+          remembered: choices?.[nameKey(row.partOf.name)],
+        },
+      })),
+    ),
+  );
+  type Group = (typeof groups)[number];
+  const openDish = (id: string) => setOpenDishes((s) => new Set(s).add(id));
+  // An invalid weight blocks «Save»: its dish opens, or the reason would be hidden.
+  const invalidIn = (g: Group) => g.at.find((i) => rows[i]!.grams === null);
+  const stuck = groups.find(
+    (g) =>
+      g.partOf && !openDishes.has(g.partOf.id) && invalidIn(g) !== undefined,
+  );
+  if (stuck) openDish(stuck.partOf!.id);
   const valid =
     rows.length > 0 &&
     rows.every((r) => r.grams !== null || !forAi(r)) &&
@@ -772,8 +815,10 @@ export function MealEditScreen({
     const index = rows.findIndex((r) => r.id === id);
     const row = rows[index];
     if (!row) return;
-    // Next row, else the previous one; with none left the empty state takes focus.
-    focusRow.current = (rows[index + 1] ?? rows[index - 1])?.id ?? null;
+    // Next row on screen, else the previous one; with none left the empty state takes focus.
+    const order = groups.flatMap((g) => g.at);
+    const at = order.indexOf(index);
+    focusRow.current = rows[order[at + 1] ?? order[at - 1] ?? -1]?.id ?? null;
     setApplied(null);
     setRows((rs) => rs.filter((r) => r.id !== id));
     toast({
@@ -783,6 +828,7 @@ export function MealEditScreen({
         label: t('common.undo'),
         onClick: () => {
           focusRow.current = row.id;
+          if (row.partOf) openDish(row.partOf.id);
           setRows((rs) => [...rs.slice(0, index), row, ...rs.slice(index)]);
         },
       },
@@ -829,6 +875,7 @@ export function MealEditScreen({
                 id,
                 recipeId: swap.recipeId,
                 foodId: swap.foodId,
+                partOf: r.partOf,
                 before: r.before ?? r,
               }
             : r,
@@ -1162,12 +1209,19 @@ export function MealEditScreen({
     if (!focusOn) return;
     const el = document.querySelector<HTMLElement>(focusOn.selector);
     el?.focus();
+    // Not in jsdom.
+    if (focusOn.row)
+      el?.closest('[data-row]')?.scrollIntoView?.({ block: 'nearest' });
     if (el instanceof HTMLTextAreaElement)
       el.setSelectionRange(el.value.length, el.value.length);
   }, [focusOn]);
   const undoRefine = () => {
     const before = refine.undo();
     if (!before) return;
+    const part =
+      applied?.answered &&
+      before.rows.find((r) => r.id === answeredRow.current)?.partOf;
+    if (part) openDish(part.id);
     // The «Undo» bar goes away: focus lands where the step was taken.
     setFocusOn({
       selector: applied?.answered
@@ -1334,6 +1388,8 @@ export function MealEditScreen({
         action: {
           label: t('common.undo'),
           onClick: () => {
+            const part = rows.find((r) => r.id === target)?.partOf;
+            if (part) openDish(part.id);
             setFocusOn(splitOpener(target));
             // Rejects only when the database is closed by a sign-out or user switch.
             onSplit(before).catch(() => {});
@@ -1389,7 +1445,13 @@ export function MealEditScreen({
     const id = focusRow.current;
     const el =
       id &&
-      document.querySelector<HTMLElement>(`[data-row="${id}"] .dish-row__edit`);
+      // A part of a folded dish: the dish itself.
+      (document.querySelector<HTMLElement>(
+        `[data-row="${id}"] .dish-row__edit`,
+      ) ??
+        document.querySelector<HTMLElement>(
+          `[data-dish~="${id}"] .dish-group__toggle`,
+        ));
     // A late history answer's effect can run between «Undo» and its render: keep the target until the row is there.
     if (!el) return;
     focusRow.current = null;
@@ -1540,7 +1602,59 @@ export function MealEditScreen({
     rows.some((r) => r !== row && r.grams === null && forAi(r));
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
   const shown = rows.map((r) => shownQuestion(r, recipes));
-  const asked = shown.filter((q) => q && q.chosen === undefined).length;
+  const unanswered = (i: number) => !!shown[i] && shown[i].chosen === undefined;
+  const asked = rows.filter((_, i) => unanswered(i)).length;
+
+  /** A dish as the sum of its parts; ml count as grams (E-3). */
+  const groupDish = ({ partOf, at }: Group) => {
+    const parts = at.map((i) => items[i]!);
+    return {
+      name: partOf!.name,
+      illustration: partOf!.illustration,
+      grams: at.reduce((s, i) => s + rows[i]!.shown, 0),
+      ...sumDay(parts),
+      // The least sure part speaks for the dish; another barcode read on a package is «check» too.
+      confidence: Math.min(
+        ...at.map((i) => {
+          const item = items[i]!;
+          if (rows[i]!.original.alt) return 0;
+          return 'confidence' in item ? (item.confidence ?? 1) : 1;
+        }),
+      ),
+    };
+  };
+  const mayContainOf = (at: number[]) => {
+    const marks = at.flatMap((i) => markOf(rows[i]!) ?? []);
+    return marks.length
+      ? {
+          items: [...new Set(marks.flatMap((m) => m.items))],
+          allergy: marks.some((m) => m.allergy),
+        }
+      : undefined;
+  };
+  const groupMark = (at: number[]) => {
+    const marks = at.map((i) => applied?.marks[rows[i]!.id]?.kind);
+    if (marks.every((k) => k === 'new')) return 'new';
+    return marks.some(Boolean) ? 'changed' : undefined;
+  };
+  const toggleDish = (g: Group) => {
+    const id = g.partOf!.id;
+    if (!openDishes.has(id)) return openDish(id);
+    const invalid = invalidIn(g);
+    if (invalid !== undefined)
+      return setFocusOn({
+        selector: `[data-row="${rows[invalid]!.id}"] [aria-invalid="true"]`,
+      });
+    setOpenDishes((s) => new Set([...s].filter((o) => o !== id)));
+  };
+  /** Opens the dish at the first part without an answer, on the checked option (AC-B.4). */
+  const showQuestions = (g: Group) => {
+    openDish(g.partOf!.id);
+    setFocusOn({
+      selector: `[data-row="${rows[g.at.find(unanswered)!]!.id}"] [role="radio"][aria-checked="true"]`,
+      row: true,
+    });
+  };
   // «Other…» needs a request: offline or at the limit it says why (OCT-234 H.8).
   const otherOff = !online
     ? t('edit.refine.offline')
@@ -1594,6 +1708,126 @@ export function MealEditScreen({
   const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
   const pickingRow = rows.find((r) => r.id === picking);
   // A meal with a photo has one (AC-4.3); a saved one takes it online only (OCT-126).
+  /** An ordinary row or a part: the same row either way (AC-B.3). */
+  const dishRow = (i: number) => {
+    const row = rows[i]!;
+    const item = items[i]!;
+    const share = shareOf(row);
+    return (
+      <li key={row.id} data-row={row.id}>
+        <DishRow
+          dish={{
+            ...item,
+            grams: row.grams,
+            ...(item.source !== 'quick' && {
+              confidence: item.confidence,
+            }),
+            mine: packageOf(row)?.kind === 'mine',
+            check: !!row.original.alt,
+            illustration: illustrationOf(row),
+          }}
+          mayContain={markOf(row)}
+          units={units}
+          onGramsChange={(g) => setGrams(i, g)}
+          edible={row.edible}
+          onRelink={() => {
+            setApplied(null);
+            setRows((rs) => rs.map((r) => (r.id === row.id ? relink(r) : r)));
+          }}
+          share={
+            share && {
+              ...share,
+              onChange: (a) => setGrams(i, amountGrams(share.product, a), a),
+            }
+          }
+          onEdit={() => setEditing(row.id)}
+          onDelete={() => remove(row.id)}
+          onIllustration={() => {
+            setPhotoError(false);
+            setPicking(row.id);
+          }}
+          mark={applied?.marks[row.id]}
+          kind={
+            chip(row)
+              ? {
+                  drink: row.drink === true,
+                  onToggle: () =>
+                    setRows((rs) =>
+                      rs.map((r) =>
+                        r.id === row.id ? { ...r, drink: !r.drink } : r,
+                      ),
+                    ),
+                }
+              : undefined
+          }
+        >
+          {row.readyDishId != null && (
+            <ReadyNote
+              left={ready?.find((r) => r.dish.id === row.readyDishId)}
+              grams={row.original.grams}
+              unit={row.original.unit}
+              units={units}
+            />
+          )}
+          {onSaveDrink && isDrink(row) && row.source !== 'quick' && (
+            <SaveDrinkButton
+              saved={!!own[row.id]}
+              name={row.original.name}
+              onClick={() => setToDrink(row)}
+            />
+          )}
+          {shown[i] && (
+            <Question
+              text={shown[i].text}
+              options={shown[i].options.map((o) => ({
+                label: o.label,
+                ...(o.recipe && {
+                  hint: t('recipes.per100', {
+                    k: num(per100(o.recipe).kcal),
+                  }),
+                }),
+              }))}
+              guess={shown[i].guess}
+              chosen={shown[i].chosen}
+              onChoose={(o) => answerRow(row, shown[i]!, o)}
+              onOther={() => other(row)}
+              otherOff={otherOff}
+            />
+          )}
+        </DishRow>
+        {row.recipe ? (
+          <RecipeHint
+            recipe={row.recipe}
+            onApply={() => applyRecipe(row, row.recipe!)}
+            onKeep={() => keepEstimate(row.id)}
+          />
+        ) : (
+          // The whole's weight in a part would count the given food twice.
+          !isPart &&
+          row.previous &&
+          !sameAsPrevious(row, row.previous) && (
+            <HistoryHint
+              eatenAt={row.previous.eatenAt}
+              grams={row.previous.grams}
+              unit={row.previous.unit}
+              kcal={row.previous.kcal}
+              illustration={row.previous.illustration}
+              units={units}
+              onApply={() => applyPrevious(row, row.previous!)}
+              onKeep={() => keepEstimate(row.id)}
+            />
+          )
+        )}
+        {vision && row.original.check && row.original.barcode && (
+          <NoKcalHint
+            busy={packages.reading}
+            onShoot={() => packages.shootLabel(row.original.barcode!)}
+          />
+        )}
+      </li>
+    );
+  };
+
   const photoActions = !photo && !uploading && (!meal || online);
   const takePhoto = (input: typeof photoInput) => () => {
     photoRow.current = picking;
@@ -2001,134 +2235,31 @@ export function MealEditScreen({
                 inert={locked}
                 aria-busy={locked || undefined}
               >
-                {rows.map((row, i) => {
-                  const item = items[i]!;
-                  const share = shareOf(row);
-                  return (
-                    <li key={row.id} data-row={row.id}>
-                      <DishRow
-                        dish={{
-                          ...item,
-                          grams: row.grams,
-                          ...(item.source !== 'quick' && {
-                            confidence: item.confidence,
-                          }),
-                          mine: packageOf(row)?.kind === 'mine',
-                          check: !!row.original.alt,
-                          illustration: illustrationOf(row),
-                        }}
-                        mayContain={markOf(row)}
+                {groups.map((g) =>
+                  g.partOf ? (
+                    <li
+                      key={g.partOf.id}
+                      // Every part's row id: focus finds the dish of a folded part.
+                      data-dish={g.at.map((i) => rows[i]!.id).join(' ')}
+                    >
+                      <DishGroupRow
+                        dish={groupDish(g)}
+                        parts={g.at.length}
+                        questions={g.at.filter(unanswered).length}
+                        mayContain={mayContainOf(g.at)}
+                        mark={groupMark(g.at)}
                         units={units}
-                        onGramsChange={(g) => setGrams(i, g)}
-                        edible={row.edible}
-                        onRelink={() => {
-                          setApplied(null);
-                          setRows((rs) =>
-                            rs.map((r) => (r.id === row.id ? relink(r) : r)),
-                          );
-                        }}
-                        share={
-                          share && {
-                            ...share,
-                            onChange: (a) =>
-                              setGrams(i, amountGrams(share.product, a), a),
-                          }
-                        }
-                        onEdit={() => setEditing(row.id)}
-                        onDelete={() => remove(row.id)}
-                        onIllustration={() => {
-                          setPhotoError(false);
-                          setPicking(row.id);
-                        }}
-                        mark={applied?.marks[row.id]}
-                        kind={
-                          chip(row)
-                            ? {
-                                drink: row.drink === true,
-                                onToggle: () =>
-                                  setRows((rs) =>
-                                    rs.map((r) =>
-                                      r.id === row.id
-                                        ? { ...r, drink: !r.drink }
-                                        : r,
-                                    ),
-                                  ),
-                              }
-                            : undefined
-                        }
+                        open={openDishes.has(g.partOf.id)}
+                        onToggle={() => toggleDish(g)}
+                        onQuestions={() => showQuestions(g)}
                       >
-                        {row.readyDishId != null && (
-                          <ReadyNote
-                            left={ready?.find(
-                              (r) => r.dish.id === row.readyDishId,
-                            )}
-                            grams={row.original.grams}
-                            unit={row.original.unit}
-                            units={units}
-                          />
-                        )}
-                        {onSaveDrink &&
-                          isDrink(row) &&
-                          row.source !== 'quick' && (
-                            <SaveDrinkButton
-                              saved={!!own[row.id]}
-                              name={row.original.name}
-                              onClick={() => setToDrink(row)}
-                            />
-                          )}
-                        {shown[i] && (
-                          <Question
-                            text={shown[i].text}
-                            options={shown[i].options.map((o) => ({
-                              label: o.label,
-                              ...(o.recipe && {
-                                hint: t('recipes.per100', {
-                                  k: num(per100(o.recipe).kcal),
-                                }),
-                              }),
-                            }))}
-                            guess={shown[i].guess}
-                            chosen={shown[i].chosen}
-                            onChoose={(o) => answerRow(row, shown[i]!, o)}
-                            onOther={() => other(row)}
-                            otherOff={otherOff}
-                          />
-                        )}
-                      </DishRow>
-                      {row.recipe ? (
-                        <RecipeHint
-                          recipe={row.recipe}
-                          onApply={() => applyRecipe(row, row.recipe!)}
-                          onKeep={() => keepEstimate(row.id)}
-                        />
-                      ) : (
-                        // The whole's weight in a part would count the given food twice.
-                        !isPart &&
-                        row.previous &&
-                        !sameAsPrevious(row, row.previous) && (
-                          <HistoryHint
-                            eatenAt={row.previous.eatenAt}
-                            grams={row.previous.grams}
-                            unit={row.previous.unit}
-                            kcal={row.previous.kcal}
-                            illustration={row.previous.illustration}
-                            units={units}
-                            onApply={() => applyPrevious(row, row.previous!)}
-                            onKeep={() => keepEstimate(row.id)}
-                          />
-                        )
-                      )}
-                      {vision && row.original.check && row.original.barcode && (
-                        <NoKcalHint
-                          busy={packages.reading}
-                          onShoot={() =>
-                            packages.shootLabel(row.original.barcode!)
-                          }
-                        />
-                      )}
+                        {g.at.map(dishRow)}
+                      </DishGroupRow>
                     </li>
-                  );
-                })}
+                  ) : (
+                    dishRow(g.at[0]!)
+                  ),
+                )}
               </ul>
             ) : dishes.length > 0 && !meal ? (
               // 4.6: every recognized dish deleted.
@@ -2606,7 +2737,11 @@ export function MealEditScreen({
                 setEditing(null);
                 setApplied(null);
                 setRows((rs) =>
-                  rs.map((r) => (r.id === editingRow.id ? before! : r)),
+                  rs.map((r) =>
+                    r.id === editingRow.id
+                      ? { ...before!, partOf: r.partOf }
+                      : r,
+                  ),
                 );
               },
             }

@@ -2366,6 +2366,7 @@ export const en = {
       keep: 'Keep this one',
       only_here: 'only in this version',
       missing: 'not in this version',
+      apart: 'as separate rows',
       unchanged: {
         one: '{count} more item unchanged',
         other: '{count} more items unchanged',
@@ -3581,6 +3582,12 @@ export const en = {
       disclaimer: 'This is a guess from the photo, not an ingredient check.',
     },
     meal_label: 'Meal',
+    group: {
+      parts: { one: '{count} part', other: '{count} parts' },
+      asks: { one: '{count} question', other: '{count} questions' },
+      asks_label: 'Show questions about parts: {n}',
+      collapse: 'Collapse',
+    },
     macros: 'P\u00a0{p}\u00a0· F\u00a0{f}\u00a0· C\u00a0{c}',
     conf: {
       exact: 'exact',

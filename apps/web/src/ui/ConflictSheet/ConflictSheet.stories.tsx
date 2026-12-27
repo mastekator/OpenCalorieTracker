@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import type { Meal } from '@oct/shared';
+import { pastBox } from '../../../.storybook/largeText';
+import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
 import { ConflictSheet } from './ConflictSheet';
 
 const dish = (name: string, grams: number, kcal: number) =>
@@ -154,4 +156,78 @@ export const LongDesktop: Story = {
     }),
   },
   globals: desktop,
+};
+
+/** OCT-1423: a dish with parts is in both versions; only its changed part is listed. */
+const inBowl = (items: Meal['items'], name = 'Rice with chicken') =>
+  items.map((i) => ({
+    ...i,
+    partOf: {
+      id: 'bowl',
+      name,
+      illustration: 'poultry' as const,
+      illustrationManual: false,
+    },
+  }));
+const chicken = dish('Fried chicken', 100, 280);
+const egg = dish('Fried egg', 55, 115);
+const rice = (grams: number) => dish('Steamed rice', grams, grams * 1.3);
+const partChanged = {
+  mine: meal({
+    items: [...inBowl([rice(250), chicken, egg]), bread],
+    kcal: 870,
+  }),
+  theirs: meal({
+    items: [...inBowl([rice(180), chicken, egg]), bread],
+    kcal: 779,
+  }),
+};
+export const DishPart: Story = { args: partChanged };
+export const DishPartDark: Story = {
+  args: partChanged,
+  globals: { theme: 'dark' },
+};
+export const DishPartRu: Story = {
+  args: partChanged,
+  globals: { locale: 'ru' },
+};
+export const DishPartDesktop: Story = {
+  args: { ...partChanged, desktop: true },
+  globals: desktop,
+};
+/** Taken apart on the other device: the food is there, as rows of its own. */
+const takenApart = {
+  mine: meal({ items: inBowl([rice(250), chicken, egg]), kcal: 720 }),
+  theirs: meal({ items: [rice(180), chicken, egg], kcal: 629 }),
+};
+export const DishApart: Story = { args: takenApart };
+export const DishApartDark: Story = {
+  args: takenApart,
+  globals: { theme: 'dark' },
+};
+export const DishApartRu: Story = {
+  args: takenApart,
+  globals: { locale: 'ru' },
+};
+export const DishDeleted: Story = {
+  args: { ...deleted, mine: partChanged.mine },
+};
+/** 80 characters and a word of 40 at 320 px. */
+export const DishLong320: Story = {
+  args: {
+    mine: meal({
+      items: inBowl([dish(LONG_WORD, 1180, 11234), rice(100)], LONG_NAME),
+      kcal: 11364,
+    }),
+    theirs: meal({
+      items: [dish(LONG_WORD, 1000, 9520), rice(100)],
+      kcal: 9650,
+    }),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      pastBox(canvasElement.ownerDocument.body, '.version-card'),
+    ).toEqual([]);
+  },
 };

@@ -176,7 +176,7 @@
   overflow: hidden;
 }
 
-.meal-edit__list li + li {
+.meal-edit__list > li + li {
   border-top: 1px solid var(--color-separator);
 }
 

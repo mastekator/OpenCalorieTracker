@@ -120,6 +120,8 @@ export type Row = {
   drink?: boolean;
   /** A drink with alcohol (ADR-0051 §6): saved as not counting toward water. */
   alcohol?: true;
+  /** The dish it is a part of (ADR-0084 §1); the picture only when picked by hand. */
+  partOf?: DishItemInput['partOf'];
   /** The row before «Find in database» replaced it: «Undo» puts it back until the meal is saved. */
   before?: Row;
 };
@@ -271,6 +273,7 @@ export const itemOf = (row: Row): MealItemInput => {
       !row.edible.unlinked && {
         edible: { key: row.edible.key, pct: edibleShare(row.edible) },
       }),
+    ...(row.partOf && { partOf: row.partOf }),
   };
 };
 
@@ -462,6 +465,7 @@ export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
   drink?: boolean | null;
   alcohol?: boolean | null;
   fiberG?: number | null;
+  partOf?: Row['partOf'];
 };
 
 /**
@@ -492,6 +496,7 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
         mayContain,
         fiberG,
         micros,
+        partOf,
         ...d
       }) => ({
         ...toRow(
@@ -508,6 +513,7 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
         ...(edible && { edible }),
         ...(drink && { drink: true }),
         ...(drink && alcohol && { alcohol: true as const }),
+        ...(partOf && { partOf }),
       }),
     ),
     questions,
@@ -751,6 +757,8 @@ export function applyRefine(
     // Refine does not send the flag: the dish stays what it was, the user's switch included.
     if (old.drink !== undefined) row.drink = old.drink;
     if (!dish.drink && old.alcohol) row.alcohol = true;
+    // The answer says nothing about dishes with parts yet: the grouping stays (ADR-0084 §6).
+    if (old.partOf) row.partOf = old.partOf;
     marks[row.id] = changedMark(old);
     return row;
   });
