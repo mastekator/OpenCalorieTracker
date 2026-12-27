@@ -11,6 +11,7 @@ import {
   recognizePrompt,
   recognizeMeal,
   RECOGNIZE_TIMEOUT_MS,
+  PLATE_WEIGHT_RULE,
   RECOGNIZE_PROMPT_VERSION,
   DRINK_RULE,
   INGREDIENTS_RULE,
@@ -610,8 +611,14 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(27);
-    expect(REFINE_PROMPT_VERSION).toBe(21);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(28);
+    expect(REFINE_PROMPT_VERSION).toBe(22);
+  });
+
+  it('OCT-1410: weighs the whole plate first when recognizing from scratch, not when refining', () => {
+    expect(recognizePrompt('en')).toContain(PLATE_WEIGHT_RULE);
+    expect(refinePrompt('again', true, 'en')).toContain(PLATE_WEIGHT_RULE);
+    expect(refinePrompt('refine', true, 'en')).not.toContain(PLATE_WEIGHT_RULE);
   });
 
   it('ADR-0074: the ingredients rule is a pure addition, before the injection guard in refine', () => {

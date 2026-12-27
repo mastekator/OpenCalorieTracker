@@ -42,12 +42,13 @@ import {
   INGREDIENTS_RULE,
   modelUnit,
   NAMED_PLATE_RULE,
+  PLATE_WEIGHT_RULE,
   sanitizeDish,
   UNIT_RULE,
 } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 21;
+export const REFINE_PROMPT_VERSION = 22;
 export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {
@@ -94,6 +95,7 @@ export function refinePrompt(
       ? `Recognize the meal again from scratch. The note, if any, is a hint about what the food may be.
 List every separate dish or food item as its own entry.
 ${NAMED_PLATE_RULE}
+${PLATE_WEIGHT_RULE}
 The user already added the dishes listed in "user_dishes": do not list them again. Set "ref" to null.`
       : `Return the full corrected list of dishes after applying the note to "current_dishes".
 - For each returned dish set "ref" to the id of the current dish it keeps or changes, or null for a new dish. Each id at most once.
