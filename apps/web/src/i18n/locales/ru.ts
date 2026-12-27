@@ -2489,6 +2489,7 @@ const ru: DeepPartial<typeof en> = {
       keep: 'Оставить эту',
       only_here: 'только в этой версии',
       missing: 'нет в этой версии',
+      apart: 'отдельными строками',
       unchanged: {
         one: 'Ещё {count} блюдо без изменений',
         few: 'Ещё {count} блюда без изменений',
@@ -3783,6 +3784,22 @@ const ru: DeepPartial<typeof en> = {
       disclaimer: 'Это предположение по фото, а не проверка состава.',
     },
     meal_label: 'Приём пищи',
+    group: {
+      parts: {
+        one: '{count} часть',
+        few: '{count} части',
+        many: '{count} частей',
+        other: '{count} части',
+      },
+      asks: {
+        one: '{count} вопрос',
+        few: '{count} вопроса',
+        many: '{count} вопросов',
+        other: '{count} вопроса',
+      },
+      asks_label: 'Показать вопросы о частях: {n}',
+      collapse: 'Свернуть',
+    },
     macros: 'Б\u00a0{p}\u00a0· Ж\u00a0{f}\u00a0· У\u00a0{c}',
     conf: {
       exact: 'точно',

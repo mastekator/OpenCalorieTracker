@@ -1,0 +1,154 @@
+import { useState, type ComponentProps } from 'react';
+import { expect, fn } from 'storybook/test';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import {
+  largerText,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
+import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
+import { DishRow } from '../DishRow/DishRow';
+import { DishGroupRow } from './DishGroupRow';
+
+type Props = ComponentProps<typeof DishGroupRow>;
+
+const part = (name: string, grams: number, kcal: number) => (
+  <li key={name}>
+    <DishRow
+      dish={{
+        name,
+        grams,
+        kcal,
+        proteinG: 5,
+        fatG: 1,
+        carbsG: 51,
+        source: 'ai',
+        confidence: 0.6,
+        illustration: 'grains',
+      }}
+      units="metric"
+      onGramsChange={fn()}
+      onEdit={fn()}
+      onDelete={fn()}
+      onIllustration={fn()}
+    />
+  </li>
+);
+
+function Demo({ open: initial, ...props }: Props) {
+  const [open, setOpen] = useState(initial);
+  return (
+    <DishGroupRow
+      {...props}
+      open={open}
+      onToggle={() => setOpen(!open)}
+      onQuestions={() => setOpen(true)}
+    />
+  );
+}
+
+const meta = {
+  title: 'UI/DishGroupRow',
+  component: DishGroupRow,
+  parameters: { layout: 'padded' },
+  render: (args) => <Demo {...args} />,
+  args: {
+    dish: {
+      name: 'Rice with chicken and fried egg',
+      grams: 400,
+      kcal: 681,
+      proteinG: 32,
+      fatG: 29,
+      carbsG: 73,
+      illustration: 'poultry',
+      confidence: 0.6,
+    },
+    parts: 2,
+    questions: 0,
+    units: 'metric',
+    open: false,
+    onToggle: fn(),
+    onQuestions: fn(),
+    children: [
+      part('Steamed rice', 180, 234),
+      part('Crispy fried chicken pieces', 220, 447),
+    ],
+  },
+} satisfies Meta<typeof DishGroupRow>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { theme: 'dark' };
+const ru = { locale: 'ru' };
+
+export const Folded: Story = {};
+export const FoldedDark: Story = { globals: dark };
+export const FoldedRussian: Story = { globals: ru };
+export const Open: Story = { args: { open: true } };
+export const OpenDark: Story = { args: { open: true }, globals: dark };
+export const OpenRussian: Story = { args: { open: true }, globals: ru };
+export const OpenDesktop: Story = {
+  args: { open: true },
+  globals: { viewport: { value: 'desktop' } },
+};
+
+const full = {
+  questions: 2,
+  mayContain: { items: ['dairy', 'peanuts'], allergy: true },
+};
+/** Questions wait, a part may contain what the user avoids. */
+export const Questions: Story = { args: full };
+export const QuestionsDark: Story = { args: full, globals: dark };
+export const QuestionsRussian: Story = { args: full, globals: ru };
+/** «Check» is stronger than «approx.». */
+export const Check: Story = {
+  args: { dish: { ...meta.args.dish, confidence: 0.3 } },
+};
+/** After «Refine» changed a part of the folded dish. */
+export const Changed: Story = { args: { mark: 'changed' } };
+export const ChangedDark: Story = { args: { mark: 'changed' }, globals: dark };
+export const New: Story = { args: { mark: 'new' } };
+
+const fits: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findByRole('button', { name: /10 (parts|частей)/ });
+  await expect(pastBox(canvasElement, '.dish-group')).toEqual([]);
+};
+const long = {
+  ...full,
+  parts: 10,
+  dish: { ...meta.args.dish, name: LONG_NAME, grams: 4300, kcal: 12690 },
+};
+/** 320 px: 80 characters take two lines, five digits of kcal stay whole (E-10). */
+export const Long320: Story = {
+  args: long,
+  globals: { viewport: { value: 'phone320' } },
+  play: fits,
+};
+export const Long320Open: Story = {
+  ...Long320,
+  args: { ...long, open: true },
+};
+export const LongWord320: Story = {
+  ...Long320,
+  args: { ...long, dish: { ...long.dish, name: LONG_WORD } },
+};
+export const Long320LargeText: Story = {
+  ...LongWord320,
+  decorators: [largerText],
+};
+/** 200 %: «2 questions» wraps inside its pill instead of running onto the chevron. */
+export const Questions320LargestText: Story = {
+  args: full,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    await expect(
+      pastBox(canvasElement, '.dish-group, .dish-group__asks'),
+    ).toEqual([]);
+  },
+};
+export const Questions320LargestTextRussian: Story = {
+  ...Questions320LargestText,
+  globals: { ...Questions320LargestText.globals, ...ru },
+};

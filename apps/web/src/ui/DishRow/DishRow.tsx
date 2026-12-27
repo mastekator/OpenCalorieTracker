@@ -84,6 +84,23 @@ type Props = {
   mayContain?: MayContain;
 };
 
+/** «new» or «changed»: not by colour only, an icon and a word (AC-3.1). */
+export function MarkBadge({ kind }: { kind: 'new' | 'changed' }) {
+  const { t } = useT();
+  return (
+    <span className={`dish-row__mark dish-row__mark--${kind}`}>
+      <Badge tone="ok">
+        {kind === 'new' ? (
+          <CirclePlus aria-hidden="true" />
+        ) : (
+          <Pencil aria-hidden="true" />
+        )}
+        {t(`edit.refine.mark.${kind}`)}
+      </Badge>
+    </span>
+  );
+}
+
 /** One dish on the edit screen: name and kcal, source badge and macros, weight stepper, delete. */
 export function DishRow({
   dish,
@@ -199,17 +216,7 @@ export function DishRow({
             )}
             {/* A recipe answer: its «recipe» badge says it instead (OCT-352 3.2). */}
             {mark && !(mark.kind === 'changed' && dish.source === 'recipe') && (
-              // Not by colour only: an icon and a word (AC-3.1).
-              <span className={`dish-row__mark dish-row__mark--${mark.kind}`}>
-                <Badge tone="ok">
-                  {mark.kind === 'new' ? (
-                    <CirclePlus aria-hidden="true" />
-                  ) : (
-                    <Pencil aria-hidden="true" />
-                  )}
-                  {t(`edit.refine.mark.${mark.kind}`)}
-                </Badge>
-              </span>
+              <MarkBadge kind={mark.kind} />
             )}
             {dish.readyDishId != null ? (
               <Badge>

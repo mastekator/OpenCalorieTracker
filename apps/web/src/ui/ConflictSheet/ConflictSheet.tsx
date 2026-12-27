@@ -1,6 +1,8 @@
 import {
   diffMeals,
+  groupDishes,
   mealIllustration,
+  type DishGroup,
   type Meal,
   type Units,
 } from '@oct/shared';
@@ -94,7 +96,7 @@ export function ConflictSheet({
         t('sync.conflict.photo_none')
       ),
   });
-  const amount = (d: Dish) =>
+  const amount = (d: Pick<Dish, 'grams' | 'kcal' | 'unit'>) =>
     `${d.grams === null ? '' : `${w.as(d.unit ?? 'g').text(d.grams)}${SEP}`}${t('meal.kcal', { n: num(d.kcal) })}`;
   const dish = (key: string, x: Dish | null, other: Dish | null): VersionRow =>
     x
@@ -106,9 +108,55 @@ export function ConflictSheet({
         }
       : { key, label: other!.name, value: '—', note: 'missing' };
 
+  /** A dish with parts as one row: its weight and kcal are the sum of the parts. */
+  const total = (key: string, { partOf, items }: DishGroup<Dish>) => ({
+    key,
+    label: partOf!.name,
+    value: amount({
+      unit: 'g',
+      grams: items.reduce((s, i) => s + (i.grams ?? 0), 0),
+      kcal: items.reduce((s, i) => s + i.kcal, 0),
+    }),
+  });
+
   const card = (side: Side, m: Meal) => {
-    const pick = (d: (typeof dishes)[number]) =>
+    const pick = <T,>(d: { mine: T; theirs: T }) =>
       side === 'this' ? [d.mine, d.theirs] : [d.theirs, d.mine];
+    const entry = (d: (typeof dishes)[number], i: number): VersionRow[] => {
+      const key = `d${i}`;
+      if (!('parts' in d)) {
+        const [x, other] = pick<Dish | null>(d);
+        return [dish(key, x!, other!)];
+      }
+      const [x, other] = pick(d);
+      // Its food is in both versions, but in one of them not as a dish (AC-G.2).
+      const apart = !(x && other) && d.parts.some((p) => p.mine && p.theirs);
+      const head: VersionRow = x
+        ? { ...total(key, x), note: other || apart ? undefined : 'only' }
+        : {
+            key,
+            label: other!.partOf!.name,
+            value: apart ? '' : '—',
+            note: apart ? 'apart' : 'missing',
+          };
+      if (!d.changed || !(apart || (x && other))) return [head];
+      return [
+        head,
+        ...d.parts.flatMap((p, n) => {
+          const [mine, theirs] = pick<Dish | null>(p);
+          return p.changed
+            ? [
+                {
+                  ...dish(`${key}p${n}`, mine!, theirs!),
+                  part: true,
+                  // Beside the dish in this version, not in it.
+                  ...(x && mine && !mine.partOf && { note: 'apart' as const }),
+                },
+              ]
+            : [];
+        }),
+      ];
+    };
     return (
       <VersionCard
         side={side}
@@ -118,13 +166,9 @@ export function ConflictSheet({
         updated={side === 'other' && updated}
         rows={[
           ...fields.map((f) => field(f, m)),
-          ...dishes.flatMap((d, i) =>
-            d.changed ? [dish(`d${i}`, ...(pick(d) as [Dish, Dish]))] : [],
-          ),
+          ...dishes.flatMap((d, i) => (d.changed ? entry(d, i) : [])),
         ]}
-        unchanged={dishes.flatMap((d, i) =>
-          d.changed ? [] : [dish(`d${i}`, d.mine, d.theirs)],
-        )}
+        unchanged={dishes.flatMap((d, i) => (d.changed ? [] : entry(d, i)))}
         onKeep={() => onKeep(side)}
       />
     );
@@ -179,11 +223,15 @@ export function ConflictSheet({
                 kcal={mine.kcal}
                 rows={[
                   ...fields.map((f) => field(f, mine)),
-                  ...mine.items.map((d, i) => ({
-                    key: `d${i}`,
-                    label: d.name,
-                    value: amount(d),
-                  })),
+                  ...groupDishes(mine.items).flatMap((g, i) => [
+                    ...(g.partOf ? [total(`d${i}`, g)] : []),
+                    ...g.items.map((d, n) => ({
+                      key: `d${i}p${n}`,
+                      label: d.name,
+                      value: amount(d),
+                      part: !!g.partOf,
+                    })),
+                  ]),
                 ]}
                 unchanged={[]}
                 onKeep={() => onKeep('this')}

@@ -10,6 +10,8 @@
 .version-card__head {
   display: flex;
   align-items: center;
+  /* Large text: the total goes under the device name. */
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -42,7 +44,7 @@
 .version-card__titles {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 min-content;
   min-width: 0;
 }
 
@@ -66,6 +68,7 @@
   flex: none;
   align-items: baseline;
   gap: var(--space-1);
+  margin-inline-start: auto;
   font-size: var(--text-headline-size);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -89,9 +92,12 @@
 .version-card__row {
   display: flex;
   align-items: center;
+  /* A name too long for one line beside the value takes the width: the value goes under it. */
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-height: var(--control-height);
+  padding-block: var(--space-1);
   border-top: 1px solid var(--color-separator);
 }
 
@@ -99,8 +105,15 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  flex: 1 1 auto;
   gap: var(--space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A part of the dish above. */
+.version-card__row--part {
+  padding-inline-start: var(--space-4);
 }
 
 .version-card__row--field .version-card__label,
@@ -111,10 +124,10 @@
 .version-card__value {
   display: flex;
   align-items: center;
+  margin-inline-start: auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: end;
-  white-space: nowrap;
 }
 
 .version-card__thumb {

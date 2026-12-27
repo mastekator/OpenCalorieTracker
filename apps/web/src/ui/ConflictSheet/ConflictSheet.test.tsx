@@ -80,4 +80,63 @@ describe('ConflictSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete entry' }));
     expect(onKeep.mock.calls).toEqual([['this'], ['other']]);
   });
+
+  describe('a dish with parts', () => {
+    const item = (name: string, grams: number, whole = true) =>
+      ({
+        name,
+        grams,
+        unit: 'g',
+        kcal: grams,
+        ...(whole && { partOf: { id: 'a', name: 'Bowl' } }),
+      }) as Meal['items'][number];
+    const show = async (mine: Meal['items'], theirs?: Meal['items']) => {
+      render(
+        <I18nProvider>
+          <ConflictSheet
+            mine={meal({ items: mine })}
+            theirs={theirs && meal({ items: theirs })}
+            deletedAt={theirs ? undefined : 0}
+            units="metric"
+            onKeep={() => {}}
+            onClose={() => {}}
+          />
+        </I18nProvider>,
+      );
+      await screen.findByText('Bowl', { selector: 'span' }).catch(() => {});
+      return [...document.querySelectorAll('.version-card')].map((card) =>
+        [...card.querySelectorAll('.version-card__row')]
+          .filter((r) => !r.matches('.version-card__row--field'))
+          .map((r) => r.textContent!.replaceAll('\u00a0', ' ')),
+      );
+    };
+
+    it('is in both cards with the part that changed', async () => {
+      expect(
+        await show(
+          [item('Rice', 250), item('Egg', 50)],
+          [item('Rice', 180), item('Egg', 50)],
+        ),
+      ).toEqual([
+        ['Bowl300 g · 300 kcal', 'Rice250 g · 250 kcal'],
+        ['Bowl230 g · 230 kcal', 'Rice180 g · 180 kcal'],
+      ]);
+    });
+
+    it('taken apart there: said so, not as missing food', async () => {
+      expect(
+        await show(
+          [item('Rice', 180), item('Egg', 50)],
+          [item('Rice', 180, false), item('Egg', 50, false)],
+        ),
+      ).toEqual([['Bowl230 g · 230 kcal'], ['Bowlas separate rows']]);
+    });
+
+    it('is shown when the meal was deleted there', async () => {
+      expect(await show([item('Rice', 180), item('Egg', 50)])).toEqual([
+        ['Bowl230 g · 230 kcal', 'Rice180 g · 180 kcal', 'Egg50 g · 50 kcal'],
+        [],
+      ]);
+    });
+  });
 });

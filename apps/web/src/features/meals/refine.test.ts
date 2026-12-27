@@ -1098,3 +1098,44 @@ describe('aiPackProduct (ADR-0050 §2–§3)', () => {
     ).not.toHaveProperty('pack');
   });
 });
+
+describe('a part of a dish (ADR-0084)', () => {
+  const partOf = { id: 'a', name: 'Bowl' };
+
+  it('goes from the answer to the row and back, not onto the dish itself', () => {
+    const [row] = toRows([{ ...dish('Rice', 180, 234), partOf }]);
+    expect(row!.partOf).toEqual(partOf);
+    expect(row!.original).not.toHaveProperty('partOf');
+    expect(dishOf(row!).partOf).toEqual(partOf);
+    expect(itemOf(toRow(dish('Rice', 180, 234)))).not.toHaveProperty('partOf');
+  });
+
+  it('stays in the dish after an answer, a recipe one too', () => {
+    const { dishes, questions } = QUESTION_CASES.k1;
+    const rows = toRows(
+      dishes.map((d) => ({ ...d, partOf })),
+      questions,
+    );
+    expect(answer(rows, rows[0]!.id, 1).rows[0]!.partOf).toEqual(partOf);
+    const { k7 } = QUESTION_CASES;
+    const [cake] = toRows(
+      k7.dishes.map((d) => ({ ...d, partOf })),
+      k7.questions,
+    );
+    const [done] = answer([cake!], cake!.id, 0, CHEESECAKE).rows;
+    expect(done).toMatchObject({ source: 'recipe', partOf });
+  });
+
+  it('«Refine» keeps a changed part in its dish, a new dish stands alone', () => {
+    const rows = toRows([
+      { ...dish('Rice', 180, 234), partOf },
+      { ...dish('Egg', 55, 115), partOf },
+    ]);
+    const next = applyRefine(rows, [
+      ai('Rice', 250, 325, 'd1'),
+      ai('Egg', 55, 115, 'd2'),
+      ai('Tea', 200, 2),
+    ]).rows;
+    expect(next.map((r) => r.partOf)).toEqual([partOf, partOf, undefined]);
+  });
+});
