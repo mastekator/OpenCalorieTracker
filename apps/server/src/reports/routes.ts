@@ -11,6 +11,7 @@ import {
   effectiveNorm,
   isLowIntake,
   reportPlan,
+  wholeMeals,
   withoutFalsePace,
   REPORT_DAILY_LIMIT,
   REPORT_MAX_DAYS,
@@ -72,7 +73,7 @@ export function reportInput(
   to: string,
   today: string,
 ) {
-  const read = readMeals(db, userId, from, to);
+  const read = wholeMeals(readMeals(db, userId, from, to));
   // Only the fields buildReport reads, in a fixed key order, so the hash is canonical.
   const meals = read.map((m) => ({
     localDate: m.localDate,

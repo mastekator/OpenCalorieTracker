@@ -1,4 +1,4 @@
-import type { Meal, MealType } from '@oct/shared';
+import { dishNames, type Meal, type MealType } from '@oct/shared';
 import { useId, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -86,7 +86,7 @@ function Body({
               }),
             })}
           </span>
-          <small>{meal.items.map((i) => i.name).join(', ')}</small>
+          <small>{dishNames(meal.items).join(', ')}</small>
         </span>
         <b className="tabular-nums">{t('meal.kcal', { n: num(meal.kcal) })}</b>
       </div>

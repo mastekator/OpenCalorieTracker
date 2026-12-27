@@ -468,6 +468,36 @@ describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
     expect(location.history.at(-1)).toBe('/meal/new/edit');
   });
 
+  it('a dish with parts is offered once and logged with its parts (OCT-1425)', async () => {
+    serve(profile(2000));
+    const part = (name: string) => ({
+      ...yesterday.items[0]!,
+      name,
+      partOf: {
+        id: 'old',
+        name: 'Siomay',
+        illustration: 'plate' as const,
+        illustrationManual: false,
+      },
+    });
+    await seedAi(READY, { ...yesterday, items: [part('Tofu'), part('Egg')] });
+    try {
+      renderToday(true);
+      await waitFor(() => expect(ask()).not.toBeNull());
+      fireEvent.click(ask()!);
+      const log = await screen.findByRole('button', { name: 'Log: Siomay' });
+      expect(screen.queryByText('Tofu')).toBeNull();
+      fireEvent.click(log);
+      expect(
+        (
+          history.state as { draft: { original: { name: string } }[] }
+        ).draft.map((d) => d.original.name),
+      ).toEqual(['Tofu', 'Egg']);
+    } finally {
+      history.replaceState(null, '', '/');
+    }
+  });
+
   it('another meal in the sheet changes «From your dishes» at once, without a request (ADR-0080 §5)', async () => {
     const fetch = serve(profile(2000));
     const eaten = (

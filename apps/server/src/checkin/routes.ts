@@ -13,6 +13,7 @@ import {
   weekOf,
   CHECKIN_EXPLAIN_WEEK_LIMIT,
   EXPENDITURE_RULES,
+  wholeMeals,
   type CheckinExplanation,
   type Weighing,
 } from '@oct/shared';
@@ -198,7 +199,7 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
             ? checkinActivity(checkin, { energy, profile, today, useProfile })
             : null;
         const input = checkinInput(checkin, {
-          meals,
+          meals: wholeMeals(meals),
           profile,
           locale,
           useProfile,
