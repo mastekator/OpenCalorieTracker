@@ -840,7 +840,9 @@ export const useFridges = () =>
           : undefined,
         failed: loadFailed(db, p.id),
       })),
-      with: people.filter((p) => p.shares.fridge).map((p) => p.name),
+      with: people
+        .filter((p) => p.shares.fridge)
+        .map(({ id, name }) => ({ id, name })),
       mutual: mutualIds(people).some((id) => !seen.includes(id)),
       names: new Map(people.map((p) => [p.id, p.name])),
     };
