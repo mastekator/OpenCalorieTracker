@@ -356,7 +356,9 @@ describe('the fridge changed while the list was open', () => {
     fireEvent.click(await submit());
     const banner = await screen.findByText(CHANGED);
     expect(onCook).not.toHaveBeenCalled();
-    expect(document.activeElement?.contains(banner)).toBe(true);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(banner.closest('.writeoff__top')),
+    );
     const row = (name: RegExp) =>
       screen.getByRole('button', { name }).textContent;
     expect(row(/^Long-grain rice/)).toContain('You had less');
