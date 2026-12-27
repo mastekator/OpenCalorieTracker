@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Profile: with «Set my own goal» on, the goal card names the field that is wrong — protein, fat or carbs, not always kcal
 - The assistant (MCP) marks the fiber of older AI dishes as an estimate, as the app does with «≈»
 - «Move mine here» in someone else’s fridge says who else uses yours and will no longer see what you move
 - «First sign-in needs a connection» goes on by itself when the server is slow to answer, with no tap on «Try again»; signing in on a slow server no longer leaves you on the form

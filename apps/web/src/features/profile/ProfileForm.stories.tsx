@@ -197,6 +197,20 @@ export const ManualLow: Story = {
     initial: { profile: filled, manual: { ...manual, kcal: 1300 }, rev: 1 },
   },
 };
+/** OCT-1291: a share out of range — the goal card names it, not kcal. */
+export const ManualShareError: Story = {
+  args: {
+    initial: {
+      profile: filled,
+      manual: { ...manual, proteinPct: 120 },
+      rev: 1,
+    },
+  },
+};
+export const ManualShareErrorDark: Story = {
+  ...ManualShareError,
+  globals: { theme: 'dark' },
+};
 /** AC-3.7: a manual goal without a profile. */
 export const ManualNoProfile: Story = {
   args: { initial: { profile: empty, manual, rev: 1 } },

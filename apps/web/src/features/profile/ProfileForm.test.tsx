@@ -1338,6 +1338,31 @@ describe('ProfileForm: Save leads to the first error (OCT-1325)', () => {
     expectSaveLeadsTo(await field('Fat'));
   });
 
+  it('the goal card names the own goal’s field that Save leads to (OCT-1291)', async () => {
+    setup(base, { manual: own });
+    await type('Fat', '102');
+    screen.getByText('Fix fat to see your goal');
+    await type('Protein', '101');
+    screen.getByText('Fix protein to see your goal');
+    expectSaveLeadsTo(await field('Protein'));
+    await type('Kcal a day', '1');
+    screen.getByText('Fix kcal a day to see your goal');
+    expectSaveLeadsTo(await field('Kcal a day'));
+    await type('Kcal a day', '');
+    screen.getByText('Add your kcal a day to see your goal');
+    // A profile error comes first for Save, the card still speaks about the own goal.
+    await type('Kcal a day', '2000');
+    await type('Height', '300');
+    screen.getByText('Fix protein to see your goal');
+    expectSaveLeadsTo(await field('Height'));
+  });
+
+  it('the goal card names a wrong share in Russian', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+    setup(base, { manual: { ...own, proteinPct: 101 } });
+    await screen.findByText(/^Исправьте белки\s— и норма появится$/);
+  });
+
   it('a diet-only edit with an error elsewhere leads there too', async () => {
     setup({ ...base, heightCm: 260 });
     const height = await field('Height');
