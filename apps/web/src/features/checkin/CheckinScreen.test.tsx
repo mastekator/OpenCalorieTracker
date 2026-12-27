@@ -35,6 +35,7 @@ import {
   CHECKIN_PROFILE,
   CHECKIN_SETTINGS,
   CHECKIN_TODAY,
+  checkinAfterGap,
   checkinDays,
   checkinOf,
   checkinWeighings,
@@ -172,6 +173,31 @@ describe('CheckinView (OCT-895)', () => {
     expect(page()).toMatch(/Weigh in \d more time/);
     expect(conclusion()).toContain('Not enough data yet to judge your target');
     expect(conclusion()).toMatch(/Weigh in \d more time/);
+  });
+
+  it('one weigh-in after a long gap: «Not enough data yet», no button (OCT-1408)', async () => {
+    await show({
+      c: checkinOf({ weighings: checkinAfterGap('2026-11-22') }),
+    });
+    const row = screen.getByText('Weight', {
+      selector: '.checkin__l',
+    }).parentElement!;
+    expect(row.textContent).toContain('Not enough data yet');
+    expect(page()).not.toMatch(/No weigh\u2060-\u2060ins/);
+    expect(screen.queryByRole('button', { name: 'Log weight' })).toBeNull();
+  });
+
+  it.each([
+    [checkinAfterGap('2026-11-18'), 'Nov 18'],
+    [checkinWeighings(60), 'Nov 16'],
+    [checkinWeighings(60).filter((w) => !/-1[56]$/.test(w.date)), 'Nov 16'],
+  ])('the weight sheet names the day the count starts: %#', async (w, day) => {
+    await show({ c: checkinOf({ weighings: w }), weighings: w });
+    fireEvent.click(screen.getByRole('button', { name: /^Weight/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'How it works' });
+    expect(sheet.textContent?.replaceAll('\u00a0', ' ')).toContain(
+      `Trend on ${day}`,
+    );
   });
 
   it('no target, no goal, no weigh-ins: the action of each', async () => {

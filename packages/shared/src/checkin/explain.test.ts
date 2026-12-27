@@ -10,6 +10,7 @@ import {
   checkinActivity,
   checkinFingerprint,
   checkinInput,
+  checkinSendsWeight,
   checkinMoveTextSchema,
   checkinStoredTextSchema,
   checkinTextSchema,
@@ -167,6 +168,25 @@ describe('checkinInput (ADR-0058 §3)', () => {
 
   it('without weighings: no weight', () => {
     expect(input(true, run({ weighings: [] })).weight).toBeNull();
+  });
+
+  it('no weight change in the week: no weight, the goal and profile stay (OCT-1408)', () => {
+    // Every 7 days on Mondays, and Tue–Wed after the week: the pace is ready, the week is not.
+    const c = run({
+      weighings: WEIGHINGS.filter(
+        (w) =>
+          w.date > '2026-03-01' ||
+          (w.date <= MONDAY && new Date(w.date).getUTCDay() === 1),
+      ),
+    });
+    expect(c.pace.status).toBe('ok');
+    expect(c.conclusion?.kind).not.toBe('insufficient');
+    expect(c.weight).toEqual({ status: 'insufficient', count: 1 });
+    expect(checkinSendsWeight(c, true)).toBe(false);
+    const i = input(true, c);
+    expect(i.weight).toBeNull();
+    expect(i.goal).toBe('lose');
+    expect(i.profile).not.toBeNull();
   });
 
   it('E-2: an insufficient conclusion sends the food alone', () => {

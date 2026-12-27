@@ -21,7 +21,7 @@ import {
 } from '../report/weight.js';
 import { isLowIntake } from '../report/report.js';
 import type { Weighing } from '../weight/schemas.js';
-import { weightTrend } from '../weight/trend.js';
+import { changeStart, weightTrend } from '../weight/trend.js';
 
 export interface CheckinSettings {
   /** `normSuggestEnabled`: the card's switch; null is on. */
@@ -38,13 +38,16 @@ export interface CheckinSettings {
 export type CheckinWeight =
   | {
       status: 'ok';
-      /** Trend at the last weighing on or before Monday (else the first one) and at the week's end. */
+      /** Trend at `changeStart` of the week and at the week's end. */
       startKg: number;
       endKg: number;
       changeKg: number;
+      /** The day of `startKg` when it is after Monday: nothing recent enough before it. */
+      startedOn?: string;
       /** Weighings in the week. */
       count: number;
     }
+  /** No trend, or no weighing after the start; `count` can still be above 0. */
   | { status: 'insufficient'; count: number };
 
 export type CheckinPace =
@@ -144,16 +147,19 @@ export function weekCheckin({
   const count = toSunday.filter((w) => w.date >= from).length;
   const trend = weightTrend(toSunday);
   let weight: CheckinWeight = { status: 'insufficient', count };
-  if (trend) {
-    const startKg =
-      trend[
-        Math.max(
-          toSunday.findLastIndex((p) => p.date <= from),
-          0,
-        )
-      ]!;
+  const start = changeStart(toSunday, from);
+  if (trend && start >= 0 && start < toSunday.length - 1) {
+    const startKg = trend[start]!;
     const endKg = trend.at(-1)!;
-    weight = { status: 'ok', startKg, endKg, changeKg: endKg - startKg, count };
+    const { date } = toSunday[start]!;
+    weight = {
+      status: 'ok',
+      startKg,
+      endKg,
+      changeKg: endKg - startKg,
+      ...(date > from && { startedOn: date }),
+      count,
+    };
   }
 
   const plan = profile && reportPlan(profile, today);

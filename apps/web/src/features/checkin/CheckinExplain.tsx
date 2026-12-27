@@ -8,6 +8,7 @@ import {
 import { Info, RefreshCw, Sparkles, WifiOff } from 'lucide-react';
 import {
   checkinActivity,
+  checkinSendsWeight,
   checkinFingerprint,
   CHECKIN_EXPLAIN_WEEK_LIMIT,
   type CheckinText,
@@ -46,6 +47,7 @@ const POLL_MS = 2000;
 export type ExplainState =
   | {
       kind: 'ask';
+      withProfile: boolean;
       withWeight: boolean;
       withActivity: boolean;
       onAsk: () => void;
@@ -94,7 +96,7 @@ export function ExplainNote({ state }: { state: ExplainState }) {
         </Button>
         {line(
           <Info aria-hidden="true" />,
-          t(sentKey(state.withWeight, state.withActivity)),
+          t(sentKey(state.withWeight, state.withActivity, state.withProfile)),
         )}
       </>
     );
@@ -390,7 +392,8 @@ export function useCheckinExplain({
   else if (!auto || askFirst)
     state = {
       kind: 'ask',
-      withWeight: useProfile,
+      withProfile: useProfile,
+      withWeight: checkinSendsWeight(c, useProfile),
       withActivity:
         withActivity && !!c.activity && extraGoesOut(consents, 'activity'),
       onAsk: () => void explain(false),

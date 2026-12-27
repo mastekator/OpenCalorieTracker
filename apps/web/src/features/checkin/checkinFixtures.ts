@@ -38,6 +38,15 @@ export const checkinWeighings = (
     weightKg: Math.round((90 + perDay * i * every) * 100) / 100,
   }));
 
+/** Half a year at 75 kg, a gap, then only the days `from` (after the gap) on. */
+export const checkinAfterGap = (from: string): Weighing[] => [
+  ...checkinWeighings(180, 0, 30).map((w) => ({
+    date: addDays(w.date, -30),
+    weightKg: 75,
+  })),
+  ...checkinWeighings(60).filter((w) => w.date >= from),
+];
+
 const MONDAY = addDays(CHECKIN_TODAY, -7);
 /** Finished days: `week` from Monday on, null for no data, after 28 days of `usual`. */
 export const checkinEnergy = (

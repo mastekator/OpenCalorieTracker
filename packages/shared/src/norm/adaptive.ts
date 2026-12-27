@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from '../dates.js';
 import { summarize, type DayTotals } from '../diary/summarize.js';
-import { weightTrend } from '../weight/trend.js';
+import { changeStart, weightTrend } from '../weight/trend.js';
 import type { Weighing } from '../weight/schemas.js';
 import { calculateNorm, KCAL_PER_KG, macrosFor } from './calculate.js';
 import { KCAL_FLOOR, type Profile } from './schemas.js';
@@ -126,8 +126,8 @@ export type WeightWindow =
 
 /**
  * The weight trend over the 21 days before `today` (ADR-0057 §2): at least 4 weighings at
- * least 10 days apart, then the trend change between the last weighing on or before the
- * window's start (else the first) and the last one. Shared by the expenditure and the pace.
+ * least 10 days apart, then the trend change from `changeStart` of the window to the last
+ * weighing. Shared by the expenditure and the pace.
  */
 export const weightWindow = (
   weighings: readonly Weighing[],
@@ -155,10 +155,8 @@ export const weightWindow = (
   }
   const { from } = windowOf(today);
   const trend = weightTrend(points)!;
-  const start = Math.max(
-    points.findLastIndex((p) => p.date <= from),
-    0,
-  );
+  // Never -1 or the last point: the window has 4 weighings over 10 days or more.
+  const start = changeStart(points, from);
   const kgPerDay =
     (trend.at(-1)! - trend[start]!) /
     daysBetween(points[start]!.date, points.at(-1)!.date);
