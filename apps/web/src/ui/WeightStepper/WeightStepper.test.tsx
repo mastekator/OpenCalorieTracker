@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import type { DishUnit, Units } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
@@ -170,5 +176,24 @@ describe('WeightStepper', () => {
     fireEvent.change(input, { target: { value: '320.7' } });
     expect(onChange).toHaveBeenLastCalledWith(null);
     screen.getByText('Weight from 0.1 to 320.6 oz');
+  });
+
+  it('a part taken under 1 g by the weight of its dish shows it without an error', async () => {
+    const at = (grams: number) => (
+      <I18nProvider>
+        <WeightStepper
+          grams={grams}
+          units="metric"
+          label="Salt"
+          onChange={vi.fn()}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(at(1));
+    await screen.findByRole('textbox');
+    rerender(at(0.4));
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('0.4');
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
   });
 });

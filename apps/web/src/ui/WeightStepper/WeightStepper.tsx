@@ -79,18 +79,20 @@ export function WeightStepper({
         )
       : v;
 
+  // Opened empty (a recipe's found product, OCT-1025) or below the minimum (a part of a split
+  // dish): no error before the first entry.
+  const typed = useRef(grams !== null && grams >= DISH_GRAMS.min);
+
   // Last value sent up: a different `grams` prop is an outside change (undo, history) to show.
   const sent = useRef(grams);
   useEffect(() => {
     if (grams !== sent.current && grams !== null) {
       sent.current = grams;
+      typed.current = grams >= DISH_GRAMS.min;
       setText(toText(grams));
     }
   });
 
-  // Opened empty (a recipe's found product, OCT-1025) or below the minimum (a part of a split
-  // dish): no error before the first entry.
-  const typed = useRef(grams !== null && grams >= DISH_GRAMS.min);
   function commit(next: string) {
     typed.current = true;
     setText(next);
