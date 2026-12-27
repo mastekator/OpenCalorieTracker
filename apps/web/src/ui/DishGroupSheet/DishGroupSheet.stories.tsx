@@ -66,6 +66,18 @@ export const RussianDark: Story = {
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const Ounces: Story = { args: { units: 'us' } };
 
+/** In a saved meal: «Split this dish» (OCT-1429). */
+export const WithSplit: Story = { args: { onSplit: fn() } };
+export const WithSplitDark: Story = { ...WithSplit, globals: dark };
+export const WithSplitRussian: Story = {
+  args: { ...russian, onSplit: fn() },
+  globals: ru,
+};
+/** Another dish has no weight yet, or the AI is at work. */
+export const SplitDisabled: Story = {
+  args: { onSplit: fn(), splitDisabled: true },
+};
+
 /** Over the limit: the error names what the parts allow, the dish can't be taken apart. */
 export const Invalid: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -96,12 +108,12 @@ const fits: Story['play'] = async ({ canvas, canvasElement }) => {
 };
 /** 320 px: 80 characters scroll inside the field, nothing sticks out. */
 export const Long320: Story = {
-  args: { name: LONG_NAME },
+  args: { name: LONG_NAME, onSplit: fn() },
   globals: phone320,
   play: fits,
 };
 export const LongWord320Russian: Story = {
-  args: { name: LONG_WORD },
+  args: { name: LONG_WORD, onSplit: fn() },
   globals: { ...phone320, ...ru },
   play: fits,
 };

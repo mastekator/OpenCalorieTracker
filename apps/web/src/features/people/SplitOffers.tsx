@@ -6,6 +6,7 @@ import {
   addDays,
   dietKeys,
   dishNames,
+  groupDishes,
   mealIllustration,
   wholeDishes,
   type Offer,
@@ -692,7 +693,40 @@ function OfferPhoto({ offer, large }: { offer: Offer; large?: boolean }) {
 const intoView = (el: HTMLElement | null) =>
   el?.scrollIntoView?.({ block: 'nearest' });
 
-/** Every dish on its own, and where the meal goes (OCT-1221 §4 «Details»). */
+/** A row, or a dish with parts as their sum. */
+function OfferDish({
+  dish,
+  items,
+  count,
+  words,
+}: {
+  dish: Pick<OfferItem, 'name' | 'illustration'>;
+  items: OfferItem[];
+  /** «3 parts» of a dish with parts. */
+  count?: string;
+  words: ReturnType<typeof useWords>;
+}) {
+  return (
+    <div className="split-offer__dish">
+      <DishIllustration id={dish.illustration} />
+      <div className="split-offer__text">
+        <p className="split-offer__dish-head">
+          <span>{words.name(dish)}</span>
+          <span>{words.kcal(items)}</span>
+        </p>
+        <p className="split-offer__note">
+          {[
+            ...(count ? [count] : []),
+            ...words.weights(items),
+            words.macros(items),
+          ].join(' · ')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Every dish on its own, with its parts, and where the meal goes (OCT-1221 §4 «Details»). */
 function OfferSheet({
   offer,
   choice,
@@ -733,20 +767,28 @@ function OfferSheet({
             .filter(Boolean)
             .join(' ')}
         >
-          {items.map((item, i) => (
-            <li key={i} className="list__item split-offer__dish">
-              <DishIllustration id={item.illustration} />
-              <div className="split-offer__text">
-                <p className="split-offer__dish-head">
-                  <span>{words.name(item)}</span>
-                  <span>{words.kcal([item])}</span>
-                </p>
-                <p className="split-offer__note">
-                  {[...words.weights([item]), words.macros([item])].join(' · ')}
-                </p>
-              </div>
-            </li>
-          ))}
+          {groupDishes(items).map(({ partOf, items: parts, at }) => {
+            const count = t('edit.group.parts', { count: parts.length });
+            return (
+              <li key={at[0]} className="list__item split-offer__item">
+                <OfferDish
+                  dish={partOf ?? parts[0]!}
+                  items={parts}
+                  count={partOf ? count : undefined}
+                  words={words}
+                />
+                {partOf && (
+                  <ul className="split-offer__parts" aria-label={count}>
+                    {parts.map((part, i) => (
+                      <li key={i} className="split-offer__item">
+                        <OfferDish dish={part} items={[part]} words={words} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </List>
         <section className="split-offer__where">
           <h3 className="list__title" id="split-offer-where">

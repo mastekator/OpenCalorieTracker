@@ -56,12 +56,12 @@ const sides = () =>
 
 it('starts in half and shows both sides, adding up to the whole (AC-B.2, AC-B.3)', async () => {
   const onKeep = await setup([pizza]);
-  expect([value('Total parts'), value('Mine')]).toEqual(['2', '1']);
+  expect([value('Total shares'), value('Mine')]).toEqual(['2', '1']);
   expect(sides()).toEqual([
     'Me501 kcal200 g · 1 of 2',
     'The rest500 kcal200 g · 1 of 2',
   ]);
-  expect(button('Fewer: Total parts').disabled).toBe(true);
+  expect(button('Fewer: Total shares').disabled).toBe(true);
   expect(button('More: Mine').disabled).toBe(true);
   fireEvent.click(button('Keep my share'));
   expect(onKeep).toHaveBeenCalledWith(2, 1);
@@ -69,13 +69,13 @@ it('starts in half and shows both sides, adding up to the whole (AC-B.2, AC-B.3)
 
 it('2–12 parts, mine up to one less and following the total down', async () => {
   const onKeep = await setup([pizza]);
-  press('Total parts', 'ArrowUp', 20);
-  expect(value('Total parts')).toBe('12');
-  expect(button('More: Total parts').disabled).toBe(true);
+  press('Total shares', 'ArrowUp', 20);
+  expect(value('Total shares')).toBe('12');
+  expect(button('More: Total shares').disabled).toBe(true);
   press('Mine', 'End');
   expect(value('Mine')).toBe('11');
-  press('Total parts', 'ArrowDown', 4);
-  expect([value('Total parts'), value('Mine')]).toEqual(['8', '7']);
+  press('Total shares', 'ArrowDown', 4);
+  expect([value('Total shares'), value('Mine')]).toEqual(['8', '7']);
   fireEvent.click(button('Fewer: Mine'));
   press('Mine', 'ArrowLeft', 3);
   expect(sides()[0]).toBe('Me375 kcal150 g · 3 of 8');
@@ -85,13 +85,13 @@ it('2–12 parts, mine up to one less and following the total down', async () =>
 
 it('stops before a part under 0.1 g and names the dish (E-2)', async () => {
   await setup([pizza, { ...pizza, name: 'Salt', grams: 0.5, kcal: 0 }]);
-  press('Total parts', 'End');
-  expect(value('Total parts')).toBe('5');
-  const reason = screen.getByText(/^No more than 5 parts/);
+  press('Total shares', 'End');
+  expect(value('Total shares')).toBe('5');
+  const reason = screen.getByText(/^No more than 5 shares/);
   expect(reason.textContent).toBe(
-    'No more than 5 parts: each would have under 0.1\u00a0g (“Salt”).',
+    'No more than 5 shares: each would have under 0.1\u00a0g (“Salt”).',
   );
-  expect(counter('Total parts').getAttribute('aria-describedby')).toBe(
+  expect(counter('Total shares').getAttribute('aria-describedby')).toBe(
     reason.id,
   );
 });
@@ -105,7 +105,7 @@ it('a dish with only kcal has no weight; 1 kcal cannot be split', async () => {
     screen.getByText(/^Can’t be split: .* under 1 kcal \(“Quick entry”\)/),
   ).toBeTruthy();
   expect(button('Keep my share').disabled).toBe(true);
-  expect(button('More: Total parts').disabled).toBe(true);
+  expect(button('More: Total shares').disabled).toBe(true);
   expect(sides()).toEqual([]);
 });
 

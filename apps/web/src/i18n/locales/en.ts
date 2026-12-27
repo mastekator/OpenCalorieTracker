@@ -2634,7 +2634,7 @@ export const en = {
     title: 'Split',
     action: 'Split',
     dish: 'Split this dish',
-    total: 'Total parts',
+    total: 'Total shares',
     mine: 'Mine',
     fewer: 'Fewer: {what}',
     more: 'More: {what}',
@@ -2643,8 +2643,8 @@ export const en = {
     of: '{n}\u00a0of\u00a0{total}',
     keep: 'Keep my share',
     limit:
-      'No more than {count} parts: each would have under {min} (“{dish}”).',
-    too_small: 'Can’t be split: each part would have under {min} (“{dish}”).',
+      'No more than {count} shares: each would have under {min} (“{dish}”).',
+    too_small: 'Can’t be split: each share would have under {min} (“{dish}”).',
     done: 'Only your share is left',
     with: 'Split with',
     only: 'Just my share',
@@ -2679,6 +2679,8 @@ export const en = {
       unsynced: 'This entry hasn’t synced yet, so nothing was sent. Try again.',
       no_answer:
         'No answer from the server. Try again: nothing will be split twice.',
+      whole_dish:
+        'This server can’t split a whole dish yet. Update it or split the parts one by one. Your entry hasn’t changed.',
       failed: 'Couldn’t send. Your entry hasn’t changed. Try again.',
     },
     shared: 'Shared',
@@ -2688,7 +2690,7 @@ export const en = {
       dinner: 'Whole dinner',
       snack: 'Whole snack',
     },
-    gave: 'gave {n}\u00a0of\u00a0{total}\u00a0parts',
+    gave: 'gave {n}\u00a0of\u00a0{total}\u00a0shares',
     no_name: 'Deleted account',
     status: {
       waiting: {
@@ -2718,7 +2720,7 @@ export const en = {
     },
     recalled: 'Offer withdrawn',
     restored: 'The whole is back in your diary',
-    restored_dish: 'The part you gave was added as a separate dish',
+    restored_dish: 'What you gave was added separately',
     accepted: '{name} has already accepted, so this can’t be withdrawn.',
     closed: '{name} · {status}. Your entry hasn’t changed.',
     restore_unsynced: 'This entry hasn’t synced yet. Try again a bit later.',
@@ -3596,6 +3598,7 @@ export const en = {
       ungrouped: 'Dish separated',
       single: 'One part left, now it is a separate row',
       part_title: 'Part of a dish',
+      part_split: 'Split this part',
       part_delete: 'Delete part',
     },
     macros: 'P\u00a0{p}\u00a0· F\u00a0{f}\u00a0· C\u00a0{c}',

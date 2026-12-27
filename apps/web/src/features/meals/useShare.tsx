@@ -51,7 +51,7 @@ type Deps = {
 
 type Frozen = {
   items: MealItemInput[];
-  dish?: number;
+  dish?: SplitInput['dish'];
   /** Set once the request went out: with `clientId` a repeat finds the first split. */
   attempt?: { choice: string; clientId: string; baseRev: number };
 };
@@ -94,7 +94,7 @@ export function useShare({
     }
   }
 
-  const sendError = (err: unknown, name: string) => {
+  const sendError = (err: unknown, name: string, dish: SplitInput['dish']) => {
     if (err instanceof MealNotSent) return t('split.err.unsynced');
     if (unanswered(err)) return t('split.err.no_answer');
     switch ((err as ApiError).code) {
@@ -108,6 +108,13 @@ export function useShare({
         return t('split.err.changed');
       case 'split_too_small':
         return t('errors.split_too_small');
+      case 'validation_failed':
+        // A server before ADR-0084 knows only a row or the whole meal.
+        return t(
+          typeof dish === 'object'
+            ? 'split.err.whole_dish'
+            : 'split.err.failed',
+        );
       default:
         return t('split.err.failed');
     }
@@ -116,7 +123,7 @@ export function useShare({
   const send = (
     { person, parts, mine, withPhoto }: SendChoice,
     items: MealItemInput[],
-    dish?: number,
+    dish?: SplitInput['dish'],
   ) =>
     run(
       async () => {
@@ -162,7 +169,7 @@ export function useShare({
           (err instanceof ApiError && err.code === 'edit_conflict')
         )
           setFrozen(null);
-        const text = sendError(err, person.name);
+        const text = sendError(err, person.name, dish);
         if (!live.current.open) return toast({ text });
         setError({
           text,

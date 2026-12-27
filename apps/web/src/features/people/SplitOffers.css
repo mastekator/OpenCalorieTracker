@@ -141,19 +141,29 @@
 .split-offer__acts--stack {
   display: grid;
 }
-.split-offer__dish {
+.split-offer__item {
   position: relative;
+}
+.split-offer__dish {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
 /* The separator of List, whose own one needs a .list-row. */
-.split-offer__dish + .split-offer__dish::before {
+.split-offer__item + .split-offer__item::before {
   content: '';
   position: absolute;
   inset-block-start: 0;
   inset-inline: var(--space-4) 0;
   border-block-start: 1px solid var(--color-separator);
+}
+/* Under their dish: indented, with smaller pictures. */
+.split-offer__parts {
+  --dish-illo-size: var(--space-8);
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--space-8);
+  list-style: none;
 }
 .split-offer__dish-head {
   display: flex;
