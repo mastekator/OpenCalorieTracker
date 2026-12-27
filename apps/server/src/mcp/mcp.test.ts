@@ -844,6 +844,69 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
     );
     expect(names).not.toContain('get_supplements');
   });
+
+  it.each([
+    ['an old AI dish', 'ai', {}, true],
+    ['a manual dish', 'manual', {}, false],
+    [
+      'an AI dish with fiber from the label',
+      'ai',
+      { label: ['fiberG'] },
+      false,
+    ],
+  ] as const)(
+    'marks fiber as an estimate: %s',
+    async (_, source, mark, estimated) => {
+      const t = await setup();
+      t.db
+        .prepare(
+          `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal, updated_at)
+         SELECT id, 'female', '1990-01-01', 165, 60, 'light', 'maintain', 0 FROM users WHERE email = 'b@example.com'`,
+        )
+        .run();
+      expect(
+        (
+          await t.call('PATCH', '/api/account/settings', {
+            microsEnabled: true,
+          })
+        ).status,
+      ).toBe(200);
+      const day = '2026-07-01';
+      const meal = {
+        clientId: randomUUID(),
+        eatenAt: `${day}T09:00:00.000Z`,
+        tzOffsetMin: 0,
+        localDate: day,
+        mealType: 'lunch',
+        items: [
+          {
+            name: 'Oats',
+            grams: 100,
+            kcal: 380,
+            proteinG: 13,
+            fatG: 7,
+            carbsG: 60,
+            source,
+            micros: { fiberG: 4, ...mark },
+          },
+        ],
+      };
+      expect((await t.call('POST', '/api/meals', meal)).status).toBe(201);
+      const tool = async (name: string, args: unknown) =>
+        (await t.rpc('tools/call', { name, arguments: args })).result
+          .structuredContent;
+      const flag = estimated ? { estimated: true } : {};
+      expect((await tool('get_day', { date: day })).micros.fiberG).toEqual({
+        total: 4,
+        reference: 25,
+        ...flag,
+      });
+      expect(
+        (await tool('list_meals', { from: day, to: day })).meals[0].dishes[0]
+          .micros,
+      ).toEqual({ fiberG: 4, ...flag });
+    },
+  );
 });
 
 describe('MCP log_meal (ADR-0062 §4, §5)', () => {
