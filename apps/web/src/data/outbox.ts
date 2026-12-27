@@ -9,6 +9,7 @@ import {
   per100,
   matchIllustration,
   nameKey,
+  resolveParts,
   type AccountSettings,
   type AccountSettingsPatch,
   type ChallengeMonth,
@@ -23,7 +24,6 @@ import {
   type IllustrationId,
   type Meal,
   type MealInput,
-  type MealItem,
   type DishItemInput,
   type MealItemInput,
   type MealPatch,
@@ -159,7 +159,7 @@ function withChange(
   // The server sets `full` by the retention setting; the sync brings it.
   if (photoId) next.photo = { id: photoId, full: true };
   if (!items) return next;
-  next.items = items.map((i): MealItem => {
+  const rows = items.map((i) => {
     if (i.source === 'quick')
       return {
         ...i,
@@ -170,12 +170,20 @@ function withChange(
         aiProvider: null,
         aiModel: null,
         confidence: null,
-        illustration: 'quick',
+        illustration: 'quick' as const,
         illustrationManual: false,
       };
-    // `pack` is the product's, not the dish's (ADR-0037 §2).
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { illustration, confidence, recipeId, barcode, pack, ...item } = i;
+    const {
+      illustration,
+      confidence,
+      recipeId,
+      barcode,
+      // `pack` is the product's, not the dish's (ADR-0037 §2).
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      pack,
+      partOf,
+      ...item
+    } = i;
     return {
       ...item,
       unit: item.unit ?? 'g',
@@ -189,8 +197,12 @@ function withChange(
         choices[nameKey(item.name)] ??
         matchIllustration(item.name),
       illustrationManual: illustration !== undefined,
+      ...(partOf && {
+        partOf: { ...partOf, remembered: choices[nameKey(partOf.name)] },
+      }),
     };
   });
+  next.items = resolveParts(rows);
   // Sticky, as on the server (ADR-0032 §2); an edit that keeps `split` does not raise it (ADR-0073 §2).
   if (items.some((i) => i.source === 'ai') && !(meal.split && next.split))
     next.recognized = true;

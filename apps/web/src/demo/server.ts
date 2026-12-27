@@ -36,6 +36,7 @@ import {
   isSimilarDensity,
   matchIllustration,
   mealInputSchema,
+  resolveParts,
   mealPatchSchema,
   nameKey,
   per100,
@@ -366,7 +367,7 @@ async function createMeal(db: ServerDb, input: MealInput): Promise<Stored> {
 
 /** The meal as `GET /api/sync` gives it: resolved illustrations and totals from the shared sum. */
 function view(m: Stored, choices: Kv['choices']): Meal {
-  const items = m.items.map((i: MealItemInput) => {
+  const rows = m.items.map((i: MealItemInput) => {
     // A quick dish has no amount and a fixed illustration (ADR-0044 §1).
     const d = i.source === 'quick' ? undefined : i;
     return {
@@ -395,8 +396,15 @@ function view(m: Stored, choices: Kv['choices']): Meal {
           matchIllustration(i.name))
         : ('quick' as const),
       illustrationManual: d?.illustration !== undefined,
+      partOf: d?.partOf
+        ? {
+            ...d.partOf,
+            remembered: choices[nameKey(d.partOf.name)]?.illustration,
+          }
+        : null,
     };
   });
+  const items = resolveParts(rows);
   return {
     id: m.id,
     clientId: m.clientId,

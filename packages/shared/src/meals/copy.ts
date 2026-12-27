@@ -6,6 +6,7 @@ import {
   type MealItemInput,
   type MealType,
 } from '../meals.js';
+import { groupDishes } from './parts.js';
 
 /** A stored dish as the API takes it back; `illustration` only when picked by hand, or it freezes. */
 export const inputItem = (i: MealItem): MealItemInput =>
@@ -41,6 +42,15 @@ export const inputItem = (i: MealItem): MealItemInput =>
         ...(i.barcode && { barcode: i.barcode }),
         ...(i.illustrationManual &&
           i.illustration !== 'quick' && { illustration: i.illustration }),
+        ...(i.partOf && {
+          partOf: {
+            id: i.partOf.id,
+            name: i.partOf.name,
+            ...(i.partOf.illustrationManual && {
+              illustration: i.partOf.illustration,
+            }),
+          },
+        }),
       };
 
 /**
@@ -58,6 +68,29 @@ export function copyItem(i: MealItem): MealItemInput {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { confidence, aiGrams, mayContain, ...rest } = item;
   return { ...rest, source: 'history' };
+}
+
+/** The copied dishes, each a block of rows; one with parts gets its own new `id`. */
+const copyBlocks = (source: Meal): MealItemInput[][] =>
+  groupDishes(source.items.map(copyItem)).flatMap(
+    ({ partOf, items }): MealItemInput[][] => {
+      if (!partOf) return [items];
+      const id = uuid();
+      // A quick row is never a part, so these are ordinary inputs.
+      const parts = items.map(
+        (i) => ({ ...i, partOf: { ...partOf, id } }) as MealItemInput,
+      );
+      // A dish that no meal can hold goes row by row.
+      return parts.length > MAX_ITEMS ? parts.map((p) => [p]) : [parts];
+    },
+  );
+
+/** Takes the first blocks that fit in `room` rows out of `blocks`. */
+function takeBlocks(blocks: MealItemInput[][], room: number) {
+  let n = 0;
+  for (; n < blocks.length && blocks[n]!.length <= room; n++)
+    room -= blocks[n]!.length;
+  return blocks.splice(0, n).flat();
 }
 
 export type CopyAction =
@@ -94,7 +127,8 @@ export function movedTime(
 /**
  * How to copy `sources` (a meal or a day) to `toDate` (ADR-0044 §2): each source's dishes go to
  * the end of the latest meal of the same type on that day, and what does not fit in its 50 dishes
- * (or all of them, without such a meal) into new meals. `mealType` overrides the sources' types.
+ * (or all of them, without such a meal) into new meals. A dish with parts is never cut between
+ * meals (ADR-0084 §2). `mealType` overrides the sources' types.
  */
 export function planCopy(
   sources: Meal[],
@@ -110,7 +144,7 @@ export function planCopy(
   >();
   for (const source of sources) {
     const type = mealType ?? source.mealType;
-    let items = source.items.map(copyItem);
+    const blocks = copyBlocks(source);
     const target = targetDayMeals
       .filter((m) => m.mealType === type)
       .sort((a, b) => Date.parse(a.eatenAt) - Date.parse(b.eatenAt))
@@ -125,12 +159,12 @@ export function planCopy(
         appends.set(target.clientId, a);
         actions.push(a.action);
       }
-      const fits = items.slice(0, Math.max(a.room, 0));
+      const fits = takeBlocks(blocks, a.room);
       a.action.items.push(...fits);
-      a.room -= fits.length;
-      items = items.slice(fits.length);
+      // Once something did not fit, what follows goes after it.
+      a.room = blocks.length ? 0 : a.room - fits.length;
     }
-    for (let i = 0; i < items.length; i += MAX_ITEMS)
+    while (blocks.length)
       actions.push({
         kind: 'create',
         input: {
@@ -139,7 +173,7 @@ export function planCopy(
           localDate: toDate,
           mealType: type,
           loggedAt: new Date(now).toISOString(),
-          items: items.slice(i, i + MAX_ITEMS),
+          items: takeBlocks(blocks, MAX_ITEMS),
         },
       });
   }

@@ -15,7 +15,7 @@ import { setCookie, testApp } from '../test/app.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
 import { checkWhen } from './routes.js';
 import { sweepPhotos } from '../photos/sweep.js';
-import { API_VERSION } from '@oct/shared';
+import { API_VERSION, inputItem } from '@oct/shared';
 
 const PASSWORD = 'Correct-horse-battery-9';
 const dirs: string[] = [];
@@ -1017,6 +1017,7 @@ describe('meals', () => {
       foodId: null,
       illustration: 'quick',
       illustrationManual: false,
+      partOf: null,
     });
     expect(
       t.db
@@ -1328,6 +1329,136 @@ describe('meals', () => {
     const t = await setup();
     expect((await t.call('', 'POST', '/meals', input())).status).toBe(401);
     expect((await t.call('', 'GET', '/meals/1')).status).toBe(401);
+  });
+});
+
+describe('dishes with parts (ADR-0084)', () => {
+  const row = (name: string, kcal: number, partOf?: object | null) => ({
+    name,
+    grams: 100,
+    kcal,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    source: 'manual',
+    ...(partOf !== undefined && { partOf }),
+  });
+  const plate = { id: 'a', name: 'Xyzzy' };
+  const parts = [row('Борщ', 50, plate), row('Pizza', 300, plate)];
+  async function saved(items: unknown[] = [...parts, row('Tea', 2)]) {
+    const t = await setup();
+    const res = await t.call(t.cookie, 'POST', '/meals', { ...input(), items });
+    expect(res.status).toBe(201);
+    const meal = (await res.json()) as Meal;
+    const path = `/meals/${meal.id}`;
+    return {
+      t,
+      meal,
+      patch: (body: object) => t.call(t.cookie, 'PATCH', path, body),
+      read: async () =>
+        (await (await t.call(t.cookie, 'GET', path)).json()) as Meal,
+    };
+  }
+  const dishes = (m: Meal) => m.items.map((i) => i.partOf?.name ?? null);
+
+  it('writes and reads the dish; the same rows sent back change nothing', async () => {
+    const { meal, patch, read } = await saved();
+    const whole = {
+      ...plate,
+      illustration: meal.items[1]!.illustration,
+      illustrationManual: false,
+    };
+    expect(meal.items.map((i) => i.partOf)).toEqual([whole, whole, null]);
+    expect(meal.kcal).toBe(352);
+    expect((await patch({ items: meal.items.map(inputItem) })).status).toBe(
+      200,
+    );
+    expect((await read()).items).toEqual(meal.items);
+  });
+
+  it('dissolves a dish of one part, takes the first name, refuses a mark on a quick row', async () => {
+    const { t, meal } = await saved([
+      row('Rice', 100, { id: 'one', name: 'Alone' }),
+      row('Egg', 70, { id: 'two', name: 'Bowl' }),
+      row('Tofu', 80, { id: 'two', name: 'Other' }),
+    ]);
+    expect(dishes(meal)).toEqual([null, 'Bowl', 'Bowl']);
+    const quick = { source: 'quick', name: 'Snack', kcal: 5, partOf: plate };
+    expect(
+      (
+        await t.call(t.cookie, 'POST', '/meals', {
+          ...input(),
+          items: [...parts, quick],
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('picks the picture: by hand, remembered, by name, the part with the most kcal', async () => {
+    const { t, meal, patch, read } = await saved();
+    const picture = (m: Meal) => m.items[0]!.partOf!.illustration;
+    const choose = (name: string, illustration: string) =>
+      t.call(t.cookie, 'PUT', '/illustrations/choices', { name, illustration });
+    expect(picture(meal)).toBe('pizza');
+    // The part's own remembered picture counts.
+    await choose('Pizza', 'coffee');
+    expect(picture(await read())).toBe('coffee');
+    const as = (partOf: object) => ({
+      items: [row('Борщ', 50, partOf), row('Pizza', 300, partOf)],
+    });
+    await patch(as({ id: 'a', name: 'Борщ' }));
+    expect(picture(await read())).toBe('soup-borscht');
+    await choose('БОРЩ', 'soup');
+    expect(picture(await read())).toBe('soup');
+    await patch(as({ id: 'a', name: 'Борщ', illustration: 'pizza' }));
+    expect((await read()).items[0]!.partOf).toMatchObject({
+      illustration: 'pizza',
+      illustrationManual: true,
+    });
+  });
+
+  it('an old client: a new time keeps the dish, rewritten rows lose it but not a number (AC-G.3)', async () => {
+    const { meal, patch, read } = await saved();
+    await patch({ mealType: 'snack' });
+    expect(dishes(await read())).toEqual(['Xyzzy', 'Xyzzy', null]);
+    await patch({
+      items: meal.items.map((i) => ({ ...inputItem(i), partOf: undefined })),
+    });
+    const now = await read();
+    expect(now.items).toEqual(meal.items.map((i) => ({ ...i, partOf: null })));
+    expect(now.kcal).toBe(meal.kcal);
+  });
+
+  it('taking a dish apart on a stale baseRev is a conflict, its own repeat is not', async () => {
+    const { meal, patch, read } = await saved();
+    const apart = {
+      items: [row('Борщ', 50), row('Pizza', 300), row('Tea', 2)],
+      baseRev: meal.editRev,
+    };
+    await patch({ mealType: 'snack', baseRev: meal.editRev });
+    expect((await patch(apart)).status).toBe(409);
+    expect(dishes(await read())).toEqual(['Xyzzy', 'Xyzzy', null]);
+    const { editRev } = await read();
+    expect((await patch({ ...apart, baseRev: editRev })).status).toBe(200);
+    // Sent again after a lost answer.
+    expect((await patch({ ...apart, baseRev: editRev })).status).toBe(200);
+    expect(dishes(await read())).toEqual([null, null, null]);
+  });
+
+  it('a repeat of an edit whose mark the server put right is no conflict', async () => {
+    const { meal, patch, read } = await saved();
+    const edit = {
+      items: [
+        row('Rice', 100, { id: 'one', name: 'Alone' }),
+        row('Egg', 70, { id: 'two', name: 'Bowl' }),
+        row('Tofu', 80, { id: 'two', name: 'Other' }),
+      ],
+      baseRev: meal.editRev,
+    };
+    expect((await patch(edit)).status).toBe(200);
+    const { editRev } = await read();
+    expect((await patch(edit)).status).toBe(200);
+    expect((await read()).editRev).toBe(editRev);
   });
 });
 
