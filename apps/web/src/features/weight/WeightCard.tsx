@@ -12,6 +12,7 @@ import {
   ageYears,
   daysBetween,
   goalProgress,
+  weightTrend,
   round1,
   type ProfileResponse,
   type Units,
@@ -295,20 +296,27 @@ export function WeightGoal({
         </p>
       );
     const goalText = `${f.n01(f.shown(target))}${NB}${f.unit}`;
-    // The same trend the check-in judges by (ADR-0057 §5); the last weighing until there is one.
+    // «Reached» is judged up to yesterday, as in the check-in (ADR-0057 §5); what is left counts
+    // today too, as the chart line ends (ADR-0083 §3), or is from the last weighing without a trend.
     const g = goalProgress(p, weighings, today)!;
-    const from = g.trendKg ?? latest.weightKg;
+    const trendKg = weightTrend(weighings)?.at(-1);
+    const from = trendKg ?? latest.weightKg;
     const left = round1(
       p.goal === 'lose'
         ? f.shown(from) - f.shown(target)
         : f.shown(target) - f.shown(from),
     );
     // Not reached by the trend: something is left, even if it rounds to 0.
-    const toGo = g.trendKg === null ? left : Math.max(left, 0.1);
+    const toGo = trendKg === undefined ? left : Math.max(left, 0.1);
     const status = g.reached
       ? t('weight_card.goal_reached')
       : toGo > 0
-        ? t('weight_card.to_go', { weight: `${f.n1(toGo)}${NB}${f.unit}` })
+        ? t(
+            trendKg === undefined
+              ? 'weight_card.to_go'
+              : 'weight_card.to_go_trend',
+            { weight: `${f.n1(toGo)}${NB}${f.unit}` },
+          )
         : null;
     return g.reached &&
       canSwitchToMaintenance(profile.manual) &&

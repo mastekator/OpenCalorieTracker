@@ -218,7 +218,17 @@ describe('WeightCard', () => {
         w('2026-11-16', 72.4),
       ],
     });
-    expect(await screen.findByText(/^· 1\.\d kg to go$/)).toBeTruthy();
+    expect(await screen.findByText(/^· 1\.\d kg to go by trend$/)).toBeTruthy();
+    expect(screen.queryByText(/reached/)).toBeNull();
+  });
+
+  it('kg left counts today; at the goal only today is not «reached» (ADR-0083 §3)', async () => {
+    show({ weighings: [...days(10, 75), w('2026-11-16', 70)] });
+    // 75 − (1 − 0.9²) × 5 = 74.05; up to yesterday it is 2.0.
+    expect(await screen.findByText('· 1.1 kg to go by trend')).toBeTruthy();
+    cleanup();
+    show({ weighings: [...days(10, 73.2), w('2026-11-16', 65)] });
+    expect(await screen.findByText('· 0.1 kg to go by trend')).toBeTruthy();
     expect(screen.queryByText(/reached/)).toBeNull();
   });
 

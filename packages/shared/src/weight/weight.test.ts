@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates.js';
 import { profileSchema } from '../norm/schemas.js';
 import { unitRanges } from '../units.js';
 import { commaFix, jumpCheck } from './jump.js';
@@ -8,7 +9,7 @@ import {
   weighingRequestSchema,
   weighingSchema,
 } from './schemas.js';
-import { fatTrend, trendChange, weightTrend } from './trend.js';
+import { changeStart, fatTrend, trendChange, weightTrend } from './trend.js';
 
 const daily = (...weights: number[]) =>
   weights.map((weightKg, i) => ({ date: `2026-11-0${i + 1}`, weightKg }));
@@ -48,17 +49,49 @@ describe('trendChange', () => {
   const trend = weightTrend(points)!;
 
   it('starts from the last weighing on or before the period start', () => {
-    expect(trendChange(points, '2026-11-03')).toBeCloseTo(
-      trend[4]! - trend[2]!,
-    );
+    expect(trendChange(points, '2026-11-03')).toEqual({
+      kg: trend[4]! - trend[2]!,
+      from: '2026-11-03',
+    });
   });
 
   it('starts from the first weighing when history begins inside the period', () => {
-    expect(trendChange(points, '2026-10-01')).toBeCloseTo(trend[4]! - 80);
+    expect(trendChange(points, '2026-10-01')).toEqual({
+      kg: trend[4]! - 80,
+      from: '2026-11-01',
+    });
   });
 
   it('is null without a trend', () => {
     expect(trendChange(daily(80, 81), '2026-10-01')).toBeNull();
+  });
+
+  it('counts from inside the period after a long gap (OCT-1406)', () => {
+    const gap = [
+      { date: '2026-05-12', weightKg: 75 },
+      ...Array.from({ length: 53 }, (_, i) => ({
+        date: addDays('2026-11-05', i),
+        weightKg: 78 - (1.8 * i) / 52,
+      })),
+    ];
+    const all = weightTrend(gap)!;
+    const c = trendChange(gap, '2026-09-27')!;
+    expect(c).toEqual({ kg: all.at(-1)! - all[1]!, from: '2026-11-05' });
+    expect(c.kg).toBeLessThan(-0.9);
+  });
+
+  it('takes a weighing up to 7 days before the period, not 8', () => {
+    const at = (date: string) => [{ date }, { date: '2026-11-20' }];
+    expect(changeStart(at('2026-11-03'), '2026-11-10')).toBe(0);
+    expect(changeStart(at('2026-11-02'), '2026-11-10')).toBe(1);
+  });
+
+  it('is null with one weighing after a gap, or none in the period', () => {
+    const one = [...points, { date: '2026-12-20', weightKg: 78 }];
+    expect(trendChange(one, '2026-12-01')).toBeNull();
+    // The last weighing is close before the period: not «0.0 kg».
+    expect(trendChange(points, '2026-11-10')).toBeNull();
+    expect(trendChange(points, '2026-12-20')).toBeNull();
   });
 });
 
