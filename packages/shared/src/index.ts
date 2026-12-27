@@ -197,6 +197,7 @@ export * from './weight/trend.js';
 export * from './weight/jump.js';
 export * from './weight/body.js';
 export * from './recipes/recipes.js';
+export * from './recipes/check.js';
 export * from './recipes/lighter.js';
 export * from './recipes/parse.js';
 export * from './recipes/ingredients.js';

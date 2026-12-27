@@ -17,7 +17,7 @@ const COUNT_FROM = 80;
 type Props = {
   value: Diet;
   onChange: (value: Diet) => void;
-  /** Adds «Sent to the AI provider» to the note (AC-1.6, AC-1.7). */
+  /** The note says what AI does with them and what it is sent (AC-1.6, OCT-1235 AC-E.4). */
   aiEnabled: boolean;
 };
 
@@ -34,7 +34,7 @@ export function DietSection({ value, onChange, aiEnabled }: Props) {
       footer={
         aiEnabled
           ? `${t('profile.diet.hint')} ${t('profile.diet.hint_ai')}`
-          : t('profile.diet.hint')
+          : t('profile.diet.hint_no_ai')
       }
     >
       <FormRow

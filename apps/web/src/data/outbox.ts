@@ -46,6 +46,7 @@ import {
   type StoredPhoto,
 } from './db';
 import {
+  dropChecks,
   followLatest,
   mergeAward,
   pull,
@@ -1346,10 +1347,14 @@ async function weighed(
   op: Op & { kind: 'putWeighing' | 'deleteWeighing' },
   answer: WeighingPutResponse | WeighingDeleteResponse,
 ) {
-  const tx = db.transaction(['outbox', 'kv', 'weighings'], 'readwrite');
+  const tx = db.transaction(
+    ['outbox', 'kv', 'weighings', 'recipeChecks'],
+    'readwrite',
+  );
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);
   await tx.objectStore('kv').put(answer.profile, 'profile');
+  await dropChecks(tx.objectStore('recipeChecks'), answer.profile);
   // The day as the server has it: a Health write it refused changes no rev, so no pull would fix it.
   if (
     'weighing' in answer &&

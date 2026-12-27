@@ -124,6 +124,28 @@ const routes: [string, (t: T) => Promise<() => Promise<Response>>][] = [
     },
   ],
   [
+    'check a recipe',
+    async (t) => {
+      const res = await t.call('POST', '/recipes', recipe);
+      const { id } = (await res.json()) as { id: number };
+      await t.call('PUT', '/profile', {
+        profile: {
+          sex: null,
+          birthDate: null,
+          heightCm: null,
+          weightKg: null,
+          activity: null,
+          goal: null,
+          targetWeightKg: null,
+          deadline: null,
+        },
+        manual: null,
+        diet: { type: 'vegan', avoid: [], custom: null },
+      });
+      return () => t.call('POST', `/ai/recipes/${id}/check`);
+    },
+  ],
+  [
     'parse a recipe',
     async (t) => () =>
       t.call('POST', '/ai/recipes/parse', { text: 'Pasta 200 g' }),

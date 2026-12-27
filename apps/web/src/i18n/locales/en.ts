@@ -1429,7 +1429,7 @@ export const en = {
       diet: 'Restrictions',
       diet_none: 'none',
       allergy:
-        'We don’t check ingredients — if you have allergies, check them yourself.',
+        'These are only hints\u00a0— if you have allergies, check the ingredients yourself.',
     },
     apply: 'Apply goal',
     fix: 'Edit',
@@ -2197,8 +2197,11 @@ export const en = {
       placeholder: 'e.g. no nuts',
       custom_a11y: 'Your own restriction',
       counter: '{n} / 100',
-      hint: "Helps recognize dishes in photos more accurately. We don't check ingredients — if you have allergies, check them yourself.",
-      hint_ai: 'Sent to the AI provider along with your photos.',
+      hint: 'Helps recognize dishes in photos and check recipes. These are hints based on photos and ingredient names, not a guarantee: if you have allergies, check the ingredients yourself.',
+      hint_no_ai:
+        "Helps recognize dishes in photos more accurately. We don't check ingredients — if you have allergies, check them yourself.",
+      hint_ai:
+        'Sent to the AI provider along with your photos and, when you check a recipe, its ingredient names.',
     },
     saved: 'Profile saved',
     calc: 'For the calculation',
@@ -3323,6 +3326,8 @@ export const en = {
       what_agent_sub: 'Age, height, weight, activity, goal',
       what_text: 'Recipe or dish text and your notes',
       what_text_sub: 'No photos',
+      what_check: 'Recipe ingredient names and your dietary restrictions',
+      what_check_sub: 'No recipe name, amounts, steps or photos',
       what_ideas:
         'Today’s kcal and macros left, your goal, dietary restrictions, your wish, and names of your usual dishes and recent ideas',
       what_ideas_sub: 'No photos, dates or dish amounts',
@@ -5565,6 +5570,32 @@ export const en = {
     micros: 'Estimate fiber and vitamins',
     micros_busy: 'Estimating…',
     micros_done: 'Fiber and vitamins added',
+    check: {
+      btn: 'Check against my restrictions',
+      sub: 'By ingredient names, using AI',
+      recipe_changed: 'The ingredients have changed, check again',
+      diet_changed: 'Your restrictions have changed, check again',
+      offline: 'You can check once you’re online',
+      offline_changed:
+        'The ingredients have changed. You can check once you’re online',
+      busy: 'Checking the names…',
+      busy_sub: 'You can keep using the recipe',
+      fail: 'Couldn’t check the recipe',
+      found: 'Possible conflicts: {n}',
+      more: '{names} and {n} more',
+      none: 'No obvious conflicts found',
+      none_sub: 'This is no guarantee: check what’s in the products yourself.',
+      all_unclear: 'The names don’t say enough',
+      all_unclear_sub:
+        'No ingredients were checked. Make the names clearer and check again.',
+      unclear_n: 'Couldn’t check: {n}',
+      unclear: 'Unclear from the name',
+      note: 'Only the names were checked. Package labels, traces of allergens and cooking methods were not.',
+      note_kosher:
+        'For Kosher, we looked only for pork and seafood. Mixing meat with dairy, slaughter and certification were not checked.',
+      note_halal:
+        'For Halal, we looked only for pork and alcohol. Slaughter and certification were not checked.',
+    },
     zero_kcal: 'not counted in kcal',
     author_only: 'Only the author can change this recipe',
     unchecked:
@@ -6312,6 +6343,10 @@ export const en = {
       barcode: {
         title: 'Barcode lookup needs a server',
         body: 'In your own install, the server finds the product by its barcode. In the demo, enter it by hand.',
+      },
+      check: {
+        title: 'Checking a recipe needs an AI provider',
+        body: 'In your own install, the AI model you choose marks ingredients that may go against your restrictions. In the demo, look at the ingredients yourself.',
       },
       recipe: {
         title: 'Recipes from text need an AI provider',

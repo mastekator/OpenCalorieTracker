@@ -7,6 +7,7 @@ import type { Meal } from './meals.js';
 import type { ProfileResponse } from './norm/schemas.js';
 import type { Person } from './people.js';
 import type { Offer, Split } from './splits.js';
+import type { RecipeCheck } from './recipes/check.js';
 import type { ReadyDish } from './recipes/ready.js';
 import type { Recipe } from './recipes/recipes.js';
 import type { AccountSettings } from './settings.js';
@@ -70,6 +71,11 @@ export interface SyncResponse {
   /** Created or edited recipes, by rev (ADR-0023 §4). */
   recipes?: Recipe[];
   deletedRecipeIds?: number[];
+  /**
+   * The user's checks of recipes against their diet, by rev (ADR-0078 §5). No tombstones: a check
+   * goes with its recipe, and all of them when the profile comes with no diet.
+   */
+  recipeChecks?: RecipeCheck[];
   /** Created or edited ready dishes, by rev; never deleted (ADR-0047 §5). */
   readyDishes?: ReadyDish[];
   /** Created, edited or deleted (`deletedAt`) fridge items, by rev (ADR-0055 §4). */

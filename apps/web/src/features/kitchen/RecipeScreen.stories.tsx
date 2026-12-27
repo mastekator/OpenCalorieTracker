@@ -3,11 +3,14 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
   largerText,
+  pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
 import { RecipeView } from './RecipeScreen';
 import {
   CHEESECAKE,
+  checkOf,
+  GLUTEN_FREE,
   LONG_OTHERS,
   OTHER_PILAF,
   PILAF,
@@ -15,6 +18,9 @@ import {
   SALAD,
   SHAKE,
 } from './fixtures';
+
+import { ApiError } from '../../api/client';
+import type { Diet, Recipe } from '@oct/shared';
 
 const meta = {
   title: 'Screens/Kitchen/RecipeScreen',
@@ -348,4 +354,131 @@ export const HideMenuOffline: Story = {
   args: { ...HideMenu.args, online: false },
   globals: phone320,
   play: openMenu,
+};
+
+/* The check against the user's restrictions (OCT-1305), phone; the marks are in the ingredient rows. */
+const onCheck = fn(async () => checkOf(PILAF));
+const idle = { diet: GLUTEN_FREE, stored: null, onCheck };
+const PRESS = /^(Check against my restrictions|Проверить по моим ограничениям)/;
+const press: Story['play'] = async ({ canvasElement }) =>
+  (await within(canvasElement).findByRole('button', { name: PRESS })).click();
+const FOUND = checkOf(PILAF, {
+  'Long-grain rice': ['gluten'],
+  Cumin: 'unclear',
+});
+
+export const Check: Story = { args: { check: idle } };
+export const CheckRussianDark: Story = {
+  ...Check,
+  globals: { locale: 'ru', ...dark },
+};
+export const CheckBusy: Story = {
+  args: { check: { ...idle, onCheck: fn(() => new Promise<never>(() => {})) } },
+  play: press,
+};
+export const CheckError: Story = {
+  args: {
+    check: {
+      ...idle,
+      onCheck: fn(() => Promise.reject(new ApiError(429, 'ai_quota_exceeded'))),
+    },
+  },
+  play: press,
+};
+export const CheckErrorRussianDark: Story = {
+  ...CheckError,
+  globals: { locale: 'ru', ...dark },
+};
+export const CheckFound: Story = {
+  args: { check: { ...idle, stored: FOUND } },
+};
+export const CheckFoundRussianDark: Story = {
+  ...CheckFound,
+  globals: { locale: 'ru', ...dark },
+};
+export const CheckFoundDesktop: Story = { ...CheckFound, globals: desktop };
+export const CheckFoundOffline: Story = {
+  args: { ...CheckFound.args, online: false },
+};
+export const CheckNothing: Story = {
+  args: { check: { ...idle, stored: checkOf(PILAF) } },
+};
+const KOSHER: Diet = { ...GLUTEN_FREE, avoid: ['kosher', 'halal'] };
+export const CheckKosherHalal: Story = {
+  args: {
+    check: {
+      ...idle,
+      diet: KOSHER,
+      stored: checkOf(PILAF, { 'Pork shoulder': ['pork'] }, KOSHER),
+    },
+  },
+};
+export const CheckAllUnclear: Story = {
+  args: {
+    check: {
+      ...idle,
+      stored: checkOf(
+        PILAF,
+        Object.fromEntries(
+          PILAF.ingredients.map((i) => [i.name, 'unclear' as const]),
+        ),
+      ),
+    },
+  },
+};
+/** The ingredients changed since: no old marks, the button says why. */
+export const CheckStale: Story = {
+  args: { check: { ...idle, stored: checkOf(SALAD) } },
+};
+export const CheckDietChanged: Story = {
+  args: {
+    check: { ...idle, diet: { ...GLUTEN_FREE, type: 'vegan' }, stored: FOUND },
+  },
+};
+export const CheckOffline: Story = {
+  args: { check: idle, online: false },
+};
+
+const NAME_80 =
+  'Slow-cooked homemade lamb pilaf with carrots, chickpea, raisins and whole garlic';
+const WORD_40 = 'Longgrainbasmatirice'.repeat(2);
+const LONG: Recipe = {
+  ...PILAF,
+  ingredients: [NAME_80, WORD_40, `${WORD_40.slice(1)}s`].map((name) => ({
+    ...PILAF.ingredients[0]!,
+    name,
+    grams: 9999,
+    kcal: 99999,
+  })),
+};
+/** An 80-character name, 40-character words and five reasons at 320 px: nothing scrolls sideways or is cut. */
+export const CheckLong: Story = {
+  args: {
+    recipe: LONG,
+    check: {
+      ...idle,
+      stored: checkOf(LONG, {
+        [NAME_80]: ['gluten', 'dairy', 'eggs', 'meat', WORD_40],
+        [WORD_40]: ['dairy'],
+        [`${WORD_40.slice(1)}s`]: 'unclear',
+      }),
+    },
+  },
+  globals: phone320,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('heading', { name: /: 2$/ });
+    await expect(pastWindow(canvasElement, '*')).toEqual([]);
+    await expect(pastBox(canvasElement, '.recipe-check')).toEqual([]);
+    await expect(
+      pastBox(canvasElement, '.recipe__ingredients .list__item'),
+    ).toEqual([]);
+  },
+};
+export const CheckLongRussianDark: Story = {
+  ...CheckLong,
+  globals: { ...phone320, locale: 'ru', ...dark },
+};
+export const CheckLongLargeText: Story = {
+  ...CheckLong,
+  decorators: [largerText],
 };

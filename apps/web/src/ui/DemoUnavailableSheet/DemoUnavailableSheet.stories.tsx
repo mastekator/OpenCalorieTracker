@@ -24,6 +24,11 @@ export const Refine: Story = { args: { action: 'refine' } };
 export const RefineDark: Story = { args: { action: 'refine' }, globals: dark };
 export const Barcode: Story = { args: { action: 'barcode' } };
 export const Recipe: Story = { args: { action: 'recipe' } };
+export const Check: Story = { args: { action: 'check' } };
+export const CheckRussianDark: Story = {
+  args: { action: 'check' },
+  globals: { locale: 'ru', ...dark },
+};
 export const Ingredients: Story = { args: { action: 'ingredients' } };
 export const Server: Story = { args: { action: 'server' } };
 /** Inside the site's frame «Get your own» is a button that asks the site. */

@@ -263,3 +263,10 @@ export const ActivityOnlyLongFallbackRussianDark: Story = {
 export const ActivityOnlySaving: Story = {
   args: { ...ActivityOnly.args, busy: true },
 };
+
+/** OCT-1305: a recipe check sends the ingredient names and the restrictions, nothing else. */
+export const RecipeCheck: Story = { args: { what: 'check' } };
+export const RecipeCheckRussianDark: Story = {
+  ...RecipeCheck,
+  globals: { locale: 'ru', theme: 'dark' },
+};

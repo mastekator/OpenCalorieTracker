@@ -6,6 +6,7 @@ import {
   type ManualNorm,
   type Profile,
   type ProfileResponse,
+  hasDiet,
 } from '@oct/shared';
 import { bumpRev } from '../sync/rev.js';
 
@@ -78,6 +79,7 @@ export function getDailyNorm(db: Database, userId: number, today: string) {
 /**
  * Saves the profile and manual norm (null clears it) with a new rev; call inside a transaction.
  * No `diet` or `targetFatPct` keeps the stored one (a client that predates it).
+ * An emptied diet takes the recipe checks made for it along (ADR-0078 §2).
  */
 export function writeProfile(
   db: Database,
@@ -130,4 +132,6 @@ export function writeProfile(
     +!!diet,
     +(p.targetFatPct !== undefined),
   );
+  if (diet && !hasDiet(diet))
+    db.prepare('DELETE FROM recipe_checks WHERE user_id = ?').run(userId);
 }

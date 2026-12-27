@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  recipeCheckState,
+  hasDiet,
   accountSettingsSchema,
   activeOn,
   dayProgress,
@@ -48,6 +50,7 @@ import {
   type Offer,
   type Person,
   type Recipe,
+  type RecipeCheck,
   type RecipeInput,
   type ReportListItem,
   type Split,
@@ -905,6 +908,13 @@ export const useEnergyDays = (from: string, to: string) =>
 export const useRecipe = (id: number) =>
   useLocal(`recipe:${id}`, async (db) => (await db.get('recipes', id)) ?? null);
 
+/** The stored check of a recipe against the diet (ADR-0078), stale ones too; null when there is none. */
+export const useRecipeCheck = (id: number) =>
+  useLocal(
+    `recipeCheck:${id}`,
+    async (db) => (await db.get('recipeChecks', id)) ?? null,
+  );
+
 /** A kept dish with what is left of it now and the grams of its latest portion. */
 export type ReadyLeft = {
   dish: ReadyDish;
@@ -1372,7 +1382,10 @@ export async function deleteRecipe(db: Db, id: number) {
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
-  await db.delete('recipes', id);
+  const tx = db.transaction(['recipes', 'recipeChecks'], 'readwrite');
+  await tx.objectStore('recipes').delete(id);
+  await tx.objectStore('recipeChecks').delete(id);
+  await tx.done;
   emitChange();
 }
 
@@ -1443,6 +1456,40 @@ export async function estimateRecipeMicros(db: Db, id: number) {
   }
   await db.put('recipes', recipe);
   emitChange();
+}
+
+/**
+ * «Check against my restrictions» (ADR-0078 §3): POST /api/ai/recipes/:id/check. Kept only while the
+ * recipe and the restrictions are; an answer not for what is here means the server has newer data.
+ */
+export async function checkRecipe(db: Db, id: number) {
+  let check: RecipeCheck;
+  try {
+    check = await api(
+      `/api/ai/recipes/${id}/check`,
+      z.custom<RecipeCheck>((v) =>
+        Array.isArray((v as RecipeCheck | null)?.items),
+      ),
+      { method: 'POST' },
+    );
+  } catch (err) {
+    // No such recipe, ingredients or restrictions on the server any more.
+    if (err instanceof ApiError && (err.status === 400 || err.status === 404))
+      await pullFresh(db).catch(() => {});
+    throw err;
+  }
+  const tx = db.transaction(['recipes', 'kv', 'recipeChecks'], 'readwrite');
+  const recipe = await tx.objectStore('recipes').get(id);
+  const diet = (
+    (await tx.objectStore('kv').get('profile')) as ProfileResponse | undefined
+  )?.diet;
+  const kept = recipe && diet && hasDiet(diet);
+  if (kept) await tx.objectStore('recipeChecks').put(check);
+  await tx.done;
+  emitChange();
+  if (!kept || recipeCheckState(check, recipe.ingredients, diet) !== 'fresh')
+    await pullFresh(db).catch(() => {});
+  return check;
 }
 
 /**

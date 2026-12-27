@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { IDBPTransaction, StoreNames } from 'idb';
-import type {
-  CheckinExplanation,
-  ProfileResponse,
-  StoredAward,
-  SyncResponse,
+import {
+  hasDiet,
+  type CheckinExplanation,
+  type ProfileResponse,
+  type StoredAward,
+  type SyncResponse,
 } from '@oct/shared';
 import { api } from '../api/client';
 import { emitChange } from './changes';
@@ -78,6 +79,7 @@ async function apply(
       'kv',
       'weighings',
       'recipes',
+      'recipeChecks',
       'awards',
       'challengeMonths',
       'drinks',
@@ -159,7 +161,21 @@ async function apply(
   }
   const recipes = tx.objectStore('recipes');
   for (const recipe of page.recipes ?? []) await recipes.put(recipe);
-  for (const id of page.deletedRecipeIds ?? []) await recipes.delete(id);
+  const checks = tx.objectStore('recipeChecks');
+  // No tombstones here either (ADR-0078 §5).
+  if (fullStart) await checks.clear();
+  for (const check of page.recipeChecks ?? []) {
+    // An answer stored while this page was in flight is newer: keep it.
+    const kept = await checks.get(check.recipeId);
+    if (!(kept && kept.checkedAt > check.checkedAt)) await checks.put(check);
+  }
+  for (const id of page.deletedRecipeIds ?? []) {
+    await recipes.delete(id);
+    await checks.delete(id);
+  }
+  // By the profile that stayed; before it came, a profile without a diet may just be an old one.
+  if (page.profile || !page.more)
+    await dropChecks(checks, await kv.get('profile'));
   const ready = tx.objectStore('readyDishes');
   for (const dish of page.readyDishes ?? []) await ready.put(dish);
   const fridge = tx.objectStore('fridgeItems');
@@ -242,9 +258,21 @@ export async function followLatest<S extends StoreNames<OctDb>[]>(
   );
 }
 
+/** No restrictions left: the checks go too, their snapshots tell what the diet was (ADR-0078 §2). */
+export async function dropChecks(
+  checks: { clear(): Promise<void> },
+  profile: unknown,
+) {
+  const diet = (profile as ProfileResponse | undefined)?.diet;
+  if (diet && !hasDiet(diet)) await checks.clear();
+}
+
 /** The answer of a profile save (or an applied goal) into the local copy: every screen re-reads the norm. */
 export async function storeProfile(db: Db, profile: ProfileResponse) {
-  await db.put('kv', profile, 'profile');
+  const tx = db.transaction(['kv', 'recipeChecks'], 'readwrite');
+  await tx.objectStore('kv').put(profile, 'profile');
+  await dropChecks(tx.objectStore('recipeChecks'), profile);
+  await tx.done;
   emitChange();
   // A new weight writes today's weighing on the server (AC-9.10): fetch it, don't wait for the network.
   // shortcut: a pull already running is reused and may miss that weighing; the next pull brings it.
