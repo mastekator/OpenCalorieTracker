@@ -432,9 +432,9 @@ describe('expected.json', () => {
     expect(expectedFileSchema.safeParse([eggs]).success).toBe(false);
   });
 
-  it('is set 8 and every photo is next to the server package', async () => {
+  it('is set 9 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(8);
+    expect(set).toBe(9);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),
@@ -477,8 +477,6 @@ describe('expected.json', () => {
       'coffee-milk-vegan.jpg',
       'spaghetti-vegan.jpg',
       'sausages-vegetarian.jpg',
-      'siomay.jpg',
-      'rice-bowl.jpg',
     ]);
     const run = (await pendingPhotos()).photos.map((p) => p.file);
     expect(run).toEqual(photos.map((e) => e.file));
