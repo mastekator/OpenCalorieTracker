@@ -384,17 +384,13 @@ export function CheckinView({
       </p>,
     ];
   else if (reached) {
-    const trendKg =
-      pace.status === 'ok' && pace.toGoalKg !== null
-        ? con.targetKg - pace.toGoalKg
-        : con.targetKg;
     verdict = [
       <Flag key="i" />,
       t('checkin.goal'),
       <>
         <p className="offer__p">
           {t('checkin.goal_body', {
-            weight: f.weight(trendKg),
+            weight: f.weight(con.trendKg),
             goal: f.weight(con.targetKg),
           })}
         </p>

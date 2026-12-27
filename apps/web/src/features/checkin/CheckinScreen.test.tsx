@@ -229,7 +229,8 @@ describe('CheckinView (OCT-895)', () => {
     });
     await show(p);
     expect(conclusion()).toContain('Goal reached');
-    expect(conclusion()).toContain('your goal weight is 88.0');
+    // The last trend of 60 days losing 0.05 kg a day from 90.
+    expect(conclusion()).toMatch(/Trend 87\.\d.kg: your goal weight is 88\.0/);
     expect(conclusion()).toContain(
       'On maintenance your target will be 2,390 kcal a day: your actual expenditure.',
     );
@@ -241,6 +242,30 @@ describe('CheckinView (OCT-895)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue as is' }));
     expect(p.onContinue).toHaveBeenCalledWith(88);
   });
+
+  it.each([
+    ['lose', 75],
+    ['gain', 85],
+  ] as const)(
+    'goal reached (%s) before the pace is ready: the trend, not the goal weight (OCT-1417)',
+    async (goal, kg) => {
+      const weighings = checkinWeighings(3).map((w) => ({
+        ...w,
+        weightKg: kg,
+      }));
+      const p = props({
+        c: checkinOf({ profile: { ...CHECKIN_PROFILE, goal }, weighings }),
+        weighings,
+      });
+      expect(p.c.pace.status).toBe('insufficient');
+      await show(p);
+      expect(conclusion()).toMatch(
+        new RegExp(`Trend ${kg}\\.0.kg: your goal weight is 80\\.0`),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Continue as is' }));
+      expect(p.onContinue).toHaveBeenCalledWith(80);
+    },
+  );
 
   it('goal reached without expenditure and offline: the formula, Switch off (E-10, E-12)', async () => {
     await show({
