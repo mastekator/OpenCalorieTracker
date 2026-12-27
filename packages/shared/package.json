@@ -2,20 +2,8 @@
   "name": "@oct/shared",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": {
-      "development": "./src/index.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
+  "exports": "./src/index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "zod": "^4.6.7"
   }
 }

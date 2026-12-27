@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-788 · Own goal: source line when the target is from expenditure</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-788. Screen parts use tokens only (../oct-13/tokens.css). No new tokens. */
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+.new { color: var(--color-accent); font-weight: 600; }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-6); align-items: start; }
+.desk__col { display: grid; gap: var(--space-4); }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- existing parts (stand-ins) ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--tap-min); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-md); font: 600 var(--text-subhead-size) var(--font-sans); background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--draft { background: var(--color-warning-soft); color: var(--color-warning); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+
+/* List (ui/List): title, rows, footer */
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__v { display: inline-flex; align-items: center; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+.row__g { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.inum { display: inline-flex; align-items: baseline; gap: var(--space-1); min-width: 56px; justify-content: flex-end; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface-2); font-weight: 600; }
+.inum small { font-weight: 400; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.inum--edited { box-shadow: inset 0 0 0 1.5px var(--color-accent); }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2); border-radius: 50%; }
+.ok { color: var(--color-accent); font-weight: 600; }
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, NB);
+const DATE = () => L('22 нояб.', 'Nov 22');
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  check: sv('<path d="M20 6 9 17l-5-5"/>'),
+};
+const tabbar = () => `<nav class="tabbar" aria-hidden="true"><span>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span>${L('Вес', 'Weight')}</span><span class="on">${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap) => `<figure><div class="phone">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+
+// The new footer line (manual.adaptive_source).
+const SOURCE = (calc = 1800) => calc
+  ? L(`По фактическому расходу, ${DATE()}${NB}— выключите, чтобы вернуться к расчёту по профилю: ${n(calc)}${NB}ккал.`,
+      `Based on actual expenditure, ${DATE()}. Turn off to go back to the calculated goal: ${n(calc)}${NB}kcal.`)
+  : L(`По фактическому расходу, ${DATE()}${NB}— выключите, чтобы вернуться к расчёту по профилю.`,
+      `Based on actual expenditure, ${DATE()}. Turn off to go back to the calculated goal.`);
+const HINT = () => L('Если норму дал диетолог или тренер. Профиль можно не заполнять.', 'If a dietitian or coach gave you a goal. You don’t have to fill in your profile.');
+
+// state: 'adaptive' | 'edited' | 'manual' | 'off'
+function normCard(state) {
+  const kcal = state === 'edited' ? 1900 : state === 'manual' ? 2100 : state === 'off' ? 1800 : 1950;
+  const badge = { adaptive: ['badge--burn', L('по расходу', 'from expenditure')], edited: ['badge--draft', L('не сохранено', 'not saved')],
+    manual: ['', L('задана вручную', 'set manually')], off: ['badge--draft', L('не сохранено', 'not saved')] }[state];
+  const m = { 1950: [132, 65, 208], 1900: [129, 63, 202], 2100: [158, 70, 210], 1800: [126, 60, 189] }[kcal];
+  return `<section class="card"><p class="muted">${L('Норма на день', 'Daily target')}</p>
+    <p class="norm__k"><b>${n(kcal)}</b>${L('ккал в день', 'kcal a day')} <span class="badge ${badge[0]}">${badge[1]}</span></p>
+    <p class="norm__m">${L('Б', 'P')} ${m[0]}${NB}${L('г', 'g')} · ${L('Ж', 'F')} ${m[1]}${NB}${L('г', 'g')} · ${L('У', 'C')} ${m[2]}${NB}${L('г', 'g')}</p>
+    ${state === 'adaptive' ? `<p class="src">${L(`По фактическому расходу, ${DATE()}`, `Based on actual expenditure, ${DATE()}`)}</p>` : ''}
+    ${state === 'adaptive' || state === 'manual' ? `<div class="override"><span>${L('По профилю: 1 800 ккал', 'From your profile: 1,800 kcal')}</span><button class="btn">${I.undo}${L('Сбросить к расчёту', 'Reset to calculated')}</button></div>` : ''}
+  </section>`;
+}
+
+function ownGoal(state, o = {}) {
+  const on = state !== 'off';
+  const kcal = state === 'edited' ? 1900 : state === 'manual' ? 2100 : 1950;
+  const pct = state === 'manual' ? [30, 30, 40] : [27, 30, 43];
+  const g = (p, k) => Math.round(kcal * p / 100 / k);
+  const rows = on ? `
+    <li class="row"><span>${L('Ккал в день', 'Kcal a day')}</span><span class="inum${state === 'edited' ? ' inum--edited' : ''}">${n(kcal)} <small>${L('ккал', 'kcal')}</small></span></li>
+    <li class="row"><span><span class="dot" style="background:var(--color-protein)"></span>${L('Белки', 'Protein')}</span><span class="row__v"><span class="row__g">${g(pct[0], 4)}${NB}${L('г', 'g')}</span><span class="inum">${pct[0]} <small>%</small></span></span></li>
+    <li class="row"><span><span class="dot" style="background:var(--color-fat)"></span>${L('Жиры', 'Fat')}</span><span class="row__v"><span class="row__g">${g(pct[1], 9)}${NB}${L('г', 'g')}</span><span class="inum">${pct[1]} <small>%</small></span></span></li>
+    <li class="row"><span><span class="dot" style="background:var(--color-carbs)"></span>${L('Углеводы', 'Carbs')}</span><span class="row__v"><span class="row__g">${g(pct[2], 4)}${NB}${L('г', 'g')}</span><span class="inum">${pct[2]} <small>%</small></span></span></li>
+    <li class="row"><span>${L('Сумма долей', 'Total')}</span><span class="ok">✓ 100${lang === 'en' ? '' : NB}%</span></li>` : '';
+  const footer = state === 'adaptive' ? `<p class="list__footer${o.mark ? ' mark' : ''}" id="og-foot">${SOURCE(o.calc === undefined ? 1800 : o.calc)}</p>`
+    : state === 'off' ? `<p class="list__footer">${HINT()}</p>` : '';
+  return `<section class="list"><h2 class="list__title">${L('Своя норма', 'Own goal')}</h2>
+    <ul class="list__rows"><li class="row"><span>${L('Задать норму вручную', 'Set my own goal')}</span><span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}" ${state === 'adaptive' ? 'aria-describedby="og-foot"' : ''}></span></li>${rows}</ul>
+    ${footer}</section>`;
+}
+
+const profile = (state, o) => `<div class="scroll"><h1 class="large">${L('Профиль', 'Profile')}</h1>${normCard(state)}${ownGoal(state, o)}</div>${tabbar()}`;
+
+const desk = state => `<figure><div class="desk"><nav class="side" aria-hidden="true"><span>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Вес', 'Weight')}</span><span class="on">${L('Профиль', 'Profile')}</span></nav>
+  <div class="desk__main"><h1 class="large">${L('Профиль', 'Profile')}</h1>
+    <div class="desk__cols"><div class="desk__col">${ownGoal(state, { mark: true })}</div><div class="desk__col">${normCard(state)}</div></div></div></div>
+  <figcaption><b>${L('Десктоп', 'Desktop')}</b> — ${L('форма 3 : норма 2 (D.1). Подпись та же, в футере группы «Своя норма»; норма справа не меняется.', 'form 3 : target 2 (D.1). The same line, in the Own goal group footer; the target card on the right is unchanged.')}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['manual.adaptive_source', `По фактическому расходу, {date}${NB}— выключите, чтобы вернуться к расчёту по профилю: {n}${NB}ккал.`, 'Based on actual expenditure, {date}. Turn off to go back to the calculated goal: {n} kcal.', true],
+    ['manual.adaptive_source_nocalc', `По фактическому расходу, {date}${NB}— выключите, чтобы вернуться к расчёту по профилю.`, 'Based on actual expenditure, {date}. Turn off to go back to the calculated goal.', true],
+    ['manual.title / manual.toggle', 'Своя норма / Задать норму вручную', 'Own goal / Set my own goal'],
+    ['adaptive.source', 'По фактическому расходу, {date}', 'Based on actual expenditure, {date}'],
+    ['manual.by_profile / manual.reset', 'По профилю: {n} ккал / Сбросить к расчёту', 'From your profile: {n} kcal / Reset to calculated'],
+  ].map(([k, ru, en, nw]) => `<tr><td>${k}${nw ? ` <span class="new">${L('новый', 'new')}</span>` : ''}</td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-788 · ${L('«Своя норма»: подпись, когда норма из расхода', 'Own goal: source line when the target is from expenditure')}</h1>
+<p class="doc-lead">${L('Норма, принятая из расхода, сохраняется как своя (manual с adaptiveAt). Карточка нормы это уже подписывает, а группа «Своя норма» — нет: цифры выглядят введёнными руками, и непонятно, что даст выключатель. Решение — одна строка в футере группы, на месте подсказки про диетолога. Ничего не переименовываем: режим и правда «своя норма», а выключатель работает как раньше.', 'A target taken from expenditure is saved as your own (manual with adaptiveAt). The target card already says so; the Own goal group doesn’t, so the numbers look typed by hand and it’s unclear what the switch does. The fix is one line in the group footer, where the dietitian hint lives. Nothing is renamed: the mode really is “own goal”, and the switch works as before.')}</p>
+
+<section><h2 class="doc-h2">1 · ${L('Состояния на телефоне', 'States on the phone')}</h2>
+<div class="frames">
+${phone(profile('adaptive', { mark: true }), `<b>A · ${L('Из расхода, не правилась', 'From expenditure, untouched')}</b> — ${L('новая строка в футере (обведена): источник, дата и что будет при выключении, с числом расчёта. Карточка нормы без изменений.', 'the new footer line (outlined): source, date and what turning off does, with the calculated number. Target card unchanged.')}`)}
+${phone(profile('edited'), `<b>B · ${L('После ручной правки', 'After a manual edit')}</b> — ${L('поменяли 1 950 → 1 900: подпись пропадает сразу, как и в карточке (бейдж «не сохранено»). После сохранения норма становится обычной своей (C).', 'changed 1,950 → 1,900: the line goes away at once, as in the card (badge “not saved”). After saving it is a plain own goal (C).')}`)}
+${phone(profile('manual'), `<b>C · ${L('Обычная своя норма', 'Plain own goal')}</b> — ${L('без изменений: футера нет, в карточке «задана вручную».', 'unchanged: no footer, the card says “set manually”.')}`)}
+${phone(profile('off'), `<b>D · ${L('Выключили в A', 'Turned off from A')}</b> — ${L('то, что обещала подпись: в карточке расчёт по профилю 1 800 с «не сохранено», в футере обычная подсказка. Существующее поведение, для наглядности.', 'what the line promised: the card shows the calculated 1,800 with “not saved”, the footer shows the usual hint. Existing behaviour, shown for clarity.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">2 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">${desk('adaptive')}</div></section>
+
+<section><h2 class="doc-h2">3 · ${L('Правила', 'Rules')}</h2><ul class="doc-list">
+${L(`<li><b>Когда показывать:</b> те же условия, что у строки источника в карточке: <code>saved.manual.adaptiveAt</code> есть, выключатель включён, черновик не менялся (<code>!manualChanged</code>). Дата — та же <code>shortDate(adaptiveAt)</code>.</li>
+<li><b>Место:</b> футер группы «Своя норма» (<code>manualFooter</code>), вместо пустого футера. Ошибки и «не хватает N %» в этом состоянии невозможны (цифры не правились); если сработает предупреждение о низкой норме — строка источника первой, предупреждение второй строкой.</li>
+<li><b>Число:</b> <code>calc.kcal</code>, если расчёт есть (<code>calc.status === 'ok'</code>); иначе вариант без числа <code>manual.adaptive_source_nocalc</code>.</li>
+<li><b>VoiceOver:</b> у выключателя <code>aria-describedby</code> на футер, чтобы при фокусе прочиталось, откуда цифры и что будет при выключении.</li>
+<li><b>Не делаем:</b> не переименовываем режим и выключатель, не дублируем бейдж и кнопку «Сбросить к расчёту» — они в карточке. Новых токенов нет.</li>`,
+`<li><b>When:</b> the same conditions as the card’s source line: <code>saved.manual.adaptiveAt</code> is set, the switch is on, the draft is untouched (<code>!manualChanged</code>). Date — the same <code>shortDate(adaptiveAt)</code>.</li>
+<li><b>Where:</b> the Own goal group footer (<code>manualFooter</code>), which is empty in this state today. Errors and “N% left” can’t occur here (nothing was edited); if the low-target warning fires, the source line goes first and the warning second.</li>
+<li><b>Number:</b> <code>calc.kcal</code> when the calculation exists (<code>calc.status === 'ok'</code>); otherwise the variant without a number, <code>manual.adaptive_source_nocalc</code>.</li>
+<li><b>VoiceOver:</b> the switch gets <code>aria-describedby</code> pointing at the footer, so focus reads where the numbers came from and what turning off does.</li>
+<li><b>Not doing:</b> no renaming of the mode or the switch, no copy of the badge or the Reset button — they live in the card. No new tokens.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">4 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

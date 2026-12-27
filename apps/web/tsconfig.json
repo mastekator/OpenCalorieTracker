@@ -5,14 +5,8 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "vite-plugin-pwa/vanillajs"],
+    "types": ["vite/client"],
     "noEmit": true
   },
-  "include": [
-    "src",
-    ".storybook",
-    "vite.config.ts",
-    "pwa-assets.config.ts",
-    "pwa-splash.config.ts"
-  ]
+  "include": ["src", "vite.config.ts"]
 }

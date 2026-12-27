@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1093 · Body fat: weigh-in, chart, CSV import, report</title>
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-1093. Screen parts use tokens only (../oct-786/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; position: relative; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.phone.w320 { width: 320px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.bg-h { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.supp { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.supp i { width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--color-border-strong); flex: none; }
+.supp span { flex: 1; display: grid; } .supp small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chev { color: var(--color-text-disabled); display: grid; }
+.clamp { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- sheets ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-12); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); }
+.sheet--auto { top: auto; }
+.phone.tall .sheet { position: relative; top: auto; margin-top: var(--space-12); flex: 1; }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); flex: none; }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); padding: 0; }
+.sheet__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.sheet__body > * { flex-shrink: 0; }
+.sheet__foot { display: grid; gap: var(--space-2); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+.dialog { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); max-height: calc(100% - var(--space-12)); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-toast); overflow: hidden; }
+.dialog .sheet__foot { padding-bottom: var(--space-4); display: flex; justify-content: flex-end; }
+.desk .scrim { z-index: 1; }
+
+/* ---- fields and buttons ---- */
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4); box-sizing: border-box;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; min-width: 0; }
+.input > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input--big { min-height: var(--control-height-lg); font-size: var(--text-title-size); font-weight: 600; }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.ph { color: var(--color-text-secondary); font-weight: 400; }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-danger); }
+.hint { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.hint b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { min-height: var(--tap-min); min-width: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text);
+  font: 500 var(--text-subhead-size) var(--font-sans); }
+.chip[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.btn--danger { color: var(--color-danger); }
+.banner { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner svg { flex: none; color: var(--color-accent); }
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+.notice--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.notice ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.search { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text-secondary); }
+.search b { color: var(--color-text); font-weight: 400; flex: 1; }
+.hl { background: var(--color-accent-soft); color: var(--color-text); border-radius: var(--radius-sm); }
+
+/* ---- existing Weight screen parts (stand-ins) ---- */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg button { min-height: var(--tap-min); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: 500 var(--text-subhead-size) var(--font-sans); padding: 0 var(--space-2); overflow-wrap: anywhere; }
+.seg button[aria-pressed="true"] { background: var(--color-surface); font-weight: 600; box-shadow: 0 0 0 1px var(--color-separator); }
+.seg--sm button { min-height: 32px; font-size: var(--text-footnote-size); }
+.wbig { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); white-space: nowrap; }
+.wbig span { color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chart { display: block; width: 100%; height: auto; }
+.chart .pt { fill: var(--color-weight); }
+.chart .pt--soft { fill: var(--color-weight-soft); stroke: var(--color-weight); stroke-width: 1.5; }
+.chart .tr { fill: none; stroke: var(--color-weight); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.chart .goal { stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.chart .grid { stroke: var(--color-separator); stroke-width: 1; }
+.chart text { fill: var(--color-text-secondary); font: 11px var(--font-sans); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-weight); }
+.legend i.l { width: 16px; height: 3px; }
+.legend i.d { width: 16px; height: 0; border-top: 2px dashed var(--color-text-secondary); background: none; border-radius: 0; }
+.goalrow { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-subhead-size); }
+.goalrow svg { color: var(--color-text-secondary); }
+.wh2 { margin: var(--space-2) 0 0; font-size: var(--text-headline-size); }
+.wh3 { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.wrow .row__main span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrow b { color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wrow .d { color: var(--color-text-secondary); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* NEW: composition tiles (fat change, fat mass, lean mass) */
+.tiles { display: grid; margin: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); padding: var(--space-2) 0; min-width: 0; }
+.tile + .tile { border-top: 1px solid var(--color-separator); }
+.tile dt { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tile dd { margin: 0; font: 600 var(--text-subhead-size)/var(--text-subhead-lh) var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: var(--icon-size-xs); height: var(--icon-size-xs); margin-top: 2px; }
+.empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); text-align: center; }
+.empty h2 { margin: 0; font-size: var(--text-headline-size); }
+.empty p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); max-width: 32ch; }
+.empty__ic { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--color-weight-soft); color: var(--color-weight); }
+.empty__ic svg { width: 28px; height: 28px; }
+.btn--plain { color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); font-size: var(--text-subhead-size); }
+
+/* ---- weigh-in sheet (existing) + NEW body fat field ---- */
+.wstep { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; gap: var(--space-2); }
+.round { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text); }
+.wnum { text-align: center; font: 700 44px/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); white-space: nowrap; }
+.wnum small { font: 400 var(--text-body-size) var(--font-sans); color: var(--color-text-secondary); letter-spacing: 0; }
+.ruler { height: 48px; border-radius: var(--radius-md); background: repeating-linear-gradient(90deg, var(--color-separator) 0 1px, transparent 1px 12px); position: relative; }
+.ruler::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--color-accent); }
+.fat { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); }
+.fat .row__main { gap: 2px; }
+.fat .input { flex: none; width: 112px; justify-content: flex-end; padding: 0 var(--space-2) 0 var(--space-3); background: var(--color-bg); }
+.fat .input > span:first-child { flex: 1; text-align: end; }
+.clr { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-inline-end: calc(-1 * var(--space-1)); color: var(--color-text-secondary); }
+.xl .fat { flex-wrap: wrap; } .xl .fat .row__main { flex-basis: 100%; } .xl .fat .input { margin-inline-start: auto; width: 140px; }
+.kbd { flex: none; height: 216px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 6px var(--space-6); background: var(--color-surface-2); }
+.kbd span { display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--color-bg); font-size: 22px; }
+
+/* ---- import (existing ImportScreen) ---- */
+.scr { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.scr > * { flex-shrink: 0; }
+.scr__nav { display: flex; align-items: center; gap: var(--space-1); color: var(--color-accent); font-size: var(--text-body-size); margin-left: calc(-1 * var(--space-2)); }
+.scr__h { margin: 0; font: 700 var(--text-title-size)/1.2 var(--font-sans); }
+.scr__foot { display: flex; gap: var(--space-2); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); }
+.scr__foot .btn { flex: 1; min-height: var(--control-height-lg); }
+.scr__foot .btn + .btn { flex: 2; }
+.tiles--card { background: var(--color-surface); padding: 0 var(--space-4); }
+.tiles--card dd { font-size: var(--text-body-size); }
+.statg .stat b { font-size: var(--text-headline-size); white-space: nowrap; }
+.fline { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); min-width: 0; }
+.fline span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); max-width: 55%; min-height: var(--tap-min); color: var(--color-accent); font-weight: 600; font-size: var(--text-subhead-size); }
+.pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick--none { color: var(--color-text-secondary); font-weight: 400; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.stat { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); min-width: 0; }
+.stat b { font: 700 var(--text-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.stat span { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.xl .stats { grid-template-columns: minmax(0, 1fr); }
+.row--err .row__sub { color: var(--color-danger); }
+.banner--err { background: var(--color-danger-soft); } .banner--err svg { color: var(--color-danger); }
+.banner b { display: block; }
+.ok { width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--color-accent-soft); color: var(--color-accent); }
+.ok svg { width: 32px; height: 32px; }
+.drop { display: grid; place-items: center; gap: var(--space-2); padding: var(--space-6); border: 2px dashed var(--color-border-strong); border-radius: var(--radius-lg); color: var(--color-text-secondary); font-size: var(--text-subhead-size); text-align: center; }
+.newrow { background: var(--color-accent-soft); }
+.row svg.i { color: var(--color-text-secondary); }
+.newrow svg.i { color: var(--color-accent); }
+.sw { width: 51px; height: 31px; flex: none; border-radius: var(--radius-full); background: var(--color-accent); position: relative; }
+.sw::after { content: ''; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: var(--radius-full); background: var(--color-on-accent); }
+.sw--off { background: var(--color-surface-2); box-shadow: inset 0 0 0 1px var(--color-separator); }
+.sw--off::after { right: auto; left: 2px; background: var(--color-bg); box-shadow: 0 1px 2px var(--color-scrim); }
+.sw--dis { background: var(--color-surface-2); }
+.sw--dis::after { right: auto; left: 2px; background: var(--color-separator); }
+.row--dis .row__main > span:first-child { color: var(--color-text-secondary); }
+
+/* ---- report (stand-ins of OCT-925) + NEW lines ---- */
+.rhero { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.rhero p { margin: 0; }
+.rhero .verdict { font: 600 var(--text-title-size)/1.25 var(--font-sans); }
+.badge { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-full); background: var(--color-weight-soft); color: var(--color-weight); font-size: var(--text-footnote-size); font-weight: 600; }
+.badge svg { width: var(--icon-size-xs); height: var(--icon-size-xs); }
+.wtext { margin: 0; font-size: var(--text-body-size); line-height: var(--text-body-lh); }
+.statg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.sub-h { margin: var(--space-1) 0 0; font-size: var(--text-subhead-size); font-weight: 600; }
+.why { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.why h2 { margin: 0; font-size: var(--text-headline-size); display: flex; gap: var(--space-2); align-items: center; }
+.why h2 i { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--color-weight); flex: none; }
+.why ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-4); }
+.why li { display: grid; gap: var(--space-1); }
+.why li h3 { margin: 0; font-size: var(--text-body-size); line-height: var(--text-body-lh); }
+.why li p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.lk { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.lk i { width: 4px; height: 10px; border-radius: 1px; background: var(--color-separator); }
+.lk i.on { background: var(--color-text-secondary); }
+.li--new { position: relative; }
+.good { display: flex; gap: var(--space-2); align-items: flex-start; }
+.good svg { color: var(--color-accent); margin-top: 3px; }
+.group { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.card .mark, .why .mark { outline-offset: 4px; }
+/* desktop */
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator); background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.dmain { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; overflow: hidden; }
+.dcols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.dtable { width: 100%; border-collapse: collapse; font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.dtable th, .dtable td { padding: var(--space-2) var(--space-4); text-align: left; border-bottom: 1px solid var(--color-separator); }
+.dtable th { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.dtable td.n, .dtable th.n { text-align: right; }
+.dtable .nofat { color: var(--color-text-secondary); }
+.dfoot { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.dfoot .btn { min-width: 140px; }
+
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = '\u00a0';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const loc = () => lang === 'en' ? 'en-US' : 'ru-RU';
+const num = v => v.toLocaleString(loc(), { maximumFractionDigits: v < 100 ? 1 : 0 }).replace(/\s/g, NB);
+const pc = v => `${num(Math.round(v))}${lang === 'en' ? '' : NB}%`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'), close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  x: sv('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'), plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+};
+const U = u => ({ g: L('г', 'g'), mg: L('мг', 'mg'), mcg: L('мкг', 'µg'), iu: L('МЕ', 'IU') })[u];
+const amt = (v, u) => `${num(v)}${NB}${U(u)}`;
+I.down = sv('<path d="m7 10 5 5 5-5"/>'); I.alert = sv('<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>');
+I.wifi = sv('<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.7M12 20h.01"/>');
+const ML = () => L('мл', 'ml');
+
+// Edge data: 80 chars with spaces, one 40-char word.
+const LONG80 = () => L('Напиток сокосодержащий витаминизированный апельсин и юдзу с мякотью, без сахара 0,5', 'Vitamin-enriched orange and yuzu juice drink with pulp, no added sugar, 0.5 l bottle')
+  .padEnd(80, '.').slice(0, 80);
+const WORD40 = () => L('Мультивитаминныйапельсиновыйэнергетикзеро', 'Multivitaminorangeenergydrinkzerosugarmax').slice(0, 40);
+
+// The 8 module nutrients: [key, name, unit]
+const NUT = () => [['fiber', L('Клетчатка', 'Fiber'), 'g'], ['na', L('Натрий', 'Sodium'), 'mg'], ['k', L('Калий', 'Potassium'), 'mg'], ['ca', L('Кальций', 'Calcium'), 'mg'],
+  ['fe', L('Железо', 'Iron'), 'mg'], ['mg', L('Магний', 'Magnesium'), 'mg'], ['c', L('Витамин C', 'Vitamin C'), 'mg'], ['d', L('Витамин D', 'Vitamin D'), 'mcg']];
+const N = k => NUT().find(n => n[0] === k);
+const DRINK = () => 'You C1000 Orange';
+
+/* ---------- backgrounds and the existing dish sheet (stand-in) ---------- */
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), '', L('Вес', 'Weight'), L('Профиль', 'Profile')]
+  .map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const todayBg = () => `<div class="scroll"><h1 class="bg-h">${L('Сегодня', 'Today')}</h1><section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>640</b>${L('ккал', 'kcal')}</p></section></div>${tabbar(0)}`;
+const head = (t, back, close = true) => `<div class="sheet__head">${back ? `<button class="iconbtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2 id="dlg-t">${t}</h2>${close ? `<button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button>` : '<span></span>'}</div>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}${o.w320 ? ' w320' : ''}${o.xl ? ' xl' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const sheet = (title, body, foot, o = {}) => `${o.tall ? '' : todayBg() + '<div class="scrim"></div>'}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+  <div class="sheet__handle"></div>${head(title, o.back)}<div class="sheet__body${o.scroll ? ' scrolly' : ''}">${body}</div>${foot ? `<div class="sheet__foot">${foot}</div>` : ''}</div>${o.toast ? `<div class="toast" role="status">${o.toast}</div>` : ''}`;
+const btn = (t, k = '', icon = '', dis) => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}"${dis ? ' disabled aria-disabled="true"' : ''}>${icon}${t}</button>`;
+const input = (val, o = {}) => `<div class="input${o.focus ? ' input--focus' : ''}${o.err ? ' input--err' : ''}${o.off ? ' input--off' : ''}"${o.id ? ` id="${o.id}"` : ''}><span>${val}</span>${o.after || ''}</div>`;
+const fld = (lab, inner) => `<div class="field"><span class="lab">${lab}</span>${inner}</div>`;
+
+/* ---------- DishMicros with the new entry ----------
+
+/* ================= OCT-1093 ================= */
+I.scale = sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1-1.5"/>');
+I.target = sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/>');
+I.file = sv('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>');
+I.upload = sv('<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>');
+I.lock = sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+I.minus = sv('<path d="M5 12h14"/>'); I.cal = sv('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>');
+I.trash = sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
+I.pause = sv('<path d="M5 12h14"/><circle cx="12" cy="12" r="9"/>');
+I.cloud = sv('<path d="M2 2l20 20M7 18h10a4 4 0 0 0 1.5-7.7M6 8.5A5 5 0 0 0 7 18"/>');
+
+const LB = () => L('кг', 'kg');
+const kg = (v, u) => `${v < 0 ? '−' : v > 0 && u === '+' ? '+' : ''}${num(Math.abs(v))}${NB}${u === 'lb' ? 'lb' : LB()}`;
+const sgn = v => (v < 0 ? '−' : v > 0 ? '+' : '') + num(Math.abs(v));
+const PP = v => `${sgn(v)}${NB}${L('п.' + NB + 'п.', 'pts')}`;
+const fp = v => `${num(v)}${lang === 'en' ? '' : NB}%`;
+const swk = (cls = '') => `<span class="sw ${cls}" aria-hidden="true"></span>`;
+
+/* ---------- chart (SVG stand-in of WeightChart) ---------- */
+function series(from, to, step, a, b, amp, seed) {
+  const out = []; let i = 0;
+  for (let d = from; d <= to; d += step, i++) out.push({ d, y: a + (b - a) * (d - from) / Math.max(1, to - from) + Math.sin(i * 1.7 + seed) * amp + Math.sin(i * .6 + seed) * amp * .5 });
+  return out;
+}
+function chart(pts, o = {}) {
+  const W = 327, H = 150, pad = { l: 4, r: 34, t: 10, b: 20 };
+  const ys = pts.map(p => p.y).concat(o.goal ? [o.goal] : []);
+  let lo = Math.min(...ys), hi = Math.max(...ys); const sp = (hi - lo) || 1; lo -= sp * .25; hi += sp * .25;
+  const X = d => pad.l + (W - pad.l - pad.r) * (d / 90), Y = v => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+  let g = '';
+  [lo + (hi - lo) * .2, lo + (hi - lo) * .5, lo + (hi - lo) * .8].forEach(v => { g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - pad.r + 4}" y="${Y(v) + 4}">${num(Math.round(v * 2) / 2)}</text>`; });
+  const mon = lang === 'en' ? ['Oct', 'Nov', 'Dec'] : ['окт.', 'нояб.', 'дек.'];
+  [[10, mon[0]], [41, mon[1]], [71, mon[2]]].forEach(([d, t]) => { g += `<text x="${X(d)}" y="${H - 4}">${t}</text>`; });
+  if (o.goal) g += `<line class="goal" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(o.goal)}" y2="${Y(o.goal)}"/>`;
+  if (pts.length >= 3 && !o.noTrend) {
+    let t = pts[0].y; const tr = pts.map(p => (t += .3 * (p.y - t), [X(p.d), Y(t)]));
+    g += `<polyline class="tr" points="${tr.map(p => p.join(',')).join(' ')}"/>`;
+  }
+  g += pts.map(p => `<circle class="pt${o.soft ? ' pt--soft' : ''}" cx="${X(p.d)}" cy="${Y(p.y)}" r="${o.soft ? 3.5 : 3}"/>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria || ''}">${g}</svg>`;
+}
+const W90 = () => series(0, 89, 2, 78.6, 78.4, .35, 1);
+const F90 = () => series(6, 89, 4, 26.8, 25.4, .45, 2);
+
+/* ---------- Weight screen ---------- */
+const PER = () => `<div class="seg seg--sm" role="group" aria-label="${L('Период', 'Period')}">${[L('Месяц', 'Month'), L('3 мес', '3 mo'), L('Год', 'Year'), L('Всё', 'All')].map((t, i) => `<button aria-pressed="${i === 1}">${t}</button>`).join('')}</div>`;
+const MODE = (fat, mark) => `<div class="seg${mark ? ' mark' : ''}" role="group" aria-label="${L('График', 'Chart')}"><button aria-pressed="${!fat}">${L('Вес', 'Weight')}</button><button aria-pressed="${fat}">${L('Жир', 'Body fat')}</button></div>`;
+const NOTE = () => `<p class="note">${I.info}<span>${L('Бытовые весы оценивают жир неточно и зависят от воды. Смотрите на тренд за 2–3 недели, а не на одно взвешивание; взвешивайтесь в одно время, лучше утром.', 'Home scales estimate body fat roughly and depend on hydration. Watch the 2–3 week trend, not a single reading; weigh in at the same time, ideally in the morning.')}</span></p>`;
+const tiles = (pp, fm, lm, u) => `<dl class="tiles" aria-label="${L('Изменение по тренду за 3 месяца', 'Trend change over 3 months')}">
+  <div class="tile"><dt>${L('Жир', 'Body fat')}</dt><dd>${PP(pp)}</dd></div>
+  <div class="tile"><dt>${L('Жировая масса', 'Fat mass')}</dt><dd>${kg(fm, u || '+')}</dd></div>
+  <div class="tile"><dt>${L('Безжировая масса', 'Lean mass')}</dt><dd>${kg(lm, u || '+')}</dd></div></dl>`;
+const goalRow = () => `<div class="goalrow">${I.target}<span>${L('Цель 74 кг · осталось 4,4 кг', 'Goal 74 kg · 4.4 kg to go')}</span></div>`;
+function weightCard(mode, o = {}) {
+  const fatOn = mode === 'fat';
+  const top = o.noFat ? '' : MODE(fatOn, o.markMode);
+  if (!fatOn) return `<section class="card" aria-label="${L('Вес', 'Weight')}">${top}
+    <p class="wbig"><b>${num(78.4)}</b><span>${L('кг · сегодня', 'kg · today')}</span></p><p class="muted">${L('−0,2 кг с 18 сент.', '−0.2 kg since Sep 18')}</p>
+    ${PER()}${chart(W90(), { goal: 74, aria: L('График веса', 'Weight chart') })}
+    <p class="muted">${L('За 3 месяца по тренду: −0,2 кг', 'Trend over 3 months: −0.2 kg')}</p>
+    <p class="legend"><span><i></i>${L('взвешивания', 'weigh-ins')}</span><span><i class="l"></i>${L('тренд', 'trend')}</span><span><i class="d"></i>${L('цель', 'goal')}</span></p>${goalRow()}</section>`;
+  const pts = o.few ? F90().slice(-2) : F90();
+  const u = o.lb ? 'lb' : '';
+  return `<section class="card" aria-label="${L('Процент жира', 'Body fat')}">${top}
+    <p class="wbig"><b>${o.big || fp(25.4)}</b><span>${o.when || L('жир · сегодня', 'body fat · today')}</span></p>
+    <p class="muted">${o.few ? L('Второе взвешивание с жиром', 'Second weigh-in with body fat') : o.since || L('−1,4 п.' + NB + 'п. с 24 сент.', '−1.4 pts since Sep 24')}</p>
+    ${PER()}<div${o.markChart ? ' class="mark"' : ''}>${chart(pts, { soft: true, aria: L('График процента жира', 'Body fat chart') })}</div>
+    ${o.few ? `<p class="muted">${L('Тренд появится после 3 взвешиваний с процентом жира', 'The trend appears after 3 weigh-ins with body fat')}</p>`
+      : `<p class="muted">${L('За 3 месяца по тренду:', 'Trend over 3 months:')}</p><div${o.markTiles ? ' class="mark"' : ''}>${o.tiles || tiles(-1.4, -1.1, 0.9, u)}</div>`}
+    <p class="legend"><span><i></i>${L('взвешивания с жиром', 'weigh-ins with body fat')}</span>${o.few ? '' : `<span><i class="l"></i>${L('тренд', 'trend')}</span>`}</p>
+    <div${o.markNote ? ' class="mark"' : ''}>${NOTE()}</div></section>`;
+}
+const wrows = (o = {}) => [
+  [L('Вт, 15 дек.', 'Tue, Dec 15'), 78.4, 25.4, -0.2], [L('Сб, 12 дек.', 'Sat, Dec 12'), 78.6, null, 0.3], [L('Ср, 9 дек.', 'Wed, Dec 9'), 78.3, 25.6, -0.1], [L('Вс, 6 дек.', 'Sun, Dec 6'), 78.4, 25.9, 0]]
+  .map(([d, w, f, df], i) => `<li class="row wrow${o.mark && i === 0 ? ' mark' : ''}"><span class="row__main"><span>${d}</span>${f && !o.noFat ? `<span class="row__sub">${L('жир', 'body fat')} ${fp(f)}</span>` : ''}</span><span class="d">${df ? sgn(df) : '0'}</span><b>${kg(w)}</b></li>`).join('');
+const importRow = mark => `<ul class="list__rows"><li class="row${mark ? ' mark' : ''}" style="color:var(--color-accent)">${I.upload}<span class="row__main"><span style="font-weight:600">${L('Перенести взвешивания из CSV', 'Import weigh-ins from CSV')}</span><span class="row__sub">${L('История с умных весов: дата, вес, жир', 'History from your smart scale: date, weight, body fat')}</span></span><span class="chev">${I.chev}</span></li></ul>`;
+const weightScreen = (mode, o = {}) => `<div class="scroll"><h1 class="bg-h">${L('Вес', 'Weight')}</h1>${weightCard(mode, o)}
+  ${o.cut ? '' : `${btn(L('Записать вес', 'Log weight'), 'tonal', I.plus)}<h2 class="wh2">${L('Все взвешивания', 'All weigh-ins')}</h2><div class="list"><p class="wh3">${L('Декабрь 2026', 'December 2026')}</p><ul class="list__rows">${wrows(o)}</ul></div>${o.importRow ? importRow(o.markImport) : ''}`}</div>${tabbar(3)}`;
+
+/* ---------- weigh-in sheet ---------- */
+function fatField(o = {}) {
+  return `<div class="fat${o.mark ? ' mark' : ''}"><span class="row__main"><label for="fat-${o.id || 'a'}">${L('Жир, %', 'Body fat, %')}</label><span class="row__sub">${L('Необязательно · с умных весов', 'Optional · from a smart scale')}</span></span>
+    ${input(o.val ? o.val : `<span class="ph">—</span>`, { focus: o.focus, err: o.err, id: 'fat-' + (o.id || 'a'), after: o.val && !o.focus ? `<span class="clr" role="button" aria-label="${L('Очистить процент жира', 'Clear body fat')}">${I.x}</span>` : `<span class="unit">%</span>` })}</div>
+    ${o.err ? `<p class="err" role="alert">${L('Введите от 3 до 60 %', 'Enter 3–60%')}</p>` : ''}`;
+}
+function weighSheet(o = {}) {
+  const title = o.edit ? L('Взвешивание · 9 дек.', 'Weigh-in · Dec 9') : L('Записать вес', 'Log weight');
+  const body = `<ul class="list__rows"><li class="row">${I.cal}<span class="row__main"><span>${L('Дата', 'Date')}</span></span><span class="row__v">${o.edit ? L('Ср, 9 дек.', 'Wed, Dec 9') : L('Сегодня', 'Today')}</span><span class="chev">${I.chev}</span></li></ul>
+    ${o.replace ? `<p class="notice${o.markReplace ? ' mark' : ''}">${I.info}<span>${L('За сегодня уже записано 78,4${NB}кг, жир 25,4${NB}%. Сохраним новые значения вместо них. Поле жира пустое — 25,4${NB}% останется.', 'You already logged 78.4 kg, body fat 25.4% for today. Saving will replace them. Body fat is empty, so 25.4% stays.')}</span></p>` : ''}
+    <div class="wstep"><span class="round">${I.minus}</span><div class="wnum">${num(o.w || 78.4)}<small> ${LB()}</small></div><span class="round">${I.plus}</span></div>
+    ${o.kbd ? '' : '<div class="ruler" aria-hidden="true"></div>'}
+    ${fatField({ ...o.fat, id: o.id })}
+    ${o.kbd ? '' : `<p class="hint">${L('Взвешивайтесь в одно время — лучше утром, до завтрака. Так записи проще сравнивать.', 'Weigh yourself at the same time each day, ideally in the morning before breakfast. That makes entries easier to compare.')}</p>`}`;
+  const foot = btn(L('Сохранить', 'Save'), 'primary') + (o.edit ? `<button class="btn btn--wide btn--danger">${I.trash}${L('Удалить взвешивание', 'Delete weigh-in')}</button>` : '');
+  const sh = `<div class="scroll"><h1 class="bg-h">${L('Вес', 'Weight')}</h1></div>${tabbar(3)}<div class="scrim"></div>
+  <div class="sheet${o.kbd ? '' : ' sheet--auto'}" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="sheet__handle"></div>${head(title)}<div class="sheet__body${o.tallBody ? '' : ''}">${body}</div>
+  ${o.kbd ? `<div class="sheet__foot" style="padding-bottom:var(--space-3)">${btn(L('Сохранить', 'Save'), 'primary')}</div><div class="kbd" aria-hidden="true">${['1', '2', '3', '4', '5', '6', '7', '8', '9', lang === 'en' ? '.' : ',', '0', '⌫'].map(k => `<span>${k}</span>`).join('')}</div>` : `<div class="sheet__foot">${foot}</div>`}</div>
+  ${o.toast ? `<div class="toast" role="status">${o.toast}</div>` : ''}`;
+  return sh;
+}
+
+/* ---------- import ---------- */
+const scr = (title, body, foot, o = {}) => `<div class="scr"><span class="scr__nav">${I.back}${o.back || L('Интеграции', 'Integrations')}</span><h1 class="scr__h">${title}</h1>${body}</div>${foot ? `<div class="scr__foot">${foot}</div>` : ''}`;
+const IMP = () => L('Импорт истории', 'Import history');
+const FNAME = o => o && o.longName ? LONG80F() : 'scale-export-2026.csv';
+const LONG80F = () => L('Экспорт взвешиваний умные весы домашние ванная комната с 2023 по декабрь 2026 года.csv', 'Smart scale bathroom weigh-ins export from January 2023 to December 2026 all users.csv').padEnd(80, '_').slice(0, 76) + '.csv';
+const fline = o => `<p class="fline">${I.file}<span>${L('Взвешивания', 'Weigh-ins')} · ${FNAME(o)}</span></p>`;
+function importSource(o = {}) {
+  const src = [[L('Экспорт OCT (JSON)', 'OCT export (JSON)'), L('С другого сервера OCT — без потерь', 'From another OCT server — nothing lost')], ['MyFitnessPal', L('ZIP из «Export data» на сайте MFP или CSV из него', 'The ZIP from “Export data” on the MFP site, or the CSV in it')],
+    ['Cronometer', L('CSV «Servings» из Export Data в настройках аккаунта', 'The “Servings” CSV from Export Data in account settings')], [L('Другой CSV', 'Other CSV'), L('Покажете, где какая колонка', 'You show which column is which')]];
+  return scr(IMP(), `<div class="list"><p class="list__title">${L('Откуда переносим', 'Where from')}</p><ul class="list__rows">${src.map(([t, d]) => `<li class="row">${I.file}<span class="row__main"><span>${t}</span><span class="row__sub">${d}</span></span><span class="chev">${I.chev}</span></li>`).join('')}</ul></div>
+    <div class="list"><p class="list__title">${L('Вес', 'Weight')}</p><ul class="list__rows"><li class="row newrow${o.mark ? ' mark' : ''}">${I.scale}<span class="row__main"><span>${L('Взвешивания из CSV', 'Weigh-ins from CSV')}</span><span class="row__sub">${L('Дата, вес и процент жира из приложения умных весов', 'Date, weight and body fat from your smart scale app')}</span></span><span class="chev">${I.chev}</span></li></ul>
+    ${o.offline ? `<p class="list__footer">${L('Нужна сеть: файл разбирается на сервере', 'Needs a connection: the file is read on the server')}</p>` : ''}</div>
+    <p class="note">${I.lock}<span>${L('Файл разбирается на вашем сервере. ИИ не используется.', 'The file is read on your server. No AI is used.')}</span></p>`);
+}
+const mrow = (lab, col, ex, o = {}) => `<li class="row${o.err ? ' row--err' : ''}"><span class="row__main"><span>${lab}</span><span class="row__sub">${o.err || ex}</span></span><span class="pick${col ? '' : ' pick--none'}"><span>${col || L('Не выбрано', 'Not set')}</span>${I.down}</span></li>`;
+function importMap(o = {}) {
+  const cols = o.longCols ? [WORD40(), LONG80().slice(0, 40)] : [L('Дата', 'Date'), L('Вес', 'Weight')];
+  return scr(L('Взвешивания из CSV', 'Weigh-ins from CSV'), `${fline(o)}<p class="muted">${L('Покажите, в какой колонке что лежит. Мы угадали, что смогли.', 'Show which column holds what. We guessed what we could.')}</p>
+    <ul class="list__rows">${mrow(L('Дата *', 'Date *'), o.longCols ? 'Time' : 'Time', L('пример: 2026-12-15 07:12', 'e.g. 2026-12-15 07:12'))}
+      ${mrow(L('Вес *', 'Weight *'), o.noW ? '' : cols[1] === L('Вес', 'Weight') ? 'Weight' : cols[1], L('пример: 172.9', 'e.g. 172.9'), { err: o.noW ? L('Выберите колонку — без веса взвешивания нет', 'Pick a column — a weigh-in needs a weight') : '' })}
+      ${mrow(L('Жир, %', 'Body fat, %'), o.noFat ? '' : (o.longCols ? cols[0] : 'Body Fat'), o.noFat ? L('нет в файле — перенесём только вес', 'not in the file — only weight will be imported') : L('пример: 25.4', 'e.g. 25.4'))}</ul>
+    <div class="field${o.markUnit ? ' mark' : ''}"><span class="lab">${L('Вес в файле', 'Weight in the file')}</span><div class="seg" role="group"><button aria-pressed="false">${L('Килограммы', 'Kilograms')}</button><button aria-pressed="true">${L('Фунты', 'Pounds')}</button></div>
+      <p class="hint">${L('Похоже на фунты: значения 168–176. В дневник запишем 76,2–79,8 кг.', 'Looks like pounds: values 168–176. Saved as 76.2–79.8 kg.')}</p></div>
+    <div class="field"><span class="lab">${L('Десятичный разделитель', 'Decimal separator')}</span><div class="seg" role="group"><button aria-pressed="true">1.5</button><button aria-pressed="false">1,5</button></div></div>`,
+    `<button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L('Дальше', 'Next')}</button>`, { back: IMP() });
+}
+const prow = (d, w, f) => `<li class="row"><span class="row__main"><span>${d}</span></span><span class="row__v">${kg(w)}${f ? ` · ${fp(f)}` : ` · <span class="ph">${L('без жира', 'no fat')}</span>`}</span></li>`;
+function importPreview(o = {}) {
+  const n = o.n ?? 386, m = o.m ?? 360, k = o.k ?? 26;
+  const nothing = o.nothing;
+  const bad = [[18, L('нет веса', 'no weight')], [52, L('вес вне 20–300 кг', 'weight outside 20–300 kg')], [77, L('жир 72 % вне 3–60 % — перенесём только вес', 'body fat 72% is outside 3–60% — weight only')]];
+  return scr(L('Взвешивания из CSV', 'Weigh-ins from CSV'), `${fline(o)}
+    <dl class="tiles tiles--card${o.markStats ? ' mark' : ''}"><div class="tile"><dt>${L('Взвешиваний в файле', 'Weigh-ins in the file')}</dt><dd>${num(n)}</dd></div><div class="tile"><dt>${L('из них с жиром', 'with body fat')}</dt><dd>${num(m)}</dd></div>
+      <div class="tile"><dt>${L('Дни уже есть в дневнике — пропустим, ваши записи не меняются', 'Days already in the diary — skipped, your entries stay as they are')}</dt><dd>${num(k)}</dd></div>${nothing ? '' : `<div class="tile"><dt>${L('Несколько взвешиваний за день — возьмём самое раннее', 'Several weigh-ins a day — we take the earliest')}</dt><dd>${num(14)}</dd></div>`}</dl>
+    ${nothing ? `<p class="notice">${I.info}<span>${L('Все эти дни уже есть в дневнике — переносить нечего. Ваши взвешивания не перезаписываем.', 'All these days are already in your diary — nothing to import. Your own weigh-ins are never overwritten.')}</span></p>`
+      : `<div class="list"><p class="list__title">${L('Первые строки', 'First rows')}</p><ul class="list__rows">${prow(L('15 дек. 2026', 'Dec 15, 2026'), 78.4, 25.4)}${prow(L('14 дек. 2026', 'Dec 14, 2026'), 78.6, null)}${prow(L('13 дек. 2026', 'Dec 13, 2026'), 78.3, 25.6)}</ul></div>
+      <div class="list${o.markBad ? ' mark' : ''}"><p class="list__title">${L('Не распознано · 3 строки', 'Not recognised · 3 rows')}</p><ul class="list__rows">${bad.map(([l, r]) => `<li class="row row--err"><span class="row__main"><span>${L('Строка', 'Row')} ${l}</span><span class="row__sub">${r}</span></span></li>`).join('')}</ul></div>`}`,
+    nothing ? `<button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--tonal">${L('Выбрать другой файл', 'Pick another file')}</button>`
+      : `<button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L(`Перенести ${num(n - k)}`, `Import ${num(n - k)}`)}</button>`, { back: IMP() });
+}
+const importErr = () => scr(L('Взвешивания из CSV', 'Weigh-ins from CSV'), `<div class="banner banner--err" role="alert">${I.alert}<span><b>${L('Не получилось прочитать файл', 'Couldn’t read the file')}</b>${L('Не нашли ни дат, ни чисел, похожих на вес. Нужен CSV с колонками даты и веса — так выгружают приложения весов.', 'No dates or weight-like numbers found. You need a CSV with date and weight columns — the way scale apps export it.')}</span></div>
+  <div class="drop">${I.upload}<span>${L('Выберите другой файл', 'Pick another file')}</span></div><p class="hint">${L('CSV до 50 МБ.', 'CSV up to 50 MB.')}</p>`, '', { back: IMP() });
+const importDone = () => `<div class="scr" style="justify-content:center"><div class="empty"><span class="ok">${I.check}</span><h2>${L('Перенесли 360 взвешиваний', 'Imported 360 weigh-ins')}</h2><p>${L('У 336 из них есть процент жира. Они уже на экране «Вес» и в отчётах и правятся как обычные.', '336 of them have body fat. They’re already on the Weight screen and in reports, and edit like any other.')}</p>
+  ${btn(L('Открыть вес', 'Open weight'), 'primary')}<button class="btn">${L('К интеграциям', 'Back to integrations')}</button></div></div>`;
+
+/* ---------- report ---------- */
+const lk = n => `<span class="lk"><i class="on"></i><i class="${n > 1 ? 'on' : ''}"></i><i class="${n > 2 ? 'on' : ''}"></i>${[0, L('Маловероятно', 'Less likely'), L('Возможно', 'Possible'), L('Вероятно', 'Likely')][n]}</span>`;
+const rTop = () => `<span class="scr__nav">${I.back}${L('Отчёты', 'Reports')}</span><h1 class="scr__h">${L('16 нояб. – 13 дек.', 'Nov 16 – Dec 13')}</h1>`;
+function reportScreen(o = {}) {
+  return `<div class="scroll" style="padding-top:var(--space-12)">${rTop()}
+  <section class="rhero${o.mark ? ' mark' : ''}"><p class="muted">${L('Главное', 'Key takeaway')}</p><p class="verdict">${L('Вес почти не изменился, но жир снизился на 1,4 п.' + NB + 'п. — похоже, уходит жир', 'The weight barely moved, but body fat fell by 1.4 pts — it looks like fat is going')}</p>
+    <p class="muted">${L('В среднем 1 840 ккал в день при норме 1 900; дневник заполнен 26 дней из 28.', 'On average 1,840 kcal a day against a 1,900 target; the diary is filled 26 days of 28.')}</p></section>
+  <section class="card"><span class="badge">${L('вес держится', 'weight holds')}</span><p class="wtext">${L('Жир снижается, а вес держат вода или мышцы. Похоже, план работает — смотрите на тренд жира, а не на весы.', 'Body fat is going down while water or muscle hold the weight. It looks like the plan works — watch the fat trend, not the scale.')}</p>
+    ${chart(series(0, 89, 3, 78.6, 78.4, .3, 3), { aria: L('График веса', 'Weight chart') })}
+    <div class="statg"><div class="stat"><span>${L('По тренду', 'By trend')}</span><b>${kg(-0.2)}</b></div><div class="stat"><span>${L('Темп', 'Pace')}</span><b>${kg(-0.05)}/${L('нед.', 'wk')}</b><span>${L('план −0,5', 'plan −0.5')}</span></div></div>
+    <div class="${o.markComp ? 'mark' : ''}" style="display:grid;gap:var(--space-2)"><p class="sub-h">${L('Состав тела', 'Body composition')}</p>${tiles(-1.4, -1.1, 0.9)}<p class="muted">${L('По тренду 8 взвешиваний с жиром. Бытовые весы оценивают жир неточно — это ориентир, а не замер.', 'By the trend of 8 weigh-ins with body fat. Home scales estimate body fat roughly — a guide, not a measurement.')}</p></div></section>
+  </div>`;
+}
+function whyCard(kind, o = {}) {
+  if (kind === 'stall') return `<section class="why"><h2><i></i>${L('Почему вес мог стоять', 'Why the weight may have stalled')}</h2><ul>
+    <li class="li--new${o.mark ? ' mark' : ''}"><h3>${L('Жир снизился, а вес стоит', 'Body fat fell while weight held')}</h3>${lk(2)}<p>${L('Жир −1,4 п.' + NB + 'п. по тренду: жировая масса −1,1 кг, безжировая +0,9 кг. Похоже, уходит жир, а вес держат вода или мышцы.', 'Body fat −1.4 pts by trend: fat mass −1.1 kg, lean mass +0.9 kg. It looks like fat is going while water or muscle hold the weight.')}</p></li>
+    <li><h3>${L('Часть еды не записана', 'Some food is not logged')}</h3>${lk(2)}<p>${L('Около 160 ккал в день нет в дневнике.', 'About 160 kcal a day are missing from the diary.')}</p></li>
+    <li><h3>${L('Колебания воды', 'Water swings')}</h3>${lk(1)}<p>${L('Между соседними взвешиваниями вес менялся на 0,9 кг. Так бывает от солёного, тренировок или цикла.', 'Your weight moved by 0.9 kg between neighbouring weigh-ins. Salty food, workouts or the cycle can do that.')}</p></li></ul></section>`;
+  if (kind === 'lean') return `<section class="why"><h2><i></i>${L('Вес снижается быстрее плана', 'Weight is dropping faster than planned')}</h2><ul>
+    <li class="li--new${o.mark ? ' mark' : ''}"><h3>${L('Изменение за счёт воды или мышц, а не жира', 'The change came from water or muscle, not fat')}</h3>${lk(2)}<p>${L('Из −2,4 кг по тренду −1,6 кг — безжировая масса: вероятно, вода. Если так и пойдёт, стоит проверить белок.', 'Of the −2.4 kg trend, −1.6 kg is lean mass: probably water. If it keeps going like this, check your protein.')}</p></li>
+    <li><h3>${L('Норма посчитана для другого веса', 'The target is set for another weight')}</h3>${lk(1)}<p>${L('В профиле 80 кг, на весах 77,6 кг.', 'The profile says 80 kg, the scale says 77.6 kg.')}</p></li></ul></section>`;
+  if (kind === 'up') return `<section class="why"><h2><i></i>${L('Почему вес шёл против плана', 'Why the weight moved against the plan')}</h2><ul>
+    <li class="li--new${o.mark ? ' mark' : ''}"><h3>${L('Рост за счёт безжировой массы: вода или мышцы', 'The gain is lean mass: water or muscle')}</h3>${lk(2)}<p>${L('Вес +0,8 кг по тренду, а жир −0,3 п.' + NB + 'п.: жировая масса не выросла.', 'Weight +0.8 kg by trend while body fat −0.3 pts: fat mass did not grow.')}</p></li>
+    <li><h3>${L('Пт: выше нормы', 'Fri: above target')}</h3>${lk(2)}<p>${L('Выше нормы в 3 из 4.', 'Above the target on 3 of 4.')}</p></li></ul></section>`;
+  return `<section class="why"><h2><i></i>${L('Набор идёт по плану', 'The gain is on plan')}</h2><p class="group">${L('Что помогло', 'What helped')}</p>
+    <div class="good${o.mark ? ' mark' : ''}">${I.check}<p class="wtext" style="font-size:var(--text-subhead-size)">${L('Набор в основном безжировой: +1,2 из +1,5 кг по тренду, жир +0,2 п.' + NB + 'п.', 'The gain is mostly lean: +1.2 of +1.5 kg by trend, body fat +0.2 pts.')}</p></div></section>`;
+}
+
+/* ---------- settings / share ---------- */
+function reportSettings(o = {}) {
+  const wOff = o.weightOff;
+  const rows = [[L('Вес', 'Weight'), L('Взвешивания периода и причины, почему вес двигался', 'Weigh-ins of the period and why the weight moved'), wOff ? 'sw--off' : ''],
+    [L('Состав тела', 'Body composition'), wOff ? L('Работает вместе с весом', 'Works together with weight') : L('Процент жира с весов', 'Body fat from your scale'), wOff ? 'sw--dis' : '', true],
+    [L('Рост, возраст и пол', 'Height, age and sex'), L('Строка в шапке отчёта и расчёт расхода', 'The header line and the energy use estimate'), '']];
+  return scr(L('Отчёты', 'Reports'), `<div class="list"><p class="list__title">${L('Данные в отчёте', 'Data in the report')}</p><ul class="list__rows">${rows.map(([t, d, c, n]) =>
+    `<li class="row${n && wOff ? ' row--dis' : ''}${n && o.mark ? ' mark' : ''}"><span class="row__main"><span>${t}</span><span class="row__sub">${d}</span></span>${swk(c)}</li>`).join('')}</ul>
+    <p class="list__footer">${L('Эти данные показываются в отчёте и передаются провайдеру ИИ, когда отчёт формируется. Имя, email, фото и заметки — никогда.', 'This data is shown in the report and sent to the AI provider when a report is created. Your name, email, photos and notes never are.')}</p></div>`, '', { back: L('Настройки', 'Settings') });
+}
+function shareSheet(o = {}) {
+  const f = [L('Одна длинная картинка', 'One long image'), L('Серия для сторис', 'Story series'), 'PDF', L('Текстом', 'As text')];
+  return sheet(L('Поделиться отчётом', 'Share report'), `<ul class="list__rows">${f.map((t, i) => `<li class="row"><span class="row__main"><span>${t}</span></span>${i === 0 ? `<span style="color:var(--color-accent)">${I.check}</span>` : ''}</li>`).join('')}</ul>
+    <ul class="list__rows"><li class="row${o.mark ? ' mark' : ''}"><span class="row__main"><span>${L('Вес и данные о себе', 'Weight and personal details')}</span><span class="row__sub">${L('Карточка веса, состав тела, причины по весу и строка «175 см · 34 года · м»', 'Weight card, body composition, weight reasons and the line “175 cm · 34 y · m”')}</span></span>${swk()}</li></ul>
+    <p class="note">${I.lock}<span>${L('Отчёт увидит тот, кому вы его отправите. Имя, email и фото в него не попадают.', 'Whoever you send it to will see the report. Your name, email and photos are never included.')}</span></p>`, btn(L('Поделиться', 'Share'), 'primary'));
+}
+
+/* ---------- desktop ---------- */
+const side = on => `<nav class="side" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), L('Вес', 'Weight'), L('Отчёты', 'Reports'), L('Профиль', 'Profile'), L('Интеграции', 'Integrations')].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const deskWeight = () => `<div class="desk">${side(2)}<main class="dmain"><h1 class="bg-h">${L('Вес', 'Weight')}</h1><div class="dcols"><div>${weightCard('fat')}</div>
+  <div style="display:grid;gap:var(--space-3)">${btn(L('Записать вес', 'Log weight'), 'tonal', I.plus)}<h2 class="wh2">${L('Все взвешивания', 'All weigh-ins')}</h2><ul class="list__rows">${wrows()}</ul>${importRow()}</div></div></main></div>`;
+const deskImport = () => {
+  const r = [[L('15 дек. 2026, 07:12', 'Dec 15, 2026, 07:12'), 78.4, 25.4], [L('14 дек. 2026, 07:30', 'Dec 14, 2026, 07:30'), 78.6, null], [L('13 дек. 2026, 06:58', 'Dec 13, 2026, 06:58'), 78.3, 25.6], [L('12 дек. 2026, 07:05', 'Dec 12, 2026, 07:05'), 78.5, 25.7]];
+  return `<div class="desk">${side(5)}<main class="dmain" style="max-width:760px"><span class="scr__nav">${I.back}${IMP()}</span><h1 class="scr__h">${L('Взвешивания из CSV', 'Weigh-ins from CSV')}</h1>${fline()}
+  <dl class="tiles tiles--card"><div class="tile"><dt>${L('Взвешиваний в файле', 'Weigh-ins in the file')}</dt><dd>386</dd></div><div class="tile"><dt>${L('из них с жиром', 'with body fat')}</dt><dd>360</dd></div><div class="tile"><dt>${L('Дни уже есть в дневнике — пропустим, ваши записи не меняются', 'Days already in the diary — skipped, your entries stay as they are')}</dt><dd>26</dd></div></dl>
+  <table class="dtable"><thead><tr><th>${L('Когда', 'When')}</th><th class="n">${L('Вес', 'Weight')}</th><th class="n">${L('Жир', 'Body fat')}</th></tr></thead><tbody>${r.map(([d, w, f], i) => `<tr><td>${d}</td><td class="n">${kg(w)}</td><td class="n${f ? '' : ' nofat'}">${f ? fp(f) : '—'}</td></tr>`).join('')}</tbody></table>
+  <div class="list"><p class="list__title">${L('Не распознано · 3 строки', 'Not recognised · 3 rows')}</p><ul class="list__rows"><li class="row row--err"><span class="row__main"><span>${L('Строка 18', 'Row 18')}</span><span class="row__sub">${L('нет веса', 'no weight')}</span></span></li><li class="row row--err"><span class="row__main"><span class="clamp">${L('Строка 77', 'Row 77')} · ${WORD40()}</span><span class="row__sub">${L('дата не читается', 'unreadable date')}</span></span></li></ul></div>
+  <div class="dfoot"><button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L('Перенести 360', 'Import 360')}</button></div></main></div>`;
+};
+
+const fig = (inner, cap, o) => phone(inner, cap, o);
+const cap = (k, t, d) => `<b>${k} · ${t}</b> — ${d}`;
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['weight.fat.field', 'Жир, %', 'Body fat, %'], ['weight.fat.field_hint', 'Необязательно · с умных весов', 'Optional · from a smart scale'], ['weight.fat.clear', 'Очистить процент жира', 'Clear body fat'],
+    ['weight.fat.range', 'Введите от 3 до 60 %', 'Enter 3–60%'],
+    ['weighing.replace_with_fat', 'За {date} уже записано {weight}, жир {fat}. Сохраним новые значения вместо них. Поле жира пустое — {fat} останется.', 'You already logged {weight}, body fat {fat} for {date}. Saving will replace them. Body fat is empty, so {fat} stays.'],
+    ['weighing.saved_with_fat', 'Записали {weight} · жир {fat}', 'Logged {weight} · body fat {fat}'],
+    ['weight.chart.weight', 'Вес', 'Weight'], ['weight.chart.fat', 'Жир', 'Body fat'], ['weight.chart.aria', 'График', 'Chart'],
+    ['weight.fat.when', 'жир · {when}', 'body fat · {when}'], ['weight.fat.since', '{pp} п. п. с {date}', '{pp} pts since {date}'],
+    ['weight.fat.trend_over', 'За {period} по тренду:', 'Trend over {period}:'],
+    ['weight.fat.tile.pp / fat / lean', 'Жир · Жировая масса · Безжировая', 'Body fat · Fat mass · Lean mass'],
+    ['weight.fat.change (VoiceOver, текст)', 'Жир {pp} п. п. · жировая масса {fat} · безжировая {lean}', 'Body fat {pp} pts · fat mass {fat} · lean mass {lean}'],
+    ['weight.fat.trend_soon', 'Тренд появится после 3 взвешиваний с процентом жира', 'The trend appears after 3 weigh-ins with body fat'],
+    ['weight.fat.legend', 'взвешивания с жиром', 'weigh-ins with body fat'],
+    ['weight.fat.note', 'Бытовые весы оценивают жир неточно и зависят от воды. Смотрите на тренд за 2–3 недели, а не на одно взвешивание; взвешивайтесь в одно время, лучше утром.', 'Home scales estimate body fat roughly and depend on hydration. Watch the 2–3 week trend, not a single reading; weigh in at the same time, ideally in the morning.'],
+    ['weight.list.fat', 'жир {fat}', 'body fat {fat}'],
+    ['weight.import.row', 'Перенести взвешивания из CSV', 'Import weigh-ins from CSV'], ['weight.import.row_hint', 'История с умных весов: дата, вес, жир', 'History from your smart scale: date, weight, body fat'],
+    ['import.src.weighins', 'Взвешивания из CSV', 'Weigh-ins from CSV'], ['import.src.weighins_hint', 'Дата, вес и процент жира из приложения умных весов', 'Date, weight and body fat from your smart scale app'],
+    ['import.map.weight / fat', 'Вес * · Жир, %', 'Weight * · Body fat, %'], ['import.map.no_weight', 'Выберите колонку — без веса взвешивания нет', 'Pick a column — a weigh-in needs a weight'],
+    ['import.map.no_fat', 'нет в файле — перенесём только вес', 'not in the file — only weight will be imported'],
+    ['import.map.unit', 'Вес в файле: Килограммы | Фунты', 'Weight in the file: Kilograms | Pounds'],
+    ['import.map.unit_guess', 'Похоже на {unit}: значения {min}–{max}. В дневник запишем {kgMin}–{kgMax}.', 'Looks like {unit}: values {min}–{max}. Saved as {kgMin}–{kgMax}.'],
+    ['import.w.stat', '{n} взвешиваний · из них с жиром · дней уже есть в дневнике', '{n} weigh-ins · with body fat · days already in the diary'],
+    ['import.w.skip', 'Дни, где уже есть взвешивание, пропустим · {k} дней — ваши записи не меняются', 'Days that already have a weigh-in will be skipped · {k} days — your entries stay as they are'],
+    ['import.w.dupes', 'Несколько взвешиваний за день — возьмём самое раннее · {n} дней', 'Several weigh-ins a day — we take the earliest · {n} days'],
+    ['import.w.no_fat', 'без жира', 'no fat'],
+    ['import.w.err.no_weight / range / fat_range', 'нет веса · вес вне {min}–{max} · жир {fat} вне 3–60 % — перенесём только вес', 'no weight · weight outside {min}–{max} · body fat {fat} is outside 3–60% — weight only'],
+    ['import.w.nothing', 'Все эти дни уже есть в дневнике — переносить нечего. Ваши взвешивания не перезаписываем.', 'All these days are already in your diary — nothing to import. Your own weigh-ins are never overwritten.'],
+    ['import.w.pick_other', 'Выбрать другой файл', 'Pick another file'], ['import.w.go', 'Перенести {n}', 'Import {n}'],
+    ['import.w.bad_file', 'Не нашли ни дат, ни чисел, похожих на вес. Нужен CSV с колонками даты и веса — так выгружают приложения весов.', 'No dates or weight-like numbers found. You need a CSV with date and weight columns — the way scale apps export it.'],
+    ['import.w.done', 'Перенесли {n} взвешиваний', 'Imported {n} weigh-ins'], ['import.w.done_text', 'У {m} из них есть процент жира. Они уже на экране «Вес» и в отчётах и правятся как обычные.', '{m} of them have body fat. They’re already on the Weight screen and in reports, and edit like any other.'],
+    ['import.w.open', 'Открыть вес', 'Open weight'],
+    ['report.weight.fat_down', 'Вес почти не изменился, но жир снизился на {pp} п. п. — похоже, уходит жир', 'The weight barely moved, but body fat fell by {pp} pts — it looks like fat is going'],
+    ['report.weight.body', 'Состав тела', 'Body composition'], ['report.weight.body_foot', 'По тренду {n} взвешиваний с жиром. Бытовые весы оценивают жир неточно — это ориентир, а не замер.', 'By the trend of {n} weigh-ins with body fat. Home scales estimate body fat roughly — a guide, not a measurement.'],
+    ['report.reason.fat_down', 'Жир снизился, а вес стоит — Жир {pp} п. п. по тренду: жировая масса {fat}, безжировая {lean}. Похоже, уходит жир, а вес держат вода или мышцы.', 'Body fat fell while weight held — Body fat {pp} pts by trend: fat mass {fat}, lean mass {lean}. It looks like fat is going while water or muscle hold the weight.'],
+    ['report.reason.lean', 'Изменение за счёт воды или мышц, а не жира — Из {total} по тренду {lean} — безжировая масса: вероятно, вода. Если так и пойдёт, стоит проверить белок.', 'The change came from water or muscle, not fat — Of the {total} trend, {lean} is lean mass: probably water. If it keeps going like this, check your protein.'],
+    ['report.reason.lean_gain', 'Рост за счёт безжировой массы: вода или мышцы — Вес {w} по тренду, а жир {pp} п. п.: жировая масса не выросла.', 'The gain is lean mass: water or muscle — Weight {w} by trend while body fat {pp} pts: fat mass did not grow.'],
+    ['report.good.lean_gain', 'Набор в основном безжировой: {lean} из {total} по тренду, жир {pp} п. п.', 'The gain is mostly lean: {lean} of {total} by trend, body fat {pp} pts.'],
+    ['settings.report.body', 'Состав тела', 'Body composition'], ['settings.report.body_hint', 'Процент жира с весов', 'Body fat from your scale'], ['settings.report.body_needs_weight', 'Работает вместе с весом', 'Works together with weight'],
+    ['share.me.on_body', 'Карточка веса, состав тела, причины по весу и строка «{me}»', 'Weight card, body composition, weight reasons and the line “{me}”'],
+  ].map(([k, r, e]) => `<tr><td>${k}</td><td>${r}</td><td>${e}</td></tr>`).join('');
+
+  const tall = { tall: true };
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-1093 · ${L('Процент жира: взвешивание, график «Вес | Жир», импорт CSV, отчёт', 'Body fat: weigh-in, Weight | Body fat chart, CSV import, report')}</h1>
+<p class="doc-lead">${L('По продуктовой проработке OCT-922 (редакция 2). Пунктиром обведено новое. Только процент жира — без оценок тела, «норм» и цветов «хорошо / плохо». Новых токенов нет: график жира в цвете графика веса.', 'Based on the OCT-922 product spec (rev. 2). New parts have a dashed outline. Body fat only — no body ratings, “norms” or good/bad colours. No new tokens: the fat chart uses the weight chart colour.')}</p>
+
+<section id="sheet"><h2 class="doc-h2">1 · ${L('Лист взвешивания', 'Weigh-in sheet')}</h2><div class="frames">
+${fig(weighSheet({ fat: { mark: true } }), cap('A', L('новое взвешивание', 'new weigh-in'), L('под линейкой — поле «Жир, %», пустое. Фокус не ставим и клавиатуру не открываем: записать только вес — те же касания, что сейчас.', 'under the ruler, an empty “Body fat, %” field. It gets no focus and no keyboard: logging weight only takes the same taps as today.')))}
+${fig(weighSheet({ kbd: true, fat: { val: '25,4', focus: true } }), cap('B', L('ввод жира', 'typing body fat'), L('касание поля — цифровая клавиатура с запятой (inputmode=decimal), шаг 0,1. Подсказка про время взвешивания скрыта, пока открыта клавиатура.', 'tapping the field opens a decimal keypad (inputmode=decimal), step 0.1. The timing hint hides while the keyboard is up.')))}
+${fig(weighSheet({ fat: { val: '72', err: true } }), cap('C', L('вне 3–60 %', 'outside 3–60%'), L('ошибка под полем при уходе из поля и на «Сохранить»; сохранение не проходит, фокус — на поле. «Сохранить» не выключаем.', 'the error shows under the field on blur and on Save; nothing is saved and focus moves to the field. Save stays enabled.')))}
+${fig(weighSheet({ edit: true, fat: { val: '25,6' } }), cap('D', L('правка', 'editing'), L('прежний процент в поле, кнопка × очищает его — вес остаётся. «Удалить взвешивание» удаляет и жир; тост отмены тот же.', 'the saved value is in the field; × clears it and the weight stays. “Delete weigh-in” removes body fat too, with the same undo toast.')))}
+${fig(weighSheet({ replace: true, markReplace: true, fat: {} }), cap('E', L('второе взвешивание за день', 'second weigh-in that day'), L('заметка называет оба значения. Пустое поле жира не стирает прежний процент (AC-1.6). После сохранения — тост «Записали 78,6 кг · жир 25,4 %».', 'the note names both values. An empty field keeps the earlier body fat (AC-1.6). After saving: “Logged 78.6 kg · body fat 25.4%”.')))}
+</div></section>
+
+<section id="weight"><h2 class="doc-h2">2 · ${L('Экран «Вес»', 'Weight screen')}</h2><div class="frames">
+${fig(weightScreen('weight', { markMode: true, mark: true }), cap('F', L('есть жир, вкладка «Вес»', 'has body fat, Weight tab'), L('над числом — переключатель «Вес | Жир». Он появляется, когда есть хотя бы одно взвешивание с жиром. В списке под датой — «жир 25,4 %», если записан.', 'a “Weight | Body fat” switch above the number. It shows once any weigh-in has body fat. List rows show “body fat 25.4%” under the date when logged.')), tall)}
+${fig(weightScreen('fat', { markTiles: true, markNote: true, importRow: true }), cap('G', L('вкладка «Жир»', 'Body fat tab'), L('последний процент и изменение; тот же период; точки и сглаженный тренд; три строки изменения по тренду за период (п. п., жировая и безжировая масса, в единицах веса); пояснение про бытовые весы — всегда на этой вкладке. Без линии цели и цветов.', 'latest body fat and change; the same period; points and the smoothed trend; three rows with the trend change over the period (pts, fat mass, lean mass in the weight unit); the note on home scales is always on this tab. No goal line, no colours.')), tall)}
+${fig(weightScreen('fat', { few: true, big: fp(25.9), when: L('жир · 9 дек.', 'body fat · Dec 9'), cut: true }), cap('H', L('меньше 3 значений', 'fewer than 3 readings'), L('только точки и строка «Тренд появится после 3 взвешиваний с процентом жира». Строк изменения нет. Если последнее взвешивание без жира, число — последний процент с его датой.', 'points only and “The trend appears after 3 weigh-ins with body fat”. No change rows. If the latest weigh-in has no body fat, the number is the last reading with its date.')))}
+${fig(weightScreen('weight', { noFat: true, importRow: true, markImport: true }), cap('I', L('жира нет', 'no body fat'), L('экран как сейчас, без переключателя. В конце списка — строка «Перенести взвешивания из CSV» (ведёт сразу на сопоставление колонок).', 'the screen as today, no switch. At the end of the list: “Import weigh-ins from CSV” (goes straight to column mapping).')), tall)}
+</div></section>
+
+<section id="import"><h2 class="doc-h2">3 · ${L('Импорт взвешиваний из CSV', 'Weigh-in import from CSV')}</h2><p class="doc-lead">${L('Тот же экран «Импорт истории» и те же шаги, что у импорта еды: источник → колонки → предпросмотр → итог. Без ИИ, на сервере. Вход: «Интеграции → Импорт истории» и строка на экране «Вес».', 'The same “Import history” screen and the same steps as the food import: source → columns → preview → done. No AI, on the server. Entry: “Integrations → Import history” and a row on the Weight screen.')}</p><div class="frames">
+${fig(importSource({ mark: true }), cap('J', L('источник', 'source'), L('отдельная группа «Вес» с одной строкой: взвешивания не смешиваем с трекерами еды. Офлайн — подпись «Нужна сеть», строки неактивны (как сейчас).', 'a separate “Weight” group with one row: weigh-ins are not mixed with food trackers. Offline: “Needs a connection”, rows disabled (as today).')))}
+${fig(importMap({ markUnit: true }), cap('K', L('колонки и единицы', 'columns and units'), L('три поля: Дата *, Вес *, Жир %. Единицы угадываем по значениям и показываем, что запишем в кг. Время в дате читаем, но не храним — оно нужно, чтобы выбрать раннее взвешивание.', 'three fields: Date *, Weight *, Body fat %. Units are guessed from the values, with the kg result shown. Time in the date is read but not stored — it picks the earliest weigh-in.')))}
+${fig(importMap({ noW: true, noFat: true }), cap('L', L('ошибки колонок', 'column errors'), L('без веса — ошибка у поля, «Дальше» переводит к нему фокус. Нет колонки жира — не ошибка: «перенесём только вес».', 'no weight — the error is at the field and Next moves focus to it. No fat column is not an error: “only weight will be imported”.')))}
+${fig(importPreview({ markStats: true, markBad: true }), cap('M', L('предпросмотр', 'preview'), L('«N взвешиваний, из них M с жиром, K дней уже есть». Свои дни не перезаписываем — переключателя «и эти дни» нет. Плохие строки — с причиной; жир вне 3–60 % не губит строку, переносим вес.', '“N weigh-ins, M with body fat, K days already there”. Existing days are never overwritten — no “those days too” switch. Bad rows show the reason; body fat outside 3–60% keeps the weight.')), tall)}
+${fig(importPreview({ nothing: true, n: 120, m: 0, k: 120 }), cap('N', L('нечего переносить', 'nothing to import'), L('все дни уже есть — заметка и «Выбрать другой файл» вместо «Перенести».', 'every day is already there — a notice and “Pick another file” instead of Import.')))}
+${fig(importErr(), cap('O', L('файл не читается', 'unreadable file'), L('баннер как у импорта еды, своя причина. Остальные ошибки файла (размер, тип, уже импортирован) — общие тексты.', 'a banner like the food import, with its own reason. Other file errors (size, type, already imported) use the shared copy.')))}
+${fig(importDone(), cap('P', L('готово', 'done'), L('сколько перенесли и у скольких есть жир. «Открыть вес» — на экран «Вес» (вкладка «Жир», если жир есть). Импорт виден в «Прошлых импортах» и удаляется целиком, как импорт еды.', 'how many came in and how many have body fat. “Open weight” goes to the Weight screen (Body fat tab when there is fat). The import shows under “Past imports” and is deleted as a whole, like the food import.')))}
+</div></section>
+
+<section id="report"><h2 class="doc-h2">4 · ${L('Отчёт за период', 'Period report')}</h2><div class="frames">
+${fig(reportScreen({ mark: true, markComp: true }), cap('Q', L('вес стоит, жир снизился', 'weight holds, fat fell'), L('главный вывод говорит о жире первым. В карточке веса — блок «Состав тела»: те же три строки, что на экране «Вес», и подпись про точность. Без данных о жире (меньше 4 значений или 14 дней) блока нет и отчёт молчит про жир.', 'the key takeaway leads with body fat. The weight card gets a “Body composition” block: the same three rows as on the Weight screen and an accuracy line. Without enough fat data (under 4 readings or 14 days) there is no block and the report says nothing about fat.')), tall)}
+${fig(`<div class="scroll" style="padding-top:var(--space-12)">${rTop()}${whyCard('stall', { mark: true })}${whyCard('lean', { mark: true })}</div>`, cap('R', L('причины', 'reasons'), L('состав тела — первой строкой, «Возможно»; «Часть еды не записана» — не выше «Возможно». Новая причина «вода или мышцы» — когда больше половины снижения безжировая. Правдоподобие у обеих не выше «Возможно».', 'body composition goes first, “Possible”; “Some food is not logged” is capped at “Possible”. The new “water or muscle” reason shows when lean mass is over half the loss. Both are capped at “Possible”.')), tall)}
+${fig(`<div class="scroll" style="padding-top:var(--space-12)">${rTop()}${whyCard('up', { mark: true })}${whyCard('good', { mark: true })}</div>`, cap('S', L('вес вырос / набор', 'weight up / gain'), L('цель «снижение», вес вырос, а жир нет — причина без тревоги. Цель «набор» по плану, рост в основном безжировой — пункт «Что помогло».', 'goal “lose”, the weight went up but fat did not — a calm reason. Goal “gain” on plan, mostly lean — a “What helped” item.')))}
+</div></section>
+
+<section id="settings"><h2 class="doc-h2">5 · ${L('«Данные в отчёте» и «Поделиться»', '“Data in the report” and Share')}</h2><div class="frames">
+${fig(reportSettings({ mark: true }), cap('T', L('третий выключатель', 'third switch'), L('«Состав тела» — сразу под «Вес», включён по умолчанию, в том числе после обновления.', '“Body composition” right under Weight, on by default, including after an update.')))}
+${fig(reportSettings({ weightOff: true, mark: true }), cap('U', L('вес выключен', 'weight off'), L('«Состав тела» неактивен (aria-disabled) с подписью «Работает вместе с весом»; текст не бледнеет — читается по AA. Включили вес — выключатель снова в прежнем положении.', '“Body composition” is disabled (aria-disabled) with “Works together with weight”; the text is not dimmed and stays AA. Turn weight back on and it returns to its previous position.')))}
+${fig(shareSheet({ mark: true }), cap('V', L('«Поделиться»', 'Share'), L('отдельного выключателя нет. В подписи «Вес и данные о себе» добавлено «состав тела», когда он есть в отчёте; выключено — скрывается всё вместе.', 'no separate switch. The “Weight and personal details” line mentions body composition when the report has it; off hides it all together.')))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">6 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">
+<figure>${deskWeight()}<figcaption>${cap('W', L('«Вес», вкладка «Жир»', 'Weight, Body fat tab'), L('карточка слева, список и строка импорта справа. Наведение на строку подсвечивает точку, как сейчас.', 'card on the left, the list and the import row on the right. Hovering a row highlights its point, as today.'))}</figcaption></figure>
+<figure>${deskImport()}<figcaption>${cap('X', L('предпросмотр импорта', 'import preview'), L('таблица «Когда / Вес / Жир», нет жира — «—». Файл можно перетащить на экран импорта.', 'a When / Weight / Body fat table, “—” when there is no fat. The file can be dropped on the import screen.'))}</figcaption></figure>
+</div></section>
+
+<section id="edge"><h2 class="doc-h2">7 · ${L('Крайние данные', 'Edge data')}</h2><div class="frames">
+${fig(weighSheet({ fat: { val: '72', err: true }, id: 'x' }), cap('Y1', L('320 px, крупный шрифт', '320 px, large text'), L('строка поля перестраивается: подпись сверху, поле справа под ней; ошибка переносится.', 'the field row restacks: label on top, field under it on the right; the error wraps.')), { w320: true, xl: true, tall: true })}
+${fig(weightScreen('fat', { lb: true, big: fp(25.4), tiles: tiles(-4.8, -14.6, -2.2, 'lb'), cut: true }), cap('Y2', L('320 px, фунты, большие изменения', '320 px, pounds, big changes'), L('значения не переносятся, название массы может уйти на вторую строку.', 'values never wrap; a mass name may take a second line.')), { w320: true })}
+${fig(weightScreen('fat', { cut: true }), cap('Y3', L('390 px, крупный шрифт', '390 px, large text'), L('названия масс переносятся, значения остаются справа; переключатель и период переносят текст внутри сегмента.', 'mass names wrap, values stay on the right; the switch and period wrap text inside segments.')), { xl: true, tall: true })}
+${fig(importMap({ longName: true, longCols: true }), cap('Y4', L('320 px, длинные имена', '320 px, long names'), L('имя файла 80 символов — одна строка с многоточием; имя колонки из 40 символов без пробелов — многоточие в кнопке выбора (≤ 55 % ширины), подпись поля не сдвигается.', 'an 80-char file name — one line with an ellipsis; a 40-char column name without spaces — ellipsis inside the picker (≤ 55% width); the field label stays put.')), { w320: true, tall: true })}
+${fig(importPreview({ n: 12480, m: 11902, k: 1204, longName: true }), cap('Y5', L('320 px, крупный шрифт, большие числа', '320 px, large text, big numbers'), L('5-значные числа в сводке; значения справа не переносятся.', '5-digit numbers in the summary; values on the right never wrap.')), { w320: true, xl: true, tall: true })}
+${fig(reportSettings({ weightOff: true }), cap('Y6', L('320 px, крупный шрифт', '320 px, large text'), L('подписи выключателей переносятся, выключатель остаётся справа по центру строки.', 'switch captions wrap; the switch stays right, centred on the row.')), { w320: true, xl: true, tall: true })}
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">8 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Поле «Жир, %»</b> — строка внутри <code>WeighInSheet</code> под линейкой: <code>inputmode=decimal</code>, запятая и точка, 3–60, шаг 0,1, пустое = нет значения. Без автофокуса. Ошибка — <code>role=alert</code> под полем, фокус на поле при «Сохранить». В правке — кнопка очистки (44pt зона). Офлайн — как вес: очередь.</li>
+<li><b>Повтор за день</b>: заметка о замене называет вес и жир; пустое поле жира сохраняет прежний процент (AC-1.6), явная очистка (×) в правке — удаляет.</li>
+<li><b>Переключатель «Вес | Жир»</b> — существующий <code>Segment</code> над числом в карточке экрана «Вес». Показывается, если у пользователя есть хоть одно значение жира. Выбор помнится на устройстве. Период общий для обеих вкладок.</li>
+<li><b>Вкладка «Жир»</b>: тот же <code>WeightChart</code> с другой серией, без линии цели, точка — полая (fill weight-soft + обводка), тренд — сглаживание как у веса, от 3 значений. Изменения — <code>dl</code> из трёх пар «название — значение», значение nowrap. Пояснение про весы — всегда, иконка info, текст secondary.</li>
+<li><b>Массы</b> считает сервер по тренду веса × тренд процента на дни, где есть оба тренда; единицы — по настройке. Знак всегда (+ / −), без цвета.</li>
+<li><b>Импорт</b>: новый источник в <code>ImportScreen</code>, группа «Вес». Строка с экрана «Вес» открывает тот же поток сразу на шаге колонок (после выбора файла). Шаги, кнопки, баннеры, удаление импорта — существующие. Свои дни не перезаписываются; несколько взвешиваний в день — самое раннее по времени [предложение, ADR].</li>
+<li><b>Отчёт</b>: блок «Состав тела» внутри <code>WeightPeriodCard</code> после <code>StatGrid</code>; новые причины — обычные элементы <code>WeightWhyCard</code>, первыми в списке. Текст главного вывода — сервером/моделью, шаблон без ИИ — ключ report.weight.fat_down.</li>
+<li><b>«Данные в отчёте»</b>: строка-выключатель между «Вес» и «Рост, возраст и пол». При выключенном весе — <code>aria-disabled</code>, без opacity; положение сохраняется.</li>
+<li><b>VoiceOver</b>: поле — «Жир, процент, необязательно»; переключатель — «График: Вес / Жир, выбрано»; изменения — «Жир минус 1,4 процентного пункта; жировая масса минус 1,1 кг; безжировая плюс 0,9 кг»; график — «График процента жира: 21 значение, тренд»; строка списка — «Вторник, 15 декабря, 78,4 кг, жир 25,4 %».</li>`,
+`<li><b>Body fat field</b> — a row inside <code>WeighInSheet</code> under the ruler: <code>inputmode=decimal</code>, comma or dot, 3–60, step 0.1, empty = no value. No autofocus. Error — <code>role=alert</code> under the field; Save moves focus to it. When editing — a clear button (44pt target). Offline — like weight: queued.</li>
+<li><b>Same-day repeat</b>: the replace note names weight and body fat; an empty fat field keeps the earlier value (AC-1.6); an explicit clear (×) while editing removes it.</li>
+<li><b>“Weight | Body fat” switch</b> — the existing <code>Segment</code> above the number in the Weight screen card. Shown when the user has any body fat value. The choice is remembered on the device. The period is shared by both tabs.</li>
+<li><b>Body fat tab</b>: the same <code>WeightChart</code> with another series, no goal line, hollow points (weight-soft fill + outline), trend smoothed like weight, from 3 values. Changes — a <code>dl</code> of three name–value pairs, value nowrap. The scale note is always shown, info icon, secondary text.</li>
+<li><b>Masses</b> are computed on the server from the weight trend × body fat trend on days that have both; units follow the setting. Always signed (+ / −), no colour.</li>
+<li><b>Import</b>: a new source in <code>ImportScreen</code>, “Weight” group. The Weight-screen row opens the same flow straight at columns (after picking a file). Steps, buttons, banners and import deletion are the existing ones. Existing days are never overwritten; several weigh-ins a day → the earliest by time [proposal, ADR].</li>
+<li><b>Report</b>: a “Body composition” block inside <code>WeightPeriodCard</code> after <code>StatGrid</code>; the new reasons are ordinary <code>WeightWhyCard</code> items, listed first. The key takeaway comes from the server/model; the no-AI template is report.weight.fat_down.</li>
+<li><b>“Data in the report”</b>: a switch row between Weight and “Height, age and sex”. With weight off — <code>aria-disabled</code>, no opacity; its position is kept.</li>
+<li><b>VoiceOver</b>: field — “Body fat, percent, optional”; switch — “Chart: Weight / Body fat, selected”; changes — “Body fat minus 1.4 points; fat mass minus 1.1 kg; lean mass plus 0.9 kg”; chart — “Body fat chart: 21 readings, trend”; list row — “Tuesday, December 15, 78.4 kg, body fat 25.4%”.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">9 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

@@ -1,0 +1,3287 @@
+/* Generated copy of the shipped component CSS (origin/main), so the prototype matches the app.
+ * The 1024px media queries are container queries here: every frame is its own screen. Do not edit. */
+
+/* styles/base.css */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  /* iOS standalone (black-translucent) samples the root for the status bar; without it WebKit blurs the edge. */
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS home-screen app: a document shorter than the screen makes the window lose the status bar height (OCT-983). */
+@media (display-mode: standalone) {
+  html {
+    min-height: 100lvh;
+  }
+
+  /* With the keyboard over a sheet that extra height puts the caret below its field. */
+  html:has(dialog[open] :is(input, textarea):read-write:focus) {
+    min-height: 0;
+  }
+}
+
+body {
+  min-height: var(--app-height);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: var(--text-body-weight);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* A swipe on a modal or its backdrop must not chain to the page (body is also fixed, ui/useModalDialog). */
+dialog {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-selection);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Programmatic focus targets (headings moved to for screen readers) are not controls. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Focus returned to a sheet's opener after a tap (useModalDialog): no ring. */
+[data-pointer-focus]:focus-visible {
+  outline: none;
+}
+
+.tabular-nums {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lucide icons: one stroke for the whole app (OCT-13 §3). */
+.lucide {
+  flex: none;
+  stroke-width: var(--icon-stroke);
+}
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* styles/layout.css */
+/* The only place with the 1024px breakpoint (CSS vars can't be used in @media); JS uses styles/breakpoints.ts. */
+
+.page {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: calc(var(--space-6) + var(--safe-top, env(safe-area-inset-top)))
+    max(var(--screen-gutter), env(safe-area-inset-right))
+    calc(var(--space-6) + env(safe-area-inset-bottom))
+    max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .page {
+    padding-inline: var(--desktop-gutter);
+  }
+}
+
+/* Sheets become centred dialogs (ui/Sheet). :root wins over the component CSS, which loads later. */
+@container screen (min-width: 1024px) {
+  :root .sheet {
+    margin: auto;
+    width: calc(100% - 2 * var(--desktop-gutter));
+    max-width: var(--dialog-max-width);
+    max-height: 90dvh;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-toast);
+  }
+
+  :root .sheet[open] {
+    animation: none;
+  }
+
+  :root .sheet.sheet--full {
+    max-width: var(--modal-flow-max-width);
+    height: var(--chat-sheet-height);
+    max-height: var(--chat-sheet-height);
+    border-radius: var(--radius-lg);
+  }
+
+  /* After --full: same specificity, so the later rule wins the width. */
+  :root .sheet.sheet--wide {
+    /* As wide as the desktop app frame (sidebar + main area): three idea cards without cramped wraps. */
+    max-width: calc(var(--sidebar-width) + var(--content-max-width-wide));
+    /* Nearly the full screen: at 1280×800 the first row of ideas fits whole (OCT-860). */
+    max-height: calc(100dvh - 2 * var(--space-3));
+  }
+
+  /* fit-content, not auto: a modal dialog spans its inset box, so auto fills the screen. */
+  :root .sheet.sheet--full.sheet--fit {
+    height: fit-content;
+  }
+
+  :root .sheet--full .sheet__grab {
+    padding-top: var(--space-2);
+  }
+
+  :root .sheet__handle {
+    display: none;
+  }
+
+  :root .sheet__grab {
+    padding-top: var(--space-2);
+    touch-action: auto;
+  }
+
+  :root .toast {
+    bottom: var(--space-8);
+  }
+
+  /* Centred over the content area, right of the sidebar. */
+  :root .award-toast {
+    left: calc(50% + var(--sidebar-width) / 2);
+  }
+
+  /* No swipe on desktop: no handle, and no room left for it. */
+  :root .award-toast__inner {
+    padding-bottom: var(--space-3);
+  }
+
+  :root .award-toast__inner::after {
+    display: none;
+  }
+}
+
+/* App shell (app/AppShell): tab bar below 1024px, sidebar from 1024px. */
+.app-shell .sidebar {
+  display: none;
+}
+
+.app-shell__content {
+  min-width: 0;
+  /* Room for the fixed tab bar and the camera button rising above it. */
+  padding-bottom: calc(
+    var(--tabbar-height) + var(--camera-button-lift) +
+      env(safe-area-inset-bottom)
+  );
+}
+
+/* Opaque strip under the iOS black-translucent status bar so scrolled content never shows
+   (blurred) behind it. Below OfflineBar, which paints its own colour there; zero height elsewhere. */
+.app-shell::before,
+.auth-layout::before {
+  content: '';
+  position: fixed;
+  /* --viewport-top: the app's keyboard pan (main.tsx). */
+  inset: var(--viewport-top, 0) 0 auto;
+  height: env(safe-area-inset-top);
+  z-index: var(--z-tabbar);
+  background: var(--color-bg);
+  pointer-events: none;
+}
+
+/* An app screen: navbar + content column. */
+.screen {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+}
+
+.screen__body {
+  padding: var(--space-4) max(var(--screen-gutter), env(safe-area-inset-right))
+    var(--space-6) max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .app-shell {
+    display: flex;
+  }
+
+  .app-shell .sidebar {
+    display: flex;
+  }
+
+  .app-shell .tabbar,
+  .app-shell .navbar--mobile-only {
+    display: none;
+  }
+
+  .app-shell__content {
+    flex: 1;
+    padding-bottom: 0;
+  }
+
+  /* Desktop gutter around both the navbar and the content. */
+  .screen {
+    padding-inline: calc(var(--desktop-gutter) - var(--screen-gutter));
+  }
+
+  .screen--wide {
+    max-width: var(--content-max-width-wide);
+  }
+}
+
+/* Screens outside the app (app/AuthLayout): plain page on the phone, centred card on the desktop. */
+@container screen (min-width: 1024px) {
+  .auth-layout {
+    display: grid;
+    place-items: center;
+    min-height: calc(var(--app-height) - var(--offline-bar-height, 0px));
+    padding: var(--desktop-gutter);
+  }
+
+  .auth-layout__card {
+    width: 100%;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-toast);
+  }
+
+  /* The card has no full-height page to push the passkey-only button against. */
+  .auth-layout .login,
+  .auth-layout .setup {
+    min-height: 0;
+  }
+
+  /* A navbar in the card (2.7) takes the card's surface, not the page background. */
+  .auth-layout .navbar {
+    background: var(--color-surface);
+  }
+}
+
+/* OCT-33 D.1: the illustration picker has 5 columns in the dialog. */
+@container screen (min-width: 1024px) {
+  :root .illo-picker__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* A group of buttons: wraps with a gap on both axes, never edge to edge (OCT-457). */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--button-row-gap-y) var(--button-row-gap-x);
+}
+
+/* ui/List/List.css */
+.list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list__title,
+.list__footer {
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: var(--text-footnote-weight);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+/* The title and its action; the button's tap area overlaps the gap, not the rows.
+   With large text on a narrow screen the action wraps under the title (OCT-1181). */
+.list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-2));
+  padding-inline-end: var(--space-2);
+}
+
+.list__head .list__title {
+  padding-inline-end: 0;
+}
+
+.list__head .button {
+  padding-inline: var(--space-2);
+}
+
+.list__head .button svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list__rows {
+  container: list / inline-size;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* Separator inset to the text, as in iOS grouped lists. */
+.list__item + .list__item .list-row::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item .list-row--icon::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: start;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.list-row--interactive {
+  cursor: pointer;
+}
+
+.list-row:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.list-row--interactive:active:not([aria-disabled]) {
+  background: var(--color-surface-2);
+}
+
+.list-row--danger {
+  color: var(--color-danger);
+}
+
+.list-row--accent {
+  color: var(--color-accent);
+}
+
+.list-row[aria-current],
+.list-row[aria-current] .list-row__description {
+  color: var(--color-accent);
+}
+
+.list-row[aria-disabled] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list__item--action {
+  position: relative;
+  display: flex;
+}
+
+/* The row is narrower than the item here, so the separator is drawn on the item to reach the end. */
+.list__item + .list__item--action > .list-row::before {
+  content: none;
+}
+
+.list__item + .list__item--action::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item--action:has(.list-row--icon)::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list__item + .list__item--action:has(> .list-row__lead)::before {
+  inset-inline-start: calc(var(--space-2) + var(--tap-min));
+}
+
+.list__item--action > .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The row's own start button, e.g. a drag handle: the row text moves next to it. */
+.list-row__lead {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  margin-inline-start: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.list-row__lead:disabled {
+  color: var(--color-text-disabled);
+}
+
+.list-row__lead + .list-row {
+  padding-inline-start: 0;
+}
+
+.list-row__lead svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* The row's own end button: a full-height tap zone behind a separator. */
+.list-row__action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  min-width: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.list-row__action::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: var(--space-2);
+  border-inline-start: 1px solid var(--color-separator);
+}
+
+.list-row__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list-row__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.list-row__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--icon-size) * 1.25); /* 30 */
+  height: calc(var(--icon-size) * 1.25);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.list-row__icon .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list-row--danger .list-row__icon {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.list-row[aria-disabled] .list-row__icon {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.list-row__label {
+  flex: 1;
+  /* A long value wraps instead of squeezing the label to a letter per line. */
+  min-width: min(6em, 50%);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Controls (a switch, a time field) cannot wrap: there the label gives way, or the row spills past a narrow sheet. */
+.list-row__label:has(+ .list-row__value :is(button, input, select)) {
+  min-width: 0;
+}
+
+.list-row__description {
+  display: block;
+  margin-block-start: 2px;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.list-row__description--nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row[aria-disabled] .list-row__description,
+.list-row[aria-disabled] .list-row__chevron {
+  color: var(--color-text-disabled);
+}
+
+.list-row__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): a value that does not fit beside the label
+   moves under it with its chevron, pushed to the end, instead of a letter per line (OCT-1185). */
+@container list (max-width: 15rem) {
+  .list-row {
+    flex-wrap: wrap;
+  }
+
+  .list-row__value {
+    margin-inline-start: auto;
+  }
+
+  /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248). */
+  .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
+  }
+
+  /* The value reserves the chevron's room, so the chevron never wraps alone. */
+  .list-row__value:has(+ .list-row__chevron) {
+    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+  }
+
+  .list-row__value + .list-row__chevron {
+    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
+}
+
+.list-row[aria-disabled] .list-row__value {
+  color: var(--color-text-disabled);
+}
+
+.list-row__chevron {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .list-row--interactive:hover:not([aria-disabled]) {
+    background: var(--color-hover);
+  }
+}
+
+.list-row__action--danger {
+  color: var(--color-danger);
+}
+
+/* The card's footer under the row, aligned with its text: the state, then a text action at the end (OCT-187 1.2). */
+.list__item--action:has(> .list-row__foot) {
+  flex-wrap: wrap;
+}
+
+.list__item--action:has(> .list-row__foot) > .list-row {
+  flex-basis: 100%;
+}
+
+.list-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The indent sits on the state, so an action on its own line gets the whole width. */
+.list-row--icon ~ .list-row__foot > :first-child {
+  margin-inline-start: calc(var(--icon-size) * 1.25 + var(--space-3));
+}
+
+/* Large text on a narrow screen: a one-word state («Выключено») does not fit beside the indent, so it starts at the edge. */
+@container list (max-width: 15rem) {
+  .list-row--icon ~ .list-row__foot > :first-child {
+    margin-inline-start: 0;
+  }
+}
+
+/* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
+.list-row__foot > :first-child {
+  flex: 1 1 6em;
+  min-width: 0;
+}
+
+.list-row__foot > .list-row__action {
+  margin-inline-start: auto;
+  min-height: var(--tap-min);
+  padding-inline: 0;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+}
+
+.list-row__foot > .list-row__action::before {
+  content: none;
+}
+
+/* ui/Switch/Switch.css */
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: var(--switch-knob-inset);
+  left: var(--switch-knob-inset);
+  width: calc(var(--switch-height) - 2 * var(--switch-knob-inset));
+  height: calc(var(--switch-height) - 2 * var(--switch-knob-inset));
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-switch-knob);
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--color-accent);
+}
+
+.switch[aria-checked='true']::after {
+  translate: calc(var(--switch-width) - var(--switch-height)) 0;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Works only with another switch (OCT-1102): muted, the knob stays where it was. */
+.switch[aria-disabled='true'] {
+  background: var(--color-surface-2);
+  cursor: default;
+}
+.switch[aria-disabled='true']::after {
+  background: var(--color-separator);
+}
+
+.switch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* ui/Button/Button.css */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  text-decoration: none; /* also styles a link that looks like a button */
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.button:active:not(:disabled, [aria-busy]) {
+  transform: scale(var(--press-scale));
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:active:not(:disabled, [aria-busy]) {
+  background: var(--color-accent-pressed);
+}
+
+.button--tonal {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.button--danger-tonal {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.button--plain,
+.button--danger-plain {
+  min-height: var(--control-height);
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.button--danger-plain {
+  color: var(--color-danger);
+}
+
+.button--small {
+  width: auto;
+  min-height: var(--control-height);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+/* Loading keeps its colours; only a disabled button greys out. */
+.button:disabled,
+.button[aria-busy] {
+  cursor: default;
+}
+
+.button:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.button--plain:disabled,
+.button--danger-plain:disabled {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-accent-pressed);
+  }
+
+  .button--plain:hover:not(:disabled, [aria-busy]),
+  .button--danger-plain:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-hover);
+  }
+}
+
+.button__spinner {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border: calc(var(--icon-stroke) * 1px) solid currentColor; /* same stroke as Lucide icons */
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: button-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ui/Sheet/Sheet.css */
+/* Phone: bottom sheet. Desktop (≥ 1024px) overrides live in styles/layout.css. */
+.sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  animation: sheet-in var(--duration-slow) var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: var(--color-scrim);
+}
+
+.sheet__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.sheet__grab {
+  flex: none;
+  touch-action: none;
+  padding-top: var(--space-2);
+}
+
+.sheet__handle {
+  width: var(--sheet-handle-width);
+  height: var(--sheet-handle-height);
+  margin-inline: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-separator);
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--screen-gutter);
+}
+
+.sheet__header--back {
+  padding-left: var(--space-2);
+}
+
+.sheet__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.sheet__title {
+  outline: none; /* focused on open for screen readers, not a control */
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere; /* never push the close button off a narrow screen */
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+}
+
+.sheet__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.sheet__close svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--screen-gutter) var(--space-4);
+}
+
+.sheet__footer {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--screen-gutter) var(--space-4);
+}
+
+/* Bottom edge sits on the home indicator. */
+.sheet__panel > :last-child {
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
+/* Full screen on the phone (chat with the assistant, OCT-22 §3); desktop size in styles/layout.css. */
+.sheet.sheet--full {
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--color-bg);
+}
+
+.sheet--full .sheet__grab {
+  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+}
+
+@media (hover: hover) {
+  .sheet__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ui/BarcodeConsentSheet/BarcodeConsentSheet.css */
+.consent-sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ui/ConsentSheet/ConsentSheet.css */
+/* A long host of an OpenAI-compatible server breaks instead of widening the sheet. */
+.consent-sheet {
+  overflow-wrap: anywhere;
+}
+
+/* OCT-178 §1: label secondary in a fixed column, value in body text. */
+.consent-sheet__rows {
+  margin: 0;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-md);
+}
+
+.consent-sheet__row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Separator inset to the text, as in List. */
+.consent-sheet__row + .consent-sheet__row::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.consent-sheet__row dt {
+  flex: 0 0 30%;
+  min-width: min-content;
+  /* Not `anywhere`: that shrinks min-content and splits a label mid-word. */
+  overflow-wrap: break-word;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Wraps under the label when large text no longer fits beside it. */
+.consent-sheet__row dd {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  color: var(--color-text);
+}
+
+.consent-sheet__sub {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.consent-sheet__sub--mono {
+  font-family: var(--font-mono);
+}
+
+.consent-sheet__after {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Same link as «Where your data goes» in the admin AI screen. */
+.consent-sheet__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  justify-self: start;
+  color: var(--color-accent);
+  font-size: var(--text-subhead-size);
+  font-weight: 500;
+}
+
+.consent-sheet__link svg {
+  display: inline-block;
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+/* ui/Banner/Banner.css */
+/* Appears by height (OCT-13 §3, motion): the grid row grows from 0fr to 1fr. */
+.banner {
+  display: grid;
+  grid-template-rows: 1fr;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  animation: banner-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes banner-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+.banner__body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+}
+
+.banner__icon {
+  display: flex;
+}
+
+.banner__icon .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.banner__title {
+  font-weight: 600;
+}
+
+.banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.banner__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+}
+
+/* A short word («No») still gets a 44 px wide hit area, centred, with no visual change. */
+.banner__actions button::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: max(100%, var(--tap-min));
+  translate: -50%;
+}
+
+.banner__actions .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__actions button:first-child {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.banner__actions button:disabled {
+  background: none;
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Loading keeps its colours; only a disabled button fades. */
+.banner__actions button[aria-busy] {
+  cursor: default;
+}
+
+.banner__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  /* The 44×44 hit area overlaps the padding so the icon lines up with the text. */
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1)
+    calc(var(--space-3) * -1) 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.banner__close .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__close:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+@media (hover: hover) {
+  .banner__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+.banner--notice {
+  background: var(--color-notice);
+  color: var(--color-text);
+}
+
+.banner--notice .banner__icon {
+  color: var(--color-text-secondary);
+}
+
+.banner--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.banner--warning .banner__icon {
+  color: var(--color-warning);
+}
+
+.banner--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+}
+
+.banner--danger .banner__icon {
+  color: var(--color-danger);
+}
+
+.banner--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.banner--accent .banner__icon {
+  color: var(--color-accent);
+}
+
+/* OCT-189: «Goal reached» on the weight card, the weight hue. */
+.banner--weight {
+  background: var(--color-weight-soft);
+  color: var(--color-text);
+}
+
+.banner--weight .banner__icon {
+  color: var(--color-weight);
+}
+
+/* OCT-184 3.3: «Week frozen», the freeze hue. */
+.banner--freeze {
+  background: var(--color-freeze-soft);
+  color: var(--color-text);
+}
+
+.banner--freeze .banner__icon {
+  color: var(--color-freeze);
+}
+
+/* ui/NavBar/NavBar.css */
+.navbar {
+  position: sticky;
+  top: var(--offline-bar-height, 0px);
+  z-index: var(--z-tabbar);
+  padding: var(--safe-top, env(safe-area-inset-top))
+    max(var(--space-2), env(safe-area-inset-right)) 0
+    max(var(--space-2), env(safe-area-inset-left));
+  background: var(--color-bg);
+}
+
+/* Back | title | action: equal outer columns keep the title centred; a long title
+   takes the room down to --tap-min or a text action per side and ends with an ellipsis, so «Back»
+   shrinks to its chevron. */
+.navbar__bar {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--tap-min), 1fr) minmax(0, max-content)
+    minmax(min-content, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--navbar-height);
+}
+
+.navbar__start {
+  container-type: inline-size;
+}
+
+.navbar__end {
+  min-width: var(--tap-min);
+  grid-column: 3; /* large titles leave the middle column empty */
+  display: flex;
+  justify-content: flex-end;
+}
+
+.navbar__title {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__title--hidden {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navbar__title {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+}
+
+.navbar__large-title {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  font-weight: var(--text-large-title-weight);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+
+.navbar__large-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: var(--button-row-gap-y);
+}
+
+.navbar__large-row:first-child {
+  /* Room for a 44px action and its bottom gap: the title stays put when Diary's «Today» comes and goes. */
+  min-height: calc(var(--tap-min) + var(--space-2) * 2);
+  padding-top: var(--space-2);
+}
+
+.navbar__aside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.navbar__back,
+.navbar__action {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.navbar__back {
+  max-width: 100%;
+  padding-inline-end: var(--space-2);
+}
+
+.navbar__back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Too narrow for a readable label: chevron only (container queries cannot read tokens). */
+@container (max-width: 80px) {
+  .navbar__back span {
+    display: none;
+  }
+}
+
+.navbar__action {
+  justify-content: center;
+}
+
+.navbar__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.navbar__action--text {
+  padding-inline: var(--space-2);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.navbar__back .lucide,
+.navbar__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+@media (hover: hover) {
+  .navbar__back:hover,
+  .navbar__action:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/Badge/Badge.css */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2); /* 20px tall, OCT-13 §3 */
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  flex-shrink: 0; /* keep its width in rows; wrap only past the row edge */
+  overflow-wrap: anywhere;
+}
+
+.badge--neutral {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.badge--ok {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.badge--warn {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.badge--err {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* Optional leading icon, e.g. «late» with a moon (OCT-19 §1). */
+.badge .lucide {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* «New» on an award (OCT-184). */
+.badge--new {
+  background: var(--color-streak-soft);
+  color: var(--color-streak);
+}
+
+/* ui/StatTile/StatTile.css */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile__label {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.stat-tile__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+}
+
+.stat-tile__value small {
+  font-size: var(--text-footnote-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-text-secondary);
+}
+
+/* ui/ProgressBar/ProgressBar.css */
+.progress {
+  display: flex;
+  height: var(--progress-height);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.progress__fill {
+  background: var(--progress-color);
+}
+
+.progress--accent {
+  --progress-color: var(--color-accent);
+}
+.progress--protein {
+  --progress-color: var(--color-protein);
+}
+.progress--fat {
+  --progress-color: var(--color-fat);
+}
+.progress--carbs {
+  --progress-color: var(--color-carbs);
+}
+
+/* Over the norm: a pattern, not only a colour (AC-1.4). */
+.progress__over {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-warning) 0 calc(var(--hatch-size) / 2),
+    transparent 0 var(--hatch-size)
+  );
+}
+
+/* ui/Skeleton/Skeleton.css */
+.skeleton {
+  display: block;
+  max-width: 100%;
+  background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--color-hover) 50%,
+      transparent 100%
+    )
+    var(--color-surface-2) no-repeat;
+  background-size: 50% 100%;
+  animation: skeleton-shimmer var(--duration-shimmer) var(--ease-in-out)
+    infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* features/week/WeekCards.css */
+.wcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.wcard__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.wcard__label--over {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.wcard__label .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.wcard__big {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.wcard__number {
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  font-weight: var(--text-large-title-weight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.wcard__unit {
+  font-size: var(--text-subhead-size);
+  color: var(--color-text-secondary);
+}
+
+.wcard__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.wcard__per-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.wcard__per-day b {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.wcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.wcard__title {
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+/* features/weight/OfferCard.css */
+/* «New target» offer (OCT-590 §4) inside «Actual expenditure»; the check-in reuses its parts. */
+.offer {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+}
+.burn .offer {
+  margin: 0 calc(-1 * var(--space-1));
+}
+.offer p {
+  margin: 0;
+}
+.offer svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.offer__cap {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.offer__k {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.offer__old {
+  font-size: var(--text-headline-size);
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.offer__arr,
+.offer__u {
+  color: var(--color-text-secondary);
+}
+.offer__new {
+  font: 700 var(--text-title-size) / var(--text-title-lh) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+.offer__u {
+  font-size: var(--text-subhead-size);
+}
+.offer__p {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+.offer__note,
+.offer__off {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.offer__note svg {
+  margin-top: 1px;
+}
+.offer__off {
+  align-items: center;
+}
+.offer__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* features/weight/BurnCard.css */
+/* «Actual expenditure» block and «How it works» (OCT-590). */
+.burn {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.burn p {
+  margin: 0;
+}
+.burn svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.burn__h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  min-height: var(--tap-min);
+}
+.burn__t {
+  margin: 0;
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.burn__how {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: 500 var(--text-subhead-size) var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  /* Under the title on a narrow screen, not past the edge (OCT-1033). */
+  margin-left: auto;
+}
+.burn__v {
+  font-size: var(--text-subhead-size);
+  color: var(--color-text-secondary);
+}
+.burn__v b {
+  margin-right: var(--space-1);
+  font: 700 var(--text-large-title-size) / 1.1 var(--font-sans);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+.burn__muted {
+  color: var(--color-text-secondary);
+}
+.burn__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.burn__cmp {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-footnote-size);
+  font-variant-numeric: tabular-nums;
+}
+.burn__bar {
+  height: var(--burn-bar-height);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+.burn__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-weight);
+}
+.burn__bar--target i {
+  background: var(--color-accent);
+}
+.burn__n {
+  text-align: right;
+  font-weight: 600;
+}
+.burn__vs,
+.burn__set,
+.burn__odd,
+.burn__cond {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+.burn__set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-separator);
+}
+.burn__odd {
+  display: flex;
+  gap: var(--space-2);
+}
+.burn__odd svg {
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+.burn__sub {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn__conds {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.burn__cond {
+  display: grid;
+  grid-template-columns: var(--burn-check-size) 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+.burn__mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--burn-check-size);
+  height: var(--burn-check-size);
+  margin-top: 1px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+.burn__cond--ok .burn__mark {
+  border: 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.burn .burn__mark svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.burn__cond--ok > span:last-child {
+  color: var(--color-text-secondary);
+}
+/* The weekly check-in link (OCT-895): sits on the footer's separator. */
+.burn__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  margin-bottom: calc(-1 * var(--space-3));
+  border-top: 1px solid var(--color-separator);
+  font: 500 var(--text-subhead-size) var(--font-sans);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.burn__link span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn__link svg {
+  display: inline-block;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  flex: none;
+}
+.burn__foot {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.burn__off {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.burn-how {
+  display: grid;
+  gap: var(--space-4);
+}
+.burn-how__calc {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  list-style: none;
+}
+.burn-how__calc li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-3) 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+.burn-how__calc li + li {
+  border-top: 1px solid var(--color-separator);
+}
+.burn-how__calc b {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.burn-how__calc small {
+  grid-column: 1 / -1;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn-how__sum {
+  font-weight: 600;
+}
+.burn-how__sum b {
+  font-size: var(--text-headline-size);
+}
+.burn-how__note {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.burn-how__note svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 1px;
+}
+.burn__link + .burn__foot {
+  border-top: 0;
+}
+
+/* features/checkin/CheckinScreen.css */
+/* The weekly check-in (OCT-895): fact rows, the conclusion in the offer shell, the report link. */
+.checkin {
+  display: grid;
+  gap: var(--space-4);
+}
+.checkin p {
+  margin: 0;
+}
+.checkin__dates {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__off {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__off svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.checkin__l {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__v {
+  display: flex;
+  hyphens: manual; /* whole words: the action wraps under the value instead */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.checkin__v--txt {
+  font-weight: 400;
+  font-size: var(--text-body-size);
+}
+.checkin__v .badge {
+  font-weight: 400;
+}
+.checkin .list-row__description {
+  font-variant-numeric: tabular-nums;
+}
+.checkin__i {
+  display: block;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+.checkin__t {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.checkin .offer .checkin__t svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-top: 1px;
+  color: var(--color-accent);
+}
+.checkin .offer .burn__conds {
+  margin-top: 0;
+}
+/* «Goal reached»: the labels are long, so the buttons stack (OCT-895). */
+.checkin__acts {
+  flex-direction: column;
+  align-items: stretch;
+}
+/* A row with an action («Log weight»): the action wraps under the value before a word would break (OCT-1032). */
+.checkin .list__item--action {
+  flex-wrap: wrap;
+}
+.checkin .list__item--action > .list-row {
+  min-width: min-content;
+}
+.checkin .list__item--action .list-row__label {
+  overflow-wrap: break-word;
+}
+
+/* features/checkin/CheckinExplain.css */
+/* OCT-923: the AI explanation under the conclusion; a neutral card, so the conclusion stays the accent one. */
+.ain {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.ain p {
+  margin: 0;
+}
+.ain__cap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-accent);
+}
+.ain__cap svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.ain__lead {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+.ain > .button {
+  justify-self: start;
+}
+.ain__icon {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+.ain__txt {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  animation: ain-in var(--duration-base) var(--ease-out);
+}
+.ain__meta,
+.ain__line {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.ain__meta {
+  font-variant-numeric: tabular-nums;
+}
+.ain__line {
+  display: flex;
+  gap: var(--space-2);
+}
+.ain__line svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 1px;
+}
+.ain__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-separator);
+}
+.ain__bar .ain__line {
+  /* Whole words: on a narrow card «Update» wraps under the line instead. */
+  flex: 1 1 12em;
+  overflow-wrap: normal;
+  padding: var(--space-2) 0;
+}
+.ain__wait {
+  display: grid;
+  gap: var(--space-2);
+}
+.ain__err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    calc(-1 * var(--space-2)) 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+.ain__err .button {
+  /* Wrapped under the text, its label starts at the text's edge. */
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+@keyframes ain-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ain__txt {
+    animation: none;
+  }
+}
+
+/* features/report/TakeawayCard.css */
+.takeaway {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+}
+
+.takeaway__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.takeaway__title .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.takeaway__text {
+  margin: 0;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.takeaway__note {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.takeaway__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The default bar is lost on the tinted card. */
+.takeaway__skeleton .skeleton {
+  background-color: var(--color-surface);
+}
+
+/* Wraps instead of clipping when three tiles do not fit (320 px, large text). */
+.takeaway__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.takeaway__tile {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: min-content;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.takeaway__tile strong {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  white-space: nowrap;
+}
+
+.takeaway__tile span {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  color: var(--color-text-secondary);
+}
+
+.takeaway__tile .progress {
+  margin-top: auto;
+}
+
+/* The card is already tinted: the invite stands out on the surface. */
+.takeaway .norm-invite {
+  padding-block: var(--space-3);
+  background: var(--color-surface);
+}
+
+.takeaway .norm-invite__icon {
+  display: none;
+}
+
+/* features/report/WeightWhyCard.css */
+.weight-why {
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.weight-why__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.weight-why__title .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.weight-why__dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-weight);
+}
+
+.weight-why--warn {
+  background: var(--color-warning-soft);
+}
+
+.weight-why--warn .weight-why__title {
+  color: var(--color-warning);
+}
+
+.weight-why__text {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.weight-why--warn .weight-why__text {
+  color: var(--color-text);
+}
+
+.weight-why--none {
+  flex-direction: row;
+}
+
+.weight-why--none > .lucide {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-weight);
+}
+
+.weight-why--none > div {
+  min-width: 0;
+}
+
+/* The plain button's text lines up with the title. */
+.weight-why--none .button {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.weight-why__compare {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.weight-why__compare > div,
+.weight-why__compare dd {
+  display: contents;
+}
+
+.weight-why__compare dt {
+  color: var(--color-text-secondary);
+}
+
+.weight-why__compare dd {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weight-why__track {
+  height: var(--progress-height);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.weight-why__track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-border-strong);
+}
+
+.weight-why__compare > div:last-child i {
+  background: var(--color-weight);
+}
+
+.weight-why__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weight-why__list:empty {
+  display: none;
+}
+
+.weight-why__reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-separator);
+}
+
+.weight-why__reason .weight-why__text {
+  flex-basis: 100%;
+}
+
+.weight-why__reason-title {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: 600;
+}
+
+.weight-why__reason-title--own,
+.weight-why__own {
+  color: var(--color-text-secondary);
+}
+
+.weight-why__own {
+  font-size: var(--text-caption-size);
+}
+
+.weight-why__likely {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weight-why__likely--3 {
+  color: var(--color-text);
+}
+
+.weight-why__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: var(--likely-bar-h);
+}
+
+.weight-why__bars i {
+  width: var(--likely-bar-w);
+  height: 100%;
+  border-radius: 1px;
+  background: var(--color-separator);
+}
+
+.weight-why__bars i:nth-child(1) {
+  height: 40%;
+}
+
+.weight-why__bars i:nth-child(2) {
+  height: 70%;
+}
+
+.weight-why__likely--3 i,
+.weight-why__likely--2 i:nth-child(-n + 2),
+.weight-why__likely--1 i:first-child {
+  background: var(--color-weight);
+}
+
+.weight-why__good {
+  display: grid;
+  grid-template-columns: var(--retro-icon-size) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: 600;
+}
+
+.weight-why__good + .weight-why__good {
+  border-top: 1px solid var(--color-separator);
+}
+
+.weight-why__check {
+  display: grid;
+  place-items: center;
+  width: var(--retro-icon-size);
+  height: var(--retro-icon-size);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.weight-why__check .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.weight-why__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  overflow-wrap: anywhere;
+}
+
+.weight-why__step strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.weight-why__step .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+/* features/report/RetroList.css */
+.retro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.retro__title {
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.retro__list {
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.retro__list--writing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.retro__item {
+  display: grid;
+  grid-template-columns: var(--retro-icon-size) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.retro__item + .retro__item {
+  border-top: 1px solid var(--color-separator);
+}
+
+/* The kind is told by shape, not by colour: a filled, a solid and a dashed circle. */
+.retro__mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--retro-icon-size);
+  height: var(--retro-icon-size);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-full);
+}
+
+.retro__mark--good {
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.retro__mark--gap {
+  border: 2px dashed var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.retro__mark .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.retro__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.retro__text {
+  margin: 0;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Heard by screen readers, not shown. */
+.retro__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.retro__even {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.retro__even .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-accent);
+}
+
+/* Leads to the numbers behind the item; the tap area takes the item's padding. */
+.retro__link {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.retro__link::after {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--space-3));
+  inset-inline: calc(-1 * (var(--retro-icon-size) + var(--space-3))) 0;
+}
+
+.retro__link span {
+  flex: 1;
+  min-width: 0;
+}
+
+.retro__link .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-block-start: calc((1lh - var(--icon-size-sm)) / 2);
+  color: var(--color-text-secondary);
+}
+
+/* features/report/AiReportCard.css */
+.ai-report__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: 600;
+}
+
+.ai-report__title .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-accent);
+}
+
+.ai-report__lead,
+.ai-report__list,
+.ai-report__steps {
+  margin: 0;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+}
+
+.ai-report__note,
+.ai-report__status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+.ai-report__note .lucide {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.ai-report__status {
+  align-items: center;
+  font-size: var(--text-subhead-size);
+  color: var(--color-text);
+}
+
+.ai-report__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ai-report__sub {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.ai-report__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.ai-report__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+/* Numbers in accent-soft circles (OCT-153 2.2). */
+.ai-report__steps li {
+  display: flex;
+  gap: var(--space-3);
+  counter-increment: step;
+}
+
+.ai-report__steps li::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--chat-avatar-size);
+  height: var(--chat-avatar-size);
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+}
+
+.ai-report__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ai-report__foot .button .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.report-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+  z-index: var(--z-tabbar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline: calc(var(--screen-gutter) * -1);
+  padding: var(--space-3) var(--screen-gutter);
+  border-top: 1px solid var(--color-separator);
+  background: var(--tabbar-bg);
+  -webkit-backdrop-filter: var(--tabbar-blur);
+  backdrop-filter: var(--tabbar-blur);
+}
+
+.report-bar__reason {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+@container screen (min-width: 1024px) {
+  .report-bar {
+    position: static;
+    margin-inline: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* features/report/ReportNumbers.css */
+.report-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.report-numbers__macro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.report-numbers__share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Off the target's share by > 20 %: arrow and words, not only colour (2.3). */
+.report-numbers__skew {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.report-numbers__skew .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.report-numbers__over,
+.report-numbers__meal {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-numbers__date {
+  white-space: nowrap;
+}
+
+.report-numbers__over b {
+  color: var(--color-warning);
+}
+
+.report-numbers__meal b {
+  color: var(--color-text);
+}
+
+/* Rows inside a section: the list is the surface, row text lines up with its name. */
+.report-numbers__rows {
+  margin-inline: calc(-1 * var(--space-4));
+  background: transparent;
+}
+
+/* The value goes under the name when the name's longest word leaves it no room (large text). */
+.report-numbers__rows .list-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.report-numbers__rows .list-row__label {
+  flex-basis: min-content;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Beside both lines, not on the value's one. */
+.report-numbers__rows .list-row:has(> .list-row__chevron) {
+  padding-inline-end: calc(
+    var(--space-4) + var(--icon-size-sm) + var(--space-3)
+  );
+}
+
+.report-numbers__rows .list-row__chevron {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-4);
+  margin-block: auto;
+}
+
+.report-numbers__foot {
+  margin: 0;
+}
+
+.report-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.report-details__list {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.report-details__section {
+  scroll-margin-block-start: var(--report-scroll-margin);
+}
+
+.report-details__section + .report-details__section {
+  border-top: 1px solid var(--color-separator);
+}
+
+.report-details__section > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-4);
+  list-style: none;
+  cursor: pointer;
+}
+
+.report-details__section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.report-details__section > summary:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.report-details__section > summary span {
+  flex: 1;
+  min-width: min-content;
+}
+
+.report-details__section > summary small {
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.report-details__section > summary .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.report-details__section[open] > summary .lucide {
+  transform: rotate(180deg);
+}
+
+.report-details__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-details__section > .report-details__card {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+/* Two tiles in a row; large text leaves one, or the number spills out. */
+.report-details__card .stat-grid {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(7rem, 40%)), 1fr)
+  );
+}
+
+/* features/report/ReportScreen.css */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.report__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The custom period's label: opens the range sheet (1.3). */
+.report__range {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.report__range:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+.report__range-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-headline-size);
+  font-weight: 600;
+}
+
+.report__range-title .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.report__range-sub,
+.report__meta {
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.report__meta {
+  margin: 0;
+  text-align: center;
+}
+
+/* Heard by screen readers, not shown. */
+.report__loading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.report__cols,
+.report__col,
+.report__lead,
+.report__review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.report__review:empty {
+  display: none;
+}
+
+.report {
+  /* Under the sticky bar, where an item of the review scrolls to. */
+  --report-scroll-margin: calc(
+    var(--offline-bar-height, 0px) + var(--navbar-height) +
+      var(--safe-top, env(safe-area-inset-top)) + var(--space-4)
+  );
+}
+
+.report__calendar {
+  scroll-margin-block-start: var(--report-scroll-margin);
+}
+
+/* Desktop (OCT-925 §9): the conclusion and the review on the left, the calendar and the numbers
+   on the right; the head's actions line up with the right column (OCT-765). */
+@container screen (min-width: 1024px) {
+  .report__top,
+  .report__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  /* The DOM keeps the phone's order. The rows: the conclusion, what the calendar needs past it,
+     the numbers, and what the review needs past all that, so neither column gaps the other. */
+  .report__cols {
+    grid-template-rows: minmax(min-content, 0) auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .report__lead {
+    grid-area: 1 / 1;
+    padding-block-end: var(--space-4);
+  }
+
+  .report__calendar {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .report__review {
+    grid-area: 1 / 1 / 5;
+  }
+
+  .report__lead ~ .report__review {
+    grid-row-start: 2;
+  }
+
+  .report__cols > .report-numbers {
+    grid-area: 3 / 2;
+    padding-block-start: var(--space-4);
+  }
+}
+
+.report__head--saved {
+  gap: var(--space-1);
+}
+
+.report__kicker {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.report__period {
+  margin: 0;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+}
+
+.report__head--saved .report__meta {
+  text-align: start;
+}
+
+/* features/report/ShareSheet.css */
+.share-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.share-sheet__card {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.share-sheet__way,
+.share-sheet__personal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding-block: var(--space-3);
+}
+
+.share-sheet__way {
+  cursor: pointer;
+}
+
+.share-sheet__way + .share-sheet__way {
+  border-top: 1px solid var(--color-separator);
+}
+
+.share-sheet__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.share-sheet__icon svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.share-sheet__way:has(:checked) .share-sheet__icon {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.share-sheet__label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+}
+
+.share-sheet__label small {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.share-sheet__radio {
+  flex: none;
+  order: 1;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.share-sheet__radio:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.share-sheet__note {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.share-sheet__note svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.share-sheet__progress {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.share-sheet__progress,
+.share-sheet__hint {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}

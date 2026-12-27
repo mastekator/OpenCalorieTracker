@@ -1,0 +1,87 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  /* iOS standalone (black-translucent) samples the root for the status bar; without it WebKit blurs the edge. */
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: var(--app-height);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: var(--text-body-weight);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* A swipe on a modal or its backdrop must not chain to the page (body is also fixed, ui/useModalDialog). */
+dialog {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-selection);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Programmatic focus targets (headings moved to for screen readers) are not controls. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Focus returned to a sheet's opener after a tap (useModalDialog): no ring. */
+[data-pointer-focus]:focus-visible {
+  outline: none;
+}
+
+.tabular-nums {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lucide icons: one stroke for the whole app (OCT-13 §3). */
+.lucide {
+  flex: none;
+  stroke-width: var(--icon-stroke);
+}
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

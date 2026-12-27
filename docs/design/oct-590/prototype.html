@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-590 · Adaptive target from weight</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-590. Screen parts use tokens only (../oct-13/tokens.css).
+   Weight tokens already live in the app tokens.css (OCT-189), copied here.
+   New tokens (go to tokens.css): --burn-bar-height, --burn-check-size. */
+:root {
+  --color-weight: #6B4FA0;
+  --weight-point-r: 3px; --weight-point-opacity: 0.45; --weight-trend-width: 2.5px;
+  --burn-bar-height: 8px;    /* OCT-590: the two comparison bars «expenditure / target» */
+  --burn-check-size: 20px;   /* OCT-590: the mark of a «not enough data» condition */
+}
+:root[data-theme="dark"] { --color-weight: #C2A8EE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-weight: #C2A8EE; } }
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1);
+  font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- shared controls ---- */
+.ibtn, .btn { font-family: var(--font-sans); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ---- stand-ins of existing parts (RemainingCard, WeightCard, list) ---- */
+.remain__k { margin: 0; font: 700 var(--text-display-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.remain__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.bar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.capture { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wbig { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 32px; border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.chart { height: var(--chart-height); }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* ---- NEW: «Actual expenditure» block (BurnCard) ---- */
+.burn { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.burn__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; }
+.burn__t { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.burn__how { white-space: nowrap; min-height: var(--tap-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: 500 var(--text-subhead-size) var(--font-sans);
+  display: inline-flex; align-items: center; gap: var(--space-1); }
+.burn__how svg { width: 16px; height: 16px; }
+.burn__v { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.burn__v b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); margin-right: var(--space-1); }
+.cmp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.cmp__l { color: var(--color-text-secondary); }
+.cmp__b { height: var(--burn-bar-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.cmp__b i { display: block; height: 100%; border-radius: inherit; background: var(--color-weight); }
+.cmp__b--t i { background: var(--color-accent); }
+.cmp__n { text-align: right; font-weight: 600; }
+.burn__vs { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.burn__foot { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-separator); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.burn__off { display: flex; align-items: center; gap: var(--space-2); }
+.burn__off svg { width: 16px; height: 16px; flex: none; }
+
+/* conditions of «not enough data» */
+.conds { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+.cond { display: grid; grid-template-columns: var(--burn-check-size) 1fr; gap: var(--space-3); align-items: start; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.cond__m { width: var(--burn-check-size); height: var(--burn-check-size); margin-top: 1px; border-radius: var(--radius-full); box-sizing: border-box; border: 2px solid var(--color-border-strong); display: grid; place-items: center; }
+.cond--ok .cond__m { border: 0; background: var(--color-accent); color: var(--color-on-accent); }
+.cond__m svg { width: 12px; height: 12px; }
+.cond__s { display: block; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.cond--ok > span:last-child { color: var(--color-text-secondary); }
+
+/* ---- NEW: target offer (OfferCard) — on Today and inside BurnCard ---- */
+.offer { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.offer__k { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.offer__old { font-size: var(--text-headline-size); color: var(--color-text-secondary); text-decoration: line-through; text-decoration-thickness: 1px; }
+.offer__arr { color: var(--color-text-secondary); }
+.offer__new { font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.offer__u { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.offer__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0; }
+.offer__cap { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--color-accent); }
+.offer__p { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.offer__note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.offer__note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.offer__acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-left: calc(-1 * var(--space-2)); }
+.offer__acts .btn--primary { margin-left: var(--space-2); }
+.offer__acts .push { margin-left: auto; }
+.offer__dis { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+.burn .offer { margin: 0 calc(-1 * var(--space-1)); }
+
+/* ---- «How it works» sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) 0; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 94%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.calc { margin: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); list-style: none; }
+.calc li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.calc li + li { border-top: 1px solid var(--color-separator); }
+.calc b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc small { grid-column: 1 / -1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.calc .sum { font-weight: 600; }
+.calc .sum b { font-size: var(--text-headline-size); }
+.sheet .note, .dialog .note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- toast ---- */
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast > span { flex: 1; }
+.toast > svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- profile ---- */
+.sec-t { margin: var(--space-2) 0 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.input--changed { border-color: var(--color-accent); }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg3 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg3 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.ask { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ask__acts .btn--primary { margin-left: var(--space-2); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const n1 = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const KG = () => L('кг', 'kg');
+const pl = (v, one, few, many) => { const a = v % 10, b = v % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const days = v => lang === 'en' ? `${v} day${v === 1 ? '' : 's'}` : `${v}${NB}${pl(v, 'день', 'дня', 'дней')}`;
+const times = v => lang === 'en' ? `${v} more time${v === 1 ? '' : 's'}` : `ещё ${v}${NB}${pl(v, 'раз', 'раза', 'раз')}`;
+// Today is Sun Nov 22, 2026; the window is the 21 days before it.
+const D = { win: L('1–21 нояб.', 'Nov 1–21'), today: L('22 нояб.', 'Nov 22'), applied: L('22 нояб.', 'Nov 22'), calc: L('21 нояб.', 'Nov 21'), ready: L('27 нояб.', 'Nov 27'), weigh: L('2 дек.', 'Dec 2') };
+
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  alert: sv('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>'),
+  stairs: sv('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  floor: sv('<path d="M12 3v14M5 10l7 7 7-7M4 21h16"/>'),
+};
+
+// ---- stand-ins of existing parts ----
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+  <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+const capture = () => `<div class="capture"><button class="btn btn--tonal">${I.image}${L('Из галереи', 'Gallery')}</button><button class="btn btn--tonal">${I.pencil}${L('Вручную', 'Manual')}</button></div>`;
+const meals = () => `<div class="list"><div class="row"><span>${L('Завтрак', 'Breakfast')}</span><span class="num muted">${kc(390)}</span></div><div class="row"><span>${L('Перекус', 'Snack')}</span><span class="num muted">${kc(250)}</span></div></div>`;
+const todayTop = () => `<p class="date">${L('Воскресенье, 22 ноября', 'Sunday, November 22')}</p>`;
+
+// Weight chart stand-in: 21 days of points and an EMA trend (83.1 → 82.5).
+function chart() {
+  const pts = [83.4, 83.0, 83.3, 82.9, 83.1, 82.7, 83.0, 82.6, 82.8, 82.4, 82.7, 82.5, 82.3];
+  const w = 340, h = 150, x = i => 8 + i * (w - 48) / (pts.length - 1), y = v => 10 + (83.6 - v) / 1.4 * (h - 30);
+  let t = 83.1; const tr = pts.map(p => (t = t + 0.18 * (p - t)));
+  const line = tr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const dots = pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="var(--color-weight)" opacity="0.45"/>`).join('');
+  const ax = [83.5, 83, 82.5].map(v => `<text x="${w - 2}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--color-text-secondary)">${n1(v)}</text><line x1="0" x2="${w - 38}" y1="${y(v)}" y2="${y(v)}" stroke="var(--color-separator)"/>`).join('');
+  return `<div class="chart" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}">${ax}${dots}<path d="${line}" fill="none" stroke="var(--color-weight)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
+}
+const weightCard = () => `<section class="card"><p class="wbig"><b>${n1(82.3)}</b>${KG()} · ${L('сегодня', 'today')}</p>
+  <div class="seg"><span class="on">${L('Месяц', 'Month')}</span><span>${L('3 мес', '3 mo')}</span><span>${L('Год', 'Year')}</span><span>${L('Всё', 'All')}</span></div>
+  ${chart()}<p class="muted">${L('Тренд за месяц', 'Trend this month')}: −${n1(0.7)}${NB}${KG()}</p></section>`;
+const addBtn = () => `<button class="btn btn--tonal btn--wide">${I.plus}${L('Добавить взвешивание', 'Add weigh-in')}</button>`;
+const wlist = () => `<div class="list"><div class="row"><span>${L('22 нояб.', 'Nov 22')}</span><span class="num">${n1(82.3)}${NB}${KG()}</span></div><div class="row"><span>${L('20 нояб.', 'Nov 20')}</span><span class="num">${n1(82.5)}${NB}${KG()}</span></div></div>`;
+
+// ---- NEW parts ----
+const DIS = () => L('Не медицинский совет. Нормы ориентировочные.', 'Not medical advice. Targets are approximate.');
+const howBtn = () => `<button class="burn__how">${L('Как считается', 'How it works')}${I.chev}</button>`;
+// The comparison bars; scale = the larger of the two numbers.
+const cmp = (burn, target) => { const m = Math.max(burn, target);
+  return `<div class="cmp" aria-hidden="true"><span class="cmp__l">${L('Расход', 'Burned')}</span><span class="cmp__b"><i style="width:${burn / m * 100}%"></i></span><span class="cmp__n">${n(burn)}</span>
+  <span class="cmp__l">${L('Норма', 'Target')}</span><span class="cmp__b cmp__b--t"><i style="width:${target / m * 100}%"></i></span><span class="cmp__n">${n(target)}</span></div>`; };
+const vs = (burn, target) => { const d = burn - target;
+  if (Math.abs(d) < 50) return L('Совпадает с вашей нормой', 'Matches your target');
+  return d > 0 ? L(`На ${kc(d)} выше вашей нормы`, `${kc(d)} above your target`) : L(`На ${kc(-d)} ниже вашей нормы`, `${kc(-d)} below your target`); };
+
+function offer(o) {
+  const { old, nw, burn, note = '', inBlock = false, desk = false } = o;
+  return `<section class="offer" aria-label="${L('Предложение поправить норму', 'Suggested target change')}">
+  ${inBlock ? '' : `<div class="offer__h"><p class="offer__cap">${L('Новая норма', 'New target')}</p>${howBtn()}</div>`}
+  <p class="offer__k" aria-label="${L(`Новая норма ${n(nw)} вместо ${n(old)} ккал`, `New target ${n(nw)} instead of ${n(old)} kcal`)}"><span class="offer__old num">${n(old)}</span><span class="offer__arr">→</span><span class="offer__new num">${n(nw)}</span><span class="offer__u">${L('ккал в день', 'kcal a day')}</span></p>
+  <p class="offer__p">${L(`По вашему весу и записям еды за 3 недели вы тратите ≈${NB}${kc(burn)} в день.`, `From your weight and food log over 3 weeks, you burn ≈${NB}${kc(burn)} a day.`)}</p>
+  ${note}
+  <div class="offer__acts"><button class="btn btn--primary btn--sm">${L('Применить', 'Apply')}</button><button class="btn btn--plain btn--sm">${L('Не сейчас', 'Not now')}</button></div>
+  ${inBlock ? '' : `<p class="offer__dis">${DIS()}</p>`}</section>`;
+}
+const stepNote = () => `<p class="offer__note">${I.stairs}<span>${L('За раз норма меняется не больше чем на 250 ккал. Через неделю предложим следующий шаг по свежим данным.', 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.')}</span></p>`;
+const floorNote = () => `<p class="offer__note">${I.floor}<span>${L('Это нижняя граница приложения: ниже 1 200 ккал норму не предлагаем.', 'This is the app’s lower limit: we never suggest less than 1,200 kcal.')}</span></p>`;
+
+function burn(o = {}) {
+  const { b = 2220, t = 1800, state = 'ok', off = false, offerHtml = '', noNorm = false } = o;
+  let body;
+  if (state === 'few') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds">${[
+      [false, L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), L('2 из 4 взвешиваний за 3 недели', '2 of 4 weigh-ins in 3 weeks')],
+      [false, L('Ещё 5 дней с записями еды', '5 more days with food entries'), L('12 из 17 дней записаны', '12 of 17 days logged')],
+      [false, L(`Расчёт появится ${D.ready}`, `Estimate available on ${D.ready}`), L('Нужно 2 недели с первого взвешивания', 'Needs 2 weeks since your first weigh-in')],
+    ].map(([ok, tt, s]) => `<li class="cond${ok ? ' cond--ok' : ''}"><span class="cond__m">${ok ? I.check : ''}</span><span>${tt}<span class="cond__s">${s}</span></span></li>`).join('')}</ul>`;
+  else if (state === 'few2') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds"><li class="cond cond--ok"><span class="cond__m">${I.check}</span><span>${L('Записи еды — 19 из 21 дня', 'Food entries — 19 of 21 days')}</span></li>
+    <li class="cond"><span class="cond__m"></span><span>${L(`Взвесьтесь ещё раз — не раньше ${D.weigh}`, `Weigh in once more — on ${D.weigh} or later`)}<span class="cond__s">${L('Первое и последнее взвешивание — хотя бы через 10 дней', 'First and last weigh-ins at least 10 days apart')}</span></span></li></ul>`;
+  else if (state === 'odd') body = `<p class="offer__note" style="font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);color:var(--color-text)"><span style="color:var(--color-warning)">${I.alert}</span><span>${L('Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'The data looks unusual — check your entries and weigh-ins for the last 3 weeks.')}<span class="cond__s">${L('Расход вышел меньше 1 000 ккал — так почти не бывает. Чаще всего часть еды не записана или взвешивание с опечаткой.', 'The estimate came out under 1,000 kcal, which is very unlikely. Usually some food wasn’t logged or a weigh-in has a typo.')}</span></span></p>`;
+  else body = `<p class="burn__v"><b>≈${NB}${n(b)}</b>${L('ккал в день · за 21 день', 'kcal a day · last 21 days')}</p>
+    ${noNorm ? '' : cmp(b, t)}
+    ${noNorm ? `<div class="row" style="border-top:1px solid var(--color-separator)"><span class="muted" style="font-size:var(--text-subhead-size)">${L('Задайте норму — сравним с расходом', 'Set a target to compare it with')}</span><button class="btn btn--plain btn--sm">${L('Задать', 'Set')}</button></div>` : `<p class="burn__vs">${vs(b, t)}</p>`}
+    ${offerHtml}`;
+  const foot = off ? `<p class="burn__foot burn__off">${I.wifiOff}<span>${L(`Без сети · посчитано ${D.calc}`, `Offline · calculated on ${D.calc}`)}</span></p>`
+    : `<p class="burn__foot">${state === 'ok' ? `${D.win} · ` : ''}${DIS()}</p>`;
+  return `<section class="burn" aria-label="${L('Фактический расход', 'Actual expenditure')}"><div class="burn__h"><h2 class="burn__t">${L('Фактический расход', 'Actual expenditure')}</h2>${state === 'odd' || state.startsWith('few') ? '' : howBtn()}</div>${body}${foot}</section>`;
+}
+
+// «How it works» body; `goal` adds the goal step when there is an offer.
+function how(o = {}) {
+  const { goal = true } = o;
+  return `<ol class="calc">
+  <li><span>${L('В среднем вы ели', 'You ate on average')}</span><b>${kc(2000)}</b><small>${L('20 из 21 дня с записями еды, 1–21 нояб.', '20 of 21 days with food entries, Nov 1–21')}</small></li>
+  <li><span>${L('Тренд веса', 'Weight trend')}</span><b>−${n1(0.6)}${NB}${KG()}</b><small>${L(`за 21 день: ${n1(83.1)} → ${n1(82.5)} ${KG()}`, `over 21 days: ${n1(83.1)} → ${n1(82.5)} ${KG()}`)}</small></li>
+  <li><span>${L('≈ дефицит в день', '≈ daily deficit')}</span><b>${kc(220)}</b><small>${L(`${n1(0.6)} кг × 7${NB}700 ккал ÷ 21 день`, `${n1(0.6)} kg × 7,700 kcal ÷ 21 days`)}</small></li>
+  <li class="sum"><span>${L('Расход', 'Expenditure')}</span><b>≈${NB}${kc(2220)}</b><small>${L('2 000 + 220 — столько вы тратите в день', '2,000 + 220 — what you burn a day')}</small></li>
+  ${goal ? `<li><span>${L('Цель: похудеть 0,25 кг в неделю', 'Goal: lose 0.25 kg a week')}</span><b>−${kc(270)}</b><small>${L('так же, как в расчёте нормы по формуле', 'the same rule as the formula target')}</small></li>
+  <li class="sum"><span>${L('Предлагаемая норма', 'Suggested target')}</span><b>${kc(1950)}</b><small>${L('вместо 1 800 · округлили до 10', 'instead of 1,800 · rounded to 10')}</small></li>` : ''}
+  </ol>
+  <p class="note">${I.info}<span>${L('Считается по тому, что записано: если часть еды не попала в дневник, расход выйдет ниже настоящего.', 'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.')}</span></p>
+  <p class="note">${I.info}<span>${L('Берём 21 день до вчера — сегодня ещё не закончился. Дни без записей в среднее не входят. Норма меняется, только когда вы нажмёте «Применить».', 'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.')}</span></p>
+  <p class="note">${I.info}<span>${DIS()}</span></p>`;
+}
+const sheet = (body, under) => `<div class="under" aria-hidden="true">${under}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-how"><span class="sheet__grab"></span>
+  <div class="sheet__h"><h2 class="sheet__t" id="h-how">${L('Как считается', 'How it works')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+
+const weightScreen = (b, o = {}) => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${o.noChart ? '' : weightCard()}${addBtn()}${b}${wlist()}</div>${tabbar('weight')}`;
+const weightScreenB = b => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${b}${wlist()}</div>${tabbar('weight')}`;
+const todayScreen = (card, o = {}) => `<div class="scroll">${todayTop()}${remain(o.norm || 1800)}${card}${capture()}${meals()}</div>${tabbar('today')}${o.toast || ''}`;
+const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
+
+// Profile: the norm card with the new source.
+function profile(o = {}) {
+  const { ask = false, sw = true } = o;
+  return `<div class="scroll"><h1 class="large">${L('Профиль', 'Profile')}</h1>
+  <section class="card"><p class="muted">${L('Норма на день', 'Daily target')}</p>
+    <p class="norm__k"><b>${n(1950)}</b>${L('ккал в день', 'kcal a day')} <span class="badge badge--burn">${L('по расходу', 'from expenditure')}</span></p>
+    <p class="norm__m">${L('Б', 'P')} 132${NB}${L('г', 'g')} · ${L('Ж', 'F')} 65${NB}${L('г', 'g')} · ${L('У', 'C')} 208${NB}${L('г', 'g')}</p>
+    <p class="src">${L(`По фактическому расходу, ${D.applied}`, `Based on actual expenditure, ${D.applied}`)}</p>
+    <div class="override"><span class="num">${L('По формуле: 1 800 ккал', 'By the formula: 1,800 kcal')}</span><button class="btn btn--plain btn--sm">${I.undo}${L('Сбросить к расчёту', 'Reset to calculation')}</button></div>
+  </section>
+  ${sw ? `<div class="sw"><span class="sw__t">${L('Предлагать поправку нормы по весу', 'Suggest target adjustments from weight')}</span><span class="switch" role="switch" aria-checked="true"></span>
+    <span class="sw__s">${L('Раз в неделю на «Сегодня», если расход по весу заметно отличается от нормы. Норма меняется, только когда нажмёте «Применить».', 'Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.')}</span></div>` : ''}
+  <h2 class="sec-t">${L('Цель', 'Goal')}</h2>
+  <div class="seg3" role="radiogroup"><span${ask ? '' : ' class="on"'}>${L('Похудеть', 'Lose')}</span><span>${L('Держать', 'Maintain')}</span><span${ask ? ' class="on"' : ''}>${L('Набрать', 'Gain')}</span></div>
+  <label class="field"><span class="field__l">${L('Темп', 'Pace')}</span><span class="input${ask ? ' input--changed' : ''}"><span>${ask ? L('+0,25 кг в неделю', '+0.25 kg a week') : L('−0,25 кг в неделю', '−0.25 kg a week')}</span><span class="muted">›</span></span></label>
+  ${ask ? `<div class="ask" role="group" aria-label="${L('Норма и новая цель', 'Target and new goal')}"><span>${L('Норма сейчас по фактическому расходу. Пересчитать под новую цель?', 'Your target is based on actual expenditure. Recalculate for the new goal?')}</span>
+    <span class="muted">${L('Будет 2 490 ккал: расход 2 220 + 270 на набор.', 'It will be 2,490 kcal: 2,220 burned + 270 for gaining.')}</span>
+    <div class="ask__acts"><button class="btn btn--primary btn--sm">${L('Пересчитать', 'Recalculate')}</button><button class="btn btn--plain btn--sm">${L('Оставить', 'Keep')}</button></div></div>` : ''}
+  </div>${tabbar('profile')}`;
+}
+
+function render590() {
+  document.documentElement.lang = lang;
+  const OK = burn();
+  const OFFER_IN = burn({ offerHtml: offer({ old: 1800, nw: 1950, burn: 2220, inBlock: true }) });
+  const OFFER_T = offer({ old: 1800, nw: 1950, burn: 2220 });
+
+  const copy = [
+    ['adaptive.title', 'Фактический расход', 'Actual expenditure'],
+    ['adaptive.value', '≈ {kcal} ккал в день · за 21 день', '≈ {kcal} kcal a day · last 21 days'],
+    ['adaptive.bar_burn / bar_target', 'Расход / Норма', 'Burned / Target'],
+    ['adaptive.vs_above / vs_below / vs_same', 'На {n} ккал выше вашей нормы / На {n} ккал ниже вашей нормы / Совпадает с вашей нормой', '{n} kcal above your target / {n} kcal below your target / Matches your target'],
+    ['adaptive.no_target / set', 'Задайте норму — сравним с расходом / Задать', 'Set a target to compare it with / Set'],
+    ['adaptive.window', '{from}–{to}', '{from}–{to}'],
+    ['adaptive.offline', 'Без сети · посчитано {date}', 'Offline · calculated on {date}'],
+    ['adaptive.few', 'Пока мало данных', 'Not enough data yet'],
+    ['adaptive.few.body', 'Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:'],
+    ['adaptive.few.weight / _sub', 'Взвесьтесь ещё {n} раз(а) / {k} из 4 взвешиваний за 3 недели', 'Weigh in {n} more times / {k} of 4 weigh-ins in 3 weeks'],
+    ['adaptive.few.spread / _sub', 'Взвесьтесь ещё раз — не раньше {date} / Первое и последнее взвешивание — хотя бы через 10 дней', 'Weigh in once more — on {date} or later / First and last weigh-ins at least 10 days apart'],
+    ['adaptive.few.food / _sub / _ok', 'Ещё {n} дней с записями еды / {k} из 17 дней записаны / Записи еды — {k} из 21 дня', '{n} more days with food entries / {k} of 17 days logged / Food entries — {k} of 21 days'],
+    ['adaptive.few.date / _sub', 'Расчёт появится {date} / Нужно 2 недели с первого взвешивания', 'Estimate available on {date} / Needs 2 weeks since your first weigh-in'],
+    ['adaptive.odd / _sub_low / _sub_high', 'Данные выглядят необычно — проверьте записи и взвешивания за 3 недели. / Расход вышел меньше 1 000 ккал — так почти не бывает. Чаще всего часть еды не записана или взвешивание с опечаткой. / Расход вышел больше 5 000 ккал — так почти не бывает. Проверьте взвешивания: возможно, опечатка.', 'The data looks unusual — check your entries and weigh-ins for the last 3 weeks. / The estimate came out under 1,000 kcal, which is very unlikely. Usually some food wasn’t logged or a weigh-in has a typo. / The estimate came out over 5,000 kcal, which is very unlikely. Check your weigh-ins for a typo.'],
+    ['adaptive.how', 'Как считается', 'How it works'],
+    ['adaptive.how.ate / _sub', 'В среднем вы ели / {k} из 21 дня с записями еды, {from}–{to}', 'You ate on average / {k} of 21 days with food entries, {from}–{to}'],
+    ['adaptive.how.trend / _sub', 'Тренд веса / за 21 день: {a} → {b} {unit}', 'Weight trend / over 21 days: {a} → {b} {unit}'],
+    ['adaptive.how.deficit / surplus / _sub', '≈ дефицит в день / ≈ профицит в день / {kg} кг × 7 700 ккал ÷ 21 день', '≈ daily deficit / ≈ daily surplus / {kg} kg × 7,700 kcal ÷ 21 days'],
+    ['adaptive.how.burn / _sub', 'Расход / {ate} + {d} — столько вы тратите в день', 'Expenditure / {ate} + {d} — what you burn a day'],
+    ['adaptive.how.goal / _sub', 'Цель: {goal} {pace} в неделю / так же, как в расчёте нормы по формуле', 'Goal: {goal} {pace} a week / the same rule as the formula target'],
+    ['adaptive.how.offer / _sub', 'Предлагаемая норма / вместо {old} · округлили до 10', 'Suggested target / instead of {old} · rounded to 10'],
+    ['adaptive.how.note', 'Считается по тому, что записано: если часть еды не попала в дневник, расход выйдет ниже настоящего.', 'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.'],
+    ['adaptive.how.window', 'Берём 21 день до вчера — сегодня ещё не закончился. Дни без записей в среднее не входят. Норма меняется, только когда вы нажмёте «Применить».', 'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.'],
+    ['adaptive.offer.cap', 'Новая норма', 'New target'],
+    ['adaptive.offer', 'По вашему весу и записям еды за 3 недели вы тратите ≈ {kcal} ккал в день.', 'From your weight and food log over 3 weeks, you burn ≈ {kcal} kcal a day.'],
+    ['adaptive.offer.aria', 'Новая норма {new} вместо {old} ккал', 'New target {new} instead of {old} kcal'],
+    ['adaptive.step', 'За раз норма меняется не больше чем на 250 ккал. Через неделю предложим следующий шаг по свежим данным.', 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.'],
+    ['adaptive.floor', 'Это нижняя граница приложения: ниже {floor} ккал норму не предлагаем.', 'This is the app’s lower limit: we never suggest less than {floor} kcal.'],
+    ['adaptive.apply / later', 'Применить / Не сейчас', 'Apply / Not now'],
+    ['adaptive.applied / undo', 'Норма {n} ккал применена / Отменить', 'Target set to {n} kcal / Undo'],
+    ['adaptive.later_toast', 'Хорошо, напомним через неделю', 'OK, we’ll check again in a week'],
+    ['adaptive.badge', 'по расходу', 'from expenditure'],
+    ['adaptive.source', 'По фактическому расходу, {date}', 'Based on actual expenditure, {date}'],
+    ['manual.by_formula', 'По формуле: {n} ккал', 'By the formula: {n} kcal'],
+    ['adaptive.goal_changed / _sub', 'Норма сейчас по фактическому расходу. Пересчитать под новую цель? / Будет {n} ккал: расход {burn} {sign} {d} на {goal}.', 'Your target is based on actual expenditure. Recalculate for the new goal? / It will be {n} kcal: {burn} burned {sign} {d} for {goal}.'],
+    ['adaptive.recalc / keep', 'Пересчитать / Оставить', 'Recalculate / Keep'],
+    ['adaptive.setting / _sub', 'Предлагать поправку нормы по весу / Раз в неделю на «Сегодня», если расход по весу заметно отличается от нормы. Норма меняется, только когда нажмёте «Применить».', 'Suggest target adjustments from weight / Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.'],
+    ['adaptive.disclaimer', 'Не медицинский совет. Нормы ориентировочные.', 'Not medical advice. Targets are approximate.'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  const spec = lang === 'en' ? [
+    '<b>Weight screen order:</b> weight card (chart) → Add weigh-in → <b>BurnCard</b> → list of weigh-ins. Add stays the first thing under the chart; the new block never pushes it down.',
+    '<b>BurnCard</b> — a card on <code>--color-surface</code>. Title + «How it works ›» (44 pt). Number in large-title, «kcal a day · last 21 days» in subhead. Two bars: «Burned» in <code>--color-weight</code> (it comes from the weight trend), «Target» in <code>--color-accent</code>; the longer number takes the full width. The line under the bars says the difference neutrally; within ±50 kcal — «Matches your target». Never red/green, never «good/bad». Footer: the window dates and the disclaimer.',
+    'The whole BurnCard is not a button: only «How it works» opens the sheet (one clear target for VoiceOver). The bars are <code>aria-hidden</code>; the number and the comparison line carry the meaning.',
+    '<b>Not enough data</b>: no number, no «How it works». A list of the unmet conditions in the order the user can act on them: weigh-ins → food days → the date (it only depends on time). A met condition gets a filled check and stays in the list only while another one is open (frame 2b). When only the 10-day spread is missing — «Weigh in once more — on {date} or later».',
+    '<b>Data looks unusual</b> (estimate < 1,000 or > 5,000): no number, no offer, no «How it works». Warning icon in <code>--color-warning</code>, the sub-line names the likely cause for the low/high case.',
+    '<b>No target</b> (E-8): number, no bars; a row «Set a target to compare it with · Set» → Profile. No offer.',
+    '<b>Offline</b> (E-10): the last number from the local copy, the footer becomes «Offline · calculated on {date}». Apply in an offer works offline like a food entry (queued); if the ADR says otherwise — the Apply button is disabled with the existing «No network» hint.',
+    '<b>Under 18</b> (AC-3.3): no BurnCard, no OfferCard, no switch in Profile — nothing to design.',
+    '<b>OfferCard on Today</b> — right under RemainingCard (it changes the number shown there), above water and capture buttons. Camera stays in the tab bar, so it’s never covered. <code>--color-accent-soft</code> background — the same family as «Set a target» strip. Order: caption «New target» with «How it works ›» on the right → «1,800 → 1,950 kcal a day» (old struck through, new in title size; one VoiceOver label «New target 1,950 instead of 1,800 kcal») → one sentence on where the number comes from (the old/new pair is already shown, so the sentence doesn’t repeat it) → an optional note (step limit / lower limit) → actions → disclaimer.',
+    'Actions: <b>Apply</b> (primary, small, 44 pt), <b>Not now</b> (plain), «How it works» is in the card header. One tap to apply.',
+    '<b>Apply</b>: the card disappears (fade 200 ms, <code>--duration-base</code>), RemainingCard counts from the new number, toast «Target set to 1,950 kcal · Undo» (the same toast as a deleted entry, 5 s). Undo returns the old target and the card.',
+    '<b>Not now</b>: the card disappears, toast «OK, we’ll check again in a week» without actions. Hidden for 7 days on both Today and Weight.',
+    'The same offer is shown inside BurnCard (without the caption, «How it works» and disclaimer — the card already has them). Applying or dismissing in one place clears both.',
+    '<b>Step limit</b> (AC-2.3): when the full change is over 250, the offer shows the step and the stairs note. <b>Lower limit</b> (AC-3.1): when the floor is suggested — the floor note with the sex-specific number.',
+    '<b>«How it works»</b> — a bottom sheet on the phone, a dialog (<code>--dialog-max-width</code>) on desktop. The formula as a list with the user’s numbers: ate → trend → deficit/surplus (sign follows the trend) → expenditure; plus goal and suggested target when there is an offer. Weight in the user’s units; kcal stays. Three notes: logging, the window, the disclaimer.',
+    '<b>Profile</b>: NormCard gets a third badge «from expenditure» and the line «Based on actual expenditure, {date}»; the existing override row reads «By the formula: N kcal · Reset to calculation». Under NormCard — the switch «Suggest target adjustments from weight» (on by default). Off — no offers; BurnCard stays on Weight.',
+    '<b>Goal or pace changed</b> while the target is from expenditure: an inline block under the pace field with the resulting number and «Recalculate» / «Keep». Recalculate fills the new target into the form (badge «not saved») and is saved with the form; no step limit. No answer — the target stays.',
+    '<b>Desktop</b>: BurnCard sits in the right column next to the weight card; «How it works» is a centered dialog. On Today the OfferCard stays in the main column under RemainingCard.',
+    'Tokens only. New: <code>--burn-bar-height</code>, <code>--burn-check-size</code>. Contrast: secondary text on <code>--color-accent-soft</code> already passes AA in both themes (same pair as the «Set a target» strip).',
+  ] : [
+    '<b>Порядок экрана «Вес»:</b> карточка веса (график) → «Добавить взвешивание» → <b>блок «Фактический расход»</b> → список взвешиваний. Кнопка добавления остаётся сразу под графиком, новый блок её не сдвигает.',
+    '<b>BurnCard</b> — карточка на <code>--color-surface</code>. Заголовок + «Как считается ›» (44 pt). Число — large-title, «ккал в день · за 21 день» — subhead. Две полосы: «Расход» цветом <code>--color-weight</code> (он из тренда веса), «Норма» — <code>--color-accent</code>; большее число занимает всю ширину. Строка под полосами — разница нейтрально; в пределах ±50 ккал — «Совпадает с вашей нормой». Никаких красного/зелёного и оценок. Внизу — даты окна и дисклеймер.',
+    'Блок целиком не кнопка: «Как считается» открывает только ссылка в шапке (одна понятная цель для VoiceOver). Полосы — <code>aria-hidden</code>, смысл несут число и строка сравнения.',
+    '<b>Мало данных</b>: без числа и без «Как считается». Список невыполненных условий в порядке «что можно сделать»: взвешивания → дни с едой → дата (зависит только от времени). Выполненное условие — с заливкой-галочкой и остаётся в списке, только пока есть другие (кадр 2б). Не хватает только разброса 10 дней — «Взвесьтесь ещё раз — не раньше {дата}».',
+    '<b>Данные выглядят необычно</b> (расход < 1000 или > 5000): без числа, предложения и «Как считается». Значок <code>--color-warning</code>, подстрока называет вероятную причину для низкого и высокого случая.',
+    '<b>Норма не задана</b> (E-8): число без полос; строка «Задайте норму — сравним с расходом · Задать» → Профиль. Предложения нет.',
+    '<b>Офлайн</b> (E-10): последнее число из локальной копии, низ блока — «Без сети · посчитано {дата}». «Применить» без сети встаёт в очередь, как запись еды; если ADR решит иначе — кнопка неактивна с уже существующей подсказкой «Нет сети».',
+    '<b>Младше 18</b> (AC-3.3): нет ни блока, ни карточки, ни выключателя в профиле — рисовать нечего.',
+    '<b>Карточка на «Сегодня»</b> — сразу под «Осталось на сегодня» (она меняет это число), над водой и кнопками записи. Камера — в таб-баре, карточка её не перекрывает. Фон <code>--color-accent-soft</code> — та же семья, что полоса «Задайте норму». Порядок: подпись «Новая норма» и справа «Как считается ›» → «1 800 → 1 950 ккал в день» (старое зачёркнуто, новое крупно; для VoiceOver одна подпись «Новая норма 1 950 вместо 1 800 ккал») → одна фраза, откуда число (пара «было → стало» уже показана, фраза её не повторяет) → необязательная заметка (лимит шага / нижняя граница) → кнопки → дисклеймер.',
+    'Кнопки: <b>Применить</b> (основная, малая, 44 pt), <b>Не сейчас</b> (plain), «Как считается» — в шапке карточки. Применить — одно касание.',
+    '<b>Применить</b>: карточка исчезает (затухание <code>--duration-base</code>), «Осталось» считается от новой нормы, тост «Норма 1 950 ккал применена · Отменить» (тот же, что при удалении записи, 5 с). «Отменить» возвращает старую норму и карточку.',
+    '<b>Не сейчас</b>: карточка исчезает, тост «Хорошо, напомним через неделю» без действий. Скрыто на 7 дней и на «Сегодня», и на «Вес».',
+    'То же предложение — внутри блока на «Весе» (без подписи, «Как считается» и дисклеймера — они уже есть в блоке). Применили или отложили в одном месте — пропадает в обоих.',
+    '<b>Лимит шага</b> (AC-2.3): если полная разница больше 250, предлагается шаг и заметка со ступеньками. <b>Нижняя граница</b> (AC-3.1): если предлагается граница — заметка с числом по полу.',
+    '<b>«Как считается»</b> — шторка на телефоне, диалог (<code>--dialog-max-width</code>) на десктопе. Формула списком с числами пользователя: ели → тренд → дефицит/профицит (знак по тренду) → расход; при предложении — ещё цель и предлагаемая норма. Вес — в единицах пользователя, ккал — как есть. Три заметки: про записи, про окно, дисклеймер.',
+    '<b>Профиль</b>: у NormCard третий бейдж «по расходу» и строка «По фактическому расходу, {дата}»; существующая строка переопределения — «По формуле: N ккал · Сбросить к расчёту». Под NormCard — выключатель «Предлагать поправку нормы по весу» (по умолчанию вкл.). Выключен — карточек нет, блок на «Весе» остаётся.',
+    '<b>Смена цели или темпа</b>, когда норма по расходу: блок под полем темпа с итоговым числом и «Пересчитать» / «Оставить». «Пересчитать» подставляет новую норму в форму (бейдж «не сохранено»), сохраняется вместе с формой; без лимита шага. Нет ответа — норма не меняется.',
+    '<b>Десктоп</b>: блок стоит в правой колонке рядом с карточкой веса; «Как считается» — диалог по центру. На «Сегодня» карточка остаётся в основной колонке под «Осталось».',
+    'Только токены. Новые: <code>--burn-bar-height</code>, <code>--burn-check-size</code>. Контраст: вторичный текст на <code>--color-accent-soft</code> уже проходит AA в обеих темах (та же пара, что в полосе «Задайте норму»).',
+  ];
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-590 · ${L('Адаптивная норма по весу', 'Adaptive target from weight')}</h1>
+<p class="doc-lead">${L('Блок «Фактический расход» на экране «Вес», карточка-предложение на «Сегодня», «Как считается», состояния, профиль. Пример: окно 1–21 нояб., ели в среднем 2 000 ккал, тренд −0,6 кг → расход ≈ 2 220; цель −0,25 кг в неделю → предлагаем 1 950 вместо 1 800.', 'BurnCard on Weight, OfferCard on Today, «How it works», states, Profile. Example: window Nov 1–21, ate 2,000 kcal on average, trend −0.6 kg → expenditure ≈ 2,220; goal −0.25 kg a week → suggest 1,950 instead of 1,800.')}</p>
+
+<section id="weight"><h2 class="doc-h2">1 · ${L('Экран «Вес»: блок «Фактический расход»', 'Weight screen: Actual expenditure')}</h2>
+<div class="frames">
+${phone(weightScreen(OK), `<b>1a · ${L('Есть расход', 'Estimate ready')}</b> — ${L('под кнопкой «Добавить взвешивание». Предложения нет: разница меньше 100 ккал или его отложили.', 'under «Add weigh-in». No offer: the difference is under 100 kcal or it was postponed.')}`, { tall: true })}
+${phone(weightScreen(OFFER_IN), `<b>1b · ${L('С предложением', 'With an offer')}</b> — ${L('то же предложение, что на «Сегодня», внутри блока.', 'the same offer as on Today, inside the block.')}`, { tall: true })}
+</div></section>
+
+<section id="states"><h2 class="doc-h2">2 · ${L('Состояния блока', 'Block states')}</h2><p class="doc-lead">${L('Карточка веса с графиком и кнопка добавления в этих кадрах убраны, чтобы блок был виден целиком.', 'The weight card and Add button are left out of these frames so the block fits.')}</p>
+<div class="frames">
+${phone(weightScreenB(burn({ state: 'few' })), `<b>2a · ${L('Мало данных', 'Not enough data')}</b> — ${L('новичок: 9 дней с первого взвешивания, 2 взвешивания, 12 дней с едой.', 'newcomer: 9 days since the first weigh-in, 2 weigh-ins, 12 days logged.')}`)}
+${phone(weightScreenB(burn({ state: 'few2' })), `<b>2b · ${L('Не хватает одного', 'One thing missing')}</b> — ${L('взвешивания слишком близко друг к другу.', 'weigh-ins too close together.')}`)}
+${phone(weightScreenB(burn({ state: 'odd' })), `<b>2c · ${L('Данные выглядят необычно', 'Data looks unusual')}</b> — ${L('расход < 1 000 или > 5 000.', 'estimate < 1,000 or > 5,000.')}`)}
+${phone(weightScreenB(burn({ noNorm: true }) + burn({ off: true })), `<b>2d · ${L('Без нормы · Офлайн', 'No target · Offline')}</b> — ${L('сверху: норма не задана (E-8); снизу: без сети, последнее число с датой (E-10).', 'top: no target set (E-8); bottom: offline, the last number with its date (E-10).')}`)}
+</div></section>
+
+<section id="how"><h2 class="doc-h2">3 · ${L('«Как считается»', '«How it works»')}</h2>
+<div class="frames">
+${phone(sheet(how(), weightScreen(OFFER_IN)), `<b>3a · ${L('С предложением', 'With an offer')}</b> — ${L('формула числами пользователя, затем цель и новая норма.', 'the formula in the user’s numbers, then the goal and the new target.')}`)}
+${phone(sheet(how({ goal: false }), weightScreen(OK)), `<b>3b · ${L('Без предложения', 'No offer')}</b> — ${L('только расход.', 'expenditure only.')}`)}
+</div></section>
+
+<section id="today"><h2 class="doc-h2">4 · ${L('«Сегодня»: карточка-предложение', 'Today: the offer card')}</h2>
+<div class="frames">
+${phone(todayScreen(OFFER_T), `<b>4a · ${L('Предложение', 'Offer')}</b> — ${L('под «Осталось на сегодня». Одно касание — «Применить».', 'under «Left for today». One tap — Apply.')}`)}
+${phone(todayScreen('', { norm: 1950, toast: toast(L('Норма 1 950 ккал применена', 'Target set to 1,950 kcal'), L('Отменить', 'Undo')) }), `<b>4b · ${L('Применили', 'Applied')}</b> — ${L('карточка ушла, «Осталось» уже от 1 950, тост с «Отменить».', 'the card is gone, «Left» counts from 1,950, toast with Undo.')}`)}
+${phone(todayScreen(offer({ old: 1800, nw: 2050, burn: 2530, note: stepNote() })), `<b>4c · ${L('Лимит шага', 'Step limit')}</b> — ${L('по расчёту 2 260, предлагаем шаг +250.', 'the full result is 2,260, we suggest a +250 step.')}`)}
+${phone(todayScreen(offer({ old: 1400, nw: 1200, burn: 1370, note: floorNote() }), { norm: 1400 }), `<b>4d · ${L('Нижняя граница', 'Lower limit')}</b> — ${L('расчёт ниже 1 200 (женщина) — предлагаем границу.', 'the result is under 1,200 (female) — we suggest the limit.')}`)}
+</div></section>
+
+<section id="profile"><h2 class="doc-h2">5 · ${L('Профиль: источник нормы, выключатель, смена цели', 'Profile: target source, switch, goal change')}</h2>
+<div class="frames">
+${phone(profile(), `<b>5a · ${L('Норма по расходу', 'Target from expenditure')}</b> — ${L('бейдж, подпись с датой, «По формуле» и «Сбросить к расчёту»; выключатель под нормой.', 'badge, the dated source line, «By the formula» and «Reset to calculation»; the switch under the target.')}`)}
+${phone(profile({ ask: true, sw: false }), `<b>5b · ${L('Сменили цель', 'Goal changed')}</b> — ${L('«Похудеть» → «Набрать»: спрашиваем, пересчитать ли (выключатель скрыт в кадре, чтобы влез блок).', 'Lose → Gain: we ask whether to recalculate (the switch is cropped out of the frame to fit).')}`)}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">
+<figure><div class="desk"><nav class="side" aria-hidden="true"><span>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="on">${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav>
+<div class="desk__main"><h1 class="large">${L('Вес', 'Weight')}</h1><div class="desk__cols"><div style="display:grid;gap:var(--space-4)">${weightCard()}${addBtn()}</div><div style="display:grid;gap:var(--space-4)">${OFFER_IN}</div></div></div>
+<div class="dim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-how-d"><div class="sheet__h"><h2 class="sheet__t" id="h-how-d">${L('Как считается', 'How it works')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${how()}</div></div>
+<figcaption><b>${L('«Вес» на десктопе', 'Weight on desktop')}</b> — ${L('блок в правой колонке, «Как считается» — диалог.', 'the block in the right column, «How it works» as a dialog.')}</figcaption></figure>
+<figure><div class="desk"><nav class="side" aria-hidden="true"><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav>
+<div class="desk__main"><div class="desk__cols"><div style="display:grid;gap:var(--space-4)">${todayTop()}${remain()}${OFFER_T}${capture()}</div><div style="display:grid;gap:var(--space-4)">${weightCard()}</div></div></div></div>
+<figcaption><b>${L('«Сегодня» на десктопе', 'Today on desktop')}</b> — ${L('карточка в основной колонке под «Осталось».', 'the card in the main column under «Left».')}</figcaption></figure>
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">6 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">7 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Ключи — предложение, финальные даст разработка. Изменено против продуктового черновика: фраза предложения не повторяет «1 950 вместо 1 800» (это показано парой чисел над ней); «Ещё {n} дн.» → полные слова с плюралом; добавлены подстроки условий, лимит шага, тосты, бейдж, подпись выключателя.', 'Keys are a suggestion. Changed vs the product draft: the offer sentence no longer repeats «1,950 instead of 1,800» (shown as a number pair above it); «{n} more days» with plurals; added condition sub-lines, the step-limit note, toasts, the badge, the switch sub-line.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render590); else render590();
+</script>
+</body>
+</html>

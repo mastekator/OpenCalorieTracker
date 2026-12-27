@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-797 · Edit a drink entry</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype-only page chrome. Screen parts use tokens only; no new tokens. */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 86ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.new { color: var(--color-accent); font-weight: 600; }
+.del { color: var(--color-danger); font-weight: 600; }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 720px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; }
+.tabbar .cam svg { width: 26px; height: 26px; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.water-sum { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.water-sum b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-water); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.bar { height: 8px; border-radius: var(--radius-full); background: var(--color-water-soft); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--color-water); border-radius: inherit; }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.row__v { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.row--tap { cursor: pointer; }
+.row--tap .chev { color: var(--color-text-disabled); }
+.row--pressed { background: var(--color-hover); }
+.row--new { background: var(--color-accent-soft); }
+.row__del { width: var(--tap-min); height: var(--tap-min); margin-right: calc(-1 * var(--space-3)); display: grid; place-items: center; color: var(--color-text-secondary); border: 0; background: none; }
+.illo { width: 36px; height: 36px; flex: none; border-radius: var(--radius-full); background: var(--color-water-soft); display: grid; place-items: center; }
+.illo svg { width: 28px; height: 28px; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); font-size: var(--text-subhead-size); box-shadow: var(--shadow-toast); }
+.toast svg { color: var(--color-accent-soft); }
+.offline-pill { align-self: flex-start; display: inline-flex; gap: var(--space-2); align-items: center; padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+  background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-footnote-size); font-weight: 600; }
+
+/* ---- the edit sheet (new) ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - var(--space-12)); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); }
+.sheet__body { display: grid; gap: var(--space-5); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.sheet__foot { display: grid; gap: var(--space-1); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); }
+.dialog .sheet__foot { padding-bottom: var(--space-4); }
+
+.hero { display: flex; align-items: center; gap: var(--space-4); }
+.hero .illo { width: 64px; height: 64px; }
+.hero .illo svg { width: 52px; height: 52px; }
+.hero__name { margin: 0; font-size: var(--text-title-size); line-height: var(--text-title-lh); font-weight: 600; }
+.hero__kcal { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.hero__kcal b { color: var(--color-text); }
+.hero__kcal s { color: var(--color-text-disabled); }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.field label, .lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: baseline; gap: var(--space-1); min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box; align-items: center;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; }
+.input b { font-size: var(--text-title-size); font-weight: 600; }
+.input small { color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.input--off { background: var(--color-surface-2); color: var(--color-text-disabled); }
+.input--off small { color: var(--color-text-disabled); }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); color: var(--color-danger); }
+.chips { display: flex; gap: var(--space-2); }
+.chip { min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text);
+  font: 500 var(--text-subhead-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--color-water-soft); color: var(--color-water); font-weight: 600; }
+.chip:disabled { color: var(--color-text-disabled); }
+
+.drinks { display: flex; gap: var(--space-3); margin-inline: calc(-1 * var(--screen-gutter)); padding-inline: var(--screen-gutter); overflow: hidden; }
+.tile { flex: none; width: calc(var(--drink-tile-size) + var(--space-3)); display: grid; justify-items: center; gap: var(--space-1); border: 0; background: none; padding: 0;
+  font: 500 var(--text-caption-size)/var(--text-caption-lh) var(--font-sans); color: var(--color-text-secondary); }
+.tile .illo { width: var(--drink-tile-size); height: var(--drink-tile-size); }
+.tile .illo svg { width: 40px; height: 40px; }
+.tile[aria-pressed="true"] { color: var(--color-water); font-weight: 600; }
+.tile[aria-pressed="true"] .illo { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-water); }
+.tile:disabled { opacity: .45; }
+
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: var(--switch-knob-inset); right: var(--switch-knob-inset); width: calc(var(--switch-height) - 2 * var(--switch-knob-inset)); height: calc(var(--switch-height) - 2 * var(--switch-knob-inset)); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-switch-knob); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: var(--switch-knob-inset); }
+.switch--dis { opacity: .45; }
+
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+.notice--err { background: var(--color-danger-soft); color: var(--color-danger); }
+.notice--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+
+.btn-primary { min-height: var(--control-height-lg); border: 0; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: 600 var(--text-body-size) var(--font-sans); }
+.btn-primary:disabled { background: var(--color-surface-2); color: var(--color-text-disabled); }
+.btn-danger { min-height: var(--control-height); border: 0; background: none; color: var(--color-danger); font: 600 var(--text-subhead-size) var(--font-sans); }
+
+.desk .scrim { z-index: 1; }
+.dialog { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-toast); }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const ML = () => L('мл', 'ml');
+const ml = v => `${v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, NB)}${NB}${ML()}`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'),
+  close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  trash: sv('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
+  check: sv('<path d="M20 6 9 17l-5-5"/>'),
+  cloud: sv('<path d="M2 2l20 20M17.5 19H7a5 5 0 0 1-1.6-9.7M10 5.3A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.4 7.2"/>'),
+  alert: sv('<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>'),
+};
+const illo = (id, cls = 'illo') => `<span class="${cls}"><svg aria-hidden="true"><use href="sprite.svg#${id}"/></svg></span>`;
+const DR = () => ({
+  beer: [L('Пиво', 'Beer'), 'illo-drinks'], water: [L('Вода', 'Water'), 'illo-drinks-water'], coffee: [L('Кофе', 'Coffee'), 'illo-coffee'],
+  tea: [L('Чай', 'Tea'), 'illo-coffee-tea'], wine: [L('Вино', 'Wine'), 'illo-drinks-wine'], juice: [L('Сок', 'Juice'), 'illo-drinks'],
+});
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), 'cam', L('Вес', 'Weight'), L('Профиль', 'Profile')]
+  .map((t, i) => t === 'cam' ? `<span class="cam">${I.camera}</span>` : `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const phone = (inner, cap) => `<figure><div class="phone">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+
+// Entries of the day. beer: amount, counts — the edited one.
+const entries = (beer) => [
+  ['water', '08:10', 250, true], ['coffee', '10:30', 200, true], ['water', '13:15', 500, true], ['beer', '22:05', beer.amount, beer.counts],
+];
+function row([k, time, amount, counts], o = {}) {
+  const [name, id] = DR()[k];
+  const sub = [time, counts ? '' : L('не считается в воду', 'not counted as water')].filter(Boolean).join(' · ');
+  return `<li class="row row--tap${o.pressed ? ' row--pressed' : ''}${o.fresh ? ' row--new' : ''}" role="button" tabindex="0"
+    aria-label="${L('Изменить', 'Edit')}: ${name}, ${time}, ${ml(amount)}">${illo(id)}
+    <span class="row__main"><span>${name}</span><span class="row__sub">${sub}</span></span><span class="row__v">${ml(amount)}</span>
+    <button class="row__del" aria-label="${L('Удалить', 'Delete')}: ${name}, ${time}">${I.trash}</button></li>`;
+}
+function waterToday(beer, o = {}) {
+  const list = entries(beer);
+  const drunk = list.reduce((s, e) => s + (e[3] ? e[2] : 0), 0);
+  return `<div class="scroll">
+    ${o.offline ? `<span class="offline-pill">${I.cloud}${L('Нет сети', 'Offline')}</span>` : ''}
+    <h1 class="large">${o.past ? L('Вода за 3 дек.', 'Water on Dec 3') : L('Вода сегодня', 'Water today')}</h1>
+    <section class="card"><p class="water-sum"><b>${ml(drunk)}</b>${L('из', 'of')} ${ml(2000)}</p><div class="bar"><i style="width:${Math.min(100, drunk / 20)}%"></i></div></section>
+    <section class="list"><h2 class="list__title">${L('Записи', 'Entries')}</h2>
+      <ul class="list__rows">${list.map((e, i) => row(e, { pressed: o.pressed && i === 3, fresh: o.fresh && i === 3 })).join('')}</ul>
+      ${o.offline ? `<p class="list__footer">${L('Записи без сети можно изменить и удалить сразу, отправленные — когда появится сеть.', 'Entries logged offline can be edited or deleted right away. Sent ones — once you’re back online.')}</p>` : ''}
+      ${o.mark ? `<p class="list__footer mark"><s>${L('Неверный объём? Удалите запись и отметьте заново.', 'Wrong amount? Delete the entry and log it again.')}</s> — ${L('убрана', 'removed')}</p>` : ''}
+    </section></div>${tabbar(0)}
+    ${o.toast ? `<div class="toast" role="status">${I.check}${o.toast}</div>` : ''}`;
+}
+function todayDrinks(beer, o = {}) {
+  const list = entries(beer); const kcal = beer.amount === 500 ? 215 : 142;
+  return `<div class="scroll"><h1 class="large">${L('Сегодня', 'Today')}</h1>
+    <section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="water-sum"><b style="color:var(--color-text)">${(beer.amount === 500 ? 412 : 485)}</b>${L('ккал', 'kcal')}</p></section>
+    <section class="list"><h2 class="list__title">${L('Напитки', 'Drinks')}: ${kcal + 4}${NB}${L('ккал', 'kcal')}</h2>
+      <ul class="list__rows">${list.map((e, i) => row(e, { fresh: o.fresh && i === 3 })).join('')}</ul></section></div>${tabbar(0)}
+    ${o.toast ? `<div class="toast" role="status">${I.check}${o.toast}</div>` : ''}`;
+}
+
+// The edit sheet. s: { amount, time, drink, counts, changed, err: {amount, time}, offline, saveErr, focus }
+function sheetBody(s) {
+  const [name, id] = DR()[s.drink];
+  const kc = s.drink === 'water' ? [0, 0, 0, 0] : s.amount === 500 ? [215, 3, 0, 18] : s.amount === 330 ? [142, 2, 0, 12] : [215, 3, 0, 18];
+  const off = s.offline;
+  const g = L('г', 'g');
+  const amountErr = s.err?.amount ? `<p class="err" id="amt-err">${L(`От 10 до 2${NB}000 ${ML()}`, `From 10 to 2,000 ${ML()}`)}</p>` : '';
+  const timeErr = s.err?.time ? `<p class="err" id="time-err">${L('Не позже 22:40', 'No later than 22:40')}</p>` : '';
+  return `
+    ${s.saveErr ? `<p class="notice notice--err" role="alert">${I.alert}${L('Не удалось сохранить. Проверьте сеть и попробуйте ещё раз.', 'Couldn’t save. Check your connection and try again.')}</p>` : ''}
+    ${off ? `<p class="notice notice--warn">${I.cloud}${L('Отправленные записи можно изменить, когда появится сеть', 'Sent entries can be edited once you’re back online')}</p>` : ''}
+    <div class="hero">${illo(id)}<div><p class="hero__name">${name}</p>
+      <p class="hero__kcal">${s.changed && kc[0] !== 215 ? `<s>215</s> ` : ''}<b>${kc[0]}${NB}${L('ккал', 'kcal')}</b> · ${L('Б', 'P')}${NB}${kc[1]}${NB}${g} · ${L('Ж', 'F')}${NB}${kc[2]}${NB}${g} · ${L('У', 'C')}${NB}${kc[3]}${NB}${g}</p></div></div>
+    <div class="fields">
+      <div class="field"><label for="amt">${L('Объём', 'Amount')}</label>
+        <div class="input${s.err?.amount ? ' input--err' : s.focus ? ' input--focus' : ''}${off ? ' input--off' : ''}" id="amt" role="textbox" aria-describedby="amt-err"><b>${s.amountText ?? s.amount}</b><small>${ML()}</small></div>${amountErr}</div>
+      <div class="field"><label for="tm">${L('Время', 'Time')}</label>
+        <div class="input${s.err?.time ? ' input--err' : ''}${off ? ' input--off' : ''}" id="tm" role="button"><b>${s.time}</b></div>${timeErr}</div>
+    </div>
+    <div class="chips">${[250, 330, 500].map(v => `<button class="chip" aria-pressed="${v === s.amount}"${off ? ' disabled' : ''}>${ml(v)}</button>`).join('')}</div>
+    <div class="field"><span class="lab">${L('Напиток', 'Drink')}</span>
+      <div class="drinks" role="radiogroup">${['beer', 'water', 'coffee', 'tea', 'wine', 'juice'].map(k => `<button class="tile" role="radio" aria-pressed="${k === s.drink}" aria-checked="${k === s.drink}"${off ? ' disabled' : ''}>${illo(DR()[k][1])}${DR()[k][0]}</button>`).join('')}</div></div>
+    <ul class="list__rows"><li class="row"><span class="row__main"><span>${L('Считать в воду', 'Count as water')}</span>
+      <span class="row__sub">${s.counts ? L(`+${ml(s.amount || 500)} к воде за день`, `+${ml(s.amount || 500)} to today’s water`) : L('Ккал считаются, объём в воду не идёт', 'Kcal count, the amount doesn’t go to water')}</span></span>
+      <span class="switch${s.counts ? '' : ' switch--off'}${off ? ' switch--dis' : ''}" role="switch" aria-checked="${s.counts}" aria-label="${L('Считать в воду', 'Count as water')}"></span></li></ul>`;
+}
+function sheetFoot(s) {
+  const bad = s.err?.amount || s.err?.time;
+  const dis = s.offline || !s.changed || bad;
+  return `<div class="sheet__foot"><button class="btn-primary"${dis ? ' disabled' : ''}>${L('Сохранить', 'Save')}</button>
+    <button class="btn-danger">${L('Удалить запись', 'Delete entry')}</button></div>`;
+}
+const head = () => `<div class="sheet__head"><button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button><h2 id="dlg-t">${L('Напиток', 'Drink')}</h2><span></span></div>`;
+const sheet = (s, bg) => `${bg}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="sheet__handle"></div>${head()}<div class="sheet__body">${sheetBody(s)}</div>${sheetFoot(s)}</div>`;
+
+const BASE = { amount: 500, time: '22:05', drink: 'beer', counts: true };
+const OLD = { amount: 500, counts: true }, NEW = { amount: 330, counts: false };
+
+const desk = () => `<figure><div class="desk"><nav class="side" aria-hidden="true"><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav>
+  <div class="desk__main">${waterToday(OLD).replace(/<nav class="tabbar"[\s\S]*<\/nav>/, '')}</div>
+  <div class="scrim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${head()}<div class="sheet__body">${sheetBody({ ...BASE, amount: 330, counts: false, changed: true, focus: true })}</div>${sheetFoot({ changed: true })}</div></div>
+  <figcaption><b>${L('Десктоп', 'Desktop')}</b> — ${L('тот же лист как диалог по центру (--dialog-max-width). Щелчок по строке или Enter открывает; Esc и щелчок по фону закрывают; фокус на поле «Объём», Tab: объём → время → чипы → напитки (стрелки) → переключатель → Сохранить → Удалить. Enter в поле = Сохранить.', 'the same sheet as a centred dialog (--dialog-max-width). Click on the row or Enter opens it; Esc and a click outside close it; focus lands on Amount, Tab: amount → time → chips → drinks (arrows) → switch → Save → Delete. Enter in a field = Save.')}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['water.edit_title', 'Напиток', 'Drink'],
+    ['water.edit_row', 'Изменить: {name}, {time}, {amount}', 'Edit: {name}, {time}, {amount}'],
+    ['water.edit_amount / edit_time / edit_drink', 'Объём / Время / Напиток', 'Amount / Time / Drink'],
+    ['water.edit_amount_err', 'От 10 до 2 000 {unit}', 'From 10 to 2,000 {unit}', 1],
+    ['water.edit_time_err', 'Не позже {time}', 'No later than {time}'],
+    ['water.edit_counts', 'Считать в воду', 'Count as water'],
+    ['water.edit_counts_on', '+{amount} к воде за день', '+{amount} to today’s water', 1],
+    ['water.edit_counts_on_past', '+{amount} к воде за {date}', '+{amount} to water on {date}', 1],
+    ['water.edit_counts_off', 'Ккал считаются, объём в воду не идёт', 'Kcal count, the amount doesn’t go to water', 1],
+    ['water.edit_save / edit_delete', 'Сохранить / Удалить запись', 'Save / Delete entry'],
+    ['water.edited', 'Запись изменена', 'Entry updated'],
+    ['water.edit_save_err', 'Не удалось сохранить. Проверьте сеть и попробуйте ещё раз.', 'Couldn’t save. Check your connection and try again.', 1],
+    ['water.edit_gone', 'Запись уже удалена', 'This entry was already deleted'],
+    ['water.edit_offline', 'Отправленные записи можно изменить, когда появится сеть', 'Sent entries can be edited once you’re back online'],
+    ['water.day_note_offline', 'Записи без сети можно изменить и удалить сразу, отправленные — когда появится сеть.', 'Entries logged offline can be edited or deleted right away. Sent ones — once you’re back online.'],
+    ['water.day_note', 'Неверный объём? Удалите запись и отметьте заново.', 'Wrong amount? Delete the entry and log it again.', 2],
+  ].map(([k, ru, en, f]) => `<tr><td>${k}${f === 1 ? ` <span class="new">${L('новый', 'new')}</span>` : f === 2 ? ` <span class="del">${L('удалить', 'remove')}</span>` : ''}</td><td>${f === 2 ? `<s>${ru}</s>` : ru}</td><td>${f === 2 ? `<s>${en}</s>` : en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-797 · ${L('Лист правки записи напитка', 'Edit a drink entry')}</h1>
+<p class="doc-lead">${L('Ошибся в объёме, времени или напитке — касание строки, правка, «Сохранить». Один лист для «Воды сегодня», воды за прошлый день и группы «Напитки» на «Сегодня». Пример владельца: пиво 500 → 330 мл в 22:05 — два касания (строка → чип 330), третье — «Сохранить». Новые записи пива с фото и этикетки сразу приходят с выключенным «Считать в воду»; у старых — выключить в этом листе.', 'Got the amount, time or drink wrong — tap the row, fix it, Save. One sheet for Water today, water on a past day and the Drinks group on Today. The owner’s example: beer 500 → 330 ml at 22:05 — two taps (row → 330 chip), the third is Save. New beer entries from a photo or label already come with Count as water off; for old ones, turn it off here.')}</p>
+
+<section><h2 class="doc-h2">1 · ${L('Откуда открывается', 'Where it opens from')}</h2><div class="frames">
+${phone(waterToday(OLD, { pressed: true, mark: true }), `<b>A · ${L('«Вода сегодня»', 'Water today')}</b> — ${L('строка целиком — кнопка правки (фон при нажатии); корзина справа остаётся отдельной кнопкой 44×44. Подсказка «Удалите и отметьте заново» убрана. Шеврона нет: строки и так выглядят нажимаемыми, а место нужно объёму.', 'the whole row is the edit button (pressed background); the bin on the right stays a separate 44×44 button. The “delete and log again” hint is gone. No chevron: rows already read as tappable and the amount needs the room.')}`)}
+${phone(todayDrinks(OLD), `<b>B · ${L('Группа «Напитки» на «Сегодня»', 'Drinks group on Today')}</b> — ${L('те же строки, тот же лист. В дне дневника и в воде за прошлый день — так же; для прошлого дня подпись переключателя «к воде за {дату}», время не ограничено «сейчас».', 'the same rows, the same sheet. Same in a diary day and on a past day’s water; for a past day the switch line says “to water on {date}” and time isn’t capped by now.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">2 · ${L('Лист правки', 'The edit sheet')}</h2><div class="frames">
+${phone(sheet(BASE, waterToday(OLD)), `<b>C · ${L('Открыт', 'Open')}</b> — ${L('сверху напиток и его ккал·БЖУ, ниже объём и время рядом, быстрые объёмы, ряд напитков, «Считать в воду». Ничего не изменено — «Сохранить» неактивна. Клавиатура сама не открывается: чаще всего хватает чипа.', 'the drink with its kcal·PFC on top, amount and time side by side, quick amounts, the drinks row, Count as water. Nothing changed — Save is disabled. The keyboard doesn’t pop up: a chip is usually enough.')}`)}
+${phone(sheet({ ...BASE, amount: 330, counts: false, changed: true }, waterToday(OLD)), `<b>D · ${L('Поправили', 'Edited')}</b> — ${L('чип 330 и переключатель выключен. Ккал пересчитаны сразу от снимка записи (215 → 142), подпись под переключателем говорит, что изменится. «Сохранить» активна.', '330 chip and the switch off. Kcal recalculated at once from the entry’s snapshot (215 → 142), the line under the switch says what changes. Save is enabled.')}`)}
+${phone(sheet({ ...BASE, amountText: '0', amount: 0, time: '23:30', changed: true, err: { amount: 1, time: 1 }, focus: true }, waterToday(OLD)), `<b>E · ${L('Ошибки ввода', 'Input errors')}</b> — ${L('объём вне 10–2000 и время позже «сейчас» (только для сегодня): красная рамка, текст под полем (aria-describedby), «Сохранить» неактивна. Ошибка видна после ухода из поля или сразу, если поле пустое при попытке сохранить.', 'amount outside 10–2000 and a time later than now (today only): red border, text under the field (aria-describedby), Save disabled. Shown on blur, or at once if the field is empty.')}`)}
+${phone(waterToday(NEW, { fresh: true, toast: L('Запись изменена', 'Entry updated') }), `<b>F · ${L('После «Сохранить»', 'After Save')}</b> — ${L('лист закрывается, итог воды и полоса пересчитаны (1 450 → 950 мл), строка подсвечена на 2 с, уведомление «Запись изменена» без «Отменить». Ккал дня, «Напитки: N ккал», неделя — тоже.', 'the sheet closes, the water total and bar update (1,450 → 950 ml), the row is highlighted for 2 s, toast “Entry updated” with no Undo. Day kcal, “Drinks: N kcal” and the week update too.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">3 · ${L('Сеть и ошибки', 'Network and errors')}</h2><div class="frames">
+${phone(sheet({ ...BASE, offline: true }, waterToday(OLD, { offline: true })), `<b>G · ${L('Офлайн, запись отправлена', 'Offline, entry already sent')}</b> — ${L('поля и переключатель неактивны, сверху строка почему. «Удалить запись» работает (уходит в очередь, как сейчас). Запись, сделанная без сети, правится сразу — лист как в C/D, правка заменяет её в очереди.', 'fields and the switch are disabled, a line on top says why. Delete entry works (queued, as today). An entry logged offline is editable right away — sheet as in C/D, the edit replaces it in the queue.')}`)}
+${phone(sheet({ ...BASE, amount: 330, counts: false, changed: true, saveErr: true }, waterToday(OLD)), `<b>H · ${L('Не сохранилось', 'Save failed')}</b> — ${L('лист остаётся открытым с введёнными значениями, сверху ошибка (role=alert), «Сохранить» снова доступна — повтор тем же касанием. Если запись удалили на другом устройстве — лист закрывается, уведомление «Запись уже удалена», список обновляется.', 'the sheet stays open with the values, an error on top (role=alert), Save is available again — retry is the same tap. If the entry was deleted on another device, the sheet closes with the toast “This entry was already deleted” and the list refreshes.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">4 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">${desk()}</div></section>
+
+<section><h2 class="doc-h2">5 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Компоненты:</b> лист — существующий Sheet (на десктопе — диалог); поля — как «Другой объём»; ряд напитков — тот же список и порядок, что на карточке «Вода», плитки --drink-tile-size; переключатель — существующий Switch. Новых токенов нет.</li>
+<li><b>Ряд напитков:</b> первым — текущий напиток записи (в т.ч. с фото или удалённый свой — по снимку), затем ряд карточки. Ряд прокручивается вбок. Выбор нового напитка берёт его ккал, БЖУ и «считать в воду»; объём и время остаются.</li>
+<li><b>Чипы объёма:</b> 250, 330 и 500 — стакан, банка, бутылка (к 250 и 500 из меню объёма добавлен 330: это частая ошибка «банка записана как бутылка»). В fl oz — 8, 12, 16 по настройке единиц. Любой другой — в поле.</li>
+<li><b>Время:</b> поле открывает системный выбор времени (iOS — колёса, десктоп — input type=time). Дата не меняется.</li>
+<li><b>Предпросмотр:</b> ккал·БЖУ пересчитываются при каждом изменении; старое значение зачёркнуто рядом, пока не сохранено.</li>
+<li><b>VoiceOver:</b> лист — dialog «Напиток»; строка — «Изменить: Пиво, 22:05, 500 мл»; корзина — «Удалить: Пиво, 22:05»; ряд напитков — radiogroup; ошибки связаны с полями; уведомления — role=status, ошибка сохранения — role=alert.</li>
+<li><b>Модуль «Вода» выключен:</b> строки «Напитки» без правки (только просмотр), как решил продукт.</li>`,
+`<li><b>Components:</b> the sheet is the existing Sheet (a dialog on desktop); fields as in “Other amount”; the drinks row is the same list and order as on the Water card, tiles --drink-tile-size; the switch is the existing Switch. No new tokens.</li>
+<li><b>Drinks row:</b> the entry’s current drink first (including a photo drink or a deleted own drink — from its snapshot), then the card’s row. It scrolls sideways. Picking a new drink takes its kcal, PFC and count-as-water; amount and time stay.</li>
+<li><b>Amount chips:</b> 250, 330 and 500 — glass, can, bottle (330 is added to the amount menu’s 250 and 500: “a can logged as a bottle” is the common mistake). In fl oz — 8, 12, 16 per the units setting. Anything else goes in the field.</li>
+<li><b>Time:</b> the field opens the system time picker (iOS wheels, desktop input type=time). The date doesn’t change.</li>
+<li><b>Preview:</b> kcal·PFC recalculate on every change; the old value is struck through next to it until saved.</li>
+<li><b>VoiceOver:</b> the sheet is a dialog “Drink”; the row is “Edit: Beer, 22:05, 500 ml”; the bin is “Delete: Beer, 22:05”; the drinks row is a radiogroup; errors are linked to fields; toasts role=status, save error role=alert.</li>
+<li><b>Water module off:</b> Drinks rows have no edit (view only), as product decided.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">6 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

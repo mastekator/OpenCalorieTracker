@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1223 · Body fat goal: goal form, Body fat tab, scales, goal chat</title>
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-1223. Screen parts use tokens only (../oct-786/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; position: relative; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.phone.w320 { width: 320px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.bg-h { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.supp { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.supp i { width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--color-border-strong); flex: none; }
+.supp span { flex: 1; display: grid; } .supp small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chev { color: var(--color-text-disabled); display: grid; }
+.clamp { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- fields and buttons ---- */
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4); box-sizing: border-box;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; min-width: 0; }
+.input > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input--big { min-height: var(--control-height-lg); font-size: var(--text-title-size); font-weight: 600; }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.ph { color: var(--color-text-secondary); font-weight: 400; }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-danger); }
+.hint { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.hint b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.btn--danger { color: var(--color-danger); }
+.banner { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner svg { flex: none; color: var(--color-accent); }
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+/* ---- existing Weight screen parts (stand-ins) ---- */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg button { min-height: var(--tap-min); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: 500 var(--text-subhead-size) var(--font-sans); padding: 0 var(--space-2); overflow-wrap: anywhere; }
+.seg button[aria-pressed="true"] { background: var(--color-surface); font-weight: 600; box-shadow: 0 0 0 1px var(--color-separator); }
+.seg--sm button { min-height: 32px; font-size: var(--text-footnote-size); }
+.wbig { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); white-space: nowrap; }
+.wbig span { color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chart { display: block; width: 100%; height: auto; }
+.chart .pt { fill: var(--color-weight); }
+.chart .pt--soft { fill: var(--color-weight-soft); stroke: var(--color-weight); stroke-width: 1.5; }
+.chart .tr { fill: none; stroke: var(--color-weight); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.chart .goal { stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.chart .grid { stroke: var(--color-separator); stroke-width: 1; }
+.chart text { fill: var(--color-text-secondary); font: 11px var(--font-sans); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-weight); }
+.legend i.l { width: 16px; height: 3px; }
+.legend i.d { width: 16px; height: 0; border-top: 2px dashed var(--color-text-secondary); background: none; border-radius: 0; }
+.goalrow { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-subhead-size); }
+.goalrow svg { color: var(--color-text-secondary); }
+.wh2 { margin: var(--space-2) 0 0; font-size: var(--text-headline-size); }
+.wh3 { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.wrow .row__main span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrow b { color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wrow .d { color: var(--color-text-secondary); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* NEW: composition tiles (fat change, fat mass, lean mass) */
+.tiles { display: grid; margin: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); padding: var(--space-2) 0; min-width: 0; }
+.tile + .tile { border-top: 1px solid var(--color-separator); }
+.tile dt { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tile dd { margin: 0; font: 600 var(--text-subhead-size)/var(--text-subhead-lh) var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: var(--icon-size-xs); height: var(--icon-size-xs); margin-top: 2px; }
+.empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); text-align: center; }
+.empty h2 { margin: 0; font-size: var(--text-headline-size); }
+.empty p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); max-width: 32ch; }
+.empty__ic { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--color-weight-soft); color: var(--color-weight); }
+.empty__ic svg { width: 28px; height: 28px; }
+.btn--plain { color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); font-size: var(--text-subhead-size); }
+
+
+/* ---- existing shell ---- */
+.phone.crop { height: auto; padding: var(--space-5) var(--screen-gutter); box-sizing: border-box; border-radius: var(--radius-xl); }
+.phone.tall .tabbar { position: sticky; }
+.phone.tall .scroll { padding-bottom: var(--space-6); }
+.desk { height: auto; min-height: 720px; }
+.desk + figcaption { width: 720px; }
+.dmain { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.dcols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.dcols > div { display: grid; gap: var(--space-4); min-width: 0; }
+.norm { display: grid; gap: var(--space-2); }
+.norm b, .sum__kcal b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.savebar span { display: grid; font-size: var(--text-footnote-size); color: var(--color-text-secondary); } .savebar b { color: var(--color-text); font-size: var(--text-headline-size); }
+
+/* ---- goal group: existing List, Segment, FormRow, InlineNumber ---- */
+.frow { flex-wrap: wrap; }
+.frow .row__main { flex: 1 1 8em; }
+.seg button { padding: 0 var(--space-1); }
+.goalrow { flex-wrap: wrap; }
+.frow__in { flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap-min); }
+.frow__in input { width: 4.5em; min-height: var(--tap-min); box-sizing: border-box; border: 0; background: none; text-align: end; color: var(--color-text); font: 600 var(--text-body-size) var(--font-sans); font-variant-numeric: tabular-nums; border-radius: var(--radius-sm); padding: 0 var(--space-1); }
+.frow__in input:placeholder-shown { width: 8em; }
+.frow__in input::placeholder { color: var(--color-text-secondary); font-weight: 400; opacity: 1; }
+.frow__in input:focus-visible, .btn:focus-visible, .seg button:focus-visible, summary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.frow--err .frow__in, .frow--err input { color: var(--color-danger); }
+.list__footer.err { color: var(--color-danger); }
+
+/* ---- NEW: GoalBody — what the goal means in fat and lean mass ---- */
+.gbody { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.gbody h3 { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ban { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-accent-soft); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ban p, .ban b { margin: 0; display: block; overflow-wrap: anywhere; }
+.ban--warn { background: var(--color-warning-soft); } .ban--warn b { color: var(--color-warning); }
+.ban__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ban__acts .btn { background: var(--color-surface); }
+.ban__acts .btn--plain { background: none; }
+.ex { text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* ---- NEW: BodyScale — three equal zones, marker placed inside its zone ---- */
+.scale { display: grid; gap: var(--space-1); }
+.scale + .scale { padding-top: var(--space-3); border-top: 1px solid var(--color-separator); }
+.scale__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-3); font-size: var(--text-body-size); margin: 0; }
+.scale__top b { font-variant-numeric: tabular-nums; }
+.scale__top span span { color: var(--color-text-secondary); }
+.scale__zones, .scale__nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); text-align: center; }
+.scale__zones .on { color: var(--color-text); font-weight: 600; }
+.scale__track { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 6px 0; }
+.scale__track i { height: 8px; background: var(--color-surface-2); }
+.scale__track i:first-child { border-radius: var(--radius-full) 0 0 var(--radius-full); }
+.scale__track i:nth-child(2) { background: var(--color-weight); opacity: .45; }
+.scale__track i:nth-child(3) { border-radius: 0 var(--radius-full) var(--radius-full) 0; }
+.scale__dot { position: absolute; top: 50%; width: 18px; height: 18px; box-sizing: border-box; transform: translate(-50%, -50%); border-radius: var(--radius-full); background: var(--color-weight); border: 3px solid var(--color-surface); box-shadow: 0 0 0 1px var(--color-weight); }
+.scale__nums { position: relative; height: calc(var(--text-footnote-size) * 1.4); display: block; font-variant-numeric: tabular-nums; }
+.scale__nums span { position: absolute; transform: translateX(-50%); } .scale__nums span:first-child { left: 33.33%; } .scale__nums span:last-child { left: 66.67%; }
+details.more summary { min-height: var(--tap-min); display: flex; align-items: center; gap: var(--space-1); color: var(--color-accent); font-size: var(--text-subhead-size); font-weight: 600; cursor: pointer; list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more[open] summary svg { transform: rotate(180deg); }
+details.more p { margin: 0 0 var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+
+/* ---- goal chat and consent (existing) ---- */
+.msg { justify-self: start; max-width: 88%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-body-size); overflow-wrap: anywhere; }
+.msg--me { align-self: flex-end; background: var(--color-accent-soft); }
+.sum { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sum h3 { margin: 0; font-size: var(--text-headline-size); }
+.sum dl { margin: 0; }
+.sum dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-2) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-variant-numeric: tabular-nums; }
+.sum dl div + div { border-top: 1px solid var(--color-separator); }
+.sum dt { color: var(--color-text-secondary); } .sum dd { flex: 1 0 auto; max-width: 100%; margin: 0; text-align: end; overflow-wrap: anywhere; }
+.sum__kcal { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); } .sum__kcal b { color: var(--color-text); }
+.cons { display: grid; gap: var(--space-4); }
+.cons p { margin: 0; overflow-wrap: anywhere; } .cons h2 { margin: 0; font-size: var(--text-title-size); line-height: var(--text-title-lh); overflow-wrap: anywhere; }
+.cons .row { align-items: baseline; } .cons .row__k { flex: 0 0 5.2em; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.cons .row__main { overflow-wrap: anywhere; }
+figure { max-width: 100%; overflow-x: auto; padding: 1px; box-sizing: border-box; }
+#live { max-width: 100%; }
+.live { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 375px; margin-bottom: var(--space-3); }
+/* large system text: 150 % */
+.xl { --text-large-title-size: 3.1875rem; --text-title-size: 2.0625rem; --text-headline-size: 1.59rem; --text-body-size: 1.59rem; --text-subhead-size: 1.406rem; --text-footnote-size: 1.219rem; --text-tab-size: .8rem; }
+.xl .seg { grid-auto-flow: row; }
+.xl .btn { padding-block: var(--space-2); }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = '\u00a0';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const loc = () => lang === 'en' ? 'en-US' : 'ru-RU';
+const num = v => v.toLocaleString(loc(), { maximumFractionDigits: v < 100 ? 1 : 0 }).replace(/\s/g, NB);
+const pc = v => `${num(Math.round(v))}${lang === 'en' ? '' : NB}%`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'), close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  x: sv('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'), plus: sv('<path d="M12 5v14M5 12h14"/>'),
+};
+I.info = sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'); I.down = sv('<path d="m7 10 5 5 5-5"/>'); I.target = sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>'); I.scale = sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1-1.5"/>');
+const LB = () => L('кг', 'kg');
+const sgn = v => (v < 0 ? '−' : v > 0 ? '+' : '') + num(Math.abs(v));
+const PP = v => `${sgn(v)}${NB}${L('п.' + NB + 'п.', 'pts')}`;
+const fp = v => `${num(v)}${lang === 'en' ? '' : NB}%`;
+function series(from, to, step, a, b, amp, seed) {
+  const out = []; let i = 0;
+  for (let d = from; d <= to; d += step, i++) out.push({ d, y: a + (b - a) * (d - from) / Math.max(1, to - from) + Math.sin(i * 1.7 + seed) * amp + Math.sin(i * .6 + seed) * amp * .5 });
+  return out;
+}
+function chart(pts, o = {}) {
+  const W = 327, H = 150, pad = { l: 4, r: 34, t: 10, b: 20 };
+  const ys = pts.map(p => p.y).concat(o.goal ? [o.goal] : []);
+  let lo = Math.min(...ys), hi = Math.max(...ys); const sp = (hi - lo) || 1; lo -= sp * .25; hi += sp * .25;
+  const X = d => pad.l + (W - pad.l - pad.r) * (d / 90), Y = v => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+  let g = '';
+  [lo + (hi - lo) * .2, lo + (hi - lo) * .5, lo + (hi - lo) * .8].forEach(v => { g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - pad.r + 4}" y="${Y(v) + 4}">${num(Math.round(v * 2) / 2)}</text>`; });
+  const mon = lang === 'en' ? ['Oct', 'Nov', 'Dec'] : ['окт.', 'нояб.', 'дек.'];
+  [[10, mon[0]], [41, mon[1]], [71, mon[2]]].forEach(([d, t]) => { g += `<text x="${X(d)}" y="${H - 4}">${t}</text>`; });
+  if (o.goal) g += `<line class="goal" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(o.goal)}" y2="${Y(o.goal)}"/>`;
+  if (pts.length >= 3 && !o.noTrend) {
+    let t = pts[0].y; const tr = pts.map(p => (t += .3 * (p.y - t), [X(p.d), Y(t)]));
+    g += `<polyline class="tr" points="${tr.map(p => p.join(',')).join(' ')}"/>`;
+  }
+  g += pts.map(p => `<circle class="pt${o.soft ? ' pt--soft' : ''}" cx="${X(p.d)}" cy="${Y(p.y)}" r="${o.soft ? 3.5 : 3}"/>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria || ''}">${g}</svg>`;
+}
+
+/* ================= OCT-1223 ================= */
+const KGLB = 2.20462;
+const un = u => u === 'lb' ? 'lb' : LB();
+const shown = (v, u) => u === 'lb' ? v * KGLB : v;
+const r1 = v => Math.round(v * 10) / 10;
+const n1 = v => r1(v).toLocaleString(loc(), { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const W = (v, u) => `${n1(shown(v, u))}${NB}${un(u)}`;
+const D = (v, u) => { const s = r1(shown(v, u)); return `${s < 0 ? '−' : s > 0 ? '+' : ''}${n1(Math.abs(s))}${NB}${un(u)}`; };
+const ex = s => `<span class="ex">${s}</span>`;   /* example number: the ADR sets the real one */
+const LEAN = () => L('Безжировая масса — это всё, кроме жира: мышцы, вода, кости и органы.', 'Lean mass is everything except fat: muscle, water, bones and organs.');
+const NOTE = () => `<p class="note">${I.info}<span>${L('Бытовые весы оценивают жир неточно и зависят от воды. Смотрите на тренд за 2–3 недели, а не на одно взвешивание; взвешивайтесь в одно время, лучше утром.', 'Home scales estimate body fat roughly and depend on hydration. Watch the 2–3 week trend, not a single reading; weigh in at the same time, ideally in the morning.')}</span></p>`;
+const ban = (title, body, acts = '', tone = '') => `<div class="ban${tone ? ' ban--' + tone : ''}"><div><b>${title}</b>${body ? `<p>${body}</p>` : ''}</div>${acts ? `<div class="ban__acts">${acts}</div>` : ''}</div>`;
+const sbtn = (t, attr = '', k = '') => `<button class="btn btn--sm ${k ? 'btn--' + k : ''}" ${attr}>${t}</button>`;
+const wbtn = (t, k = '', icon = '') => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}">${icon}${t}</button>`;
+const rows4 = (r, label) => `<dl class="tiles" aria-label="${label}">${r.map(([k, v]) => `<div class="tile"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+
+/* ---------- goal form. s: goal, w/f current, tw/tf goal, u, basis, minor, date ---------- */
+const MIN = { male: 8, female: 16 }, LEAN_TOL = 1, GAIN_RATE = 1; // example thresholds, the ADR sets them
+const GOALS = () => [['lose', L('Похудеть', 'Lose')], ['maintain', L('Держать', 'Maintain')], ['gain', L('Набрать', 'Gain')]];
+function calc(s) {
+  if (!s.f) return null;
+  const lean = s.w * (1 - s.f / 100), fat = s.w - lean;
+  const tw = s.goal === 'maintain' ? s.w : s.tw;
+  const c = { lean, fat, tw, wAt: s.tf ? Math.round(shown(lean / (1 - s.tf / 100), s.u)) : null, fAt: tw ? Math.round((1 - lean / tw) * 200) / 2 : null };
+  if (tw && s.tf) { c.dFat = tw * s.tf / 100 - fat; c.dLean = tw * (1 - s.tf / 100) - lean; c.dW = tw - s.w; }
+  return c;
+}
+const errOf = s => {
+  if (s.tf && (s.tf < 3 || s.tf > 60)) return L('Введите от 3 до 60 %', 'Enter 3–60%').replace(' %', NB + '%');
+  if (s.goal === 'lose' && s.f && s.tf && s.tf >= s.f) return L(`Чтобы похудеть, целевой процент жира должен быть меньше текущего — ${fp(s.f)}`, `To lose weight, the target body fat must be below your current ${fp(s.f)}`);
+  return '';
+};
+function body(s) {
+  const c = calc(s), out = [], err = errOf(s);
+  if (!s.f) return `<div class="gbody">${`<p class="muted">${L('Процента жира пока нет. Его показывают весы с анализом состава тела: впишите его при взвешивании или возьмите из «Здоровья». Цель можно поставить уже сейчас.', 'No body fat readings yet. Smart scales measure it: enter it when you weigh in, or bring it in from Health. You can set the goal now.')}</p>`}${s.tf ? NOTE() : ''}</div>`;
+  if (err || (!s.tf && !s.tw)) return s.tf ? '' : '';
+  const kgw = v => `${v}${NB}${un(s.u)}`;
+  if (c.dFat !== undefined) {
+    const h = s.goal === 'maintain' ? L(`${fp(s.tf)} при том же весе`, `${fp(s.tf)} at the same weight`) : c.dW < 0 ? L(`Из ${D(c.dW, s.u)}`, `Losing ${W(-c.dW, s.u)}`) : L(`Прибавка ${W(c.dW, s.u)}`, `Gaining ${W(c.dW, s.u)}`);
+    out.push(`<h3>${h}</h3>${rows4([[L('Жир', 'Fat'), D(c.dFat, s.u)], [L('Безжировая масса', 'Lean mass'), Math.abs(c.dLean) < .3 ? L('без изменений', 'no change') : D(c.dLean, s.u)]], h)}`);
+    if (s.goal === 'lose' && Math.abs(c.dLean) >= LEAN_TOL) {
+      const okF = c.fAt >= MIN[s.sex || 'male'] && c.fAt < s.f, acts = sbtn(L(`Взять ${kgw(c.wAt)}`, `Use ${kgw(c.wAt)}`), `data-w="${c.wAt}"`) + (okF ? sbtn(L(`Взять ${fp(c.fAt)}`, `Use ${fp(c.fAt)}`), `data-f="${c.fAt}"`) : '');
+      out.push(c.dLean < 0
+        ? ban(L('Уйдёт и безжировая масса', 'You’d lose lean mass too'), L(`Чтобы её сохранить, измените что-то одно: ${fp(s.tf)} — это около ${kgw(c.wAt)}${okF ? `, а ${W(s.tw, s.u)} — около ${fp(c.fAt)}` : ''}.`, `To keep it, change one of the two: ${fp(s.tf)} means about ${kgw(c.wAt)}${okF ? `, and ${W(s.tw, s.u)} means about ${fp(c.fAt)}` : ''}.`), acts)
+        : ban(L('Безжировой массе придётся вырасти', 'Lean mass would have to grow'), L(`При похудении это бывает редко. С нынешней безжировой массой ${W(s.tw, s.u)} — это около ${fp(c.fAt)}, а ${fp(s.tf)} — около ${kgw(c.wAt)}.`, `That’s rare while losing weight. With your current lean mass, ${W(s.tw, s.u)} means about ${fp(c.fAt)}, and ${fp(s.tf)} means about ${kgw(c.wAt)}.`), okF ? sbtn(L(`Взять ${fp(c.fAt)}`, `Use ${fp(c.fAt)}`), `data-f="${c.fAt}"`) + sbtn(L(`Взять ${kgw(c.wAt)}`, `Use ${kgw(c.wAt)}`), `data-w="${c.wAt}"`) : sbtn(L(`Взять ${kgw(c.wAt)}`, `Use ${kgw(c.wAt)}`), `data-w="${c.wAt}"`)));
+    }
+    if (s.goal === 'gain' && s.months && c.dLean / s.months > GAIN_RATE) out.push(ban(L('Безжировая масса обычно растёт медленнее', 'Lean mass usually grows more slowly'), L(`${D(c.dLean, s.u)} к ${s.date} — это около ${W(c.dLean / s.months, s.u)} в месяц. Обычно бывает до ${ex(W(GAIN_RATE, s.u))}, остальное — жир.`, `${D(c.dLean, s.u)} by ${s.date} is about ${W(c.dLean / s.months, s.u)} a month. Up to ${ex(W(GAIN_RATE, s.u))} is typical; the rest is fat.`), sbtn(L('Отодвинуть срок', 'Move the date')), 'warn'));
+  } else if (s.tf) out.push(`<h3>${L(`${fp(s.tf)} — это около ${kgw(c.wAt)}`, `${fp(s.tf)} means about ${kgw(c.wAt)}`)}</h3><p class="muted">${L('Если безжировая масса останется прежней.', 'If your lean mass stays the same.')}</p>`);
+  else out.push(`<h3>${L(`${W(s.tw, s.u)} — это около ${fp(c.fAt)} жира`, `${W(s.tw, s.u)} means about ${fp(c.fAt)} body fat`)}</h3><p class="muted">${L('Если безжировая масса останется прежней.', 'If your lean mass stays the same.')}</p>`);
+  if (s.tf && s.tf < MIN[s.sex || 'male']) out.push(ban(L('Так мало жира может навредить здоровью', 'Body fat this low can harm your health'), s.sex === 'female' ? L(`Для женщин нижняя граница — около ${ex(fp(MIN.female))}. Посоветуйтесь с врачом.`, `For women the lower limit is about ${ex(fp(MIN.female))}. Talk to a doctor.`) : L(`Для мужчин нижняя граница — около ${ex(fp(MIN.male))}. Посоветуйтесь с врачом.`, `For men the lower limit is about ${ex(fp(MIN.male))}. Talk to a doctor.`), '', 'warn'));
+  const base = { one: L(`Расчёт по одному замеру (${fp(s.f)}) — грубо. Точнее станет после 3 взвешиваний с жиром.`, `Based on one reading (${fp(s.f)}), so it’s rough. It gets better after 3 weigh-ins with body fat.`), old: L(`Замер жира от 14 нояб. Взвесьтесь с жиром ещё раз, чтобы уточнить расчёт.`, `Body fat reading from Nov 14. Weigh in with body fat again to update this.`) }[s.basis] || L(`Расчёт по тренду: ${W(s.w, s.u)}, жир ${fp(s.f)}.`, `Based on your trend: ${W(s.w, s.u)}, body fat ${fp(s.f)}.`);
+  out.push(`<p class="muted">${LEAN()} ${base}</p>`);
+  if (s.tf) out.push(NOTE());
+  return `<div class="gbody" aria-live="polite">${out.join('')}</div>`;
+}
+const frow = (id, lab, sub, val, unit, ph, o = {}) => `<li class="row frow${o.err ? ' frow--err' : ''}"><label class="row__main" ${o.live ? `for="${id}"` : ''}><span>${lab}</span>${sub ? `<span class="row__sub">${sub}</span>` : ''}</label><span class="frow__in"><input ${o.live ? `id="${id}"` : `aria-label="${lab}"`} inputmode="decimal" autocomplete="off" value="${val ?? ''}" placeholder="${ph}"${o.err ? ' aria-invalid="true"' : ''}>${val || o.live ? unit : ''}</span></li>`;
+function form(s, live) {
+  const opt = L('необязательно', 'optional'), err = errOf(s), h = s.goal === 'maintain';
+  return `<div class="list"><p class="list__title">${L('Цель', 'Goal')}</p><ul class="list__rows">
+  <li class="row" style="display:block"><div class="seg" role="group" aria-label="${L('Цель', 'Goal')}">${GOALS().map(([k, t]) => `<button data-g="${k}" aria-pressed="${k === s.goal}">${t}</button>`).join('')}</div></li>
+  ${h ? '' : frow('lw', L('Целевой вес', 'Target weight'), s.w ? L(`сейчас ${W(s.w, s.u)}`, `now ${W(s.w, s.u)}`) : '', s.tw ? n1(shown(s.tw, s.u)) : '', un(s.u), opt, { live })}
+  ${s.minor ? '' : frow('lf', L('Целевой % жира', 'Target body fat'), s.f ? L(`сейчас ${fp(s.f)}`, `now ${fp(s.f)}`) : L('замеров пока нет', 'no readings yet'), s.tf ? n1(s.tf) : '', '%', opt, { live, err })}
+  ${h ? '' : `<li class="row"><span class="row__main">${L('Срок', 'Deadline')}</span><span class="row__v">${s.date || (s.tw ? opt : L('сначала целевой вес', 'set target weight first'))}</span></li>`}</ul>
+  ${err ? `<p class="list__footer err" role="alert">${err}</p>` : s.pace ? `<p class="list__footer">${s.pace}</p>` : ''}</div>${s.minor ? '' : body(s)}`;
+}
+const savebar = () => `<div class="savebar"><span>${L('Новая норма', 'New target')}<b>${num(2050)} ${L('ккал', 'kcal')}</b></span><button class="btn btn--primary">${L('Сохранить', 'Save')}</button></div>`;
+const A = { goal: 'lose', sex: 'male', w: 82, f: 21.2 };
+const MAR = () => L('1 марта', 'Mar 1');
+
+/* ---------- body fat tab ---------- */
+const PER = () => `<div class="seg seg--sm" role="group" aria-label="${L('Период', 'Period')}">${[L('Месяц', 'Month'), L('3 мес', '3 mo'), L('Год', 'Year'), L('Всё', 'All')].map((t, i) => `<button aria-pressed="${i === 1}">${t}</button>`).join('')}</div>`;
+const MODE = () => `<div class="seg" role="group" aria-label="${L('График', 'Chart')}"><button aria-pressed="false">${L('Вес', 'Weight')}</button><button aria-pressed="true">${L('Жир', 'Body fat')}</button></div>`;
+const tabbar = () => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), '', L('Вес', 'Weight'), L('Профиль', 'Profile')].map((t, i) => `<span class="${i === 3 ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const goalrow = t => `<div class="goalrow">${I.target}<span style="flex:1 1 8em">${t}</span><button class="btn btn--plain btn--sm" style="padding-inline:var(--space-2)">${L('Изменить', 'Edit')}</button></div>`;
+// p: fat0, fat1 (% start/now), w0, w1, tf, tw, goal, u, few, old, done
+function fatCard(p) {
+  const u = p.u, fm0 = p.w0 * p.fat0 / 100, fm1 = p.w1 * p.fat1 / 100, dF = fm1 - fm0, dW = p.w1 - p.w0, dL = dW - dF;
+  const lean = p.w1 - fm1, tFat = p.tw ? p.tw * p.tf / 100 : p.goal === 'maintain' ? p.w1 * p.tf / 100 : lean * p.tf / (100 - p.tf);
+  const tLean = p.tw ? p.tw - tFat : lean, left = fm1 - tFat, noT = p.few;
+  const abs = v => W(Math.abs(v), u);
+  let big, side;
+  if (noT) { big = fp(p.fat1); side = L('жир · сегодня', 'body fat · today'); }
+  else if (p.goal === 'gain') { big = D(dL, u); side = L(`безжировой массы · жир ${D(dF, u)}`, `lean mass · fat ${D(dF, u)}`); }
+  else if (p.goal === 'maintain') { big = fp(p.fat1); side = L(`жира · цель ${fp(p.tf)}`, `body fat · goal ${fp(p.tf)}`); }
+  else if (p.done) { big = abs(dF); side = L('жира ушло', 'of fat lost'); }
+  else if (dF > .05) { big = abs(dF); side = L(`жира прибавилось · до цели ${abs(left)}`, `of fat gained · ${abs(left)} to go`); }
+  else { big = abs(dF); side = L(`жира ушло · до цели ${abs(left)}`, `of fat lost · ${abs(left)} to go`); }
+  const line = noT ? L(`Цель ${fp(p.tf)}: до неё около ${W(left, u)} жира. Это грубо, по одному замеру.`, `Goal ${fp(p.tf)}: about ${W(left, u)} of fat to go. Rough, from one reading.`)
+    : p.goal === 'gain' ? L(`До цели ${D(tLean - lean, u)} · жир ${fp(p.fat1)}, цель ${fp(p.tf)}`, `${D(tLean - lean, u)} to go · body fat ${fp(p.fat1)}, goal ${fp(p.tf)}`)
+    : p.goal === 'maintain' ? L(`Жировая масса ${W(fm1, u)}, безжировая ${W(lean, u)}`, `Fat mass ${W(fm1, u)}, lean mass ${W(lean, u)}`) : p.done ? L(`Сейчас ${fp(p.fat1)}`, `Now ${fp(p.fat1)}`) : `${fp(p.fat1)} → ${L('цель', 'goal')} ${fp(p.tf)}`;
+  const loss = !noT && p.goal === 'lose' && dW < 0 && dL / dW > 1 / 3, fatFast = !noT && p.goal === 'gain' && dF > dL;
+  const msg = p.done ? ban(L(`Цель по жиру достигнута: ${fp(p.tf)}`, `Body fat goal reached: ${fp(p.tf)}`), L('Считаем по тренду, а не по одному взвешиванию.', 'Judged by the trend, not a single weigh-in.'), sbtn(L('Новая цель', 'New goal')) + sbtn(L('Убрать цель', 'Remove goal'), '', 'plain'))
+    : loss ? ban(L('Вес уходит заметно за счёт безжировой массы', 'A good part of the weight lost is lean mass'), L(`Из ${D(dW, u)} за 3 месяца на неё пришлось ${D(dL, u)}. Часть этого может быть водой. Обычно помогают белок, силовые тренировки и темп помедленнее.`, `Of ${D(dW, u)} over 3 months, ${D(dL, u)} was lean mass. Some of it may be water. Protein, strength training and a slower pace usually help.`))
+    : fatFast ? ban(L('Жир растёт быстрее безжировой массы', 'Fat is growing faster than lean mass'), L(`${D(dF, u)} против ${D(dL, u)} за 3 месяца. Обычно помогают профицит поменьше и силовые тренировки.`, `${D(dF, u)} against ${D(dL, u)} over 3 months. A smaller surplus and strength training usually help.`))
+    : p.old ? ban(L('Последний замер жира — 14 нояб.', 'Last body fat reading: Nov 14'), L('Прогресс посчитан на эту дату. Взвесьтесь с жиром, чтобы его обновить.', 'Progress is as of that date. Weigh in with body fat to update it.')) : '';
+  let pts = series(4, p.old ? 50 : 89, 4, p.fat0 + .3, p.fat1 - .1, .4, 2); if (noT) pts = [{ d: 88, y: p.fat1 }];
+  return `<section class="card" aria-label="${L('Процент жира', 'Body fat')}">${MODE()}
+   <div><p class="wbig"><b>${big}</b><span>${side}</span></p><p class="muted">${line}</p></div>${msg}${PER()}
+   ${chart(pts, { soft: true, goal: p.tf, aria: L(`График процента жира: ${pts.length} знач., цель ${fp(p.tf)}`, `Body fat chart: ${pts.length} readings, goal ${fp(p.tf)}`) })}
+   <p class="legend"><span><i></i>${L('взвешивания с жиром', 'weigh-ins with body fat')}</span>${noT ? '' : `<span><i class="l"></i>${L('тренд', 'trend')}</span>`}<span><i class="d"></i>${L('цель', 'goal')}</span></p>
+   ${noT ? `<p class="muted">${L('Тренд появится после 3 взвешиваний с процентом жира', 'The trend appears after 3 weigh-ins with body fat')}</p>` : `<p class="muted">${p.old ? L('По тренду на 14 нояб.:', 'Trend as of Nov 14:') : L('За 3 месяца по тренду:', 'Trend over 3 months:')}</p>${rows4([[L('Жир', 'Body fat'), PP(r1(p.fat1 - p.fat0))], [L('Жировая масса', 'Fat mass'), D(dF, u)], [L('Безжировая масса', 'Lean mass'), D(dL, u)], [L('Вес', 'Weight'), D(dW, u)]], L('Изменение', 'Change'))}<p class="muted">${LEAN()}</p>`}
+   ${goalrow(`${L('Цель', 'Goal')}: ${fp(p.tf)} ${L('жира', 'body fat')}${p.tw ? ` · ${W(p.tw, u)}` : ''}`)}${NOTE()}</section>`;
+}
+const T = {
+  lose: { goal: 'lose', fat0: 24.2, fat1: 21.2, w0: 85.3, w1: 82, tf: 15, tw: 76 },
+  lean: { goal: 'lose', fat0: 24.4, fat1: 22.9, w0: 85.4, w1: 82, tf: 15, tw: 76 },
+  gain: { goal: 'gain', fat0: 23.9, fat1: 24, w0: 54, w1: 56, tf: 24, tw: 59 },
+  gfat: { goal: 'gain', fat0: 21.9, fat1: 24, w0: 53.8, w1: 56, tf: 24, tw: 59 },
+  hold: { goal: 'maintain', fat0: 29.6, fat1: 28, w0: 70.2, w1: 70, tf: 24 },
+  done: { goal: 'lose', fat0: 17.6, fat1: 15, w0: 78.6, w1: 76.2, tf: 15, tw: 76, done: true },
+  few: { goal: 'lose', fat0: 21.2, fat1: 21.2, w0: 82, w1: 82, tf: 15, tw: 76, few: true },
+  up: { goal: 'lose', fat0: 21.2, fat1: 22, w0: 82, w1: 82.6, tf: 15, tw: 76 },
+};
+const noneCard = () => `<section class="card" aria-label="${L('Процент жира', 'Body fat')}">${MODE()}<div class="empty"><span class="empty__ic">${I.scale}</span><h2>${L('Цель есть, замеров пока нет', 'Goal set, no readings yet')}</h2><p>${L('Процент жира показывают весы с анализом состава тела. Впишите его при взвешивании или возьмите из «Здоровья».', 'Smart scales measure body fat. Enter it when you weigh in, or bring it in from Health.')}</p>${sbtn(L('Записать вес и жир', 'Log weight and body fat'), '', 'tonal')}${sbtn(L('Связать со «Здоровьем»', 'Connect Health'), '', 'plain')}</div>${goalrow(`${L('Цель', 'Goal')}: ${fp(15)} ${L('жира', 'body fat')} · ${W(76)}`)}</section>`;
+
+/* ---------- scales ---------- */
+const word = z => [L('мало', 'low'), L('норма', 'normal'), L('много', 'high')][z];
+function scale(name, val, v, lo, hi, fmt, note = '') {
+  const span = hi - lo, z = v < lo ? 0 : v < hi ? 1 : 2;
+  const pos = z === 1 ? 1 + (v - lo) / span : z === 0 ? Math.max(.12, 1 - (lo - v) / span) : Math.min(2.88, 2 + (v - hi) / span);
+  return `<div class="scale"><p class="scale__top"><span>${name}</span><span><b>${val}</b> <span>· ${word(z)}</span></span></p><div aria-hidden="true"><div class="scale__zones">${[0, 1, 2].map(i => `<span class="${i === z ? 'on' : ''}">${word(i)}</span>`).join('')}</div><div class="scale__track"><i></i><i></i><i></i><span class="scale__dot" style="left:${pos / 3 * 100}%"></span></div><div class="scale__nums"><span>${ex(fmt(lo))}</span><span>${ex(fmt(hi))}</span></div></div>${note}</div>`;
+}
+function scales(o = {}) {
+  const w = o.w ?? 82, h = o.h ?? 1.78, u = o.u, bmi = w / h / h, has = o.f !== null, f = o.f ?? 21.2, [lo, hi] = o.sex === 'female' ? [21, 33] : [11, 22];
+  const nu = v => n1(v), p = t => `<p class="muted">${t}</p>`;
+  const more = `<details class="more"${o.open ? ' open' : ''}><summary>${L('Откуда границы', 'Where the ranges come from')}${I.down}</summary>
+   ${p(L(`ИМТ — вес, делённый на квадрат роста. Он не отличает жир от мышц, поэтому это справка, а не цель.`, `BMI is weight divided by height squared. It can’t tell fat from muscle, so it’s a reference, not a goal.`))}
+   ${p(L(`У людей с корнями из Южной, Восточной и Юго-Восточной Азии риск для здоровья растёт при меньшем ИМТ — примерно с ${ex('23')}, а не с ${ex('25')}.`, `For people of South, East and Southeast Asian descent, health risks rise at a lower BMI: from about ${ex('23')} instead of ${ex('25')}.`))}
+   ${p(L('Границы веса посчитаны из ИМТ для вашего роста, границы жира — для вашего пола и возраста. Источник: [укажет ADR].', 'Weight ranges come from BMI at your height; body fat ranges depend on your sex and age. Source: [set by the ADR].'))}</details>`;
+  return `<section class="card" aria-label="${L('Вес, ИМТ и жир', 'Weight, BMI and body fat')}"><h2 class="wh2" style="margin:0">${L('Вес, ИМТ и жир', 'Weight, BMI and body fat')}</h2>
+  ${o.noH ? `<div class="scale"><p class="scale__top"><span>${L('Вес', 'Weight')}</span><b>${W(w, u)}</b></p></div><div class="scale"><p class="scale__top"><span>${L('ИМТ', 'BMI')}</span><span>—</span></p>${p(L('Укажите рост — посчитаем ИМТ и границы веса.', 'Add your height to see BMI and weight ranges.'))}<div>${sbtn(L('Указать рост', 'Add height'), '', 'tonal')}</div></div>`
+    : scale(L('Вес', 'Weight'), W(w, u), w, 18.5 * h * h, 25 * h * h, v => n1(shown(v, u))) + scale(L('ИМТ', 'BMI'), n1(bmi), bmi, 18.5, 25, nu, has ? p(L('Для справки. Процент жира у вас известен, лучше ориентироваться на него.', 'For reference. You track body fat, so go by that instead.')) : p(L('Для справки: ИМТ не отличает жир от мышц.', 'For reference: BMI can’t tell fat from muscle.')))}
+  ${has ? scale(L('Процент жира', 'Body fat'), fp(f), f, lo, hi, fp) : `<div class="scale"><p class="scale__top"><span>${L('Процент жира', 'Body fat')}</span><span>—</span></p>${p(L('Замеров пока нет. Впишите процент с умных весов при взвешивании.', 'No readings yet. Enter it from a smart scale when you weigh in.'))}</div>`}
+  <div>${more}</div><p class="note">${I.info}<span>${L('Ориентир для взрослых, не диагноз. Не подходит при беременности.', 'A guide for adults, not a diagnosis. Not for use during pregnancy.')}</span></p></section>`;
+}
+const weightScreen = (card, sc) => `<div class="scroll"><h1 class="bg-h">${L('Вес', 'Weight')}</h1>${card}${wbtn(L('Записать вес', 'Log weight'), 'tonal', I.plus)}${sc || ''}<h2 class="wh2">${L('Все взвешивания', 'All weigh-ins')}</h2><ul class="list__rows"><li class="row wrow"><span class="row__main"><span>${L('Вт, 22 дек.', 'Tue, Dec 22')}</span><span class="row__sub">${L('жир', 'body fat')} ${fp(21.2)}</span></span><b>${W(82)}</b></li></ul></div>${tabbar()}`;
+
+/* ---------- goal chat ---------- */
+const summary = (o = {}) => `<section class="sum"><h3>${L('Проверьте, всё ли верно', 'Check that it’s all right')}</h3><dl>${[
+  [L('Формула', 'Formula'), L('Мужская', 'Male')], [L('Возраст', 'Age'), L('41 год', '41 years')], [L('Рост и вес', 'Height and weight'), o.u ? `5′ 10″ · ${W(82, 'lb')}` : `${L('178 см', '178 cm')} · ${W(82)}`],
+  [L('Активность', 'Activity'), L('Низкая', 'Low')], [L('Цель', 'Goal'), o.hold ? L('Держать', 'Maintain') : L(`Похудеть до ${W(76, o.u)}`, `Lose to ${W(76, o.u)}`)],
+  ...(o.noF ? [] : [[L('Целевой % жира', 'Target body fat'), o.noData ? fp(15) : L(`${fp(15)} · сейчас ${fp(21.2)}`, `${fp(15)} · now ${fp(21.2)}`)]]),
+  ...(o.hold ? [] : [[L('Срок', 'Deadline'), L(`к 15 мар. · ≈ ${W(.5, o.u)} в нед.`, `by Mar 15 · ≈ ${W(.5, o.u)} a week`)]]),
+  [L('Ограничения', 'Restrictions'), o.long || L('нет', 'none')]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+  ${o.noData ? `<p class="muted">${L('Без замеров жира прогресс к 15 % не посчитать. Впишите процент с весов при взвешивании.', 'Without body fat readings we can’t track progress to 15%. Enter it from your scale when you weigh in.')}</p>` : ''}
+  <p class="sum__kcal"><b>${num(2050)}</b> ${L('ккал в день', 'kcal a day')}</p><p class="note">${I.info}<span>${L('Ориентировочный расчёт, не медицинский совет. При болезнях, беременности, кормлении грудью и для подростков посоветуйтесь с врачом.', 'An estimate, not medical advice. If you are ill, pregnant, breastfeeding or a teenager, talk to a doctor.')}</span></p>
+  ${wbtn(L('Применить норму', 'Apply target'), 'primary')}${wbtn(L('Исправить', 'Edit'))}</section>`;
+const chat = o => `<div class="scroll"><h1 class="scale__top"><b>${L('Норма с агентом', 'Goal chat')}</b></h1><p class="msg msg--me" style="margin:0">${L('Хочу 73 кг и 15 % жира. Реально?', 'I want 73 kg and 15% body fat. Realistic?')}</p>
+  <p class="msg" style="margin:0">${o.noData ? L('15 % — разумный ориентир для вашего пола и возраста. Но замеров жира у вас нет, поэтому сказать, сколько до него, я не могу. Ставим 76 кг и 15 %?', '15% is a reasonable goal for your sex and age. But you have no body fat readings, so I can’t say how far you are. Shall we set 76 kg and 15%?') : L('15 % реально, а вот 73 кг — вряд ли без потери безжировой массы: сейчас её 64,6 кг. Для 15 % вам подойдёт около 76 кг. При 0,5 кг в неделю это примерно 12 недель. Ставим 76 кг и 15 %?', '15% is realistic, but 73 kg would likely cost you lean mass: you have 64.6 kg now. For 15%, about 76 kg fits you. At 0.5 kg a week that takes about 12 weeks. Shall we set 76 kg and 15%?')}</p>
+  <p class="msg msg--me" style="margin:0">${L('Да', 'Yes')}</p>${summary(o)}</div>`;
+function consent(o = {}) {
+  const p = o.p || 'OpenAI', r = (k, m, s) => `<li class="row"><span class="row__k">${k}</span><span class="row__main"><span>${m}</span>${s ? `<span class="row__sub">${s}</span>` : ''}</span></li>`;
+  return `<div class="cons"><h2>${o.again ? L('Добавить данные о составе тела?', 'Add body composition data?') : L(`Отправлять данные в ${p}?`, `Send data to ${p}?`)}</h2>
+  <p>${o.again ? L(`Вы уже разрешили диалог нормы с ${p}. Теперь он может учитывать процент жира и безжировую массу, чтобы точнее обсудить цель.`, `You already allowed the goal chat with ${p}. It can now use your body fat and lean mass to discuss your goal more precisely.`) : L('Для работы ИИ нужно передать данные внешнему сервису. Решите сами — без ИИ всё тоже работает.', 'AI needs to send data to an outside service. It’s up to you — everything works without AI too.')}</p>
+  <ul class="list__rows">${r(L('Кому', 'To'), p)}${r(L('Как', 'How'), L('Через сервер установки', 'Through your server'))}${o.again ? '' : r(L('Что уйдёт', 'What’s sent'), L('Ваши ответы в диалоге нормы', 'Your answers in the goal chat'), L('Возраст, рост, вес, активность, цель', 'Age, height, weight, activity, goal'))}${r(o.again ? L('Что ещё уйдёт', 'Also sent') : '', L('Данные о составе тела', 'Body composition data'), L('Процент жира и безжировая масса, если они записаны', 'Body fat and lean mass, if logged'))}</ul>
+  <p class="muted">${L('Отозвать — в Настройках → ИИ.', 'Revoke in Settings → AI.')}</p><div>${wbtn(L('Разрешить', 'Allow'), 'primary')}${wbtn(o.again ? L('Продолжить без них', 'Continue without it') : L('Не сейчас', 'Not now'))}</div></div>`;
+}
+
+/* ---------- page ---------- */
+const cap = (k, t, d) => `<b>${k} · ${t}</b>${d ? ` — ${d}` : ''}`;
+const fig = (inner, c, o = {}) => `<figure><div class="phone ${o.crop === false ? 'tall' : 'crop'}${o.w ? ' w320' : ''}${o.xl ? ' xl' : ''}">${o.crop === false ? inner : `<div style="display:grid;gap:var(--space-4);grid-template-columns:minmax(0,1fr)">${inner}</div>`}</div><figcaption>${c}</figcaption></figure>`;
+const desk = (inner, on, c) => `<figure><div class="desk"><aside class="side">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), L('Вес', 'Weight'), L('Профиль', 'Profile'), L('Настройки', 'Settings')].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</aside><div class="dmain">${inner}</div></div><figcaption>${c}</figcaption></figure>`;
+const sec = (id, t, lead, frames) => `<section id="${id}"><h2 class="doc-h2">${t}</h2>${lead ? `<p class="doc-lead">${lead}</p>` : ''}<div class="frames">${frames.join('')}</div></section>`;
+const WORD40 = 'безорехово-безглютеново-безлактозноепитание';
+let S = { ...A, tw: 73, tf: 15 };
+const drawLive = () => { document.getElementById('live').innerHTML = `<div style="display:grid;gap:var(--space-4);grid-template-columns:minmax(0,1fr)">${form(S, true)}${savebar()}</div>`; };
+function render() {
+  document.documentElement.lang = lang;
+  document.getElementById('doc').innerHTML = `<h1 class="doc-h1">OCT-1223 · ${L('Цель по проценту жира', 'Body fat goal')}</h1>
+<p class="doc-lead">${L(`Числа с ${ex('точечным подчёркиванием')} — примеры: пороги и границы шкал задаст ADR. От них же зависит, когда появляются подсказки.`, `Numbers with a ${ex('dotted underline')} are examples: the ADR sets thresholds and scale ranges. They also decide when hints appear.`)}</p>
+<section id="try"><h2 class="doc-h2">0 · ${L('Попробуйте: форма считает сама', 'Try it: the form does the maths')}</h2><p class="doc-lead">${L('Меняйте цель, вес и процент, нажимайте «Взять…».', 'Change the goal, weight and body fat, tap “Use…”.')}</p>
+<div class="live">${[['a', L('82 кг, жир 21,2 %', '82 kg, 21.2% fat')], ['b', L('78 кг, жир 22,3 %', '78 kg, 22.3% fat')], ['c', L('Без замеров жира', 'No body fat readings')]].map(([k, t]) => `<button class="chip" data-p="${k}">${t}</button>`).join('')}</div><div class="phone crop" id="live"></div></section>
+${sec('form', `1 · ${L('Форма цели', 'Goal form')}`, L('Поле стоит в существующей группе «Цель» профиля. Под группой — новый блок «Что это значит». Подсказки ничего не меняют сами и не мешают сохранить; блокирует только ошибка E.', 'The field joins the existing Goal group in Profile. Below it, a new block explains the goal. Hints change nothing on their own and never block Save; only error E does.'), [
+  fig(form({ ...A, tw: 76, tf: 15, pace: L(`≈ ${W(.5)} в неделю · примерно к 15 мар.`, `≈ ${W(.5)} a week · around Mar 15`) }) + savebar(), cap('A', L('всё сходится', 'consistent goal'))),
+  fig(form({ ...A, tw: 73, tf: 15 }), cap('B', L('уйдёт безжировая масса', 'lean mass would go'), L('«Взять» подставляет значение в поле, блок пересчитывается.', '“Use” fills the field and the block recalculates.'))),
+  fig(form({ ...A, w: 78, f: 22.3, tw: 73, tf: 15 }), cap('C', L('безжировой массе надо вырасти', 'lean mass must grow'), L('обратный случай, здесь появляется «Взять 17 %».', 'the opposite case; “Use 17%” appears here.'))),
+  fig(form({ ...A, tf: 15 }), cap('D1', L('задан только процент', 'body fat only'))),
+  fig(form({ ...A, tw: 73 }), cap('D2', L('задан только вес', 'weight only'))),
+  fig(form({ ...A, tw: 76, tf: 23 }) + savebar(), cap('E', L('процент не ниже текущего', 'not below current'), L('«Сохранить» не выключаем: нажатие ставит фокус в поле.', 'Save stays enabled: tapping it focuses the field.'))),
+  fig(form({ ...A, tw: 68.7, tf: 6 }), cap('F', L('ниже безопасного минимума', 'below the safe minimum'), L('сохранить можно.', 'can still be saved.'))),
+  fig(form({ ...A, f: 0, tw: 76, tf: 15 }), cap('G', L('нет данных о жире', 'no body fat data'))),
+  fig(form({ goal: 'gain', sex: 'female', w: 56, f: 24, tw: 59, tf: 24, date: L('1 сент.', 'Sep 1'), months: 8.3 }), cap('H', L('набрать', 'gain'))),
+  fig(form({ goal: 'gain', sex: 'female', w: 56, f: 24, tw: 62, tf: 22, date: MAR(), months: 2.3 }), cap('I', L('слишком быстрый набор', 'gaining too fast'))),
+  fig(form({ goal: 'maintain', sex: 'female', w: 70, f: 28, tf: 24 }), cap('J', L('держать вес', 'maintain'), L('поля веса и срока нет, процент доступен.', 'no weight or deadline, body fat is available.'))),
+  fig(form({ ...A, tw: 76, tf: 15, basis: 'one' }), cap('K1', L('один замер', 'one reading'))),
+  fig(form({ ...A, tw: 76, tf: 15, basis: 'old' }), cap('K2', L('замер старше 30 дней', 'reading older than 30 days'))),
+  fig(form({ goal: 'lose', w: 60, tw: 56, minor: true }), cap('L', L('до 18 лет', 'under 18'), L('поля и блока нет.', 'no field, no block.'))),
+])}
+${sec('tab', `2 · ${L('Вес → вкладка «Жир»', 'Weight → Body fat tab')}`, L('Крупно — то, ради чего цель: жир при похудении, безжировая масса при наборе, процент при «держать». Вес — последней строкой. Без цели по жиру вкладка остаётся как сейчас.', 'The big number follows the goal: fat when losing, lean mass when gaining, body fat % when maintaining. Weight comes last. Without a body fat goal the tab stays as it is now.'), [
+  fig(weightScreen(fatCard(T.lose), scales()), cap('M', L('похудеть, экран целиком', 'losing, full screen'), L('шкалы — под карточкой графика, видны на обеих вкладках.', 'the scales sit below the chart card, on both tabs.')), { crop: false }),
+  fig(fatCard(T.lean), cap('N', L('уходит безжировая масса', 'losing lean mass'))),
+  fig(fatCard(T.gain), cap('O', L('набрать', 'gaining'))), fig(fatCard(T.gfat), cap('P', L('жир растёт быстрее', 'fat grows faster'))),
+  fig(fatCard(T.hold), cap('Q', L('держать', 'maintaining'))), fig(fatCard(T.done), cap('R', L('цель достигнута', 'goal reached'))),
+  fig(fatCard(T.up), cap('S', L('жира стало больше', 'fat went up'))), fig(noneCard(), cap('T', L('нет замеров', 'no readings'), L('вкладка появляется, раз цель задана. «Здоровье» — только в приложении; на Android — Health Connect.', 'the tab shows because a goal is set. Health only in the app; Health Connect on Android.'))),
+  fig(fatCard(T.few), cap('U', L('один замер', 'one reading'))), fig(fatCard({ ...T.lose, old: true }), cap('V', L('замер старше 30 дней', 'older than 30 days'))),
+])}
+${sec('scales', `3 · ${L('Шкалы «мало / норма / много»', 'Low / normal / high scales')}`, L('Предлагаю экран «Вес», сразу под «Записать вес»: здесь же смотрят прогресс. Без красного и зелёного, зона названа словом. До 18 лет карточки нет: взрослые границы ИМТ не подходят.', 'Proposed place: the Weight screen, right under Log weight, next to progress. No red or green; the zone is always named in words. Hidden under 18: adult BMI ranges don’t apply.'), [
+  fig(scales(), cap('W', L('процент жира известен', 'body fat known'), L('вес и ИМТ «много», а жир в норме: видно, зачем пояснение.', 'weight and BMI read high while body fat is normal: this is why the note is there.'))),
+  fig(scales({ open: true }), cap('X', L('пояснение раскрыто', 'explanation open'), L('здесь порог 23 для азиатских групп; происхождение не спрашиваем.', 'the 23 threshold for Asian groups lives here; we never ask about ancestry.'))),
+  fig(scales({ f: null }), cap('Y1', L('жира нет', 'no body fat'))), fig(scales({ noH: true }), cap('Y2', L('нет роста', 'no height'))),
+  fig(scales({ w: 47, h: 1.68, f: 17, sex: 'female' }), cap('Y3', L('всё «мало»', 'all low'))),
+])}
+${sec('chat', `4 · ${L('ИИ-диалог нормы', 'Goal chat')}`, '', [
+  fig(chat({}), cap('Z1', L('сводка с весом и процентом', 'summary with weight and body fat')), { crop: false }),
+  fig(chat({ noData: true }), cap('Z2', L('замеров жира нет', 'no readings')), { crop: false }),
+  fig(summary({ hold: true }), cap('Z3', L('держать', 'maintain'))),
+  fig(consent(), cap('Z4', L('согласие, первый раз', 'consent, first time'))),
+  fig(consent({ again: true }), cap('Z5', L('согласие уже было', 'already consented'), L('предложение: спросить отдельно, отказ не выключает диалог. Решает ADR.', 'proposal: ask separately; declining keeps the chat working. The ADR decides.'))),
+])}
+${sec('desktop', `5 · ${L('Десктоп', 'Desktop')}`, '', [
+  desk(`<h1 class="bg-h">${L('Профиль', 'Profile')}</h1><div class="dcols"><div>${form({ ...A, tw: 73, tf: 15 })}</div><div><section class="card norm"><span class="muted">${L('Дневная норма', 'Daily target')}</span><b>${num(2050)}</b><span class="muted">${L('ккал в день', 'kcal a day')}</span></section>${savebar()}</div></div>`, 3, cap('AA', L('форма цели', 'goal form'))),
+  desk(`<h1 class="bg-h">${L('Вес', 'Weight')}</h1><div class="dcols"><div>${fatCard(T.lose)}</div><div>${wbtn(L('Записать вес', 'Log weight'), 'tonal', I.plus)}${scales()}</div></div>`, 2, cap('AB', L('вкладка «Жир» и шкалы рядом', 'Body fat tab beside the scales'))),
+  desk(`<h1 class="bg-h">${L('Норма с агентом', 'Goal chat')}</h1><div class="dcols"><div>${summary()}</div><div><div class="card">${consent()}</div></div></div>`, 3, cap('AC', L('сводка и согласие', 'summary and consent'), L('рядом только для показа: согласие открывается диалогом до начала разговора.', 'side by side for review only: consent opens as a dialog before the chat starts.'))),
+])}
+${sec('edge', `6 · ${L('Крайние данные', 'Edge data')}`, '', [
+  fig(form({ ...A, tw: 73, tf: 15 }), cap('E1', '320 px'), { w: 1 }), fig(form({ goal: 'lose', sex: 'male', w: 286, f: 48.6, tw: 120, tf: 20, u: 'lb' }), cap('E2', L('320 px, фунты, большие числа', '320 px, pounds, big numbers')), { w: 1 }),
+  fig(form({ ...A, tw: 73, tf: 15 }), cap('E3', L('320 px, шрифт 150 %', '320 px, 150% text')), { w: 1, xl: 1 }), fig(fatCard({ ...T.lean, u: 'lb' }), cap('E4', L('320 px, фунты', '320 px, pounds')), { w: 1 }),
+  fig(fatCard(T.gfat), cap('E5', L('320 px, шрифт 150 %', '320 px, 150% text')), { w: 1, xl: 1 }), fig(scales({ w: 286, f: 48.6, u: 'lb' }), cap('E6', L('320 px, метка у края', '320 px, marker at the edge')), { w: 1 }),
+  fig(scales(), cap('E7', L('320 px, шрифт 150 %', '320 px, 150% text')), { w: 1, xl: 1 }), fig(summary({ u: 'lb', long: L(WORD40, 'nutfreeglutenfreelactosefreevegetarianfood') }), cap('E8', L('320 px, слово из 40+ символов', '320 px, a 40+ character word')), { w: 1 }),
+  fig(consent({ p: L('Очень длинное название собственного сервера моделей для распознавания еды и диалогов', 'A very long name of a self-hosted model server for food recognition and goal chats') }), cap('E9', L('320 px, провайдер из 80 символов', '320 px, 80-character provider')), { w: 1 }),
+])}
+<section id="spec"><h2 class="doc-h2">7 · ${L('Для разработки', 'For development')}</h2><ul class="doc-list">${L(`
+<li><b>Новые компоненты — два:</b> <code>GoalBody</code> (блок под группой «Цель») и <code>BodyScale</code> (одна шкала; карточка из трёх). Новых токенов нет.</li>
+<li><b>Существующие:</b> List, FormRow, InlineNumber, Segment, Banner, Button, Disclaimer, WeightChart (<code>target</code> уже есть), <code>weight-screen__fat-change</code>, ScreenState, NormSummary, лист согласия.</li>
+<li><b>Кнопки «Взять…»</b> меняют только поле и переводят фокус на него. Вес округляем до целого, процент — до 0,5. Процент ниже безопасного минимума не предлагаем.</li>
+<li><b>Главная строка</b> считается за выбранный период по тренду, как и строки ниже; дату постановки цели хранить не нужно.</li>
+<li><b>Порядок сообщений на вкладке</b> (показываем одно): цель достигнута → уходит безжировая масса или жир растёт быстрее → старый замер.</li>
+<li><b>Шкала:</b> три зоны равной ширины, метка стоит пропорционально внутри своей зоны и не выходит за край. Для VoiceOver шкала скрыта, читается строка «ИМТ 25,9, много».</li>
+<li><b>Офлайн:</b> как сейчас: форма только для чтения, вкладка и шкалы — из сохранённых данных. Загрузка — существующий Skeleton.</li>`, `
+<li><b>Two new components:</b> <code>GoalBody</code> (block below the Goal group) and <code>BodyScale</code> (one scale; the card holds three). No new tokens.</li>
+<li><b>Existing:</b> List, FormRow, InlineNumber, Segment, Banner, Button, Disclaimer, WeightChart (already takes <code>target</code>), <code>weight-screen__fat-change</code>, ScreenState, NormSummary, the consent sheet.</li>
+<li><b>“Use…” buttons</b> change only the field and move focus to it. Weight rounds to a whole number, body fat to 0.5. Never suggest a value below the safe minimum.</li>
+<li><b>The big number</b> covers the selected period by trend, like the rows below; no goal start date is stored.</li>
+<li><b>Message priority on the tab</b> (one at a time): goal reached → losing lean mass or fat growing faster → old reading.</li>
+<li><b>Scale:</b> three equal zones; the marker is proportional within its zone and never leaves the track. The track is hidden from VoiceOver, which reads “BMI 25.9, high”.</li>
+<li><b>Offline:</b> as today: the form is read-only, the tab and scales use saved data. Loading uses the existing Skeleton.</li>`)}</ul></section>`;
+  drawLive();
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div'); seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.p) S = { a: { ...A, tw: 73, tf: 15 }, b: { ...A, w: 78, f: 22.3, tw: 73, tf: 15 }, c: { ...A, f: 0, tw: 76, tf: 15 } }[b.dataset.p];
+  else if (!b.closest('#live')) return;
+  else if (b.dataset.g) S = { ...S, goal: b.dataset.g };
+  else if (b.dataset.w) S = { ...S, tw: +b.dataset.w };
+  else if (b.dataset.f) S = { ...S, tf: +b.dataset.f };
+  else return;
+  drawLive();
+});
+document.addEventListener('change', e => {
+  const k = { lw: 'tw', lf: 'tf' }[e.target.id]; if (!k) return;
+  S = { ...S, [k]: parseFloat(e.target.value.replace(',', '.')) || 0 }; drawLive();
+});
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

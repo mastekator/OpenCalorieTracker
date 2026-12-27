@@ -1,0 +1,85 @@
+/* OCT-352 additions on top of OCT-160 components. Tokens only (../oct-13/tokens.css). */
+.lang-bar{display:inline-flex;margin-left:var(--space-4)}
+.doc-note{max-width:70ch;font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);color:var(--color-text-secondary);margin-top:var(--space-2)}
+.doc-note b{color:var(--color-text)}
+.phone.tall{height:auto;min-height:844px}
+
+/* editor: mode switch + per-100 g fields */
+.mode-seg{margin-top:var(--space-1)}
+.f-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)}
+.f-head .req{font-size:var(--text-footnote-size);color:var(--color-text-secondary)}
+.f3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-3)}
+.f3 .field label{font-size:var(--text-footnote-size)}
+.input.num .val{font-variant-numeric:tabular-nums}
+.input .unit{color:var(--color-text-secondary);font-size:var(--text-subhead-size)}
+.field .msg .icon{flex:none;margin-top:1px}
+.pv-card{gap:var(--space-2)}
+.pv-card .big .display.sm{font-size:var(--text-title-size);line-height:var(--text-title-lh)}
+.empty-ing{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);background:var(--color-surface);border-radius:var(--radius-md);font-size:var(--text-subhead-size);color:var(--color-text-secondary)}
+.empty-ing b{color:var(--color-text);font-weight:600}
+
+/* recipe card without ingredients */
+.invite.off{background:var(--color-surface-2);color:var(--color-text-secondary)}
+.invite.off .icon{color:var(--color-text-secondary)}
+.invite.off .t-foot{color:var(--color-text-secondary)}
+.nocomp{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-4);border-radius:var(--radius-lg);background:var(--color-surface);font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh)}
+.nocomp .icon{color:var(--color-text-secondary);margin-top:2px}
+.nocomp .go{display:inline-flex;align-items:center;min-height:var(--tap-min);color:var(--color-accent);font-weight:600}
+.badge.nc{background:var(--color-surface-2);color:var(--color-text-secondary)}
+
+/* AI question: recipe options (product OCT-232 §10 + OCT-258) */
+.ask{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-1)}
+.ask-q{display:flex;align-items:center;gap:var(--space-1);font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);font-weight:600}
+.ask-q .icon{color:var(--color-accent)}
+.ask-l{color:var(--color-text-secondary);font-weight:400}
+.ask .chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.ask .chip{position:relative;display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-min);padding:var(--space-1) var(--space-3);border-radius:var(--radius-lg);border:0;background:var(--color-surface-2);color:var(--color-text);font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh)}
+.ask .chip .icon{width:var(--icon-size-sm);height:var(--icon-size-sm);flex:none}
+.ask .chip.on{background:var(--color-accent-soft);color:var(--color-accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--color-accent)}
+.ask .chip.other{background:transparent;color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-border-strong)}
+.ask .chip.rec{flex-direction:row}
+.ask .chip .cap{display:flex;flex-direction:column}
+.ask .chip .cap small{font-size:var(--text-footnote-size);font-weight:400;color:var(--color-text-secondary)}
+.ask .chip.on .cap small{color:var(--color-accent)}
+.dish .was{font-size:var(--text-footnote-size);color:var(--color-text-secondary)}
+.undo{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-min);padding:0 var(--space-1) 0 var(--space-3);border-radius:var(--radius-md);background:var(--color-notice);font-size:var(--text-subhead-size)}
+.undo .icon{color:var(--color-accent)}
+.undo .ut{flex:1;min-width:0;display:flex;flex-direction:column;padding:var(--space-2) 0}
+.undo .ut b{font-weight:600}
+.undo .us{font-size:var(--text-footnote-size);color:var(--color-text-secondary)}
+.undo .act{color:var(--color-accent);font-weight:600;min-height:var(--tap-min);display:flex;align-items:center;padding:0 var(--space-3)}
+.delta{font-size:var(--text-footnote-size);font-weight:600;color:var(--color-accent)}
+
+.stack-sm>.msg{display:flex;gap:var(--space-1);align-items:flex-start;font-size:var(--text-footnote-size);line-height:var(--text-footnote-lh);color:var(--color-text-secondary)}
+.stack-sm>.msg.err{color:var(--color-danger)}
+.ask .chip.rec:not(.on) .icon{color:var(--color-accent)}
+.desk-title .btn-row{align-items:center}
+
+/* review pass: align the edit screen with OCT-234 (estimate line, composer field, answered row, chips, desktop window) */
+.ask .chip{border-radius:var(--radius-full)}
+.ai-line{display:flex;align-items:center;gap:var(--space-3)}
+.ai-line .foot-note{flex:1}
+.foot-note b{color:var(--color-accent);font-weight:600}
+.btn-sm.dis{background:var(--color-surface-2);color:var(--color-text-disabled)}
+.cmp{display:flex;flex-direction:column;gap:var(--space-2)}
+.cfield{box-sizing:border-box;display:flex;align-items:flex-start;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border-strong);font-size:var(--text-body-size);line-height:var(--text-body-lh)}
+.cfield .icon{color:var(--color-accent);margin-top:2px}
+.cfield .ph{color:var(--color-text-secondary);flex:1}
+.dish-hl{display:flex;flex-direction:column;gap:var(--space-2)}
+/* option 1: only the dish row is highlighted, the question block stays on the card surface */
+.dish.answered .dish-hl{margin:calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;padding:var(--space-3) var(--space-4);background:var(--color-accent-soft)}
+.was-k{margin-left:var(--space-1);font-size:var(--text-footnote-size);color:var(--color-text-secondary);text-decoration:line-through;white-space:nowrap}
+.undo .act{gap:var(--space-1)}
+.desk-title .btn-row{flex-wrap:nowrap}
+.flow-win{position:absolute;left:50%;top:50%;translate:-50% -50%;width:var(--modal-flow-max-width);max-height:90%;z-index:var(--z-sheet);background:var(--color-bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-toast);display:flex;flex-direction:column;overflow:hidden}
+.flow-win .wh{display:flex;align-items:center;justify-content:space-between;padding:var(--space-3) var(--space-3) var(--space-3) var(--space-6);border-bottom:1px solid var(--color-separator)}
+.flow-win .x-btn{width:var(--tap-min);height:var(--tap-min);display:grid;place-items:center;color:var(--color-text-secondary)}
+.flow-win .wb{display:grid;grid-template-columns:260px minmax(0,1fr);gap:var(--space-6);padding:var(--space-6);flex:1;min-height:0;overflow:hidden}
+.flow-win .wf{display:flex;justify-content:flex-end;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-top:1px solid var(--color-separator)}
+.flow-win .wf .btn{width:auto;min-width:160px}
+.flow-win .photo{height:240px;border-radius:var(--radius-lg);overflow:hidden}
+.flow-win .photo svg{width:100%;height:100%;display:block}
+.flow-win .seg{min-width:0}
+.flow-win .wb>.stack:last-child{min-height:0}
+.flow-win .wb>.stack:last-child>.group{flex:1;min-height:0;overflow:hidden}
+.flow-win .cmp{flex:none}

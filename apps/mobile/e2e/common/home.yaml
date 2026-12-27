@@ -1,8 +1,0 @@
-# Leaves the signed-in app for the home screen.
-appId: io.github.mastekator.opencalorietracker
----
-- pressKey: Home
-- extendedWaitUntil:
-    notVisible: 'Profile'
-    timeout: 15000
-- waitForAnimationToEnd

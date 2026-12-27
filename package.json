@@ -12,17 +12,11 @@
     "build": "pnpm -r build",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "pnpm -r typecheck && tsc -p e2e",
-    "test": "vitest run && pnpm --filter @oct/site test",
-    "e2e": "playwright test",
-    "e2e:demo": "playwright test -c playwright.demo.config.ts",
-    "e2e:stories": "playwright test -c playwright.stories.config.ts",
-    "readme:screens": "playwright test -c playwright.readme.config.ts"
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.65.1",
-    "@types/node": "^26.6.6",
     "eslint": "^10.14.0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",

@@ -1,0 +1,30 @@
+/* Export is always light: the light colour block of oct-13/tokens.css, scoped to the export canvas. */
+.exp {
+  --color-bg: #F8FAF9;              /* page canvas, cool airy white */
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F1F4F2;
+  --color-separator: #E7ECEA;
+  --color-border-strong: #7C8782;
+  --color-text: #18211D;
+  --color-text-secondary: #5A6661;
+  --color-text-disabled: #7F8A85;
+  --color-accent: #13784A;          /* fresh green: primary actions, links, focus */
+  --color-accent-pressed: #0F653E;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #E5F5EC;
+  --color-danger: #C0362C;
+  --color-danger-soft: #FDEDEB;
+  --color-on-danger: #FFFFFF;
+  --color-warning: #8A5A00;
+  --color-warning-soft: #FFF4DB;
+  --color-notice: #EEF3F0;
+  --color-focus-ring: #13784A;
+  --color-scrim: rgb(24 33 29 / 0.32);
+  --color-selection: rgb(19 120 74 / 0.2);
+  --color-protein: #4766C4;
+  --color-fat: #B36F00;
+  --color-carbs: #16847E;
+  --color-burned: #C2541C;          /* OCT-164: calories burned (Health active energy) series on charts */
+  --color-hover: rgb(24 33 29 / 0.05); /* desktop: pointer hover on rows, nav, plain buttons */
+  --color-weight: #6B4FA0;
+}

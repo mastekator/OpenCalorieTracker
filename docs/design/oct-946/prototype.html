@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-946 · Supplement composition and its share of the day's micronutrients</title>
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-946. Screen parts use tokens only (../oct-786/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; position: relative; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.phone.w320 { width: 320px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.bg-h { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.supp { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.supp i { width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--color-border-strong); flex: none; }
+.supp span { flex: 1; display: grid; } .supp small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chev { color: var(--color-text-disabled); display: grid; }
+.clamp { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- sheets ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-12); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); }
+.sheet--auto { top: auto; }
+.phone.tall .sheet { position: relative; top: auto; margin-top: var(--space-12); flex: 1; }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); flex: none; }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); padding: 0; }
+.sheet__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.sheet__body > * { flex-shrink: 0; }
+.sheet__foot { display: grid; gap: var(--space-2); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+.dialog { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); max-height: calc(100% - var(--space-12)); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-toast); overflow: hidden; }
+.dialog .sheet__foot { padding-bottom: var(--space-4); display: flex; justify-content: flex-end; }
+.desk .scrim { z-index: 1; }
+
+/* ---- fields and buttons ---- */
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4); box-sizing: border-box;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; min-width: 0; }
+.input > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input--big { min-height: var(--control-height-lg); font-size: var(--text-title-size); font-weight: 600; }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.ph { color: var(--color-text-secondary); font-weight: 400; }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-danger); }
+.hint { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.hint b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { min-height: var(--tap-min); min-width: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text);
+  font: 500 var(--text-subhead-size) var(--font-sans); }
+.chip[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.btn--danger { color: var(--color-danger); }
+.banner { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner svg { flex: none; color: var(--color-accent); }
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+.notice--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.notice ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.search { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text-secondary); }
+.search b { color: var(--color-text); font-weight: 400; flex: 1; }
+.hl { background: var(--color-accent-soft); color: var(--color-text); border-radius: var(--radius-sm); }
+
+/* ---- NEW: composition block (CompositionList) ---- */
+.comp__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-inline: var(--space-4); }
+.comp__head h3 { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); font-weight: 600; color: var(--color-text-secondary); text-transform: none; }
+.comp__head span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crow { padding-right: 0; }
+.crow .row__main { cursor: pointer; }
+.crow__del { flex: none; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; background: none; color: var(--color-text-secondary); padding: 0; }
+.crow--err .row__v { color: var(--color-danger); }
+.crow--new { background: var(--color-accent-soft); }
+.tag { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-style: normal; vertical-align: 1px; white-space: nowrap; }
+.add-row { color: var(--color-accent); font-weight: 600; cursor: pointer; }
+.add-row svg { color: var(--color-accent); }
+
+/* ---- micronutrients (from OCT-786) + NEW parts ---- */
+.cov { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.nut { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; }
+.nut__name { font-size: var(--text-body-size); }
+.nut__v { font-variant-numeric: tabular-nums; font-size: var(--text-subhead-size); color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
+.nut__v b { color: var(--color-text); font-weight: 600; }
+.nut__split { grid-column: 1 / -1; margin-top: calc(-1 * var(--space-1)); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.nut__meter { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 64px; gap: var(--space-3); align-items: center; }
+.meter { height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-border-strong); }
+.pct { font-variant-numeric: tabular-nums; font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
+/* UL note: neutral — text colour, outline icon, no tint */
+.ul { grid-column: 1 / -1; display: flex; gap: var(--space-1); align-items: flex-start; margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text); }
+.ul svg { width: var(--icon-size-xs); height: var(--icon-size-xs); margin-top: 2px; color: var(--color-text-secondary); flex: none; }
+.mlist .row { padding-block: var(--space-3); }
+.foot-note { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.big { margin: 0; font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.big small { font: 400 var(--text-subhead-size) var(--font-sans); color: var(--color-text-secondary); letter-spacing: 0; }
+.scrolly { overflow: auto; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.kv dt { color: var(--color-text-secondary); } .kv dd { margin: 0; text-align: right; }
+.kcal { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.kcal b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = '\u00a0';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const loc = () => lang === 'en' ? 'en-US' : 'ru-RU';
+const num = v => v.toLocaleString(loc(), { maximumFractionDigits: v < 100 ? 1 : 0 }).replace(/\s/g, NB);
+const pc = v => `${num(Math.round(v))}${lang === 'en' ? '' : NB}%`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'), close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  x: sv('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'), plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+};
+const U = u => ({ g: L('г', 'g'), mg: L('мг', 'mg'), mcg: L('мкг', 'µg'), iu: L('МЕ', 'IU') })[u];
+const amt = (v, u) => `${num(v)}${NB}${U(u)}`;
+
+// Edge data (required in every prototype): 80 chars with spaces, one 40-char word.
+const LONG80 = () => L('Экстракт листьев гинкго билоба, стандартизированный на флавоноидные гликозиды 24 %', 'Ginkgo biloba leaf extract standardized to 24% flavone glycosides and 6% terpenes')
+  .padEnd(80, '.').slice(0, 80);
+const WORD40 = () => L('Пирролохинолинхинондинатриевойсолидобавк', 'Pyrroloquinolinequinonedisodiumsaltblend').slice(0, 40);
+
+// Reference list (AC-A.3): 8 module nutrients + 19 more. [key, name, unit, synonyms]
+const REF = () => [
+  ['fiber', L('Клетчатка', 'Fiber'), 'g'], ['na', L('Натрий', 'Sodium'), 'mg'], ['k', L('Калий', 'Potassium'), 'mg'], ['ca', L('Кальций', 'Calcium'), 'mg'],
+  ['fe', L('Железо', 'Iron'), 'mg'], ['mg', L('Магний', 'Magnesium'), 'mg'], ['c', L('Витамин C', 'Vitamin C'), 'mg'], ['d', L('Витамин D', 'Vitamin D'), 'mcg'],
+  ['a', L('Витамин A', 'Vitamin A'), 'mcg'], ['e', L('Витамин E', 'Vitamin E'), 'mg'], ['vk', L('Витамин K', 'Vitamin K'), 'mcg'],
+  ['b1', L('Витамин B1 (тиамин)', 'Vitamin B1 (thiamin)'), 'mg'], ['b2', L('Витамин B2 (рибофлавин)', 'Vitamin B2 (riboflavin)'), 'mg'], ['b3', L('Витамин B3 (ниацин)', 'Vitamin B3 (niacin)'), 'mg'],
+  ['b5', L('Витамин B5', 'Vitamin B5'), 'mg'], ['b6', L('Витамин B6', 'Vitamin B6'), 'mg'], ['b7', L('Витамин B7 (биотин)', 'Vitamin B7 (biotin)'), 'mcg'],
+  ['b9', L('Фолат (B9)', 'Folate (B9)'), 'mcg'], ['b12', L('Витамин B12', 'Vitamin B12'), 'mcg'], ['zn', L('Цинк', 'Zinc'), 'mg'], ['se', L('Селен', 'Selenium'), 'mcg'],
+  ['i', L('Йод', 'Iodine'), 'mcg'], ['cu', L('Медь', 'Copper'), 'mg'], ['mn', L('Марганец', 'Manganese'), 'mg'], ['cr', L('Хром', 'Chromium'), 'mcg'],
+  ['mo', L('Молибден', 'Molybdenum'), 'mcg'], ['p', L('Фосфор', 'Phosphorus'), 'mg'],
+];
+const R = k => REF().find(r => r[0] === k);
+const MODULE = ['fiber', 'na', 'k', 'ca', 'fe', 'mg', 'c', 'd'];
+
+// Multivitamin, 25 lines (E-1). [key|null, amount, unit, entered?] — custom lines have a name instead of a key.
+const MULTI = () => [
+  ['a', 900, 'mcg'], ['c', 500, 'mg'], ['d', 50, 'mcg', [2000, 'iu']], ['e', 15, 'mg'], ['vk', 120, 'mcg'], ['b1', 1.2, 'mg'], ['b2', 1.3, 'mg'], ['b3', 16, 'mg'],
+  ['b5', 5, 'mg'], ['b6', 1.7, 'mg'], ['b7', 30, 'mcg'], ['b9', 400, 'mcg'], ['b12', 250, 'mcg'], ['ca', 200, 'mg'], ['fe', 8, 'mg'], ['mg', 100, 'mg'],
+  ['zn', 15, 'mg'], ['se', 55, 'mcg'], ['i', 150, 'mcg'], ['cu', 0.9, 'mg'], ['mn', 2.3, 'mg'], ['cr', 35, 'mcg'], ['mo', 45, 'mcg'], ['k', 80, 'mg'],
+  [{ name: L('Лютеин', 'Lutein') }, 10, 'mg'],
+];
+
+/* ---------- composition rows ---------- */
+function crow([k, v, u, entered, extra], o = {}) {
+  const custom = typeof k === 'object';
+  const name = custom ? k.name : R(k)[1];
+  let sub = '';
+  if (custom) sub = `<span class="row__sub">${L('своё вещество', 'custom ingredient')}${extra ? ' · ' + extra : ''}</span>`;
+  else if (entered) sub = `<span class="row__sub">${L('введено', 'entered')} ${amt(entered[0], entered[1])}</span>`;
+  else if (u === 'iu') sub = `<span class="row__sub">${L('в МЕ, не суммируется', 'in IU, not added up')}</span>`;
+  const label = `${name}, ${amt(v, u)}${entered ? `, ${L('введено', 'entered')} ${amt(entered[0], entered[1])}` : ''}${custom ? `, ${L('своё вещество', 'custom ingredient')}` : ''}`;
+  return `<li class="row crow${o.err ? ' crow--err' : ''}${o.isNew ? ' crow--new' : ''}"><span class="row__main" role="button" tabindex="0" aria-label="${label}. ${L('Изменить', 'Edit')}">
+    <span class="clamp">${name}</span>${sub}</span><span class="row__v">${amt(v, u)}</span>
+    <button class="crow__del" aria-label="${L('Убрать', 'Remove')}: ${name}">${I.x}</button></li>`;
+}
+const addRow = () => `<li class="row add-row" role="button" tabindex="0">${I.plus}<span class="row__main">${L('Добавить вещество', 'Add an ingredient')}</span></li>`;
+const compBlock = (rows, o = {}) => `<section class="list${o.mark ? ' mark' : ''}"><div class="comp__head"><h3>${L('Состав на порцию', 'Amount per serving')}</h3><span>${o.count ?? ''}</span></div>
+  <ul class="list__rows">${rows.map(r => crow(r, o.flags?.(r) || {})).join('')}${addRow()}</ul>
+  ${o.foot ? `<p class="list__footer">${o.foot}</p>` : ''}</section>`;
+
+/* ---------- backgrounds ---------- */
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Дневник', 'Diary'), '', L('Добавки', 'Supplements'), L('Профиль', 'Profile')]
+  .map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const suppBg = () => `<div class="scroll"><h1 class="bg-h">${L('Добавки', 'Supplements')}</h1>
+  <div class="supp"><i></i><span>${L('Мультивитамин Daily', 'Multivitamin Daily')}<small>${L('1 таблетка · утром', '1 tablet · morning')}</small></span></div>
+  <div class="supp"><i></i><span>${L('Витамин D3', 'Vitamin D3')}<small>3000 ${L('МЕ · утром', 'IU · morning')}</small></span></div></div>${tabbar(3)}`;
+const todayBg = () => `<div class="scroll"><h1 class="bg-h">${L('Сегодня', 'Today')}</h1><section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>640</b>${L('ккал', 'kcal')}</p></section></div>${tabbar(0)}`;
+const head = (t, back, close = true) => `<div class="sheet__head">${back ? `<button class="iconbtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2 id="dlg-t">${t}</h2>${close ? `<button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button>` : '<span></span>'}</div>`;
+// A sheet over a background; tall frames drop the background and show the whole scroll.
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}${o.w320 ? ' w320' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const sheet = (bg, title, body, foot, o = {}) => `${o.tall ? '' : bg + '<div class="scrim"></div>'}<div class="sheet${o.auto ? ' sheet--auto' : ''}" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+  <div class="sheet__handle"></div>${head(title, o.back)}<div class="sheet__body${o.scroll ? ' scrolly' : ''}">${body}</div>${foot ? `<div class="sheet__foot">${foot}</div>` : ''}</div>`;
+const btn = (t, k = '', icon = '') => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}">${icon}${t}</button>`;
+const input = (val, o = {}) => `<div class="input${o.big ? ' input--big' : ''}${o.focus ? ' input--focus' : ''}${o.err ? ' input--err' : ''}"${o.id ? ` id="${o.id}"` : ''}><span>${val}</span>${o.after || ''}</div>`;
+const fld = (lab, inner, o = {}) => `<div class="field${o.mark ? ' mark' : ''}"><span class="lab">${lab}</span>${inner}</div>`;
+
+/* ---------- 1. form ---------- */
+const formTop = (name, dose, unit) => `${fld(L('Название', 'Name'), input(name))}
+  ${fld(L('За один приём', 'Per dose'), `<div class="row2">${input(dose)}${input(unit)}</div>`)}`;
+const SMALL = () => [MULTI()[2], MULTI()[1], MULTI()[16], MULTI()[12], ['e', 30, 'iu'], [{ name: L('Омега-3', 'Omega-3') }, 1000, 'mg']];
+function formFull(o = {}) {
+  return sheet(suppBg(), L('Мультивитамин Daily', 'Multivitamin Daily'), `${formTop(L('Мультивитамин Daily', 'Multivitamin Daily'), '1', L('таблетка', 'tablet'))}
+    ${compBlock(SMALL(), { mark: true, count: L('на 1 таблетку', 'per 1 tablet'), foot: L('Изменения — для следующих отметок «принял». Прошлые дни не меняются.', 'Changes apply to future “taken” marks. Past days stay as they were.') })}
+    ${fld(L('Раз в день', 'Times a day'), input('1'))}`, btn(L('Сохранить', 'Save'), 'primary'), { tall: o.tall, scroll: true });
+}
+function formEmpty() {
+  return sheet(suppBg(), L('Новая добавка', 'New supplement'), `${formTop(L('Витамин D3', 'Vitamin D3'), '1', L('капсула', 'capsule'))}
+    <section class="list mark"><div class="comp__head"><h3>${L('Состав на порцию', 'Amount per serving')} · ${L('необязательно', 'optional')}</h3></div>
+    <ul class="list__rows">${addRow()}</ul>
+    <p class="list__footer">${L('Впишите вещества с этикетки — приём будет прибавляться к витаминам и минералам дня. Без состава добавка работает как раньше.', 'Copy the ingredients from the label and each dose adds to the day’s vitamins and minerals. Without them the supplement works as before.')}</p></section>
+    ${fld(L('Раз в день', 'Times a day'), input('1'))}`,
+    btn(L('Сохранить', 'Save'), 'primary'));
+}
+// Picker (AC-A.3): search by RU/EN name and synonyms.
+function picker(q) {
+  const hits = q === 'd3'
+    ? [['d', L('холекальциферол, D3', 'cholecalciferol, D3')]]
+    : q === 'фол' ? [['b9', L('фолиевая кислота, фолат', 'folic acid, folate')]] : [];
+  const mark = s => s.replace(/D3|фол/i, m => `<mark class="hl">${m}</mark>`);
+  const rows = hits.map(([k, syn]) => `<li class="row" role="button" tabindex="0"><span class="row__main"><span>${R(k)[1]}</span><span class="row__sub">${mark(syn)}</span></span><span class="row__v">${U(R(k)[2])}</span></li>`).join('');
+  const custom = `<li class="row add-row" role="button" tabindex="0">${I.plus}<span class="row__main"><span class="clamp">${L('Своё вещество', 'Custom ingredient')} «${q === 'ашв' ? L('ашвагандха', 'ashwagandha') : q.toUpperCase()}»</span></span></li>`;
+  const body = `<div class="search">${I.search}<b>${q === 'ашв' ? L('ашвагандха', 'ashwagandha') : q}</b></div>
+    ${hits.length ? `<section class="list"><h3 class="list__title">${L('Витамины и минералы', 'Vitamins and minerals')}</h3><ul class="list__rows">${rows}</ul></section>
+      <section class="list"><ul class="list__rows">${custom}</ul></section>`
+    : `<p class="hint" style="padding-inline:var(--space-4)">${L('В справочнике такого нет.', 'Not in the list.')}</p><section class="list"><ul class="list__rows">${custom}</ul>
+      <p class="list__footer">${L('Своё вещество видно в составе и в сумме добавок за день, но без ориентира и не в итоге 8 нутриентов.', 'A custom ingredient shows in the composition and in the day’s supplements total, with no reference and not in the 8 nutrients.')}</p></section>`}`;
+  return sheet(suppBg(), L('Вещество', 'Ingredient'), body, '', { back: true });
+}
+const allList = () => `<section class="list"><h3 class="list__title">${L('Все — 27', 'All — 27')}</h3><ul class="list__rows">${REF().slice(0, 9).map(r => `<li class="row" role="button" tabindex="0"><span class="row__main">${r[1]}</span><span class="row__v">${U(r[2])}</span></li>`).join('')}</ul></section>`;
+function pickerEmpty() {
+  return sheet(suppBg(), L('Вещество', 'Ingredient'), `<div class="search">${I.search}<span>${L('Витамин, минерал или своё', 'Vitamin, mineral or your own')}</span></div>${allList()}`, '', { back: true });
+}
+// Edit one line (AC-A.5, A.7).
+function lineEdit(kind) {
+  const K = {
+    d: { k: 'd', val: '2000', units: ['mcg', 'mg', 'iu'], on: 'iu', hint: `= <b>${amt(50, 'mcg')}</b>. ${L('Так и считаем: 1 МЕ витамина D = 0,025 мкг.', 'That’s what we count: 1 IU of vitamin D = 0.025 µg.')}` },
+    err: { k: 'd', val: '20000', units: ['mcg', 'mg', 'iu'], on: 'mcg', err: L(`Для витамина D на порцию — не больше ${amt(250, 'mcg')}. Проверьте: может, это МЕ?`, `Vitamin D per serving is at most ${amt(250, 'mcg')}. Check: maybe it’s IU?`) },
+    e: { k: 'e', val: '30', units: ['mg', 'iu'], on: 'iu', hint: L('Пересчёт МЕ витамина E зависит от формы — в итог дня не входит. Есть на этикетке мг — впишите мг.', 'Converting vitamin E from IU depends on its form, so it’s left out of the day’s total. If the label also gives mg, enter mg.') },
+  }[kind];
+  const r = R(K.k);
+  const body = `<div class="field"><span class="lab">${L('Вещество', 'Ingredient')}</span><div class="input" role="button" tabindex="0"><span style="flex:1">${r[1]}</span><span class="chev">${I.chev}</span></div></div>
+    <div class="field"><span class="lab">${L('Сколько на порцию', 'Amount per serving')}</span>${input(num(+K.val), { big: true, focus: !K.err, err: !!K.err })}
+    ${K.err ? `<p class="err" role="alert">${K.err}</p>` : ''}</div>
+    <div class="chips" role="group" aria-label="${L('Единица', 'Unit')}">${K.units.map(u => `<button class="chip" aria-pressed="${u === K.on}">${U(u)}</button>`).join('')}</div>
+    ${K.hint ? `<p class="hint" role="status">${K.hint}</p>` : ''}`;
+  return sheet(suppBg(), r[1], body, `${btn(L('Готово', 'Done'), 'primary')}`, { back: true });
+}
+function customEdit() {
+  const body = `${fld(L('Название', 'Name'), input(L('Ашвагандха (экстракт корня)', 'Ashwagandha (root extract)'), { focus: true }))}
+    <div class="field"><span class="lab">${L('Сколько на порцию', 'Amount per serving')}</span>${input('600', { big: true })}</div>
+    <div class="chips" role="group" aria-label="${L('Единица', 'Unit')}">${['mg', 'g', 'mcg'].map(u => `<button class="chip" aria-pressed="${u === 'mg'}">${U(u)}</button>`).join('')}</div>
+    <p class="hint">${L('Будет в составе и в «Ещё из добавок» за день, без ориентира.', 'It shows in the composition and under “More from supplements”, with no reference.')}</p>`;
+  return sheet(suppBg(), L('Своё вещество', 'Custom ingredient'), body, btn(L('Готово', 'Done'), 'primary'), { back: true });
+}
+
+/* ---------- 2. review after the photo ---------- */
+function review(o = {}) {
+  const rows = MULTI();
+  const ban = `<div class="banner">${I.check}<span>${L('Название — из базы по штрихкоду, состав — с этикетки: 25 строк. Проверьте и поправьте, если что-то не так.', 'Name from the database by barcode, ingredients from the label: 25 lines. Please check and fix anything that’s off.')}</span></div>`;
+  const dropped = `<div class="notice" role="note">${I.info}<span>${L('Не взяли 2 строки:', 'Left out 2 lines:')}<ul>
+    <li>${L('«Бета-каротин» — только % от нормы, без количества', '“Beta-carotene” — only % daily value, no amount')}</li>
+    <li>${L('«Витамин B12 50 000 мкг» — больше возможного на порцию, похоже на ошибку чтения', '“Vitamin B12 50,000 µg” — more than possible per serving, looks like a misread')}</li></ul>
+    ${L('Нужно — добавьте вручную.', 'Add them by hand if you need them.')}</span></div>`;
+  return sheet(suppBg(), L('Новая добавка', 'New supplement'), `${ban}${formTop(L('Мультивитамин Daily', 'Multivitamin Daily'), '1', L('таблетка', 'tablet'))}
+    ${compBlock(rows, { mark: true, count: L('25 веществ', '25 ingredients') })}${dropped}
+    ${fld(L('Раз в день', 'Times a day'), input('1'))}`,
+    btn(L('Сохранить', 'Save'), 'primary'), { tall: o.tall, scroll: true });
+}
+
+/* ---------- 3. Micronutrients today ---------- */
+const NREF = { fiber: 25, na: 2000, k: 3500, ca: 950, fe: 16, mg: 300, c: 95, d: 15 };
+// ULs used in the mock-up (final table — ADR): D 100 µg total, zinc 25 mg total, magnesium 250 mg supplements only.
+const UL = { d: [100, 'mcg'], zn: [25, 'mg'], mg: [250, 'mg', 'supps'] };
+const DAY = {
+  // food, supps per module nutrient
+  full: { food: { fiber: 18.4, na: 1420, k: 2310, ca: 540, fe: 9.8, mg: 236, c: 48, d: 2.1 }, supps: { k: 80, ca: 200, fe: 8, mg: 100, c: 500, d: 125 }, cov: 82 },
+  low: { food: { fiber: 9.1, na: 380, k: 610, ca: 190, fe: 2.1, mg: 64, c: 12, d: null }, supps: { c: 500, d: 50 }, cov: 31 },
+};
+function nutRow(k, day, o = {}) {
+  const [, name, u] = R(k), ref = NREF[k];
+  const f = day.food[k], s = day.supps[k] || 0, tot = (f || 0) + s;
+  const cov = day.cov;
+  const val = tot === 0 && f == null ? `<span class="row__sub" style="font-style:italic">${L('нет данных', 'no data')}</span>` : `<b>${num(tot)}</b> / ${amt(ref, u)}`;
+  const split = s ? `<span class="nut__split">${L(`из еды ${f == null ? '—' : amt(f, u)} · из добавок ${amt(s, u)}`, `from food ${f == null ? '—' : amt(f, u)} · from supplements ${amt(s, u)}`)}</span>` : '';
+  const p = tot / ref * 100;
+  let meter = '';
+  // AC-D.3: coverage < 50% hides the %, unless supplements alone give ≥ 100% of the reference.
+  if (tot > 0) {
+    if (cov < 50 && s / ref < 1) meter = `<span class="nut__meter"><span class="pct" style="text-align:left;grid-column:1/-1">${L('мало данных — % не считаем', 'too little data for a %')}</span></span>`;
+    else { const lb = cov < 100 && s / ref < 1; meter = `<span class="nut__meter"><span class="meter"><i style="width:${Math.min(100, p)}%"></i></span><span class="pct">${lb ? '≥' + NB : ''}${pc(p)}</span></span>`; }
+  }
+  const ul = UL[k], over = ul && (ul[2] ? s : tot) > ul[0];
+  const ulNote = over ? `<p class="ul${o.mark ? ' mark' : ''}">${I.info}<span>${L(`Выше верхнего допустимого уровня EFSA (${amt(ul[0], ul[1])})`, `Above the EFSA upper level (${amt(ul[0], ul[1])})`)}</span></p>` : '';
+  const aria = `${name}: ${num(tot)} ${U(u)}${s ? `, ${L('из еды', 'from food')} ${f == null ? 0 : num(f)}, ${L('из добавок', 'from supplements')} ${num(s)}` : ''}, ${pc(p)} ${L('ориентира', 'of reference')}${over ? '. ' + L('Выше верхнего допустимого уровня EFSA', 'Above the EFSA upper level') : ''}`;
+  return `<li class="row" role="button" tabindex="0" aria-label="${aria}"><span class="row__main nut"><span class="nut__name">${name}</span><span class="nut__v">${val}</span>${split}${meter}${ulNote}</span><span class="chev">${I.chev}</span></li>`;
+}
+// More from supplements (AC-D.4): reference substances outside the 8 + custom ones, day sums.
+const MORE = () => [
+  ['a', 900, 'mcg'], ['e', 15, 'mg', L('ещё 30 МЕ — в МЕ, не суммируется', 'plus 30 IU — in IU, not added up')], ['vk', 120, 'mcg'], ['b1', 1.2, 'mg'], ['b2', 1.3, 'mg'], ['b3', 16, 'mg'],
+  ['b5', 5, 'mg'], ['b6', 1.7, 'mg'], ['b7', 30, 'mcg'], ['b9', 400, 'mcg'], ['b12', 250, 'mcg'], ['zn', 40, 'mg', L('Мультивитамин, Цинк', 'Multivitamin, Zinc')], ['se', 55, 'mcg'], ['i', 150, 'mcg'],
+  ['cu', 0.9, 'mg'], ['mn', 2.3, 'mg'], ['cr', 35, 'mcg'], ['mo', 45, 'mcg'],
+  [{ name: L('Лютеин', 'Lutein') }, 10, 'mg'], [{ name: L('Омега-3', 'Omega-3') }, 2000, 'mg'],
+];
+function moreRow([k, v, u, sub], o = {}) {
+  const custom = typeof k === 'object', name = custom ? k.name : R(k)[1];
+  const ul = !custom && UL[k], over = ul && v > ul[0];
+  const s = custom ? L('своё вещество', 'custom ingredient') : sub;
+  return `<li class="row" role="button" tabindex="0" aria-label="${name}: ${amt(v, u)}${over ? '. ' + L('Выше верхнего допустимого уровня EFSA', 'Above the EFSA upper level') : ''}"><span class="row__main nut"><span class="nut__name clamp">${name}</span><span class="nut__v"><b>${num(v)}</b>${NB}${U(u)}</span>
+    ${s ? `<span class="nut__split">${s}</span>` : ''}${over ? `<p class="ul${o.mark ? ' mark' : ''}">${I.info}<span>${L(`Выше верхнего допустимого уровня EFSA (${amt(ul[0], ul[1])})`, `Above the EFSA upper level (${amt(ul[0], ul[1])})`)}</span></p>` : ''}</span><span class="chev">${I.chev}</span></li>`;
+}
+const disclaimer = (supps) => `${supps ? '' : `<p class="foot-note">${L('Без учёта витаминов и добавок.', 'Vitamins and supplements not included.')}</p>`}
+  <p class="foot-note">${L('Ориентиры EFSA для вашего пола и возраста. Не медицинский совет; при беременности, болезнях и диетах по назначению — с врачом.', 'EFSA references for your sex and age. Not medical advice; if pregnant, ill or on a prescribed diet, ask your doctor.')}</p>
+  ${supps ? `<p class="foot-note">${L('Верхний уровень — ориентир EFSA для взрослых, не медицинский совет.', 'The upper level is an EFSA reference for adults, not medical advice.')}</p>` : ''}`;
+function dayBody(key, o = {}) {
+  const day = DAY[key];
+  const covLine = day.cov < 50
+    ? `<p class="notice notice--warn" role="note">${I.info}<span><b>${L('Мало данных — итог неполный.', 'Too little data — the total is incomplete.')}</b> ${L(`Микроэлементы еды известны для ${pc(day.cov)} съеденного.`, `Food micronutrients are known for ${pc(day.cov)} of what you ate.`)}</span></p>`
+    : `<p class="cov">${L(`Данные по еде есть для ${pc(day.cov)} съеденного. Поэтому «≥»: на деле может быть больше.`, `Food data covers ${pc(day.cov)} of what you ate. Hence “≥”: the real value may be higher.`)}</p>`;
+  const more = o.more ?? MORE();
+  return `${covLine}<ul class="list__rows mlist">${MODULE.map(k => nutRow(k, day, { mark: o.mark && k === 'd' })).join('')}</ul>
+    ${more.length ? `<section class="list${o.markMore ? ' mark' : ''}"><h3 class="list__title">${L('Ещё из добавок', 'More from supplements')}</h3><ul class="list__rows mlist">${more.map(r => moreRow(r)).join('')}</ul>
+    <p class="list__footer">${L('Только из добавок: данных по еде нет.', 'Supplements only: no data from food.')}</p></section>` : ''}
+    ${disclaimer(true)}`;
+}
+const microTitle = () => L('Микронутриенты за день', 'Micronutrients today');
+// Top sources (AC-D.5): supplements are sources too.
+function topBody(k) {
+  const isC = k === 'c';
+  const rows = isC ? [
+    [L('Мультивитамин Daily', 'Multivitamin Daily'), L('Добавка · 1 таблетка, 08:10', 'Supplement · 1 tablet, 8:10'), 500, 91, true],
+    [L('Овсянка с бананом', 'Oatmeal with banana'), L('Завтрак · рецепт, 1 порция', 'Breakfast · recipe, 1 serving'), 26, 5],
+    [L('Йогурт 2,5 %', 'Yogurt 2.5%'), L('Перекус · штрихкод, 150 г', 'Snack · barcode, 150 g'), 12, 2],
+  ] : [
+    [L('Витамин D3', 'Vitamin D3'), L('Добавка · 1 капсула, 08:10', 'Supplement · 1 capsule, 8:10'), 75, 59, true],
+    [L('Мультивитамин Daily', 'Multivitamin Daily'), L('Добавка · 1 таблетка, 08:10', 'Supplement · 1 tablet, 8:10'), 50, 39, true],
+    [L('Йогурт 2,5 %', 'Yogurt 2.5%'), L('Перекус · штрихкод, 150 г', 'Snack · barcode, 150 g'), 2.1, 2],
+  ];
+  const u = isC ? 'mg' : 'mcg', tot = isC ? 548 : 127.1, ref = NREF[k], f = isC ? 48 : 2.1;
+  return `<p class="big">${amt(tot, u)} <small>${L('из', 'of')} ${amt(ref, u)} · ${pc(tot / ref * 100)}</small></p>
+    <p class="cov">${L(`из еды ${amt(f, u)} · из добавок ${amt(tot - f, u)}`, `from food ${amt(f, u)} · from supplements ${amt(tot - f, u)}`)}</p>
+    ${isC ? '' : `<p class="ul mark">${I.info}<span>${L(`Выше верхнего допустимого уровня EFSA (${amt(100, 'mcg')}). Считается по еде и добавкам вместе.`, `Above the EFSA upper level (${amt(100, 'mcg')}). Counted from food and supplements together.`)}</span></p>`}
+    <section class="list"><h3 class="list__title">${L('Больше всего дали', 'Top sources')}</h3>
+    <ul class="list__rows">${rows.map(([n, s, v, p, sup]) => `<li class="row" role="button" tabindex="0" aria-label="${n}, ${s}: ${amt(v, u)}, ${p} ${L('процентов итога', 'percent of total')}. ${sup ? L('Открыть добавку', 'Open supplement') : L('Открыть приём', 'Open meal')}">
+      <span class="row__main"><span class="clamp">${n}</span><span class="row__sub">${s}</span></span><span class="row__v">${amt(v, u)} · ${p}${NB}%</span><span class="chev">${I.chev}</span></li>`).join('')}</ul></section>`;
+}
+const daySheet = (title, body, back, o = {}) => sheet(todayBg(), title, body, '', { back, scroll: true, tall: o.tall });
+
+/* ---------- 4. desktop ---------- */
+const side = (on) => `<nav class="side" aria-hidden="true">${[L('Сегодня', 'Today'), L('Дневник', 'Diary'), L('Добавки', 'Supplements'), L('Профиль', 'Profile')].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const desk = (on, bgMain, title, body, foot, cap) => `<figure><div class="desk">${side(on)}<div class="desk__main">${bgMain}</div><div class="scrim"></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${head(title)}<div class="sheet__body scrolly">${body}</div>${foot ? `<div class="sheet__foot">${foot}</div>` : ''}</div></div><figcaption>${cap}</figcaption></figure>`;
+
+/* ---------- 5. edge data ---------- */
+function edgeForm() {
+  const rows = [[{ name: LONG80() }, 120, 'mg'], [{ name: WORD40() }, 12500, 'mg'], [{ name: L('Креатин моногидрат', 'Creatine monohydrate') }, 1250, 'g'], MULTI()[2]];
+  return sheet(suppBg(), LONG80(), `${formTop(LONG80(), '2', L('капсулы', 'capsules'))}${compBlock(rows, { count: L('на 2 капсулы', 'per 2 capsules') })}`,
+    btn(L('Сохранить', 'Save'), 'primary'), { tall: true, scroll: true });
+}
+function edgeDay() {
+  const day = { food: { fiber: 31.6, na: 12480, k: 4120, ca: 1180, fe: 22.4, mg: 512, c: 210, d: 4.8 }, supps: { mg: 350, c: 10000, d: 250 }, cov: 100 };
+  const more = [[{ name: LONG80() }, 120, 'mg'], [{ name: WORD40() }, 12500, 'mg'], ['zn', 40, 'mg', L('Мультивитамин, Цинк пиколинат 25 мг высокой усвояемости', 'Multivitamin, Zinc picolinate 25 mg high absorption')]];
+  return `${'<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="sheet__handle"></div>'}${head(microTitle())}<div class="sheet__body">
+    <ul class="list__rows mlist">${MODULE.map(k => nutRow(k, day)).join('')}</ul>
+    <section class="list"><h3 class="list__title">${L('Ещё из добавок', 'More from supplements')}</h3><ul class="list__rows mlist">${more.map(r => moreRow(r)).join('')}</ul></section></div></div>`;
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['supplements.composition.title', 'Состав на порцию', 'Amount per serving'],
+    ['supplements.composition.optional', 'необязательно', 'optional'],
+    ['supplements.composition.per_dose', 'на {dose}', 'per {dose}'],
+    ['supplements.composition.count', '{n} веществ', '{n} ingredients'],
+    ['supplements.composition.empty_hint', 'Впишите вещества с этикетки — приём будет прибавляться к витаминам и минералам дня. Без состава добавка работает как раньше.', 'Copy the ingredients from the label and each dose adds to the day’s vitamins and minerals. Without them the supplement works as before.'],
+    ['supplements.composition.future_only', 'Изменения — для следующих отметок «принял». Прошлые дни не меняются.', 'Changes apply to future “taken” marks. Past days stay as they were.'],
+    ['supplements.composition.add', 'Добавить вещество', 'Add an ingredient'],
+    ['supplements.composition.remove', 'Убрать: {name}', 'Remove: {name}'],
+    ['supplements.composition.entered', 'введено {value}', 'entered {value}'],
+    ['supplements.composition.custom', 'Своё вещество', 'Custom ingredient'],
+    ['supplements.composition.custom_named', 'Своё вещество «{query}»', 'Custom ingredient “{query}”'],
+    ['supplements.composition.custom_tag', 'своё вещество', 'custom ingredient'],
+    ['supplements.composition.custom_hint', 'Будет в составе и в «Ещё из добавок» за день, без ориентира.', 'It shows in the composition and under “More from supplements”, with no reference.'],
+    ['supplements.composition.iu_e', 'в МЕ, не суммируется', 'in IU, not added up'],
+    ['supplements.composition.iu_e_hint', 'Пересчёт МЕ витамина E зависит от формы — в итог дня не входит. Есть на этикетке мг — впишите мг.', 'Converting vitamin E from IU depends on its form, so it’s left out of the day’s total. If the label also gives mg, enter mg.'],
+    ['supplements.composition.converted', '= {value}. Так и считаем: 1 МЕ витамина D = 0,025 мкг.', '= {value}. That’s what we count: 1 IU of vitamin D = 0.025 µg.'],
+    ['supplements.composition.converted_a', '= {value}. Так и считаем: 1 МЕ витамина A = 0,3 мкг ретинола.', '= {value}. That’s what we count: 1 IU of vitamin A = 0.3 µg retinol.'],
+    ['supplements.composition.too_much', 'Для {name} на порцию — не больше {max}. Проверьте: может, это МЕ?', '{name} per serving is at most {max}. Check: maybe it’s IU?'],
+    ['supplements.composition.too_much_plain', 'Для {name} на порцию — не больше {max}. Проверьте единицу.', '{name} per serving is at most {max}. Check the unit.'],
+    ['supplements.composition.search', 'Витамин, минерал или своё', 'Vitamin, mineral or your own'],
+    ['supplements.composition.not_found', 'В справочнике такого нет.', 'Not in the list.'],
+    ['supplements.composition.custom_footer', 'Своё вещество видно в составе и в сумме добавок за день, но без ориентира и не в итоге 8 нутриентов.', 'A custom ingredient shows in the composition and in the day’s supplements total, with no reference and not in the 8 nutrients.'],
+    ['supplements.review.sources', 'Название — из базы по штрихкоду, состав — с этикетки: {n} строк. Проверьте и поправьте, если что-то не так.', 'Name from the database by barcode, ingredients from the label: {n} lines. Please check and fix anything that’s off.'],
+    ['supplements.review.dropped', 'Не взяли {n} строки: … Нужно — добавьте вручную.', 'Left out {n} lines: … Add them by hand if you need them.'],
+    ['supplements.review.dropped_pct', '«{name}» — только % от нормы, без количества', '“{name}” — only % daily value, no amount'],
+    ['supplements.review.dropped_max', '«{line}» — больше возможного на порцию, похоже на ошибку чтения', '“{line}” — more than possible per serving, looks like a misread'],
+    ['supplements.review.too_many', 'На этикетке больше {max} строк — взяли первые {max}. Остальные добавьте вручную.', 'The label has more than {max} lines — we took the first {max}. Add the rest by hand.'],
+    ['micros.coverage_food', 'Данные по еде есть для {pct} съеденного.', 'Food data covers {pct} of what you ate.'],
+    ['micros.day.from_food_supps', 'из еды {food} · из добавок {supps}', 'from food {food} · from supplements {supps}'],
+    ['micros.day.more_from_supps', 'Ещё из добавок', 'More from supplements'],
+    ['micros.day.no_food_data', 'Только из добавок: данных по еде нет.', 'Supplements only: no data from food.'],
+    ['micros.ul.above', 'Выше верхнего допустимого уровня EFSA ({ul})', 'Above the EFSA upper level ({ul})'],
+    ['micros.ul.basis_total', 'Считается по еде и добавкам вместе.', 'Counted from food and supplements together.'],
+    ['micros.ul.basis_supps', 'Считается только по добавкам — так задан уровень EFSA.', 'Counted from supplements only — that’s how EFSA sets this level.'],
+    ['micros.ul.disclaimer', 'Верхний уровень — ориентир EFSA для взрослых, не медицинский совет.', 'The upper level is an EFSA reference for adults, not medical advice.'],
+    ['micros.top.supplement', 'Добавка · {dose}, {time}', 'Supplement · {dose}, {time}'],
+  ].map(([k, ru, en]) => `<tr><td>${k}</td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-946 · ${L('Состав добавки и вклад в «Микронутриенты за день»', 'Supplement composition and the day’s micronutrients')}</h1>
+<p class="doc-lead">${L('У добавки — необязательный «Состав на порцию»: строки «вещество — количество», выбор из справочника 27 веществ или своё. Отметка «принял» прибавляет состав к дню: у 8 нутриентов — итог и строка «из еды · из добавок», остальное — «Ещё из добавок». Выше верхнего уровня EFSA — спокойная строка текста без цвета. Пунктиром обведено новое.', 'A supplement gets an optional “Amount per serving”: “ingredient — amount” lines picked from a 27-item list or custom. A “taken” mark adds the composition to the day: the 8 nutrients show a total and “from food · from supplements”, everything else goes to “More from supplements”. Above the EFSA upper level — a calm line of text, no colour. New parts are outlined with a dashed line.')}</p>
+
+<section id="form"><h2 class="doc-h2">1 · ${L('Состав в форме добавки', 'Composition in the supplement form')}</h2><div class="frames">
+${phone(formEmpty(), `<b>A · ${L('Новая добавка, состав пуст', 'New supplement, no composition')}</b> — ${L('блок сразу после дозы, одна строка «Добавить вещество» и подсказка, зачем он. Пустой — сохраняется как сейчас.', 'the block sits right after the dose: one “Add an ingredient” row and a hint on why. Left empty, it saves as today.')}`)}
+${phone(formFull({ tall: true }), `<b>B · ${L('Правка, состав заполнен', 'Edit, with composition')}</b> — ${L('справа в заголовке — на какую порцию (= «За один приём»). Строка: название (до 2 строк), под ним «введено 2000 МЕ» / «своё вещество» / «в МЕ, не суммируется»; справа — пересчитанное количество и ⊗ «Убрать» (44 pt). Касание строки — правка. Порядок: Название, Доза, <b>Состав</b>, Раз в день — состав рядом с дозой, на которую он задан.', 'the header shows which serving it is for (= “Per dose”). A line: name (up to 2 lines), below it “entered 2000 IU” / “custom ingredient” / “in IU, not added up”; on the right the converted amount and ⊗ Remove (44 pt). Tap a line to edit. Order: Name, Dose, <b>Composition</b>, Times a day.')}`, { tall: true })}
+${phone(pickerEmpty(), `<b>C · ${L('Выбор вещества', 'Pick an ingredient')}</b> — ${L('второй шаг того же листа. Поиск сверху в фокусе, под ним весь справочник в порядке: 8 нутриентов модуля, затем остальные. Справа — единица справочника.', 'second step of the same sheet. Search on top, focused; below it the whole list: the module’s 8 nutrients first, then the rest. The reference unit on the right.')}`)}
+${phone(picker('d3'), `<b>D · ${L('Поиск по синониму', 'Search by synonym')}</b> — ${L('«D3», «холекальциферол», «фолиевая» находят своё вещество; совпадение подсвечено в подстроке. Последняя строка всегда — «Своё вещество «…»» с введённым текстом.', '“D3”, “cholecalciferol”, “folic” find the right item; the match is highlighted in the subline. The last row is always “Custom ingredient “…”” with the typed text.')}`)}
+${phone(picker('ашв'), `<b>E · ${L('Нет в справочнике', 'Not in the list')}</b> — ${L('одна строка-объяснение и «Своё вещество «ашвагандха»». Ниже — что значит своё вещество.', 'one line of explanation and “Custom ingredient “ashwagandha””. Below — what a custom ingredient means.')}`)}
+${phone(customEdit(), `<b>F · ${L('Своё вещество', 'Custom ingredient')}</b> — ${L('название из поиска (можно править), количество, единицы мг / г / мкг. МЕ для своего вещества нет.', 'name prefilled from the search (editable), amount, units mg / g / µg. No IU for custom ingredients.')}`)}
+${phone(lineEdit('d'), `<b>G · ${L('Количество и пересчёт МЕ', 'Amount and IU conversion')}</b> — ${L('единицы — чипы: единица справочника, её соседи (мг/мкг/г) и МЕ только у A, D, E. Ввели МЕ у D — сразу под полем «= 50 мкг» и правило пересчёта. У A — то же с «× 0,3 мкг ретинола».', 'units are chips: the reference unit, its neighbours (mg/µg/g) and IU only for A, D, E. IU for D shows “= 50 µg” and the rule right under the field. For A — the same with “× 0.3 µg retinol”.')}`)}
+${phone(lineEdit('e'), `<b>H · ${L('Витамин E в МЕ', 'Vitamin E in IU')}</b> — ${L('пересчёта нет: значение хранится как введено, в итог не входит. Подсказка объясняет почему и что сделать. «Готово» доступна.', 'no conversion: stored as entered, left out of totals. The hint says why and what to do. “Done” stays enabled.')}`)}
+${phone(lineEdit('err'), `<b>I · ${L('Ошибка у поля', 'Field error')}</b> — ${L('выше потолка на порцию (AC-A.7): красная рамка и текст под полем с подсказкой про МЕ, «Готово» не сохраняет и переводит фокус на поле. Потолки — из ADR.', 'above the per-serving cap (AC-A.7): red outline and text under the field suggesting IU; “Done” doesn’t save and moves focus to the field. Caps — from the ADR.')}`)}
+</div></section>
+
+<section id="review"><h2 class="doc-h2">2 · ${L('Проверка после фото этикетки и базы', 'Review after the label photo and database')}</h2><div class="frames">
+${phone(review({ tall: true }), `<b>J · ${L('Мультивитамин на 25 строк (E-1, AC-B.4)', 'A 25-line multivitamin (E-1, AC-B.4)')}</b> — ${L('та же форма OCT-929 «Новая добавка»; баннер говорит, откуда название и состав. Каждую строку можно поправить (касание), убрать (⊗), добавить новую. Отброшенные ИИ строки (только %, выше потолка) — серой плашкой под составом с причинами, не молча. Ничего не сохраняется до «Сохранить». Лимит строк (ADR) превышен — та же плашка: «На этикетке больше N строк — взяли первые N».', 'the same OCT-929 “New supplement” form; the banner says where the name and composition came from. Each line can be edited (tap), removed (⊗) or added. Lines the AI dropped (only %, above the cap) are listed in a grey note under the composition with reasons, never silently. Nothing saves until “Save”. Over the line limit (ADR) — the same note: “The label has more than N lines — we took the first N”.')}`, { tall: true })}
+</div></section>
+
+<section id="day"><h2 class="doc-h2">3 · ${L('«Микронутриенты за день»', 'Micronutrients today')}</h2><div class="frames">
+${phone(daySheet(microTitle(), dayBody('full', { mark: true, markMore: true }), false, { tall: true }), `<b>K · ${L('День с добавками', 'A day with supplements')}</b> — ${L('итог = еда + добавки, под названием — «из еды · из добавок» (только если добавки дали > 0). % и полоса — от итога. Строка «Без учёта витаминов и добавок» исчезает, если есть хоть одна отметка с составом; добавляется строка про верхний уровень. Витамин D выше UL — строка текста цветом основного текста с иконкой «i» в сером: без красного, без «опасно», полоса та же серая. «Ещё из добавок» — сумма за день, подстрока — какие добавки дали (если больше одной) или «своё вещество»; одна строка про отсутствие данных по еде.', 'total = food + supplements, under the name — “from food · from supplements” (only when supplements gave > 0). % and bar use the total. “Vitamins and supplements not included” disappears once any mark with composition exists; the upper-level line is added. Vitamin D above the UL — a line in body-text colour with a grey “i”: no red, no “danger”, the bar stays grey. “More from supplements” — day sums, the subline says which supplements gave it (if more than one) or “custom ingredient”; one line about the missing food data.')}`, { tall: true })}
+${phone(daySheet(microTitle(), dayBody('low', { more: [] }), false, { tall: true }), `<b>L · ${L('Мало данных по еде, но добавки ≥ 100 %', 'Little food data, supplements ≥ 100%')}</b> — ${L('покрытие считается только по еде (плашка «Мало данных» остаётся). Витамин C и D — добавки сами дают ≥ 100 % ориентира: % показан, без «≥». У остальных — «мало данных — % не считаем», как раньше. Нет данных по еде у D — «из еды —».', 'coverage counts food only (the “Too little data” notice stays). Vitamin C and D — supplements alone give ≥ 100% of the reference: the % shows, without “≥”. The rest — “too little data for a %”, as before. No food data for D — “from food —”.')}`, { tall: true })}
+${phone(daySheet(L('Витамин C', 'Vitamin C'), topBody('c'), true), `<b>M · ${L('Кто дал больше всего — добавка в списке', 'Top sources — a supplement in the list')}</b> — ${L('добавка — обычная строка: название, «Добавка · доза отметки, время», «мг · % итога». Касание открывает добавку (VoiceOver: «открыть добавку»). Под итогом — та же разбивка «из еды · из добавок».', 'a supplement is a regular row: name, “Supplement · mark dose, time”, “mg · % of total”. Tap opens the supplement (VoiceOver: “open supplement”). Under the total — the same “from food · from supplements” split.')}`)}
+${phone(daySheet(L('Витамин D', 'Vitamin D'), topBody('d'), true), `<b>N · ${L('Нутриент выше UL', 'A nutrient above the UL')}</b> — ${L('пометка повторяется под итогом и говорит, по чему считается: «по еде и добавкам вместе» или, для магния и фолиевой кислоты, «только по добавкам — так задан уровень EFSA». Две добавки с D видны сразу (E-5).', 'the note repeats under the total and says what it counts: “food and supplements together” or, for magnesium and folic acid, “supplements only — that’s how EFSA sets this level”. Both D supplements are visible at once (E-5).')}`)}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">4 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">
+${desk(2, `<h1 class="bg-h">${L('Добавки', 'Supplements')}</h1><div class="supp"><i></i><span>${L('Мультивитамин Daily', 'Multivitamin Daily')}<small>${L('1 таблетка · утром', '1 tablet · morning')}</small></span></div>`,
+  L('Мультивитамин Daily', 'Multivitamin Daily'), `${formTop(L('Мультивитамин Daily', 'Multivitamin Daily'), '1', L('таблетка', 'tablet'))}${compBlock(MULTI().slice(0, 12), { count: L('на 1 таблетку', 'per 1 tablet') })}`,
+  `<button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L('Сохранить', 'Save')}</button>`,
+  `<b>O · ${L('Форма на десктопе', 'Form on desktop')}</b> — ${L('диалог по центру (--dialog-max-width), тело прокручивается, кнопки закреплены внизу. ⊗ видна всегда (не по наведению). Клавиатура: Tab по строкам, Enter — правка, Delete на строке — убрать; выбор вещества — второй шаг диалога, поиск в фокусе, ↑/↓ по результатам.', 'a centred dialog (--dialog-max-width), the body scrolls, buttons pinned at the bottom. ⊗ is always visible (not on hover). Keyboard: Tab through lines, Enter edits, Delete on a line removes; picking an ingredient is the dialog’s second step, search focused, ↑/↓ through results.')}`)}
+${desk(0, `<h1 class="bg-h">${L('Сегодня', 'Today')}</h1><section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>640</b>${L('ккал', 'kcal')}</p></section>`,
+  microTitle(), dayBody('full'), '',
+  `<b>P · ${L('«Микронутриенты за день» на десктопе', 'Micronutrients today on desktop')}</b> — ${L('тот же лист как диалог OCT-786; содержимое как на телефоне.', 'the same sheet as the OCT-786 dialog; same content as on the phone.')}`)}
+</div></section>
+
+<section id="edge"><h2 class="doc-h2">5 · ${L('Крайние данные, 320 px', 'Edge data, 320 px')}</h2><div class="frames">
+${phone(edgeForm(), `<b>Q · ${L('Форма: 80 символов, слово 40 символов, 5 цифр', 'Form: 80 chars, a 40-char word, 5 digits')}</b> — ${L('заголовок листа — в одну строку с многоточием; название в составе — до 2 строк, потом многоточие; слово без пробелов переносится по символам; количество справа не сжимается и не переносится (12 500 мг, 1 250 г). Горизонтальной прокрутки нет.', 'the sheet title is one line with an ellipsis; a composition name is up to 2 lines, then an ellipsis; a word without spaces breaks anywhere; the amount on the right never shrinks or wraps (12,500 mg, 1,250 g). No horizontal scroll.')}`, { tall: true, w320: true })}
+${phone(edgeDay(), `<b>R · ${L('День: 5 цифр и длинные имена', 'Day: 5 digits and long names')}</b> — ${L('«12 480 / 2 000 мг» и «10 210 / 95 мг» в одну строку; подстрока «из еды · из добавок» переносится целиком; % до 5 знаков помещается в 64 px колонки; пометка UL переносится под иконку.', '“12,480 / 2,000 mg” and “10,210 / 95 mg” stay on one line; the “from food · from supplements” subline wraps as a whole; a %-value up to 5 chars fits the 64 px column; the UL note wraps under its icon.')}`, { tall: true, w320: true })}
+</div></section>
+
+<section><h2 class="doc-h2">6 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Компоненты:</b> форма — существующая форма добавки (OCT-929); блок состава — обычный grouped list (как в OCT-786), строка — ListRow с кнопкой ⊗ (иконка circle-x, 44 pt, aria-label «Убрать: {название}»); выбор вещества и правка строки — следующие шаги того же Sheet (на десктопе — диалога), «‹» назад. Новых токенов нет.</li>
+<li><b>Порядок полей:</b> Название → За один приём → Состав на порцию → Раз в день → Штрихкод. Заголовок блока справа — «на {доза}» из поля «За один приём»; доза не задана — пусто (состав на один приём, AC-A.2).</li>
+<li><b>Строка состава:</b> название — clamp 2 строки, overflow-wrap: anywhere; количество — nowrap, flex: none, всегда в единице справочника; подстрока — одна из: «введено {значение в МЕ}», «своё вещество», «в МЕ, не суммируется». Порядок строк — как ввели / как на этикетке.</li>
+<li><b>Убрать:</b> сразу, без подтверждения; тост «Убрано: {название}» с «Вернуть» на 5 с. Список не сохраняется до «Сохранить».</li>
+<li><b>Единицы:</b> чипы — единица справочника, г/мг/мкг и МЕ только у A, D, E. Пересчёт виден под полем сразу при вводе (role=status). Своё вещество — мг / г / мкг.</li>
+<li><b>Ошибки:</b> выше потолка на порцию — у поля, role=alert, «Готово» переводит фокус в поле. Пустое количество — «Готово» неактивна только до первого ввода цифры; после — та же ошибка «Впишите количество».</li>
+<li><b>«Микронутриенты за день»:</b> подстрока «из еды · из добавок» — только если вклад добавок > 0; нет данных по еде — «из еды —». «Без учёта витаминов и добавок» — пока нет ни одной отметки с составом за день (E-6). Любой из двух модулей выключен — экран как в OCT-786, без добавок.</li>
+<li><b>Пометка UL:</b> --color-text, иконка info в --color-text-secondary, размер footnote; полоса не меняет цвет и не выходит за 100 %. Никаких warning/danger-цветов, бейджей, push. В деталях нутриента — та же строка + основание («по еде и добавкам вместе» / «только по добавкам»). Своё вещество — без UL.</li>
+<li><b>«Ещё из добавок»:</b> порядок — справочник, затем свои по алфавиту; подстрока — список добавок, если их больше одной, или «своё вещество»; E в МЕ — подстрокой у витамина E «ещё 30 МЕ — в МЕ, не суммируется» (или строкой «30 МЕ», если мг нет). Касание — «Больше всего дали» только из добавок. Нет таких веществ — секции нет.</li>
+<li><b>VoiceOver:</b> строка нутриента — «Витамин D: 127,1 мкг, из еды 2,1, из добавок 125, 847 % ориентира. Выше верхнего допустимого уровня EFSA»; строка состава — кнопка «Витамин D, 50 мкг, введено 2000 МЕ. Изменить» + отдельная кнопка «Убрать: Витамин D».</li>`,
+`<li><b>Components:</b> the form is the existing supplement form (OCT-929); the composition block is a plain grouped list (as in OCT-786), a line is a ListRow with a ⊗ button (circle-x icon, 44 pt, aria-label “Remove: {name}”); picking an ingredient and editing a line are next steps of the same Sheet (a dialog on desktop), “‹” goes back. No new tokens.</li>
+<li><b>Field order:</b> Name → Per dose → Amount per serving → Times a day → Barcode. The block header shows “per {dose}” from Per dose; no dose — empty (composition per one intake, AC-A.2).</li>
+<li><b>Composition line:</b> name — 2-line clamp, overflow-wrap: anywhere; amount — nowrap, flex: none, always in the reference unit; subline — one of “entered {IU value}”, “custom ingredient”, “in IU, not added up”. Order — as entered / as on the label.</li>
+<li><b>Remove:</b> immediate, no confirmation; toast “Removed: {name}” with Undo for 5 s. Nothing saves until Save.</li>
+<li><b>Units:</b> chips — the reference unit, g/mg/µg, and IU only for A, D, E. The conversion shows under the field while typing (role=status). Custom ingredient — mg / g / µg.</li>
+<li><b>Errors:</b> above the per-serving cap — at the field, role=alert, Done moves focus to the field. Empty amount — Done is disabled only until the first digit; after that, “Enter an amount”.</li>
+<li><b>Micronutrients today:</b> the “from food · from supplements” subline only when supplements gave > 0; no food data — “from food —”. “Vitamins and supplements not included” stays until the day has a mark with composition (E-6). Either module off — the OCT-786 screen, no supplements.</li>
+<li><b>UL note:</b> --color-text, info icon in --color-text-secondary, footnote size; the bar keeps its colour and never goes past 100%. No warning/danger colours, badges or push. The nutrient detail shows the same line plus the basis (“food and supplements together” / “supplements only”). Custom ingredients have no UL.</li>
+<li><b>More from supplements:</b> order — the reference list, then custom ones A–Z; subline — the supplements if more than one, or “custom ingredient”; vitamin E in IU — subline “plus 30 IU — in IU, not added up” (or a “30 IU” row if there’s no mg). Tap — Top sources from supplements only. Nothing to show — no section.</li>
+<li><b>VoiceOver:</b> a nutrient row — “Vitamin D: 127.1 µg, from food 2.1, from supplements 125, 847% of reference. Above the EFSA upper level”; a composition line — button “Vitamin D, 50 µg, entered 2000 IU. Edit” plus a separate “Remove: Vitamin D” button.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">7 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

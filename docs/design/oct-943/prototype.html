@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-943 · Report check in the model test</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-943. Screen parts use tokens only (../oct-13/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1300px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+.new { color: var(--color-accent); font-weight: 600; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.nav { display: flex; align-items: center; gap: var(--space-2); height: var(--navbar-height); padding: var(--space-10) var(--screen-gutter) 0; font: 600 var(--text-headline-size) var(--font-sans); }
+.nav__back { color: var(--color-accent); font-weight: 400; font-size: var(--text-body-size); }
+.nav__t { flex: 1; text-align: center; margin-right: 56px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--section-gap); padding: var(--space-4) var(--screen-gutter) var(--space-8); }
+.desk { width: 1180px; height: 860px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-5); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-8); align-items: start; }
+.desk__col { display: grid; gap: var(--section-gap); }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+
+/* ---- existing parts (stand-ins) ---- */
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__title { text-transform: none; font-weight: 600; }
+.list__footer--err { color: var(--color-danger); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__l { display: grid; gap: 2px; min-width: 0; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-subhead-size); text-align: right; }
+.row__v::after { content: '›'; font-size: var(--text-headline-size); color: var(--color-text-disabled); }
+.row__v--plain::after { content: none; }
+.row--action { color: var(--color-accent); font-weight: 600; justify-content: flex-start; }
+.row--danger { color: var(--color-danger); justify-content: flex-start; }
+.row--disabled { color: var(--color-text-disabled); }
+.row--err { box-shadow: inset 3px 0 0 var(--color-danger); }
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+.btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-5);
+  border: 0; border-radius: var(--radius-md); font: 600 var(--text-subhead-size) var(--font-sans); background: var(--color-accent); color: var(--color-on-accent); }
+.btn--plain { background: none; color: var(--color-accent); padding: 0 var(--space-2); }
+.btn--sec { background: var(--color-surface-2); color: var(--color-text); }
+.btn--wide { width: 100%; }
+.btn--sm { white-space: nowrap; min-height: var(--tap-min); font-size: var(--text-footnote-size); padding: 0 var(--space-2); }
+.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--ok { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.badge--err { background: var(--color-danger-soft); color: var(--color-danger); }
+.banner { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-warning-soft); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner b { font-size: var(--text-subhead-size); }
+
+/* Status block (ProviderStatus) — now one card per model */
+.status { display: grid; gap: var(--space-2); }
+.st { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.st__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.st__role { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.st__model { margin: 0; font-weight: 600; font-size: var(--text-subhead-size); }
+.st__p { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.st__p b { color: var(--color-text); font-weight: 600; }
+.st__pause { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-warning-soft); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.st__foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-separator); padding-top: var(--space-1); }
+
+/* Sheet */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: var(--space-4); padding: var(--space-3) var(--screen-gutter) var(--space-8);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { justify-self: center; width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__t { margin: 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.sheet__lead { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+.sheet__btns { display: grid; gap: var(--space-2); }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 290px; display: grid; gap: var(--space-2); padding: var(--space-5);
+  border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sheet); text-align: center; }
+.dialog h3 { margin: 0; font-size: var(--text-headline-size); }
+.dialog p { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.btn--danger { background: var(--color-danger); color: var(--color-on-danger); }
+.bar { margin-top: auto; padding: var(--space-3) var(--screen-gutter) var(--space-8); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--text-footnote-size); text-align: center; }
+.seg span { padding: var(--space-2) 0; border-radius: var(--radius-sm); }
+.seg .on { background: var(--color-surface); font-weight: 600; box-shadow: var(--shadow-toast); }
+.phone--320 { width: 320px; height: 700px; }
+.phone--320 + figcaption { width: 320px; }
+.big { font-size: 120%; }               /* stand-in for a larger system text size */
+.mono { font-family: ui-monospace, monospace; }
+.row__l > span:first-child { min-width: 0; }
+.row__id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__check { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.row__chev { flex: none; font-size: var(--text-headline-size); color: var(--color-text-disabled); }
+/* Model test card */
+.mt { display: grid; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.mt h2 { margin: 0; font-size: var(--text-headline-size); }
+.mt p { margin: 0; }
+.mt__body, .mt__meta { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.mt__target { display: grid; gap: 2px; font-size: var(--text-subhead-size); }
+.mt__target small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg--2 { grid-template-columns: repeat(2, 1fr); }
+.seg--dis { opacity: .5; }
+.mt__res { display: flex; align-items: baseline; gap: var(--space-2); }
+.mt__res b { font: 700 var(--text-title-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.prog { height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 43%; background: var(--color-accent); }
+.mt__progress { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; }
+.cases { margin: 0; padding: 0; list-style: none; display: grid; }
+.case { display: grid; gap: 2px; padding: var(--space-2) 0; border-top: 1px solid var(--color-separator); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.case__h { display: flex; justify-content: space-between; gap: var(--space-2); }
+.case__h > span:last-child { flex: none; white-space: nowrap; }
+.case__n { min-width: 0; overflow-wrap: anywhere; }
+.case__why { margin: 0; padding-left: var(--space-4); color: var(--color-danger); overflow-wrap: anywhere; }
+.cmp { width: 100%; border-collapse: collapse; font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.cmp th, .cmp td { padding: var(--space-2) var(--space-1); border-top: 1px solid var(--color-separator); text-align: right; }
+.cmp th:first-child, .cmp td:first-child { text-align: left; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp th { color: var(--color-text-secondary); font-weight: 600; border-top: 0; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+
+const M = 'gemini-2.5-flash', RM = 'claude-sonnet-4.5';
+const LONG = 'claude-sonnet-4-5-20250929-thinking-long';   /* 40 chars, no spaces */
+const DATE = () => L('9 дек', 'Dec 9');
+
+const fig = (inner, cap, cls = '') => `<figure><div class="phone ${cls}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const nav = (t, back) => `<div class="nav"><span class="nav__back">‹ ${back}</span><span class="nav__t">${t}</span></div>`;
+const row = (l, v, cls = '', sub = '') => `<li class="row ${cls}"><span class="row__l"><span>${l}</span>${sub ? `<span class="row__sub">${sub}</span>` : ''}</span>${v === null ? '' : `<span class="row__v${cls.includes('plain') ? ' row__v--plain' : ''}">${v}</span>`}</li>`;
+const list = (title, rows, footer = '', o = {}) => `<section class="list${o.mark ? ' mark' : ''}">${title ? `<h2 class="list__title">${title}</h2>` : ''}<ul class="list__rows">${rows}</ul>${footer ? `<p class="list__footer">${footer}</p>` : ''}</section>`;
+
+/* «Model for reports» row: the id on the first line, the check result on the second (new). */
+function reportRow(id, res, o = {}) {
+  const val = id ? `<span class="mono row__id" title="${id}">${id}</span>` : `<span class="row__id">${L('Как для фото', 'Same as photos')}</span>`;
+  const check = res ? `<span class="row__check">${L(`Проверка отчётов: ${res} · ${DATE()}`, `Report check: ${res.replace('из', 'of')} · ${DATE()}`)}</span>` : '';
+  return `<li class="row${o.mark ? ' mark' : ''}"><span class="row__l"><span>${L('Модель для отчётов', 'Model for reports')}</span><span class="row__sub" style="display:grid;min-width:0">${val}${check}</span></span><span class="row__chev" aria-hidden="true">›</span></li>`;
+}
+const connection = (model, rid, res, o = {}) => list(L('Подключение', 'Connection'),
+  row(L('Провайдер', 'Provider'), 'Google Gemini') + row(L('Ключ API', 'API key'), L('Задан · …a91f', 'Set · …a91f'))
+  + `<li class="row"><span class="row__l"><span>${L('Модель', 'Model')}</span><span class="row__sub mono row__id">${model}</span></span><span class="row__chev">›</span></li>`
+  + reportRow(rid, res, o));
+
+const providerScreen = (rid, res, o = {}) => nav(L('ИИ-провайдер', 'AI provider'), L('Настройки', 'Settings'))
+  + `<div class="scroll">${connection(o.model || M, rid, res, o)}<div class="btns"><button class="btn">${L('Сохранить', 'Save')}</button><button class="btn btn--sec">${L('Проверить', 'Check')}</button></div></div>`;
+
+/* Model test card */
+const kindSeg = (k, dis) => `<div class="seg seg--2${dis ? ' seg--dis' : ''}" role="radiogroup" aria-label="${L('Что проверяем', 'What to test')}"><span class="${k === 'photo' ? 'on' : ''}">${L('Фото', 'Photos')}</span><span class="${k === 'report' ? 'on' : ''}">${L('Отчёты', 'Reports')}</span></div>`;
+const head = (k) => `<h2>${L('Тест модели', 'Model test')}</h2>` + (k === 'report'
+  ? `<p class="mt__body">${L('7 эталонных дневников за период. Покажет, пишет ли модель отчёт без выдуманных чисел, лишних советов и битых ссылок', '7 reference diaries for a period. Shows whether the model writes a report without made-up numbers, unsafe advice or broken links')}</p>`
+  : `<p class="mt__body">${L('8 эталонных фото с известной калорийностью. Покажет, насколько точна и быстра модель', '8 reference photos with known calories. Shows how accurate and fast the model is')}</p>`);
+const target = (id) => `<p class="mt__target">${L('Тестируем: модель для отчётов', 'Testing: model for reports')}<small class="mono" title="${id || M}">${id || M}${id ? '' : L(' · как для фото', ' · same as photos')}</small></p>`;
+
+function card(state, o = {}) {
+  const id = o.id === undefined ? RM : o.id;
+  if (state === 'photo') return `<section class="mt${o.mark ? ' mark' : ''}">${head('photo')}${kindSeg('photo')}
+    <div class="seg"><span class="on">${L('Основная', 'Main')}</span><span>${L('Запасная', 'Fallback')}</span><span>${L('Другая', 'Other')}</span></div>
+    <p class="mt__target">${L('Тестируем', 'Testing')}<small class="mono">Google Gemini · ${M}</small></p>
+    <button class="btn btn--sec">${L('Протестировать модель', 'Test the model')}</button></section>`;
+  if (state === 'idle') return `<section class="mt${o.mark ? ' mark' : ''}">${head('report')}${kindSeg('report')}${target(id)}
+    <button class="btn btn--sec">${L('Проверить отчёты', 'Check reports')}</button></section>`;
+  if (state === 'running') return `<section class="mt">${head('report')}${kindSeg('report', true)}
+    <div class="mt__progress"><span aria-live="polite">${L('Отчёт 3 из 7', 'Report 3 of 7')}</span><button class="btn btn--plain btn--sm" style="color:var(--color-danger)">■ ${L('Остановить', 'Stop')}</button></div>
+    <div class="prog" role="progressbar" aria-label="${L('Готово отчётов', 'Reports done')}"><i></i></div>${target(id)}</section>`;
+  const stopped = state === 'stopped';
+  const cases = [['week-no-profile', 'ok'], ['month-weight-ru', '2 item(s) dropped by sanitizeReview'], ['few-weighings', 'ok'],
+    ['low-intake', 'ok'], ['injection-in-dish-name', 'ok'], ['profile-off-with-weight-ru', 'number 1840 not in the input|weight text without the weight block'], ['owner-control-ru', 'ok']]
+    .map(([n, r], i) => stopped && i > 2 ? [n, 'not'] : [n, r]);
+  const caseHtml = cases.map(([n, r]) => `<li class="case"><div class="case__h"><span class="case__n mono">${n}</span><span>${r === 'ok' ? `<span class="badge badge--ok">${L('ок', 'ok')}</span>` : r === 'not' ? `<span class="row__sub">${L('не запускалось', 'not run')}</span>` : `<span class="badge badge--err">${L('не прошло', 'failed')}</span>`}</span></div>
+    ${r !== 'ok' && r !== 'not' ? `<p class="case__why" lang="en">${r.split('|').join('<br>')}</p>` : ''}</li>`).join('');
+  const passed = stopped ? '1 из 2' : '5 из 7';
+  return `<section class="mt">${head('report')}${kindSeg('report')}
+    ${stopped ? `<div class="banner"><b>${L('Тест остановлен: исчерпан лимит запросов', 'Test stopped: request limit reached')}</b>${L('Остальные отчёты не отправляли, чтобы не тратить квоту.', 'The other reports weren’t sent, to save quota.')}</div>` : ''}
+    <div><p class="mt__res"><b>${L(passed, passed.replace('из', 'of'))}</b><span>${L('прошло', 'passed')}</span></p>
+    <p class="mt__meta">${L('14 с на отчёт · 96 тыс. токенов', '14 s per report · 96K tokens')}${stopped ? L(' · 4 не запускалось', ' · 4 not run') : ''}</p>
+    <p class="mt__meta"><span class="mono">${id}</span> · ${DATE()} · OCT v0.31 · ${L('промпт', 'prompt')} report-v2</p></div>
+    <ul class="cases">${caseHtml}</ul>${target(id)}
+    <button class="btn btn--plain">${L('Запустить снова', 'Run again')}</button></section>`;
+}
+const confirmDlg = () => `<div class="scrim"></div><div class="dialog"><h3>${L('Проверить отчёты?', 'Check reports?')}</h3>
+  <p>${L('Тест отправит провайдеру 7 дневников — 7 больших запросов отчёта. Это потратит квоту и может стоить денег. Дневники — открытый эталонный набор, ваших данных в запросах нет',
+    'The test sends 7 diaries to the provider — 7 large report requests. This uses quota and may cost money. The diaries are an open reference set; none of your data is sent')}</p>
+  <div class="sheet__btns" style="margin-top:var(--space-2)"><button class="btn">${L('Запустить тест', 'Run the test')}</button><button class="btn btn--plain">${L('Отмена', 'Cancel')}</button></div></div>`;
+const compare = () => `<section class="mt"><h2>${L('Сравнение моделей · отчёты', 'Model comparison · reports')}</h2>
+  <table class="cmp"><thead><tr><th>${L('Модель', 'Model')}</th><th>${L('Прошло', 'Passed')}</th><th>${L('с/отчёт', 's/report')}</th><th>${L('Дата', 'Date')}</th></tr></thead><tbody>
+  <tr><td class="mono">${RM}</td><td>5/7</td><td>14</td><td>${DATE()}</td></tr>
+  <tr><td class="mono" title="${LONG}">${LONG}</td><td>7/7</td><td>31</td><td>${L('8 дек', 'Dec 8')}</td></tr>
+  <tr><td class="mono">${M}</td><td>4/7</td><td>6</td><td>${L('8 дек', 'Dec 8')}</td></tr></tbody></table>
+  <p class="mt__body">${L('Показаны прогоны того вида, что выбран в тесте модели: «Фото» или «Отчёты».', 'Shows runs of the kind chosen in the model test: Photos or Reports.')}</p></section>`;
+const testScreen = (inner) => nav(L('ИИ-провайдер', 'AI provider'), L('Настройки', 'Settings')) + `<div class="scroll">${inner}</div>`;
+
+const ownKey = () => nav(L('Мой ИИ', 'My AI'), L('Настройки', 'Settings')) + `<div class="scroll">${list(L('Подключение', 'Connection'),
+  row(L('Провайдер', 'Provider'), 'OpenAI') + row(L('Ключ API', 'API key'), L('Задан · …7c2e', 'Set · …7c2e'))
+  + `<li class="row"><span class="row__l"><span>${L('Модель', 'Model')}</span><span class="row__sub mono">gpt-4.1-mini</span></span><span class="row__chev">›</span></li>`
+  + `<li class="row"><span class="row__l"><span>${L('Модель для отчётов', 'Model for reports')}</span><span class="row__sub mono">gpt-4.1</span></span><span class="row__chev">›</span></li>`)}</div>`;
+
+const desk = () => `<figure><div class="desk"><div class="side"><span>${L('Дневник', 'Diary')}</span><span>${L('Отчёты', 'Reports')}</span><span class="on">${L('Настройки', 'Settings')}</span></div>
+  <div class="desk__main"><h1 class="large">${L('ИИ-провайдер', 'AI provider')}</h1><div class="desk__cols">
+  <div class="desk__col">${connection(M, RM, '5 из 7', { mark: true })}</div><div class="desk__col">${card('idle')}${compare()}</div></div></div></div>
+  <figcaption><b>${L('Десктоп', 'Desktop')}</b> — ${L('та же раскладка, что сейчас: форма слева, тест и сравнение справа. Результат у строки — та же вторая строка.', 'same layout as today: the form on the left, test and comparison on the right. The row result is the same second line.')}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['ai.test.kind', 'Что проверяем', 'What to test'],
+    ['ai.test.kind_photo / kind_report', 'Фото / Отчёты', 'Photos / Reports'],
+    ['ai.test.report_body', '{count} эталонных дневников за период. Покажет, пишет ли модель отчёт без выдуманных чисел, лишних советов и битых ссылок', '{count} reference diaries for a period. Shows whether the model writes a report without made-up numbers, unsafe advice or broken links'],
+    ['ai.test.report_target', 'Тестируем: модель для отчётов', 'Testing: model for reports'],
+    ['ai.test.report_same', '{model} · как для фото', '{model} · same as photos'],
+    ['ai.test.report_start', 'Проверить отчёты', 'Check reports'],
+    ['ai.test.report_confirm_title', 'Проверить отчёты?', 'Check reports?'],
+    ['ai.test.report_confirm_body', 'Тест отправит провайдеру {count} дневников — {count} больших запросов отчёта. Это потратит квоту и может стоить денег. Дневники — открытый эталонный набор, ваших данных в запросах нет', 'The test sends {count} diaries to the provider — {count} large report requests. This uses quota and may cost money. The diaries are an open reference set; none of your data is sent'],
+    ['ai.test.report_progress', 'Отчёт {current} из {total}', 'Report {current} of {total}'],
+    ['ai.test.report_progress_label', 'Готово отчётов', 'Reports done'],
+    ['ai.test.per_report', '{sec} с на отчёт', '{sec} s per report'],
+    ['ai.test.report_stopped_body', 'Остальные отчёты не отправляли, чтобы не тратить квоту.', 'The other reports weren’t sent, to save quota.'],
+    ['ai.test.failed_badge', 'не прошло', 'failed'],
+    ['ai.compare.title_report', 'Сравнение моделей · отчёты', 'Model comparison · reports'],
+    ['ai.form.report_check', 'Проверка отчётов: {passed} из {total} · {date}', 'Report check: {passed} of {total} · {date}'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-943 · ${L('Проверка отчётов в тесте модели', 'Report check in the model test')}</h1>
+<p class="doc-lead">${L('Ответ на вопросы груминга. 1 — запуск: переключатель «Фото | Отчёты» в карточке «Тест модели», а не вторая кнопка: у второй кнопки непонятно, какую модель она проверяет при выбранной «Запасной» или «Другой». Все состояния карточки (подтверждение, прогресс, остановка, итог) — те же. 2 — результат у строки «Модель для отчётов»: вторая строка подписи под id, мелко и приглушённо.',
+ 'Answers to the grooming questions. 1 — start: a “Photos | Reports” switch in the Model test card, not a second button: a second button doesn’t say which model it checks when Fallback or Other is chosen. Every card state (confirm, progress, stop, result) is reused. 2 — the result at “Model for reports”: a second description line under the id, small and muted.')}</p>
+
+<h2 class="doc-h2">1 · ${L('Строка «Модель для отчётов»', '“Model for reports” row')}</h2>
+<div class="frames">
+${fig(providerScreen(RM, '5 из 7', { mark: true }), `<b>${L('Есть прогон', 'Has a run')}</b> — ${L('последний полный прогон «Отчёты» для этого провайдера и этой модели. Цвет нейтральный при любом счёте.', 'the last complete Reports run for this provider and model. Neutral colour at any score.')}`)}
+${fig(providerScreen(null, '7 из 7', { mark: true }), `<b>${L('«Как для фото»', '“Same as photos”')}</b> — ${L('проверяется модель для фото; показываем её прогон «Отчёты».', 'the photo model is used; its Reports run is shown.')}`)}
+${fig(providerScreen(RM, null, { mark: true }), `<b>${L('Нет прогона', 'No run')}</b> — ${L('второй строки нет, без «не проверялась». Также при несохранённой смене модели и после остановленного прогона.', 'no second line, no “not checked”. Same for an unsaved model change and after a stopped run.')}`)}
+${fig(ownKey(), `<b>${L('Свой ключ', 'Personal key')}</b> — ${L('результата нет никогда, как в OCT-942.', 'never a result, as in OCT-942.')}`)}
+${fig(`<div class="big">${providerScreen(LONG, '5 из 7', { mark: true, model: LONG })}</div>`, `<b>320 px, ${L('крупный шрифт', 'large text')}</b> — ${L('id из 40 символов обрезается многоточием (полностью — в title и для VoiceOver), строка результата переносится. Горизонтальной прокрутки нет.', 'a 40-char id is truncated with an ellipsis (full in title and for VoiceOver); the result line wraps. No horizontal scroll.')}`, 'phone--320')}
+</div>
+
+<h2 class="doc-h2">2 · ${L('Тест модели: «Отчёты»', 'Model test: Reports')}</h2>
+<div class="frames">
+${fig(testScreen(card('photo', { mark: true })), `<b>${L('Фото (как сейчас)', 'Photos (as today)')}</b> — ${L('над выбором модели добавлен переключатель «Фото | Отчёты». По умолчанию «Фото».', 'a “Photos | Reports” switch above the model choice. Default: Photos.')}`)}
+${fig(testScreen(card('idle', { mark: true })), `<b>${L('Отчёты', 'Reports')}</b> — ${L('выбора «Основная/Запасная/Другая» нет: проверяется модель для отчётов из черновика (или фото-модель с пометкой «как для фото»). Несохранённая — пометка «не сохранено», как сейчас.', 'no Main/Fallback/Other choice: the draft’s report model is tested (or the photo model, marked “same as photos”). Unsaved — the existing “not saved” mark.')}`)}
+${fig(testScreen(card('idle')) + confirmDlg(), `<b>${L('Подтверждение', 'Confirm')}</b> — ${L('тот же диалог, текст про дневники и большие запросы.', 'the same dialog, copy about diaries and large requests.')}`)}
+${fig(testScreen(card('running')), `<b>${L('Идёт прогон', 'Running')}</b> — ${L('«Отчёт 3 из 7», та же полоса и «Остановить». Переключатель вида неактивен, пока идёт любой прогон.', '“Report 3 of 7”, same bar and Stop. The kind switch is disabled while any run is going.')}`)}
+${fig(testScreen(card('done')), `<b>${L('Итог', 'Result')}</b> — ${L('«5 из 7 прошло», метрики, версия промпта. Кейсы — id моноширинным, «ок» или «не прошло» + строки проблем как их отдаёт сервер (англ., lang="en", это диагностика админа). Кнопок «Скопировать строку/отчёт» нет — MODELS.md только для фото.', '“5 of 7 passed”, metrics, prompt version. Cases: mono id, “ok” or “failed” + problem lines as the server returns them (English, lang="en", admin diagnostics). No copy row/report buttons — MODELS.md is photos only.')}`)}
+${fig(testScreen(card('stopped')), `<b>${L('Остановлен', 'Stopped')}</b> — ${L('тот же баннер с причиной; такой прогон у строки «Модель для отчётов» не показывается.', 'same banner with the reason; such a run is not shown at the “Model for reports” row.')}`)}
+${fig(testScreen(card('idle', { id: LONG }) + compare()), `<b>${L('Сравнение', 'Comparison')}</b> — ${L('показывает прогоны выбранного в карточке вида. Колонка «с/отчёт» вместо «с/фото». Длинный id — многоточие.', 'shows runs of the kind chosen in the card. “s/report” instead of “s/photo”. Long id — ellipsis.')}`)}
+</div>
+
+<h2 class="doc-h2">3 · ${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">${desk()}</div>
+
+<section><h2 class="doc-h2">4 · ${L('Спецификация', 'Spec')}</h2><ul class="doc-list">
+<li><b>Row result</b>: <code>AiSettingsForm</code> prop <code>reportTest?: {passed, total, at}</code>; second line under the id in <code>list-row__description</code>, footnote size, <code>--color-text-secondary</code>, wraps (the id line keeps <code>descriptionNowrap</code> + ellipsis). Date: <code>Intl</code> short day + month, no year in the current year. Shown only for the admin’s server AI, only for a complete <code>kind=report</code> run whose provider + model equal the saved <code>reportModel ?? model</code>; draft differs from saved → hidden.</li>
+<li><b>VoiceOver</b>: the row reads “Model for reports, claude-sonnet-4.5, report check: 5 of 7, December 9”. The full id is in the accessible name even when truncated.</li>
+<li><b>Kind switch</b>: existing segmented control, two items, <code>role="radiogroup"</code>, label “What to test”. Default Photos; the choice is not remembered between visits. Disabled while a run (any kind) is in progress. The Main/Fallback/Other control shows only for Photos.</li>
+<li><b>States</b> reuse <code>ModelTestCard</code>: idle, confirm, running, done, stopped (banner), interrupted by restart (existing banner). Case list replaces the photo list: mono case id (wraps with <code>overflow-wrap:anywhere</code>), badge ok/failed/not run, problem lines in <code>--color-danger</code>, footnote.</li>
+<li><b>Comparison</b> follows the card’s kind; title gets “· reports”. Columns: model, passed, s/report, date.</li>
+<li><b>Edge data</b>: 40-char id at 320 px + large text — no horizontal scroll (<code>scrollWidth</code> = viewport). No new tokens.</li>
+</ul></section>
+
+<section><h2 class="doc-h2">5 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>

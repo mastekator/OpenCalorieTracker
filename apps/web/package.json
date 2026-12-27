@@ -5,48 +5,16 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:demo": "tsc --noEmit && vite build --mode demo",
-    "build:native": "tsc --noEmit && vite build --mode native",
-    "typecheck": "tsc --noEmit",
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build",
-    "icons": "mkdir -p public && cp ../../docs/design/oct-217/icon.svg public/icon.svg && node scripts/splash-master.mjs && pwa-assets-generator && pwa-assets-generator -c pwa-splash.config.ts && rm public/splash-light.svg public/splash-dark.svg"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/background-runner": "^4.1.0",
-    "@capacitor/camera": "^9.0.0",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/local-notifications": "^9.0.0",
-    "@capacitor/preferences": "^9.0.2",
-    "@capacitor/share": "^9.0.2",
-    "@oct/auth-session": "workspace:*",
-    "@oct/health": "workspace:*",
-    "@oct/shared": "workspace:*",
-    "@simplewebauthn/browser": "^14.0.0",
-    "fake-indexeddb": "^6.2.8",
-    "idb": "^8.0.4",
-    "lucide-react": "^1.72.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "uqr": "^0.1.3",
-    "wouter": "^3.13.0",
-    "zod": "^4.6.7"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@storybook/react-vite": "~10.6.7",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "jsdom": "^31.0.1",
-    "storybook": "~10.6.7",
-    "storybook-addon-pseudo-states": "~10.6.7",
-    "vite": "^8.3.8",
-    "vite-plugin-pwa": "^2.0.0",
-    "workbox-window": "^7.4.1"
+    "vite": "^8.3.8"
   }
 }

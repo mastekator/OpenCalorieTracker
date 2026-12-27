@@ -1,18 +1,6 @@
 node_modules
 dist
-dist-demo
-dist-native
 *.tsbuildinfo
 .env
 .env.*
 !.env.example
-/data
-# The dev DATA_DIR; the built-in food database in it is source (ADR-0042 §2).
-/apps/server/data/*
-!/apps/server/data/foods.json
-!/apps/server/data/foods-ru.tsv
-storybook-static
-/.e2e-data
-/.e2e-data-width
-/playwright-report
-/test-results

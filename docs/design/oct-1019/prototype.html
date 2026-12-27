@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1019 · OAuth consent and connected apps</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="../preview-bar.js"></script>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+document.documentElement.lang = lang;
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  back: sv('<path d="M15 18l-6-6 6-6"/>'),
+  close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+  leaf: sv('<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/>'),
+  link: sv('<path d="M8 12h8"/><path d="M11 8l-4 4 4 4M13 8l4 4-4 4"/>'),
+  eye: sv('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  pencil: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  lock: sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  flame: sv('<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-3.6 3-5.8 3.6-9.3 2.6 1.6 3.4 3.8 3.4 5.5 1-.7 1.6-1.9 1.8-3 1.9 1.7 4.2 4 4.2 6.8 0 3.5-2.5 6.2-6.5 6.2z"/>'),
+  alert: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>'),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  copy: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+  plug: sv('<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>'),
+  cloud: sv('<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-1 8.5z"/><path d="M4 4l16 16"/>'),
+  globe: sv('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>'),
+};
+const N = { claude: 'Claude', long: () => 'Personal nutrition assistant for my family meal planning tools', word: 'Supercalifragilisticexpialidociousagentxx'.slice(0, 40) };
+const EMAIL = 'anna@example.com';
+const q = (s) => L(`«${s}»`, `“${s}”`);
+const MOD = () => L('Дневник, вода, вес, добавки, рецепты, холодильник', 'Diary, water, weight, supplements, recipes, fridge');
+const WARN = () => L('Данные будут уходить ИИ-провайдеру этого приложения по его правилам. OCT это не контролирует.', 'Your data will go to this app’s AI provider under its terms. OCT doesn’t control that.');
+const btn = (t, k = '', o = {}) => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}"${o.dis ? ' disabled' : ''}>${o.icon || ''}${t}</button>`;
+const banner = (icon, t, w) => `<div class="banner${w ? ' banner--warn' : ''}" role="status">${icon}<span>${t}</span></div>`;
+const way = (icon, t, s, k = '', end = '') => `<div class="way${k ? ' way--' + k : ''}"><span class="way__i">${icon}</span><span class="way__t"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${end}</div>`;
+const phone = (inner, o = {}) => `<div class="phone${o.tall ? ' tall' : ''}">${inner}</div>`;
+const brand = () => `<div class="brand"><span class="logo">${I.leaf}</span>OpenCalorieTracker</div>`;
+
+/* ---------- consent ---------- */
+const host = (h) => h || 'claude.ai';
+const gets = (o) => {
+  const w = o.write;
+  const rows = way(I.eye, L('Читать ваши данные', 'Read your data'), MOD(), 'ok')
+    + (w ? way(I.pencil, L('Добавлять и править', 'Add and edit'), L('Записи, рецепты, продукты, норму и цель. Удалять — только то, что записал сам.', 'Entries, recipes, foods, your target and goal. Deletes only what it added itself.'), 'ok')
+         : way(I.lock, L('Ничего не менять', 'Change nothing'), L('Запись выключена в настройках MCP', 'Writing is off in MCP settings')))
+    + (o.limits ? way(I.flame, L('Ограничения и активные калории', 'Restrictions and active calories'), L('Что вы не едите и сколько потратили за день', 'What you don’t eat and what you burned today'), 'ok') : '');
+  return `<div class="gets"><div class="gets__h"><small>${L('Что получит', 'What it gets')}</small><span class="chip${w ? '' : ' chip--ro'}">${w ? L('Чтение и запись', 'Read and write') : L('Только чтение', 'Read only')}</span></div><div class="ways">${rows}</div></div>`;
+};
+const consentBody = (o = {}) => {
+  const name = o.name || N.claude;
+  return `<div class="pair" aria-hidden="true"><span class="ava">${name[0].toUpperCase()}</span>${I.link}<span class="logo">${I.leaf}</span></div>
+  <h1 class="ttl">${L(`Пустить ${q(name)} к вашим данным?`, `Let ${q(name)} use your data?`)}</h1>
+  <p class="self">${L('Так приложение назвало себя — OCT не может это проверить.', 'That’s the name the app gave itself — OCT can’t verify it.')}</p>
+  ${o.mcpOff ? banner(I.info, L('Доступ через MCP сейчас выключен. «Разрешить» включит его.', 'MCP access is off right now. Allow turns it on.')) : ''}
+  ${gets(o)}
+  <div class="kv"><div><span>${L('Аккаунт', 'Account')}</span><b>${EMAIL}</b></div><div><span>${L('Ответ уйдёт на', 'Returns to')}</span><b>${host(o.host)}</b></div></div>
+  ${banner(I.alert, WARN(), 1)}
+  <p class="note">${L('Отключить можно в любой момент: Настройки → Интеграции → MCP.', 'You can disconnect it any time: Settings → Integrations → MCP.')}</p>`;
+};
+const consentFoot = (o = {}) => (o.offline ? `<p class="hint" style="text-align:center">${L('Нет сети — ответить можно, когда она появится.', 'Offline — you can answer once you’re back online.')}</p>` : '')
+  + btn(o.mcpOff ? L('Включить MCP и разрешить', 'Turn on MCP and allow') : L('Разрешить', 'Allow'), 'primary', { dis: o.offline }) + btn(L('Отказать', 'Deny'), 'plain', { dis: o.offline });
+const consent = (o = {}) => phone(`<div class="page"><div class="pbody top">${brand()}${consentBody(o)}</div><div class="pfoot">${consentFoot(o)}</div></div>`);
+
+const fullState = (badge, t, p, foot, warn) => phone(`<div class="page"><div class="pbody top">${brand()}</div><div class="pbody pbody--c" role="status"><span class="badge${warn ? ' badge--warn' : ''}" aria-hidden="true">${badge}</span><p class="flow__t">${t}</p><p class="flow__p">${p}</p></div>${foot ? `<div class="pfoot">${foot}</div>` : ''}</div>`);
+const S = {
+  login: () => phone(`<div class="page"><div class="pbody top">${brand()}<h1 class="ttl" style="text-align:start">${L('Вход', 'Sign in')}</h1>
+    ${banner(I.plug, L(`Войдите, чтобы решить, пускать ли ${q(N.claude)}. Это имя приложение дало себе само.`, `Sign in to decide whether to let ${q(N.claude)} in. The app chose that name itself.`))}
+    <div class="field"><span class="lbl">${L('Почта', 'Email')}</span><div class="input input--focus"><span>${EMAIL}</span></div></div>
+    <div class="field"><span class="lbl">${L('Пароль', 'Password')}</span><div class="input"><span class="input--ph"></span></div></div></div>
+    <div class="pfoot">${btn(L('Войти', 'Sign in'), 'primary')}${btn(L('Войти с passkey', 'Sign in with a passkey'), 'tonal')}</div></div>`),
+  back: () => fullState(`<span class="spin" style="width:32px;height:32px"></span>`, L(`Возвращаем в ${q(N.claude)}…`, `Returning to ${q(N.claude)}…`), L('Если ничего не произошло, закройте эту вкладку.', 'If nothing happens, close this tab.')),
+  bad: () => fullState(I.alert, L('Ссылка для подключения не работает', 'This connection link doesn’t work'), L('Она устарела или повреждена. Начните подключение заново в приложении ассистента.', 'It has expired or is broken. Start connecting again from the assistant app.'), btn(L('Открыть OCT', 'Open OCT'), 'tonal'), 1),
+  blocked: () => fullState(I.lock, L('Подключение выключено', 'Connecting is turned off'), L('Администратор выключил токены API, поэтому ассистенты не могут подключаться к этому серверу.', 'The admin turned off API tokens, so assistants can’t connect to this server.'), btn(L('Открыть OCT', 'Open OCT'), 'tonal'), 1),
+};
+
+/* ---------- MCP screen ---------- */
+const nav = (t) => `<div class="nav"><button class="ibtn ibtn--acc-t" aria-label="${L('Назад', 'Back')}">${I.back}</button><h2>${t}</h2><span></span></div>`;
+const swRow = (t, s, on) => `<div class="way"><span class="way__t"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span><span class="sw${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${t}"></span></div>`;
+const C = [
+  { n: 'Claude', w: 1, since: () => L('12 дек', 'Dec 12'), last: () => L('вызов сегодня 09:41', 'used today 09:41') },
+  { n: 'ChatGPT', w: 0, since: () => L('3 дек', 'Dec 3'), last: () => L('вызов 10 дек', 'used Dec 10') },
+];
+const cl = (c, o = {}) => {
+  const ro = !c.w || !o.write;
+  const sub = `${ro ? L('Только чтение', 'Read only') : L('Чтение и запись', 'Read and write')}</small><small>${L('с', 'since')} ${c.since()} · ${c.last ? c.last() : L('не вызывал', 'not used yet')}`.replace(/(\d) (?=[а-яA-Z])|(?<=[a-z]) (?=\d)/g, (m, d) => (d || '') + '\u00a0');
+  const old = o.write && !c.w ? `<small class="warn">${L('Подключён до включения записи. Подключите заново, чтобы он мог писать.', 'Connected before writing was on. Connect it again to let it write.')}</small>` : '';
+  return `<div class="cl"><span class="ava" aria-hidden="true">${c.n[0].toUpperCase()}</span><span class="cl__t"><b>${c.n}</b><small>${sub}</small>${old}</span><button class="btn btn--del"${o.offline ? ' disabled' : ''} aria-label="${L(`Отключить ${q(c.n)}`, `Disconnect ${q(c.n)}`)}">${L('Отключить', 'Disconnect')}</button></div>`;
+};
+const clients = (o = {}) => { const G = (x) => x.replace("<div class=\"group\">", "<div class=\"group grp-cl\">");
+  const h = `<small>${L('Подключённые приложения', 'Connected apps')}</small>`;
+  if (o.https) return G(`<div class="group">${h}${banner(I.globe, L('Claude в браузере и на телефоне подключается только по HTTPS. У этого сервера нет публичного адреса https:// — его задаёт администратор в PUBLIC_URL. Claude Desktop и Cursor работают по токену, как раньше.', 'Claude on the web and on phones connects over HTTPS only. This server has no public https:// address — the admin sets it in PUBLIC_URL. Claude Desktop and Cursor keep working with a token.'), 1)}</div>`);
+  const list = o.list || C;
+  const body = list.length ? `<div class="ways">${list.map(c => cl(c, o)).join('')}</div>` : `<div class="empty"><b>${L('Пока никого', 'Nobody yet')}</b><span>${L('Приложения со входом через OCT появятся здесь после того, как вы разрешите им доступ.', 'Apps that sign in with OCT show up here once you allow them.')}</span></div>`;
+  return G(`<div class="group">${h}${body}<p class="note">${o.offline ? L('Нет сети — отключить можно, когда она появится.', 'Offline — you can disconnect once you’re back online.') : L('Подключаются по адресу выше, без токена. Отключение действует сразу.', 'They connect with the address above, no token needed. Disconnecting works at once.')}</p></div>`);
+};
+const howTo = (o = {}) => `<div class="group"><small>${L('Настройка ассистента', 'Set up your assistant')}</small>
+  <div class="segm"><span class="on">${L('Claude.ai и телефон', 'Claude.ai & phone')}</span><span>Claude Desktop</span><span>Cursor</span></div>
+  ${o.https ? banner(I.globe, L('Нужен адрес https:// — см. выше.', 'Needs an https:// address — see above.'), 1) : `<ol class="ol"><li>${L('Скопируйте адрес выше.', 'Copy the address above.')}</li><li>${L('На claude.ai: <b>Settings → Connectors → Add custom connector</b>, вставьте адрес.', 'On claude.ai: <b>Settings → Connectors → Add custom connector</b>, paste the address.')}</li><li>${L('Нажмите <b>Connect</b>, войдите в OCT и разрешите доступ.', 'Press <b>Connect</b>, sign in to OCT and allow access.')}</li></ol>
+  <p class="note">${L('Токен не нужен. В приложении Claude на телефоне коннектор появится сам.', 'No token needed. The connector shows up in the Claude phone app by itself.')}</p>`}</div>`;
+const mcpBody = (o = {}) => `<div class="ways">${swRow(L('Доступ через MCP', 'MCP access'), o.write ? L('Включено · чтение и запись', 'On · read and write') : L('Включено · только чтение', 'On · read only'), 1)}${swRow(L('Разрешить запись', 'Allow writing'), L('Ассистент сможет добавлять и править записи, рецепты, продукты, норму и цель. Удалять — только то, что записал сам.', 'The assistant can add and edit entries, recipes, foods, your target and goal. It deletes only what it added itself.'), o.write)}${swRow(L('Ограничения и активные калории', 'Restrictions and active calories'), L('Ассистент увидит, что вы не едите, и учтёт активность.', 'The assistant sees what you don’t eat and takes activity into account.'), o.limits)}</div>
+  ${banner(I.alert, L('Дневник, вес, добавки, рецепты и другие данные будут уходить ИИ-провайдеру вашего ассистента по его правилам. OCT это не контролирует.', 'Your diary, weight, supplements, recipes and other data will go to your assistant’s AI provider under its terms. OCT doesn’t control that.'), 1)}
+  <div class="group"><small>${L('Адрес', 'Address')}</small><div class="addr"><span>https://food.example.com/mcp</span><button class="ibtn ibtn--acc-t" aria-label="${L('Скопировать адрес', 'Copy the address')}">${I.copy}</button></div></div>
+  ${clients(o)}${o.noHow ? '' : howTo(o)}`;
+const mcp = (o = {}) => phone(`<div class="page">${nav(L('MCP для ИИ-ассистентов', 'MCP for AI assistants'))}<div class="pbody" ${o.scrollTo ? `data-scroll="${o.scrollTo}"` : ''}>${mcpBody(o)}</div>${o.dlg ? `<div class="dim"></div>${o.dlg}` : ''}</div>`);
+const confirm = (name) => `<div class="cdlg" role="alertdialog" aria-label="${L('Отключить', 'Disconnect')}"><h3>${L(`Отключить ${q(name)}?`, `Disconnect ${q(name)}?`)}</h3><p>${L('Приложение сразу потеряет доступ к вашим данным. Чтобы вернуть, подключите его заново.', 'The app loses access to your data right away. To bring it back, connect it again.')}</p><div class="row2"><button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--danger">${L('Отключить', 'Disconnect')}</button></div></div>`;
+
+/* ---------- desktop ---------- */
+const deskConsent = (o = {}) => `<div class="deskbg"><div class="authcard" role="dialog"><div class="pbody">${brand()}${consentBody(o)}</div><div class="pfoot">${consentFoot(o)}</div></div></div>`;
+const deskMcp = (o = {}) => `<div class="desk2"><aside><span>${L('Сегодня', 'Today')}</span><span>${L('Дневник', 'Diary')}</span><span>${L('Профиль', 'Profile')}</span><b>${L('Интеграции', 'Integrations')}</b><span>${L('Настройки', 'Settings')}</span></aside><main><div><h1 class="bg-h">${L('MCP для ИИ-ассистентов', 'MCP for AI assistants')}</h1>${mcpBody(o)}</div></main>${o.dlg ? `<div class="dim"></div>${o.dlg}` : ''}</div>`;
+
+function render() {
+  const fig = (html, b, t, cls = '') => `<figure class="${cls}">${html}<figcaption><b>${b}</b>${t ? ' — ' + t : ''}</figcaption></figure>`;
+  const sec = (id, h, lead, figs, w) => `<section id="${id}"><h2 class="doc-h2">${h}</h2>${lead ? `<p class="doc-lead">${lead}</p>` : ''}<div class="frames${w ? ' wide' : ''}">${figs.join('')}</div></section>`;
+  const long = N.long().slice(0, 60);
+  const many = [...C, { n: long, w: 1, since: () => L('1 дек', 'Dec 1'), last: null }, { n: N.word, w: 1, since: () => L('30 ноя', 'Nov 30'), last: () => L('вызов 30 ноя', 'used Nov 30') }, { n: 'Claude', w: 1, since: () => L('28 ноя', 'Nov 28'), last: () => L('вызов 2 дек', 'used Dec 2') }, { n: 'Cursor Agent', w: 0, since: () => L('2 ноя', 'Nov 2'), last: () => L('вызов 5 ноя', 'used Nov 5') }];
+  const spec = lang === 'en' ? [
+    '<b>Consent is a standalone page</b> (<code>/oauth/consent</code>): no tab bar or menu, the app logo on top. Phone: content scrolls, Allow / Deny stay pinned at the bottom. Desktop: the same content in a 440 px card in the middle of the page.',
+    '<b>The app’s name is untrusted.</b> It is shown in quotes in the title, as sent (trimmed to 60 characters), with the line “That’s the name the app gave itself — OCT can’t verify it.” The avatar is its first letter. The host of <code>redirect_uri</code> (“Returns to claude.ai”) is the one real fact, so it is shown in the account block.',
+    '<b>What it gets</b> = what the token will be issued with: the chip “Read only” / “Read and write” follows <code>users.mcp_write</code> at this moment. Read only adds the row “Change nothing — Writing is off in MCP settings” so the user knows where to change it before allowing. “Restrictions and active calories” appears only while that switch is on. The read row lists the modules that are on (AC-5.3).',
+    '<b>MCP is off</b> → a note on top and the button “Turn on MCP and allow”: one tap, no separate trip to settings. The page already shows the data warning, so no second confirmation.',
+    '<b>No session</b> → the normal sign-in (password, passkey) with a line on top naming the app; after sign-in — back to consent. Registration is not offered here.',
+    '<b>Allow / Deny</b> → “Returning to …” with a spinner while the browser follows the redirect. Deny returns <code>access_denied</code>, same screen. Offline: both buttons are disabled with a line above them.',
+    '<b>Broken link</b> (unknown <code>client_id</code>, <code>redirect_uri</code> mismatch, bad PKCE) — the page never redirects, it shows “This connection link doesn’t work” and Open OCT. <b>Admin turned tokens off</b> — “Connecting is turned off”.',
+    '<b>Connected apps</b> on the MCP screen, below the address: avatar, name (up to 2 lines, then …), two lines: rights; “since date · used …”. Rights shown are the effective ones: when Allow writing is off, everyone is “Read only”. A read-only app connected before writing was turned on gets an orange line “Connect it again to let it write”. Newest first, no limit, no paging.',
+    '<b>Disconnect</b> — a red text button in the row (44 pt) → confirm dialog → the row disappears, toast “Disconnected”. Offline the button is disabled and the footnote says so.',
+    '<b>Empty</b> — “Nobody yet” card. <b>No HTTPS</b> (<code>mcpOauth: \'needs_https\'</code>) — an orange note instead of the list, and the same short note in the Claude.ai tab of the setup instructions. Token-based setup (Claude Desktop, Cursor) is unchanged.',
+    '<b>Setup</b> gets a first tab “Claude.ai & phone”: three steps, no token. It is the default when OAuth works; with <code>needs_https</code> the default stays Claude Desktop.',
+    '<b>Accessibility.</b> The title is the page’s h1 and the first focus; the warning is a status, not an alert; Disconnect has the label “Disconnect “Name””; the confirm is an alertdialog with focus on Cancel; switches are role=switch. Large text: the footer buttons stay pinned, the content scrolls.',
+  ] : [
+    '<b>Согласие — отдельная страница</b> (<code>/oauth/consent</code>): без таб-бара и меню, сверху логотип. Телефон: содержимое прокручивается, «Разрешить» и «Отказать» закреплены внизу. Компьютер: то же в карточке 440 px посреди страницы.',
+    '<b>Имени приложения не доверяем.</b> Показываем в кавычках в заголовке как прислали (обрезано до 60 символов) и строкой «Так приложение назвало себя — OCT не может это проверить». Аватар — первая буква. Хост из <code>redirect_uri</code> («Ответ уйдёт на claude.ai») — единственный настоящий факт, поэтому он в блоке с аккаунтом.',
+    '<b>«Что получит»</b> = с чем выдадим токен: плашка «Только чтение» / «Чтение и запись» — по <code>users.mcp_write</code> в эту минуту. При чтении — строка «Ничего не менять — Запись выключена в настройках MCP», чтобы было понятно, где это меняется, до «Разрешить». «Ограничения и активные калории» — только если выключатель включён. В строке чтения — включённые модули (AC-5.3).',
+    '<b>MCP выключен</b> → заметка сверху и кнопка «Включить MCP и разрешить»: одно касание, без похода в настройки. Предупреждение о данных уже на странице, второго подтверждения нет.',
+    '<b>Нет сессии</b> → обычный вход (пароль, passkey) со строкой сверху про приложение; после входа — обратно на согласие. Регистрации здесь нет.',
+    '<b>«Разрешить» / «Отказать»</b> → «Возвращаем в …» со спиннером, пока браузер идёт по редиректу. «Отказать» отдаёт <code>access_denied</code>, экран тот же. Нет сети — обе кнопки неактивны, над ними строка.',
+    '<b>Плохая ссылка</b> (неизвестный <code>client_id</code>, чужой <code>redirect_uri</code>, неверный PKCE) — никуда не редиректим, показываем «Ссылка для подключения не работает» и «Открыть OCT». <b>Админ выключил токены</b> — «Подключение выключено».',
+    '<b>«Подключённые приложения»</b> на экране MCP, под адресом: аватар, имя (до 2 строк, дальше …), две строки: права; «с даты · вызов …». Права — действующие: выключена «Разрешить запись» — у всех «Только чтение». Подключённый до включения записи — оранжевая строка «Подключите заново, чтобы он мог писать». Новые сверху, без лимита и страниц.',
+    '<b>«Отключить»</b> — красная текстовая кнопка в строке (44 pt) → диалог подтверждения → строка исчезает, тост «Отключено». Без сети кнопка неактивна, об этом строка под списком.',
+    '<b>Пусто</b> — карточка «Пока никого». <b>Нет HTTPS</b> (<code>mcpOauth: \'needs_https\'</code>) — вместо списка оранжевая заметка, и такая же короткая во вкладке «Claude.ai и телефон» настройки. Настройка по токену (Claude Desktop, Cursor) не меняется.',
+    '<b>Настройка</b>: первая вкладка «Claude.ai и телефон» — три шага, без токена. Выбрана по умолчанию, когда OAuth работает; при <code>needs_https</code> по умолчанию остаётся Claude Desktop.',
+    '<b>Доступность.</b> Заголовок — h1 и первый фокус; предупреждение — status, не alert; у «Отключить» подпись «Отключить «Имя»»; подтверждение — alertdialog, фокус на «Отмена»; выключатели — role=switch. Крупный шрифт: кнопки внизу остаются закреплены, содержимое прокручивается.',
+  ];
+  const copy = [
+    ['Пустить «{name}» к вашим данным?', 'Let “{name}” use your data?'], ['Так приложение назвало себя — OCT не может это проверить.', 'That’s the name the app gave itself — OCT can’t verify it.'],
+    ['Что получит', 'What it gets'], ['Только чтение / Чтение и запись', 'Read only / Read and write'], ['Читать ваши данные', 'Read your data'], ['Добавлять и править', 'Add and edit'],
+    ['Записи, рецепты, продукты, норму и цель. Удалять — только то, что записал сам.', 'Entries, recipes, foods, your target and goal. Deletes only what it added itself.'],
+    ['Ничего не менять', 'Change nothing'], ['Запись выключена в настройках MCP', 'Writing is off in MCP settings'], ['Что вы не едите и сколько потратили за день', 'What you don’t eat and what you burned today'],
+    ['Аккаунт / Ответ уйдёт на', 'Account / Returns to'], [WARN.call(), ''], ['Отключить можно в любой момент: Настройки → Интеграции → MCP.', 'You can disconnect it any time: Settings → Integrations → MCP.'],
+    ['Разрешить / Отказать', 'Allow / Deny'], ['Доступ через MCP сейчас выключен. «Разрешить» включит его.', 'MCP access is off right now. Allow turns it on.'], ['Включить MCP и разрешить', 'Turn on MCP and allow'],
+    ['Нет сети — ответить можно, когда она появится.', 'Offline — you can answer once you’re back online.'], ['Войдите, чтобы решить, пускать ли «{name}». Это имя приложение дало себе само.', 'Sign in to decide whether to let “{name}” in. The app chose that name itself.'],
+    ['Возвращаем в «{name}»…', 'Returning to “{name}”…'], ['Если ничего не произошло, закройте эту вкладку.', 'If nothing happens, close this tab.'],
+    ['Ссылка для подключения не работает', 'This connection link doesn’t work'], ['Она устарела или повреждена. Начните подключение заново в приложении ассистента.', 'It has expired or is broken. Start connecting again from the assistant app.'], ['Открыть OCT', 'Open OCT'],
+    ['Подключение выключено', 'Connecting is turned off'], ['Администратор выключил токены API, поэтому ассистенты не могут подключаться к этому серверу.', 'The admin turned off API tokens, so assistants can’t connect to this server.'],
+    ['Подключённые приложения', 'Connected apps'], ['{rights} (строка 1); с {date} · вызов {date} / не вызывал (строка 2)', '{rights} (line 1); since {date} · used {date} / not used yet (line 2)'], ['Подключён до включения записи. Подключите заново, чтобы он мог писать.', 'Connected before writing was on. Connect it again to let it write.'],
+    ['Отключить', 'Disconnect'], ['Отключить «{name}»?', 'Disconnect “{name}”?'], ['Приложение сразу потеряет доступ к вашим данным. Чтобы вернуть, подключите его заново.', 'The app loses access to your data right away. To bring it back, connect it again.'], ['Отключено', 'Disconnected'],
+    ['Пока никого', 'Nobody yet'], ['Приложения со входом через OCT появятся здесь после того, как вы разрешите им доступ.', 'Apps that sign in with OCT show up here once you allow them.'],
+    ['Подключаются по адресу выше, без токена. Отключение действует сразу.', 'They connect with the address above, no token needed. Disconnecting works at once.'], ['Нет сети — отключить можно, когда она появится.', 'Offline — you can disconnect once you’re back online.'],
+    ['Claude в браузере и на телефоне подключается только по HTTPS. У этого сервера нет публичного адреса https:// — его задаёт администратор в PUBLIC_URL. Claude Desktop и Cursor работают по токену, как раньше.', 'Claude on the web and on phones connects over HTTPS only. This server has no public https:// address — the admin sets it in PUBLIC_URL. Claude Desktop and Cursor keep working with a token.'],
+    ['Claude.ai и телефон', 'Claude.ai & phone'], ['Скопируйте адрес выше.', 'Copy the address above.'], ['На claude.ai: Settings → Connectors → Add custom connector, вставьте адрес.', 'On claude.ai: Settings → Connectors → Add custom connector, paste the address.'],
+    ['Нажмите Connect, войдите в OCT и разрешите доступ.', 'Press Connect, sign in to OCT and allow access.'], ['Токен не нужен. В приложении Claude на телефоне коннектор появится сам.', 'No token needed. The connector shows up in the Claude phone app by itself.'], ['Нужен адрес https:// — см. выше.', 'Needs an https:// address — see above.'],
+  ].map(([r, e]) => `<tr><td>${r}</td><td>${e || ''}</td></tr>`).join('');
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">${L('Вход по OAuth: согласие и подключённые приложения', 'OAuth sign-in: consent and connected apps')}</h1>
+<p class="doc-lead">${L('Claude в браузере и на телефоне подключается по адресу, пользователь входит в OCT и разрешает доступ. На экране MCP видно, кто подключён, и любого можно отключить.', 'Claude on the web and on phones connects by address; the user signs in to OCT and allows access. The MCP screen shows who is connected, and any app can be disconnected.')}</p>`
+  + sec('consent', L('1 · Согласие', '1 · Consent'), '', [
+    fig(consent(), L('Только чтение', 'Read only'), L('запись выключена в настройках MCP.', 'writing is off in MCP settings.')),
+    fig(consent({ write: 1, limits: 1 }), L('Чтение и запись', 'Read and write'), L('плюс ограничения и активные калории.', 'plus restrictions and active calories.')),
+    fig(consent({ mcpOff: 1 }), L('MCP выключен', 'MCP is off'), L('одна кнопка включает и разрешает.', 'one button turns it on and allows.')),
+    fig(consent({ offline: 1 }), L('Нет сети', 'Offline'), '')])
+  + sec('around', L('2 · До и после', '2 · Before and after'), '', [
+    fig(S.login(), L('Нет сессии', 'No session'), L('обычный вход, потом согласие.', 'the usual sign-in, then consent.')), fig(S.back(), L('Ответ дан', 'Answered'), L('редирект в приложение.', 'redirecting to the app.')),
+    fig(S.bad(), L('Плохая ссылка', 'Broken link'), ''), fig(S.blocked(), L('Админ выключил токены', 'Admin turned tokens off'), '')])
+  + sec('mcp', L('3 · Экран MCP', '3 · MCP screen'), L('Новый блок — под адресом. Выключатели «Разрешить запись» и «Ограничения» — из частей 1–2, здесь для контекста.', 'The new block sits under the address. “Allow writing” and “Restrictions” come from parts 1–2 and are shown for context.'), [
+    fig(mcp({ write: 1 }), L('Верх экрана', 'Top of the screen'), ''),
+    fig(mcp({ write: 1, scrollTo: 1 }), L('Подключённые', 'Connected'), L('ChatGPT подключён до включения записи.', 'ChatGPT was connected before writing was on.')),
+    fig(mcp({ scrollTo: 1 }), L('Запись выключена', 'Writing off'), L('у всех «Только чтение».', 'everyone is “Read only”.')),
+    fig(mcp({ write: 1, scrollTo: 1, dlg: confirm('Claude') }), L('Отключить', 'Disconnect'), ''),
+    fig(mcp({ scrollTo: 1, list: [] }), L('Пусто', 'Empty'), ''),
+    fig(mcp({ scrollTo: 1, https: 1 }), L('Нет HTTPS', 'No HTTPS'), ''),
+    fig(mcp({ write: 1, scrollTo: 1, offline: 1 }), L('Нет сети', 'Offline'), '')])
+  + sec('edge', L('4 · Крайние данные', '4 · Edge cases'), L('Имя 60 символов с пробелами, слово 40 символов без пробелов, 320 px, крупный шрифт, длинный список.', '60-character name with spaces, 40-character word, 320 px, large text, a long list.'), [
+    fig(consent({ name: long, write: 1, limits: 1, host: 'assistant.very-long-subdomain.example-family-tools.org' }), '320 px', L('имя 60 символов.', '60-character name.'), 'w320'),
+    fig(consent({ name: N.word }), '320 px', L('слово 40 символов.', '40-character word.'), 'w320'),
+    fig(mcp({ write: 1, scrollTo: 1, list: many }), '320 px', L('6 приложений, длинные имена.', '6 apps, long names.'), 'w320'),
+    fig(consent({ name: long, write: 1, limits: 1 }), L('Крупный шрифт', 'Large text'), '', 'big'),
+    fig(mcp({ write: 1, scrollTo: 1, list: many }), L('Крупный шрифт', 'Large text'), '', 'big')])
+  + sec('desk', L('5 · Компьютер', '5 · Desktop'), '', [
+    fig(deskConsent({ write: 1, limits: 1 }), L('Согласие', 'Consent'), L('карточка 440 px.', 'a 440 px card.')),
+    fig(deskMcp({ write: 1, noHow: 1, dlg: confirm('ChatGPT') }), L('Экран MCP', 'MCP screen'), L('то же, колонка 640 px; подтверждение — диалог.', 'the same in a 640 px column; the confirm is a dialog.'))], 1)
+  + `<h2 class="doc-h2">${L('Правила', 'Rules')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul><h2 class="doc-h2">${L('Тексты', 'Copy')}</h2><div class="tablewrap"><table><tr><th>RU</th><th>EN</th></tr>${copy}</table></div>`;
+  document.querySelectorAll('[data-scroll]').forEach(b => { const g = b.querySelector('.grp-cl'); if (g) b.scrollTop = g.offsetTop - b.offsetTop - 8; });
+}
+render();
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+  const seg = document.createElement('div'); seg.className = 'pv-seg';
+  ['ru', 'en'].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.toUpperCase(); b.setAttribute('aria-pressed', String(v === lang));
+    b.onclick = () => { lang = v; document.documentElement.lang = v; try { localStorage.setItem(KEY, v); } catch (e) {} seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); }; seg.append(b); });
+  document.querySelector('.pv-bar').append(seg);
+}));
+</script>
+</body>
+</html>
