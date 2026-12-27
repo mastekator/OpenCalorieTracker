@@ -48,12 +48,14 @@ Reference portions (`ref`, grams × kcal per 100 g):
 
 Awaiting cases (ADR-0039 §6), edible grams × kcal per 100 g:
 
-| File                   | Estimate                                                                                                                      | ref | Range   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --- | ------- |
-| orange-on-scale.jpg    | 1 orange, 250 g on a kitchen scale; 73% edible ≈ 183 g × 47 (the gross 118 kcal fails)                                        | 86  | 69–103  |
-| walnuts-in-shell.jpg   | walnuts in shell ~110 g; 45% edible ≈ 50 g × 654                                                                              | 324 | 227–421 |
-| chicken-drumsticks.jpg | 2 roasted drumsticks ~240 g with bone; 67% edible ≈ 160 g × 216                                                               | 345 | 242–449 |
-| sapodilla-receipt.jpg  | the project owner's sapodilla in a bag, 772 g on the receipt; 80% edible ≈ 618 g × 83; a question (receipt or photo) expected | 513 | 410–616 |
+| File                   | Estimate                                                                                                                                                                                              | ref | Range   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------- |
+| orange-on-scale.jpg    | 1 orange, 250 g on a kitchen scale; 73% edible ≈ 183 g × 47 (the gross 118 kcal fails)                                                                                                                | 86  | 69–103  |
+| walnuts-in-shell.jpg   | walnuts in shell ~110 g; 45% edible ≈ 50 g × 654                                                                                                                                                      | 324 | 227–421 |
+| chicken-drumsticks.jpg | 2 roasted drumsticks ~240 g with bone; 67% edible ≈ 160 g × 216                                                                                                                                       | 345 | 242–449 |
+| sapodilla-receipt.jpg  | the project owner's sapodilla in a bag, 772 g on the receipt; 80% edible ≈ 618 g × 83; a question (receipt or photo) expected                                                                         | 513 | 410–616 |
+| siomay.jpg             | the project owner's siomay, the parts as separate entries: fish dumplings 120 g, tofu 40 g, potato 100 g, egg 50 g, cabbage 80 g, peanut sauce 80 g; 470 g as corrected in the diary, not weighed     | 668 | 468–868 |
+| rice-bowl.jpg          | the project owner's rice bowl, the parts as separate entries: rice 180 g, fried chicken 100 g, sambal 30 g, fried egg 55 g, cucumber 15 g, lettuce 20 g; 400 g as corrected in the diary, not weighed | 681 | 477–885 |
 
 Awaiting raw-product cases (`"mode": "ingredients"`), edible grams:
 

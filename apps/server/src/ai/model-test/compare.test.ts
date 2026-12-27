@@ -477,6 +477,8 @@ describe('expected.json', () => {
       'coffee-milk-vegan.jpg',
       'spaghetti-vegan.jpg',
       'sausages-vegetarian.jpg',
+      'siomay.jpg',
+      'rice-bowl.jpg',
     ]);
     const run = (await pendingPhotos()).photos.map((p) => p.file);
     expect(run).toEqual(photos.map((e) => e.file));

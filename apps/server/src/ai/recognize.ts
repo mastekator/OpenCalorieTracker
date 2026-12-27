@@ -52,7 +52,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 27;
+export const RECOGNIZE_PROMPT_VERSION = 28;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -66,6 +66,9 @@ export const DRINK_RULE =
 /** Photo recognition from scratch, here and in refine «again» (ADR-0062 §1a): in an edited list it would merge shown dishes. */
 export const NAMED_PLATE_RULE =
   'The only exception: a plate that is one known dish with its own name (nasi campur, bibimbap, thali) is one entry under that name, with the weight and nutrients of everything on that plate. Everything else stays separate, and so does anything next to that plate: three eggs are three entries, every pastry and every kind of sushi is its own entry, a drink, bread or a snack is its own entry, an ordinary meal is rice, a cutlet and salad. When in doubt, separate.';
+/** Photo recognition from scratch, here and in refine «again» (OCT-1410): in an edited list the weights are already shown or set by the user. */
+export const PLATE_WEIGHT_RULE =
+  'When several entries share one plate, bowl or board, estimate their weight together first: judge the size of the plate by the cutlery, an egg or another item of known size, estimate the total grams of the edible food in these entries, then divide that total between them by the share each takes, counting food hidden under the rest, such as rice. The grams of these entries add up to that total. An entry alone on its plate, a package and a drink are estimated on their own.';
 export const RECOGNIZE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 /** A sanitized dish before the server looks up its printed code (ADR-0036 §3). */
@@ -111,6 +114,7 @@ List every separate dish or food item visible. Identical items on different plat
 Different foods on one plate, board or box are separate entries, each with its own name: never return one entry for a set, a platter or an assortment.
 ${NAMED_PLATE_RULE}
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
+${PLATE_WEIGHT_RULE}
 ${FIBER_RULE}
 ${UNIT_RULE}
 ${DRINK_RULE}
