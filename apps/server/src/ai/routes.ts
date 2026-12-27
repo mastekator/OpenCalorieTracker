@@ -28,9 +28,14 @@ import {
   type RecipeParseResponse,
   type RefineResponse,
   type AnsweredBy,
+  checkedNames,
   compositionSchema,
   mergeComposition,
+  nameKey,
+  NO_DIET,
   parseServing,
+  recipeCheckState,
+  type RecipeCheck,
   type SubstanceRow,
   type SupplementPhoto,
 } from '@oct/shared';
@@ -53,11 +58,14 @@ import {
 import { readProfile } from '../profile/norm.js';
 import { readOwnRecipe, readRecipe, recipeNames } from '../recipes/read.js';
 import { bumpShared } from '../recipes/shared.js';
+import { readRecipeCheck, saveRecipeCheck } from '../recipes/checks.js';
 import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
 import { fridgeOwner } from '../people/links.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
+import { checkRecipe } from './recipe-check.js';
+import { hasDiet } from './diet.js';
 import { estimateRecipeMicros, askedIngredients } from './recipeMicros.js';
 import {
   estimateDayMicros,
@@ -121,12 +129,16 @@ export function aiRoutes({
   // The day estimate runs in the background, so it neither takes nor checks `running` (ADR-0074 §7).
   const estimating = new Set<number>();
 
-  /** Joins a running or finished call first, so a retry after a dropped connection never gets 429. */
+  /**
+   * Joins a running or finished call first, so a retry after a dropped connection never gets 429.
+   * `ttlMs` 0 keeps no finished call: the answer is read back from the database.
+   */
   const once = <T>(
     key: string,
     userId: number,
     run: () => Promise<T>,
     lock = running,
+    ttlMs = RESULT_TTL_MS,
   ) => {
     const cached = results.get(key) as Promise<T> | undefined;
     if (cached) return cached;
@@ -137,7 +149,10 @@ export function aiRoutes({
     const result = run();
     results.set(key, result);
     result.then(
-      () => setTimeout(() => results.delete(key), RESULT_TTL_MS).unref(),
+      () => {
+        if (ttlMs) setTimeout(() => results.delete(key), ttlMs).unref();
+        else results.delete(key);
+      },
       () => results.delete(key),
     );
     void result.finally(() => lock.delete(userId)).catch(() => {});
@@ -712,6 +727,47 @@ export function aiRoutes({
         `${user.id}:lighter:${id}:${rev}`,
         user.id,
         () => lighterRecipe(call, readRecipe(db, Number(id)), user.locale),
+      );
+      return c.json(await result);
+    })
+    .post('/ai/recipes/:id/check', requireUser, async (c) => {
+      const { call } = await userAi(c, db, ai);
+      const user = c.var.user;
+      const param = c.req.param('id');
+      const id = /^\d+$/.test(param) ? Number(param) : 0;
+      const owned = db.prepare(
+        'SELECT 1 FROM recipes WHERE id = ? AND user_id = ?',
+      );
+      // No await from here to `once`: the check is asked for exactly what is read here.
+      if (!owned.get(id, user.id)) throw new ApiError(404, 'not_found');
+      const { ingredients } = readRecipe(db, id);
+      const { diet = NO_DIET } = readProfile(db, user.id);
+      if (!ingredients.length || !hasDiet(diet))
+        throw new ApiError(400, 'validation_failed');
+      const stored = readRecipeCheck(db, user.id, id);
+      if (stored && recipeCheckState(stored, ingredients, diet) === 'fresh')
+        return c.json(stored);
+      const names = checkedNames(ingredients);
+      // By names and diet, not by rev: logging a serving moves the recipe's rev too.
+      const hash = createHash('sha256')
+        .update(JSON.stringify([names.map(nameKey).sort(), diet]))
+        .digest('hex');
+      const result = once<RecipeCheck>(
+        `${user.id}:check:${id}:${hash}`,
+        user.id,
+        // Saved inside the call, so it is saved also after the client is gone.
+        async () => {
+          const items = await checkRecipe(call, names, diet);
+          return db.transaction(() => {
+            if (!owned.get(id, user.id)) throw new ApiError(404, 'not_found');
+            // The result must not outlive the diet it tells about (ADR-0078 §2).
+            if (!hasDiet(readProfile(db, user.id).diet ?? NO_DIET))
+              throw new ApiError(400, 'validation_failed');
+            return saveRecipeCheck(db, user.id, id, diet, items);
+          })();
+        },
+        running,
+        0,
       );
       return c.json(await result);
     })

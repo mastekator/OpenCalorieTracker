@@ -1009,6 +1009,52 @@ exports[`model response schemas (OCT-437) > parse: no optional fields or length 
 }
 `;
 
+exports[`model response schemas (OCT-437) > recipe check: no optional fields or length bounds, shallow and small > recipe check 1`] = `
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "custom": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "index": {
+            "type": "number",
+          },
+          "keys": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "unclear": {
+            "type": "boolean",
+          },
+        },
+        "required": [
+          "index",
+          "keys",
+          "custom",
+          "unclear",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+  },
+  "required": [
+    "items",
+  ],
+  "type": "object",
+}
+`;
+
 exports[`model response schemas (OCT-437) > recognize with diet and ingredients: no optional fields or length bounds, shallow and small > recognize with diet and ingredients 1`] = `
 {
   "$schema": "http://json-schema.org/draft-07/schema#",

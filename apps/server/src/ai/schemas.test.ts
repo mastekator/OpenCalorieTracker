@@ -6,6 +6,7 @@ import {
   labelModelSchema,
   lighterModelSchema,
   mealIdeasModelSchema,
+  recipeCheckModelSchema,
   packageModelDietIngredientsSchema,
   packageModelIngredientsSchema,
   packageModelSchema,
@@ -97,6 +98,7 @@ const schemas = {
   parse: recipeParseModelSchema,
   'day micros': dayMicrosModelSchema,
   lighter: lighterModelSchema,
+  'recipe check': recipeCheckModelSchema,
   interview: interviewTurnSchema,
   ingredients: ingredientsModelSchema,
 };
