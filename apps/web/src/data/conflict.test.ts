@@ -133,7 +133,7 @@ async function handle(key: string, body: unknown): Promise<Response> {
         ...m,
         ...c,
         photo: c.photo && { id: c.photo.id, full: true },
-        items: c.items.map((i) => ({ ...dish(i.name), ...i })),
+        items: c.items.map((i) => ({ ...dish(i.name), ...i })) as Meal['items'],
         editRev: ++server.rev,
         editedAt: patch.editedAt,
       };

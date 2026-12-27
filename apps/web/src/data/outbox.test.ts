@@ -429,6 +429,34 @@ describe('copy', () => {
     ]);
   });
 
+  it('a copy made offline keeps the dish and its picture (ADR-0084)', async () => {
+    await putIllustrationChoice(db, 'Xyzzy', 'coffee');
+    const source = await setup();
+    const partOf = {
+      id: 'x',
+      name: 'Xyzzy',
+      illustration: 'soup' as const,
+      illustrationManual: false,
+    };
+    const items = ['A', 'C'].map((name) => ({
+      ...source.items[0]!,
+      name,
+      partOf,
+    }));
+    const done = await copyMeals(
+      db,
+      planCopy([{ ...source, items }], [], '2026-11-14'),
+    );
+    const [a, c] = (await db.get('meals', done.created[0]!))!.items;
+    expect(a!.partOf).toMatchObject({
+      name: 'Xyzzy',
+      illustration: 'coffee',
+      illustrationManual: false,
+    });
+    expect(a!.partOf!.id).not.toBe('x');
+    expect(c!.partOf).toEqual(a!.partOf);
+  });
+
   it('queues nothing when a part fails', async () => {
     const source = await setup();
     const plan = [
