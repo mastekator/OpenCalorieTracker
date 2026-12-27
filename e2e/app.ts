@@ -122,8 +122,11 @@ export async function shellCached(page: Page) {
 
 /** Today with the meal: not the sign-in screen and no error state. */
 export async function todayShows(page: Page, meal: string) {
+  // Exact: the edit screen's heading is «Today, 9:39 AM», and it shows the meal before it is saved.
+  await expect(
+    page.getByRole('heading', { name: 'Today', exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(meal)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
 }

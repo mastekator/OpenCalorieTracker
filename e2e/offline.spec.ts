@@ -22,6 +22,23 @@ test('a reload and a new tab without a network show the sent meal', async ({
   await todayShows(tab, meal);
 });
 
+test('a meal saved without a network survives closing the tab at once', async ({
+  page,
+  context,
+}) => {
+  const meal = unique('Closed tab soup');
+  await signIn(page);
+  await shellCached(page);
+  await context.setOffline(true);
+  await addMeal(page, meal, false);
+  await todayShows(page, meal);
+  await page.close();
+
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await todayShows(tab, meal);
+});
+
 // Service worker registrations and Cache Storage are not part of storageState,
 // so a cold start is the same browser profile launched again.
 test('a cold start without a network opens the shell and the local user', async ({
