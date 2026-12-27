@@ -1072,6 +1072,88 @@ describe('ProfileForm', () => {
       expect(ask()).toBeNull();
       expect((await sent()).manual).toEqual(adaptive);
     });
+
+    describe('only the body fat goal changed (OCT-1329)', () => {
+      const FAT = 'Target body fat';
+      const burn: Expenditure = { ...expenditure, kcal: 2700, trendKg: 82 };
+      const lose: Profile = {
+        ...base,
+        weightKg: 82,
+        goal: 'lose',
+        targetWeightKg: 76,
+        targetFatPct: null,
+      };
+      const saved = {
+        kcal: 2250,
+        proteinPct: 23,
+        fatPct: 30,
+        carbsPct: 47,
+        adaptiveAt: '2025-12-28',
+      };
+      const higher = { ...saved, proteinPct: 26, carbsPct: 44 };
+      const open = (profile: Profile, manual: ManualNorm = saved) =>
+        setup(profile, { manual, expenditure: burn });
+
+      it('«Recalculate» takes the new protein share', async () => {
+        open(lose);
+        await type(FAT, '15');
+        within(ask()!).getByText('Protein: 26% instead of 23%.');
+        fireEvent.click(
+          within(ask()!).getByRole('button', { name: 'Recalculate' }),
+        );
+        expect(ask()).toBeNull();
+        expect((await sent()).manual).toEqual({ ...higher, adaptiveAt: today });
+      });
+
+      it('clearing the goal brings the share back down', async () => {
+        open({ ...lose, targetFatPct: 15 }, higher);
+        await type(FAT, '');
+        within(ask()!).getByText('Protein: 23% instead of 26%.');
+      });
+
+      it('«Keep» saves the target as it was', async () => {
+        open(lose);
+        await type(FAT, '15');
+        fireEvent.click(within(ask()!).getByRole('button', { name: 'Keep' }));
+        expect(ask()).toBeNull();
+        expect(await sent()).toEqual({
+          profile: { ...lose, targetFatPct: 15 },
+          manual: saved,
+        });
+      });
+
+      it.each<[string, Profile, string, ManualNorm]>([
+        [
+          'to maintain',
+          { ...lose, goal: 'maintain', targetWeightKg: null },
+          '15',
+          saved,
+        ],
+        ['to gain', { ...lose, goal: 'gain', targetWeightKg: 90 }, '15', saved],
+        ['no target weight', { ...lose, targetWeightKg: null }, '15', saved],
+        [
+          'a goal that moves no protein',
+          lose,
+          '25',
+          { ...saved, proteinPct: 24, carbsPct: 46 },
+        ],
+        ['the target has the new share already', lose, '15', higher],
+        ['a target set by hand', lose, '15', { ...saved, adaptiveAt: null }],
+      ])('no question: %s', async (_, profile, pct, manual) => {
+        open(profile, manual);
+        await type(FAT, pct);
+        expect((await field(FAT)).value).toBe(pct);
+        expect(ask()).toBeNull();
+      });
+
+      it('with the goal changed too: the question without the protein line', async () => {
+        open(lose);
+        await type(FAT, '15');
+        fireEvent.click(screen.getByRole('radio', { name: 'Maintain' }));
+        expect(ask()).not.toBeNull();
+        expect(within(ask()!).queryByText(/Protein/)).toBeNull();
+      });
+    });
   });
 
   it('a manual goal: «Reset to calculated» saves at once, «Undo» brings it back', async () => {

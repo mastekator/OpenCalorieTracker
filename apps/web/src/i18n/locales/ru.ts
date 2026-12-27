@@ -1813,6 +1813,7 @@ const ru: DeepPartial<typeof en> = {
       'Норма сейчас по фактическому расходу. Пересчитать под новую цель?',
     goal_changed_sub: 'Будет {n} ккал: расход {burn} {sign} {d} на {goal}.',
     goal_changed_n: 'Будет {n} ккал.',
+    goal_changed_protein: 'Белок: {n}\u00a0% вместо {old}\u00a0%.',
     for_lose: 'похудение',
     for_gain: 'набор',
     recalc: 'Пересчитать',

@@ -305,6 +305,58 @@ export const AdaptiveGoalChangedDark: Story = {
   globals: { theme: 'dark' },
 };
 
+/** OCT-1329: only the body fat goal changed — the question names the protein share. */
+export const AdaptiveFatGoalChanged: Story = {
+  args: {
+    initial: {
+      profile: {
+        ...filled,
+        weightKg: 82,
+        targetWeightKg: 76,
+        targetFatPct: null,
+        deadline: null,
+      },
+      manual: {
+        kcal: 2250,
+        proteinPct: 23,
+        fatPct: 30,
+        carbsPct: 47,
+        adaptiveAt: '2026-11-07',
+      },
+      rev: 1,
+    },
+    expenditure: {
+      status: 'ok',
+      kcal: 2700,
+      avgKcal: 2250,
+      mealDays: 19,
+      trendChangeKg: -0.9,
+      trendKg: 82,
+      from: '2026-10-24',
+      to: '2026-11-13',
+    },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const input = await canvas.findByRole('textbox', {
+      name: /^(Target body fat|Целевой % жира)$/,
+    });
+    await userEvent.type(input, '15');
+    await userEvent.tab();
+    await canvas.findByText(/^(Protein: 26% instead|Белок: 26\s% вместо)/);
+    await expect(pastBox(canvasElement, '.profile__ask')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};
+export const AdaptiveFatGoalChangedDark: Story = {
+  ...AdaptiveFatGoalChanged,
+  globals: { theme: 'dark' },
+};
+export const AdaptiveFatGoalChanged320LargeTextRussian: Story = {
+  ...AdaptiveFatGoalChanged,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largerText],
+};
+
 /** The form at 320 px with text at 175 %: the birth date with the age wraps under its label (OCT-1182). */
 export const Filled320LargeText: Story = {
   parameters: { layout: 'fullscreen' },
