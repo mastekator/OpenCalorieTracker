@@ -1,3 +1,4 @@
+import type { RecognizedDish } from '@oct/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockModel } from '../../test/ai.js';
 import { readExpected } from './compare.js';
@@ -75,9 +76,9 @@ it('scores a raw-products photo by grams and an old case as before', async () =>
   expect(photos[1]!.base).toBeUndefined();
 });
 
-it('OCT-1225: hands over the fiber of every dish, undefined when the model gave none', async () => {
+it('OCT-1225: hands over the dishes of every photo, fiber missing when the model gave none', async () => {
   const { photos } = await pendingPhotos();
-  const onFiber = vi.fn();
+  const onDishes = vi.fn();
   await testPhotos(
     mockModel(
       { items: [carrot] },
@@ -89,9 +90,17 @@ it('OCT-1225: hands over the fiber of every dish, undefined when the model gave 
       },
     ),
     photos,
-    { onFiber },
+    { onDishes },
   );
-  expect(onFiber.mock.calls).toEqual([['eggs.jpg', [3, undefined]]]);
+  expect(onDishes).toHaveBeenCalledOnce();
+  const [file, dishes] = onDishes.mock.calls[0]!;
+  expect(file).toBe('eggs.jpg');
+  expect(
+    dishes.map((d: RecognizedDish) => [d.grams, d.fiberG ?? undefined]),
+  ).toEqual([
+    [banana.grams, 3],
+    [banana.grams, undefined],
+  ]);
 });
 
 it('applies the base hint of a named food to the deviation only', async () => {

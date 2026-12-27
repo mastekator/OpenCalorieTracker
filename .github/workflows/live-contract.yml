@@ -1,6 +1,7 @@
 name: Live contract
 
-# One real Gemini call per AI operation through the production code (OCT-438). Not a required check.
+# One real call per AI operation through the production code (OCT-438). Not a required check.
+# Release branches always use Gemini; Claude runs only by hand (OCT-1411).
 # Costs real API calls, so it runs only on release branches and by hand, not on every PR.
 on:
   workflow_dispatch:
@@ -17,6 +18,16 @@ on:
             check-report,
           ]
         default: live-contract
+      provider:
+        description: google uses the GEMINI_API_KEY secret, anthropic uses ANTHROPIC_API_KEY (paid)
+        type: choice
+        options: [google, anthropic]
+        default: google
+      anthropic_model:
+        description: Model for anthropic; google ignores it
+        type: choice
+        options: [claude-sonnet-5-6, claude-haiku-5-5]
+        default: claude-sonnet-5-6
   push:
     branches: ['release/**']
 
@@ -24,20 +35,26 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-contract-${{ github.ref }}
+  # Runs on different models do not cancel each other.
+  group: live-contract-${{ github.ref }}-${{ inputs.provider == 'anthropic' && inputs.anthropic_model || 'google' }}
   cancel-in-progress: true
 
 jobs:
   live-contract:
     runs-on: ubuntu-latest
+    env:
+      # Empty on a push, so release branches get google.
+      AI_PROVIDER: ${{ inputs.provider || 'google' }}
+      KEY_NAME: ${{ inputs.provider == 'anthropic' && 'ANTHROPIC_API_KEY' || 'GEMINI_API_KEY' }}
     steps:
       - id: key
         # Fork PRs and repositories without the secret get an empty value.
         run: |
           if [ -n "$AI_API_KEY" ]; then echo "present=1" >> "$GITHUB_OUTPUT"; else
-            echo "no GEMINI_API_KEY, live contract test skipped" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+            echo "no $KEY_NAME, live contract test skipped" | tee -a "$GITHUB_STEP_SUMMARY"; fi
         env:
-          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Both sides are checked: an empty secret must not fall back to the other provider's key.
+          AI_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || inputs.provider != 'anthropic' && secrets.GEMINI_API_KEY || '' }}
       - if: steps.key.outputs.present
         uses: actions/checkout@v7
       - if: steps.key.outputs.present
@@ -60,6 +77,5 @@ jobs:
           SCRIPT: ${{ inputs.script || 'live-contract' }}
           # The answers are read by eye; the cases hold made-up data only.
           ARGS: ${{ inputs.script == 'check-ideas' && '--text' || inputs.script == 'check-report' && '--activity --text' || '' }}
-          AI_PROVIDER: google
-          AI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
-          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_MODEL: ${{ inputs.provider == 'anthropic' && inputs.anthropic_model || vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          AI_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || inputs.provider != 'anthropic' && secrets.GEMINI_API_KEY || '' }}

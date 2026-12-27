@@ -1,12 +1,15 @@
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
   ingredientsModelSchema,
   interviewTurnSchema,
   labelModelSchema,
   lighterModelSchema,
+  mealIdeasModelSchema,
   packageModelDietIngredientsSchema,
   packageModelIngredientsSchema,
   packageModelSchema,
+  recipeMicrosModelSchema,
   recipeParseModelSchema,
   dayMicrosModelSchema,
   packageModelDietSchema,
@@ -19,6 +22,7 @@ import { generateText, Output } from 'ai';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { failureNote, providerText } from './common.js';
+import { labelModelSchema as supplementLabelSchema } from './supplementLabel.js';
 
 /** The `responseJsonSchema` Gemini gets for a schema, and the error our call raises on a 400. */
 async function geminiRequest(schema: z.ZodType) {
@@ -94,6 +98,45 @@ const schemas = {
   interview: interviewTurnSchema,
   ingredients: ingredientsModelSchema,
 };
+
+// Sonnet 5.6 rejects a forced tool call, a temperature and turned-off thinking (OCT-1411).
+describe.each(['claude-sonnet-5-6', 'claude-haiku-5-5'])(
+  'requests to %s',
+  (modelId) => {
+    it.each(
+      Object.entries({
+        ...schemas,
+        'recognize with diet': packageModelDietSchema,
+        'refine with diet': refineModelDietSchema,
+        'recipe micros': recipeMicrosModelSchema,
+        'meal ideas': mealIdeasModelSchema,
+        'supplement label': supplementLabelSchema,
+      }),
+    )('%s: native structured output, default sampling', async (_, schema) => {
+      let body: Record<string, unknown> = {};
+      const model = createAnthropic({
+        apiKey: 'test-key',
+        fetch: async (_url, init) => {
+          body = JSON.parse(String(init?.body));
+          return new Response('{}', { status: 400 });
+        },
+      })(modelId);
+      await generateText({
+        model,
+        prompt: 'x',
+        output: Output.object({ schema }),
+        maxRetries: 0,
+      }).catch(() => {});
+      expect(body).toMatchObject({
+        model: modelId,
+        max_tokens: 128_000,
+        output_config: { format: { type: 'json_schema' } },
+      });
+      for (const key of ['tools', 'tool_choice', 'temperature', 'thinking'])
+        expect(body).not.toHaveProperty(key);
+    });
+  },
+);
 
 describe('model response schemas (OCT-437)', () => {
   it.each(Object.entries(schemas))(

@@ -13,7 +13,8 @@ import { readLabel, recognizeMeal } from '../src/ai/recognize.js';
 import { refineMeal } from '../src/ai/refine.js';
 import { fail, modelFromEnv } from './model-from-env.js';
 
-const { model } = await modelFromEnv('live-contract');
+const { model, settings } = await modelFromEnv('live-contract');
+console.log(`live-contract ${settings.provider} ${model.modelId}`);
 const jpeg = await readFile(new URL('banana.jpg', TEST_PHOTOS_DIR));
 const n = { proteinG: 1, fatG: 0, carbsG: 20 };
 const recipe: Recipe = {
