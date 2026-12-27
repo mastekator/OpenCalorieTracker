@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BookOpen, Refrigerator, Utensils } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
-import type { FridgeItem, Person } from '@oct/shared';
+import type { FridgeItem, Person, PersonShares } from '@oct/shared';
 import {
   declineShare,
   removePerson,
@@ -52,7 +52,7 @@ type Step =
   | 'leave_fridge'
   | 'remove';
 
-type Shared = keyof Person['shares'];
+type Shared = keyof PersonShares;
 
 /** `/settings/people/:id`: what I open to the person, what they open to me, removing (OCT-1221 §5). */
 export function PersonScreen({ id }: { id: number }) {

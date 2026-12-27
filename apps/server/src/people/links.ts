@@ -7,6 +7,7 @@ import {
   type SplitPhoto,
 } from '../splits/close.js';
 import { endFridgeAccess } from '../fridge/end.js';
+import { endRecipeAccess } from '../recipes/checks.js';
 import { ApiError } from '../http/errors.js';
 import { bumpPeople } from '../sync/rev.js';
 
@@ -14,6 +15,7 @@ const SHARE_COLUMNS = {
   dishes: 'share_dishes',
   recipes: 'share_recipes',
   fridge: 'share_fridge',
+  recipeChecks: 'recipe_checks',
 } as const;
 
 /** The only check of a right to see or send (ADR-0072 §1); call it in the action's transaction. */
@@ -96,6 +98,7 @@ export function readPeople(db: Database, userId: number): Person[] {
       `SELECT mine.id, u.name, mine.share_dishes AS dishes, theirs.share_dishes AS theirDishes,
          mine.share_recipes AS recipes, theirs.share_recipes AS theirRecipes,
          mine.share_fridge AS fridge, theirs.share_fridge AS theirFridge,
+         mine.recipe_checks AS checks, theirs.recipe_checks AS theirChecks,
          mine.last_shared_at AS lastSharedAt
        FROM people mine
        JOIN people theirs ON theirs.user_id = mine.person_id AND theirs.person_id = mine.user_id
@@ -111,6 +114,8 @@ export function readPeople(db: Database, userId: number): Person[] {
     theirRecipes: 0 | 1;
     fridge: 0 | 1;
     theirFridge: 0 | 1;
+    checks: 0 | 1 | null;
+    theirChecks: 0 | 1 | null;
     lastSharedAt: number | null;
   }[];
   return rows.map((r) => ({
@@ -120,11 +125,14 @@ export function readPeople(db: Database, userId: number): Person[] {
       dishes: r.dishes === 1,
       recipes: r.recipes === 1,
       fridge: r.fridge === 1,
+      recipeChecks: r.checks === null ? null : r.checks === 1,
     },
     sharesWithMe: {
       dishes: r.theirDishes === 1,
       recipes: r.theirRecipes === 1,
       fridge: r.theirFridge === 1,
+      // "Not now" and "not asked" look the same to them.
+      recipeChecks: r.theirChecks === 1,
     },
     lastSharedAt:
       r.lastSharedAt === null ? null : new Date(r.lastSharedAt).toISOString(),
@@ -132,8 +140,8 @@ export function readPeople(db: Database, userId: number): Person[] {
 }
 
 /**
- * Removes both sides of a link, ends the fridge accesses and closes the offers between them; call inside a transaction, then
- * `removeSplitPhotos` with what it returns.
+ * Removes both sides of a link, ends the fridge and recipe accesses and closes the offers between
+ * them; call inside a transaction, then `removeSplitPhotos` with what it returns.
  */
 export function removeLink(
   db: Database,
@@ -143,6 +151,8 @@ export function removeLink(
   // First: they need the link, and who added what while both accounts are there.
   endFridgeAccess(db, userId, personId);
   endFridgeAccess(db, personId, userId);
+  endRecipeAccess(db, userId, personId);
+  endRecipeAccess(db, personId, userId);
   db.prepare(
     `DELETE FROM people
      WHERE (user_id = @userId AND person_id = @personId)

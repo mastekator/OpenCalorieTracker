@@ -220,6 +220,7 @@ describe('access to the recipes', () => {
       dishes: true,
       recipes: true,
       fridge: false,
+      recipeChecks: null,
     });
     expect(on.body.sharesWithMe.recipes).toBe(false);
     const seen = (await t.bob.sync(rev)).people!.find((p) => p.id === t.annId)!;
@@ -236,6 +237,7 @@ describe('access to the recipes', () => {
       dishes: false,
       recipes: true,
       fridge: false,
+      recipeChecks: null,
     });
     expect((await t.ann.call('PATCH', `/people/${t.bobId}`, {})).status).toBe(
       400,
@@ -255,6 +257,7 @@ describe('access to the recipes', () => {
       dishes: true,
       recipes: false,
       fridge: false,
+      recipeChecks: false,
     });
     expect((await t.shared()).status).toBe(404);
     const after = await t.ann.sync(rev);
