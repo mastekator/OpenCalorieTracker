@@ -91,6 +91,13 @@ export const edibleChoiceSchema = z.object({
 });
 export type EdibleChoice = z.infer<typeof edibleChoiceSchema>;
 
+/** The dish this row is a part of (ADR-0084 §1); `illustration` only when picked by hand. */
+export const partOfSchema = z.object({
+  id: z.string().min(1).max(36),
+  name: z.string().trim().min(1).max(80),
+  illustration: illustrationIdSchema.optional(),
+});
+
 /** A dish with an amount: every source but 'quick'. */
 export const dishItemInputSchema = z
   .object({
@@ -128,6 +135,8 @@ export const dishItemInputSchema = z
     pack: packPrefsSchema.optional(),
     /** The edible share the user chose for a reference key, remembered per user (ADR-0039 §4). */
     edible: edibleChoiceSchema.optional(),
+    /** Rows with the same `id` are one dish; null or omitted — a dish of its own. */
+    partOf: partOfSchema.nullish(),
   })
   .refine((i) => i.confidence === undefined || i.source === 'ai', {
     path: ['confidence'],
@@ -262,6 +271,14 @@ export interface MealItem {
   illustration: IllustrationId | 'quick';
   /** True when `illustration` was picked on this dish: send it back in `PATCH` only then, or it freezes. */
   illustrationManual: boolean;
+  /** The dish this row is a part of, its picture resolved; null — a dish of its own. Absent on
+   * meals cached before v0.9.1 (ADR-0084 §1). */
+  partOf?: {
+    id: string;
+    name: string;
+    illustration: IllustrationId;
+    illustrationManual: boolean;
+  } | null;
 }
 
 /** A saved meal with server-computed totals (sum of its dishes, unrounded). */

@@ -113,6 +113,21 @@ describe('demoApi', () => {
     });
   });
 
+  it('gives a dish with parts and its picture (ADR-0084)', async () => {
+    await sync(0);
+    const partOf = { id: 'a', name: 'Xyzzy' };
+    const saved = await demoApi('/api/meals', meal, {
+      method: 'POST',
+      body: { ...input, items: input.items.map((i) => ({ ...i, partOf })) },
+    });
+    const whole = {
+      ...partOf,
+      illustration: saved.items[0]!.illustration,
+      illustrationManual: false,
+    };
+    expect(saved.items.map((i) => i.partOf)).toEqual([whole, whole]);
+  });
+
   it('a created, edited and deleted meal shows in the next sync', async () => {
     const { rev } = await sync(0);
     const saved = await demoApi('/api/meals', meal, {

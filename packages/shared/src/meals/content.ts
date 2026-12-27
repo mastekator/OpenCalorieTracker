@@ -1,4 +1,5 @@
 import { nameKey, type Meal, type MealPatch } from '../meals.js';
+import { normalizeParts } from './parts.js';
 
 /** What a user edit can change; ids, totals, illustrations and `recalcOffer` are left out (ADR-0022 §2). */
 export type MealContent = Pick<
@@ -7,7 +8,7 @@ export type MealContent = Pick<
 > & {
   photo: { id: string } | null;
   split?: boolean;
-  items: Pick<
+  items: (Pick<
     Meal['items'][number],
     | 'name'
     | 'grams'
@@ -17,7 +18,7 @@ export type MealContent = Pick<
     | 'fatG'
     | 'carbsG'
     | 'givenG'
-  >[];
+  > & { partOf?: { id: string; name: string } | null })[];
 };
 
 /** The meal as `patch` would leave it, with the same fields the server writes in `PATCH`. */
@@ -33,7 +34,7 @@ export function applyMealPatch(
     photo: patch.photoId !== undefined ? { id: patch.photoId } : meal.photo,
     split: patch.split ?? meal.split,
     items: patch.items
-      ? patch.items.map((i) =>
+      ? normalizeParts(patch.items).map((i) =>
           i.source === 'quick'
             ? { ...i, grams: null, unit: null }
             : { ...i, unit: i.unit ?? 'g' },
@@ -66,7 +67,9 @@ const sameDish = (x: Dish, y: Dish) =>
   x.proteinG === y.proteinG &&
   x.fatG === y.fatG &&
   x.carbsG === y.carbsG &&
-  (x.givenG ?? 0) === (y.givenG ?? 0);
+  (x.givenG ?? 0) === (y.givenG ?? 0) &&
+  x.partOf?.id === y.partOf?.id &&
+  x.partOf?.name === y.partOf?.name;
 
 /** One dish of two versions: null on a side that lacks it (added or removed). */
 export type DishDiff<D extends Dish = Dish> = {
