@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import { api, ME_PATH } from '../api/client';
+import { api, ME_PATH, SLOW_TIMEOUT_MS } from '../api/client';
 import { openUserDb } from '../data/db';
 import {
   clearLocal,
@@ -20,6 +20,7 @@ import {
 } from '../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { forgetToken } from '../native/server';
+import { AUTO_RETRY_MS } from './BootState';
 import { Routes } from './routes';
 import {
   ME_TIMEOUT_MS,
@@ -614,6 +615,188 @@ describe('AuthGate', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await vi.waitFor(() => expect(meCalls()).toBe(2));
+  });
+
+  describe('a slow server (OCT-1395)', () => {
+    const OFFLINE = { name: 'First sign-in needs a connection' };
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    /** /me answers after `ms()`; the rest as `serve(session)`. */
+    function slowMe(session: () => object | null, ms: () => number) {
+      serve(me);
+      const served = vi.mocked(fetch).getMockImplementation()!;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((path: string, init?: RequestInit) => {
+          if (path === '/api/auth/login')
+            return Promise.resolve(Response.json(me));
+          if (path !== ME_PATH) return served(path, init);
+          return new Promise((resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(init.signal!.reason),
+            );
+            setTimeout(() => {
+              const body = session();
+              resolve(
+                body
+                  ? Response.json(body)
+                  : Response.json(
+                      { error: { code: 'unauthenticated' } },
+                      { status: 401 },
+                    ),
+              );
+            }, ms());
+          });
+        }),
+      );
+    }
+
+    // Not setImmediate: IndexedDB runs on it, and a faked one leaves the base stuck for the next test.
+    beforeEach(
+      () =>
+        void vi.useFakeTimers({
+          shouldAdvanceTime: true,
+          toFake: ['setTimeout', 'clearTimeout'],
+        }),
+    );
+    afterEach(() => void vi.useRealTimers());
+
+    /** Up to 3.4 after the first /me ran out of its 4 s. */
+    async function failFirst() {
+      renderAt('/week');
+      await vi.waitFor(() => expect(meCalls()).toBe(1));
+      await wait(ME_TIMEOUT_MS);
+      return screen.findByRole('heading', OFFLINE);
+    }
+
+    it('the first /me hangs, the next one answers: goes on by itself', async () => {
+      let ms = 1e6;
+      slowMe(
+        () => me,
+        () => ms,
+      );
+      await failFirst();
+      ms = 0;
+      await wait(AUTO_RETRY_MS);
+      expect(await screen.findByRole('heading', { name: 'Week' })).toBeTruthy();
+      expect(meCalls()).toBe(2);
+    });
+
+    it('every /me takes 6 s: goes on by itself, the screen and the focus stay meanwhile', async () => {
+      slowMe(
+        () => me,
+        () => 6000,
+      );
+      const heading = await failFirst();
+      const button = screen.getByRole('button', { name: 'Try again' });
+      button.focus();
+      await wait(AUTO_RETRY_MS);
+      expect(meCalls()).toBe(2);
+      await wait(5000);
+      expect(screen.getByRole('heading', OFFLINE)).toBe(heading);
+      expect(document.activeElement).toBe(button);
+      await wait(1000);
+      expect(await screen.findByRole('heading', { name: 'Week' })).toBeTruthy();
+      expect(meCalls()).toBe(2);
+    });
+
+    it('a failed retry by timer keeps the screen and starts the next one, one at a time', async () => {
+      slowMe(
+        () => me,
+        () => 1e6,
+      );
+      const heading = await failFirst();
+      const button = screen.getByRole('button', { name: 'Try again' });
+      button.focus();
+      await wait(AUTO_RETRY_MS);
+      await wait(SLOW_TIMEOUT_MS - 1000);
+      expect(meCalls()).toBe(2);
+      await wait(1000);
+      expect(screen.getByRole('heading', OFFLINE)).toBe(heading);
+      expect(document.activeElement).toBe(button);
+      await wait(AUTO_RETRY_MS);
+      expect(meCalls()).toBe(3);
+    });
+
+    it('«Try again» during a retry by timer cancels it; its error does not come back', async () => {
+      slowMe(
+        () => me,
+        () => 1e6,
+      );
+      await failFirst();
+      await wait(AUTO_RETRY_MS);
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await wait(0);
+      const signals = vi
+        .mocked(fetch)
+        .mock.calls.filter(([path]) => path === ME_PATH)
+        .map(([, init]) => init!.signal!.aborted);
+      expect(signals).toEqual([true, true, false]);
+      expect(screen.queryByRole('heading', OFFLINE)).toBeNull();
+      // The cancelled try would have run out by now; the new one has not.
+      await wait(SLOW_TIMEOUT_MS - 1000);
+      expect(screen.queryByRole('heading', OFFLINE)).toBeNull();
+      expect(meCalls()).toBe(3);
+    });
+
+    it('closed: the try on its way is cancelled and no other follows', async () => {
+      slowMe(
+        () => me,
+        () => 1e6,
+      );
+      await failFirst();
+      await wait(AUTO_RETRY_MS);
+      cleanup();
+      await wait(SLOW_TIMEOUT_MS + AUTO_RETRY_MS);
+      expect(meCalls()).toBe(2);
+      expect(vi.mocked(fetch).mock.lastCall![1]!.signal!.aborted).toBe(true);
+    });
+
+    it('with a local copy /me still gets 4 s and is not repeated', async () => {
+      serve(me);
+      renderAt('/week');
+      await screen.findByRole('heading', { name: 'Week' });
+      cleanup();
+
+      slowMe(
+        () => me,
+        () => 1e6,
+      );
+      renderAt('/week');
+      await screen.findByRole('heading', { name: 'Week' });
+      await vi.waitFor(() => expect(meCalls()).toBe(1));
+      const signal = vi
+        .mocked(fetch)
+        .mock.calls.find(([path]) => path === ME_PATH)![1]!.signal!;
+      await wait(ME_TIMEOUT_MS);
+      expect(signal.aborted).toBe(true);
+      await wait(AUTO_RETRY_MS + SLOW_TIMEOUT_MS);
+      expect(meCalls()).toBe(1);
+      expect(screen.getByRole('heading', { name: 'Week' })).toBeTruthy();
+    });
+
+    it('a sign-in through the form waits for a /me of 6 s', async () => {
+      let session: object | null = null;
+      let ms = 0;
+      slowMe(
+        () => session,
+        () => ms,
+      );
+      renderAt('/login?next=%2Fweek');
+      await screen.findByRole('heading', { name: 'Sign in' });
+      session = me;
+      ms = 6000;
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: me.email },
+      });
+      fireEvent.change(screen.getByLabelText('Password'), {
+        target: { value: 'correct horse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await vi.waitFor(() => expect(meCalls()).toBe(2));
+      await wait(6000);
+      expect(await screen.findByRole('heading', { name: 'Week' })).toBeTruthy();
+    });
   });
 
   it('shows 3.4 offline when nobody has signed in here, with a retry', async () => {

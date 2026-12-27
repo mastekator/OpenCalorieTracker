@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 - «Move mine here» in someone else’s fridge says who else uses yours and will no longer see what you move
+- «First sign-in needs a connection» goes on by itself when the server is slow to answer, with no tap on «Try again»; signing in on a slow server no longer leaves you on the form
 - Adding an ingredient: when the product database has no exact match, the search says so and offers to enter it manually above the similar products. The AI draft of a recipe explains how bones for broth are counted
 - Recipes with AI: bones for broth, a bay leaf and other food that is taken out keep their weight but count only what passes into the dish. Saved recipes stay as they are
 - iPhone and iPad app: blocks on Today and other screens no longer stay stretched in height after the screen width changes
