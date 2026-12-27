@@ -1031,4 +1031,118 @@ describe('sign-out (4.6) and the offline flag', () => {
     expect(calls).not.toContain('POST /api/auth/logout');
     expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull();
   });
+
+  describe('the server takes the sign-out and stays silent (OCT-1404)', () => {
+    const LOGOUT = 'POST /api/auth/logout';
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    /** `serveLogout`, but the sign-out hangs until `answer()`, or until the request is aborted. */
+    function hangLogout() {
+      const calls = serveLogout();
+      const served = vi.mocked(fetch).getMockImplementation()!;
+      let answer = () => {};
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((path: string, init?: RequestInit) => {
+          if (path !== '/api/auth/logout') return served(path, init);
+          calls.push(LOGOUT);
+          return new Promise((resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(init.signal!.reason),
+            );
+            answer = () => resolve(new Response(null, { status: 204 }));
+          });
+        }),
+      );
+      return { calls, answer: () => answer() };
+    }
+
+    beforeEach(() => {
+      vi.mocked(forgetToken).mockClear();
+      // Not setImmediate: IndexedDB runs on it.
+      vi.useFakeTimers({
+        shouldAdvanceTime: true,
+        toFake: ['setTimeout', 'clearTimeout'],
+      });
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it('at start: sign-in opens after the timeout, the next start ends the session', async () => {
+      const { calls } = hangLogout();
+      localStorage.setItem(SIGNED_OUT_KEY, '1');
+      renderAt('/login');
+      await vi.waitFor(() => expect(calls).toContain(LOGOUT));
+      await wait(ME_TIMEOUT_MS - 1000);
+      expect(screen.queryByRole('heading')).toBeNull();
+      await wait(1000);
+      expect(
+        await screen.findByRole('heading', { name: 'Sign in' }),
+      ).toBeTruthy();
+      expect(calls).not.toContain(`GET ${ME_PATH}`);
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).toBe('1');
+      expect(forgetToken).not.toHaveBeenCalled();
+      cleanup();
+
+      const next = serveLogout();
+      renderAt('/login');
+      await vi.waitFor(() => expect(next).toContain(`GET ${ME_PATH}`));
+      expect(next).toContain(LOGOUT);
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull();
+      expect(forgetToken).toHaveBeenCalledOnce();
+    });
+
+    it('a sign-in meanwhile: the late answer does not drop the new token', async () => {
+      const { calls, answer } = hangLogout();
+      // Signed out in the next tab: this one starts a check of its own.
+      setLastUser(me);
+      renderSignOut();
+      const signIn = await screen.findByRole('button', { name: 'in' });
+      await vi.waitFor(() => expect(calls).toContain(`GET ${ME_PATH}`));
+      await wait(0);
+      localStorage.setItem(SIGNED_OUT_KEY, '1');
+      act(() =>
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: LAST_USER_KEY, newValue: '{}' }),
+        ),
+      );
+      await vi.waitFor(() => expect(calls).toContain(LOGOUT));
+      calls.length = 0;
+      fireEvent.click(signIn);
+      await vi.waitFor(() => expect(calls).toContain(`GET ${ME_PATH}`));
+      answer();
+      await wait(0);
+      expect(forgetToken).not.toHaveBeenCalled();
+    });
+
+    it('by the button: signs out here after the timeout, as offline', async () => {
+      const { calls } = hangLogout();
+      setLastUser(me);
+      const location = renderSignOut();
+      fireEvent.click(await screen.findByRole('button', { name: 'out' }));
+      await vi.waitFor(() => expect(calls).toContain(LOGOUT));
+      await wait(SLOW_TIMEOUT_MS - 1000);
+      expect(location.history.at(-1)).toBe('/settings');
+      await wait(1000);
+      await vi.waitFor(() => expect(location.history.at(-1)).toBe('/login'));
+      expect(localStorage.getItem(SIGNED_OUT_KEY)).toBe('1');
+      expect(await dbNames()).not.toContain(`oct-${me.id}`);
+      expect(forgetToken).not.toHaveBeenCalled();
+    });
+
+    it('«Cancel» of the account switch: the dialog closes after the timeout', async () => {
+      const { calls } = hangLogout();
+      await queuedFor(bob, 1);
+      renderAt('/login');
+      await screen.findByRole('alertdialog');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await vi.waitFor(() => expect(calls).toContain(LOGOUT));
+      await wait(SLOW_TIMEOUT_MS - 1000);
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      await wait(1000);
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).toBeNull(),
+      );
+      expect(await pendingOf(bob.id)).toBe(1);
+    });
+  });
 });
