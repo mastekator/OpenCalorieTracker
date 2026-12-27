@@ -9,6 +9,7 @@ import {
   packageRecognitionSchema,
   photoBarcodesSchema,
   type AiQuestion,
+  type WholeQuestion,
   type AnsweredBy,
   type MergedDish,
   type PhotoBarcodesResponse,
@@ -42,6 +43,7 @@ export type MealEditState =
   | {
       dishes: MergedDish[];
       questions?: AiQuestion[];
+      wholeQuestions?: WholeQuestion[];
       /** The photo's codes as looked up: the label and Open Food Facts hints (OCT-313 2.4, 2.5). */
       codes?: PhotoBarcodesResponse['codes'];
       /** Who answered (ADR-0052 §5): the edit screen names a fallback model. */
@@ -88,7 +90,11 @@ export function whenBack(signal: AbortSignal) {
 
 /** Recalculating a saved meal (5.6): its dishes go back to it, every other way out returns to it as it was. */
 export type Recalc = {
-  onDishes: (dishes: MergedDish[], questions?: AiQuestion[]) => void;
+  onDishes: (
+    dishes: MergedDish[],
+    questions?: AiQuestion[],
+    wholeQuestions?: WholeQuestion[],
+  ) => void;
   onBack: () => void;
 };
 
@@ -125,7 +131,11 @@ export function RecognitionScreen({
   const toEdit = (editState: MealEditState) =>
     recalc
       ? 'dishes' in editState
-        ? recalc.onDishes(editState.dishes, editState.questions)
+        ? recalc.onDishes(
+            editState.dishes,
+            editState.questions,
+            editState.wholeQuestions,
+          )
         : recalc.onBack()
       : navigate(MEAL_EDIT_PATH + query, { replace: true, state: editState });
 
@@ -204,6 +214,7 @@ export function RecognitionScreen({
             questions:
               recognized.questions &&
               remapQuestions(recognized.questions, from),
+            wholeQuestions: recognized.wholeQuestions,
             codes: found ?? [],
             answeredBy: recognized.answeredBy,
           });

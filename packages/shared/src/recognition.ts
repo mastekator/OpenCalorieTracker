@@ -117,10 +117,29 @@ export const aiQuestionSchema = z.object({
 });
 export type AiQuestion = z.infer<typeof aiQuestionSchema>;
 
+/**
+ * «What is it?» about a dish with parts (ADR-0084 §4), apart from `questions`: an older app would
+ * show it under the first part and write the whole plate's numbers there. An option renames the
+ * dish; one with `recipeId` replaces it with a portion of that recipe.
+ */
+export const wholeQuestionSchema = z.object({
+  partOfId: z.string(),
+  guess: z.number(),
+  options: z.array(
+    z.object({
+      label: z.string(),
+      name: z.string(),
+      recipeId: z.number().optional(),
+    }),
+  ),
+});
+export type WholeQuestion = z.infer<typeof wholeQuestionSchema>;
+
 /** An empty `dishes` list is a valid "no food on the photo" answer. The server always sends `questions`. */
 export const recognitionSchema = z.object({
   dishes: z.array(recognizedDishSchema).max(20),
   questions: z.array(aiQuestionSchema).optional(),
+  wholeQuestions: z.array(wholeQuestionSchema).optional(),
   /** Always set by the server; absent in the demo (ADR-0052 §5). */
   answeredBy: answeredBySchema.optional(),
 });

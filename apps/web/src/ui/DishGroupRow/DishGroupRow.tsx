@@ -33,6 +33,11 @@ type Props = {
   /** How many parts, and how many of their questions wait for an answer. */
   parts: number;
   questions: number;
+  /** The dish has its own question without an answer: «2 more questions». */
+  more?: boolean;
+  /** Under the row, folded or open: the question about the whole dish, then «Same as last time». */
+  question?: ReactNode;
+  hint?: ReactNode;
   /** What any of the parts may contain: seen without opening the dish (AC-B.6). */
   mayContain?: MayContain;
   /** After «Refine»: a part changed, or all are new; the parts say it themselves once open. */
@@ -60,6 +65,9 @@ export function DishGroupRow({
   dish,
   parts,
   questions,
+  more,
+  question,
+  hint,
   mayContain,
   mark,
   units,
@@ -79,7 +87,9 @@ export function DishGroupRow({
   const toggle = useRef<HTMLButtonElement>(null);
   const kcal = t('meal.kcal', { n: num(dish.kcal) });
   const count = t('edit.group.parts', { count: parts });
-  const asks = t('edit.group.asks', { count: questions });
+  const asks = t(more ? 'edit.group.asks_more' : 'edit.group.asks', {
+    count: questions,
+  });
   // «Exact» is said of a part only.
   const level =
     dish.confidence === undefined ? null : confidenceLevel(dish.confidence);
@@ -214,6 +224,8 @@ export function DishGroupRow({
           <span className="dish-row__delete-text">{t('edit.delete')}</span>
         </button>
       </div>
+      {question && <div className="dish-row__extra">{question}</div>}
+      {hint}
       {open && (
         <>
           <ul className="dish-group__parts" id={id} aria-label={count}>

@@ -39,13 +39,17 @@
   align-items: center;
   gap: var(--space-1);
   min-height: calc(var(--control-height) - var(--space-2));
-  padding: 0 var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: none;
-  border-radius: var(--radius-full);
+  /* Round ends up to 44 px high; the text of a taller chip stays clear of the corners. */
+  border-radius: calc(var(--control-height) / 2);
   background: var(--color-surface-2);
   color: var(--color-text);
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
+  /* A long option wraps inside its chip; a long word breaks. */
+  text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
@@ -72,8 +76,6 @@
 .ai-question__recipe {
   display: flex;
   flex-direction: column;
-  padding: var(--space-1) 0;
-  text-align: start;
 }
 
 .ai-question__hint {

@@ -9,6 +9,7 @@ import {
   nameKey,
   normalizeParts,
   previousDishesSchema,
+  previousWholeSchema,
   sameMealContent,
   type Meal,
   type MealInput,
@@ -16,6 +17,7 @@ import {
   type MealPatch,
   type PreviousDish,
   type PreviousDishesResponse,
+  type PreviousWholeResponse,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -574,6 +576,34 @@ export function mealRoutes(deps: AppDeps) {
               ...(parsed && { micros: parsed }),
               eatenAt: new Date(hit.eatenAt).toISOString(),
               illustration: resolveIllustration(hit.illustration, dishName),
+            };
+          });
+        return c.json(result);
+      },
+    )
+    .post(
+      '/dishes/previous-whole',
+      requireUser,
+      validate('json', previousWholeSchema),
+      (c) => {
+        const latest = db.prepare(
+          `SELECT m.id AS mealId, i.part_of_id AS partId
+           FROM meal_items i JOIN meals m ON m.id = i.meal_id
+           WHERE m.user_id = ? AND i.part_of_key = ? AND m.eaten_at >= ?
+           ORDER BY m.eaten_at DESC, m.id DESC, i.position LIMIT 1`,
+        );
+        const since = Date.now() - HISTORY_DAYS * DAY_MS;
+        const result: PreviousWholeResponse = c.req
+          .valid('json')
+          .names.map((name) => {
+            const hit = latest.get(c.var.user.id, nameKey(name), since) as
+              { mealId: number; partId: string } | undefined;
+            if (!hit) return null;
+            const { eatenAt, items } = readMeal(db, hit.mealId);
+            return {
+              mealId: hit.mealId,
+              eatenAt,
+              items: items.filter((i) => i.partOf?.id === hit.partId),
             };
           });
         return c.json(result);

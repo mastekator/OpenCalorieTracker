@@ -1,0 +1,54 @@
+.dish-group-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--space-4) var(--space-1);
+  background: var(--color-accent-soft);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+/* Together: the cross never goes to a line of its own while it fits beside the button. */
+.dish-group-hint__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.dish-group-hint__text {
+  flex: 1 1 7rem;
+  margin: 0;
+  padding-block: var(--space-1);
+}
+
+.dish-group-hint__text span {
+  display: block;
+}
+
+.dish-group-hint__what {
+  font-weight: 600;
+}
+
+.dish-group-hint .button {
+  padding-inline: var(--space-2);
+}
+
+.dish-group-hint__keep {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.dish-group-hint__keep .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}

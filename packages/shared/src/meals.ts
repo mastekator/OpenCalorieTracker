@@ -344,6 +344,21 @@ export interface PreviousDish {
 /** One entry per requested dish, in request order; null when nothing was found. */
 export type PreviousDishesResponse = (PreviousDish | null)[];
 
+/** `POST /api/dishes/previous-whole`: names of dishes with parts (ADR-0084 §7). */
+export const previousWholeSchema = z.object({
+  names: z.array(partOfSchema.shape.name).min(1).max(20),
+});
+
+/** The latest dish with parts of that name in the last 90 days, its rows as in the meal. */
+export interface PreviousWhole {
+  mealId: number;
+  eatenAt: string;
+  items: MealItem[];
+}
+
+/** One entry per requested name, in request order; null when nothing was found. */
+export type PreviousWholeResponse = (PreviousWhole | null)[];
+
 /** `PUT /api/illustrations/choices`: remember an illustration for a dish name, or null to forget it. */
 export const illustrationChoiceInputSchema = z.object({
   name: z.string().trim().min(1).max(80),

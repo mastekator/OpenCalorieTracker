@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import type { Meal, MealInput, PreviousDishesResponse } from '@oct/shared';
+import type {
+  Meal,
+  MealInput,
+  PreviousDishesResponse,
+  PreviousWholeResponse,
+} from '@oct/shared';
 import type { AiModel } from '../ai/model.js';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
@@ -1459,6 +1464,101 @@ describe('dishes with parts (ADR-0084)', () => {
     const { editRev } = await read();
     expect((await patch(edit)).status).toBe(200);
     expect((await read()).editRev).toBe(editRev);
+  });
+});
+
+describe('previous dish with parts (ADR-0084 §7)', () => {
+  const DAY = 86_400_000;
+  const row = (name: string, kcal: number, partOf?: object) => ({
+    name,
+    grams: 100,
+    kcal,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    source: 'manual',
+    ...(partOf && { partOf }),
+  });
+  const bowl = { id: 'b', name: 'Rice Bowl' };
+  const parts = (kcal: number, partOf: object = bowl) => [
+    row('Rice', kcal, partOf),
+    row('Egg', 70, partOf),
+  ];
+  async function start() {
+    const t = await setup();
+    return {
+      t,
+      eat: async (cookie: string, items: object[], daysAgo = 1) => {
+        const res = await t.call(cookie, 'POST', '/meals', {
+          ...input(),
+          items,
+        });
+        expect(res.status).toBe(201);
+        const { id } = (await res.json()) as Meal;
+        t.db
+          .prepare('UPDATE meals SET eaten_at = ? WHERE id = ?')
+          .run(Date.now() - daysAgo * DAY, id);
+        return id;
+      },
+      ask: async (...names: string[]) => {
+        const res = await t.call(t.cookie, 'POST', '/dishes/previous-whole', {
+          names,
+        });
+        expect(res.status).toBe(200);
+        return (await res.json()) as PreviousWholeResponse;
+      },
+    };
+  }
+
+  it('gives the latest one with all its rows, in the order of the names', async () => {
+    const { t, eat, ask } = await start();
+    await eat(t.cookie, parts(100), 3);
+    const id = await eat(t.cookie, [row('Tea', 2), ...parts(200)], 2);
+    const found = await ask('Soup', '  rice   BOWL ');
+    expect(found[0]).toBeNull();
+    expect(found[1]).toMatchObject({
+      mealId: id,
+      items: [
+        { name: 'Rice', kcal: 200, partOf: bowl },
+        { name: 'Egg', kcal: 70, partOf: bowl },
+      ],
+    });
+    expect(found[1]!.items).toHaveLength(2);
+    expect(Date.parse(found[1]!.eatenAt)).toBeCloseTo(Date.now() - 2 * DAY, -5);
+  });
+
+  it('two dishes of one name in a meal are not mixed', async () => {
+    const { t, eat, ask } = await start();
+    await eat(t.cookie, [...parts(100), ...parts(300, { ...bowl, id: 'c' })]);
+    expect((await ask(bowl.name))[0]!.items.map((i) => i.kcal)).toEqual([
+      100, 70,
+    ]);
+  });
+
+  it('a dish of one row, a part of that name, 90 days ago and another user: nothing (E-6, E-7)', async () => {
+    const { t, eat, ask } = await start();
+    await eat(t.cookie, [row('Rice Bowl', 500)]);
+    await eat(t.cookie, parts(100), 91);
+    await eat(await t.addUser('b@example.com'), parts(100));
+    expect(await ask('Rice Bowl', 'Rice')).toEqual([null, null]);
+    // And a dish with parts is not offered to a row of its name.
+    const res = await t.call(t.cookie, 'POST', '/dishes/previous', {
+      dishes: [{ name: 'Rice Bowl' }],
+    });
+    expect(await res.json()).toMatchObject([{ kcal: 500 }]);
+  });
+
+  it('takes 1 to 20 names of 1–80 characters, signed in only', async () => {
+    const t = await setup();
+    const status = async (names: string[], cookie = t.cookie) =>
+      (await t.call(cookie, 'POST', '/dishes/previous-whole', { names }))
+        .status;
+    expect(await status(Array(20).fill('a'.repeat(80)))).toBe(200);
+    expect(await status([])).toBe(400);
+    expect(await status(Array(21).fill('a'))).toBe(400);
+    expect(await status([' '])).toBe(400);
+    expect(await status(['a'.repeat(81)])).toBe(400);
+    expect(await status(['a'], '')).toBe(401);
   });
 });
 
