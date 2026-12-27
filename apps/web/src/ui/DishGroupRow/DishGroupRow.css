@@ -130,7 +130,8 @@
     position: relative;
   }
 
-  .dish-group-swipe .dish-group {
+  /* Two classes on the wrapper: must beat «.dish-row-swipe .dish-row» in any bundle order. */
+  .dish-row-swipe.dish-group-swipe .dish-group {
     padding-inline-end: var(--space-4);
   }
 
@@ -172,10 +173,10 @@
   background: var(--color-surface-2);
 }
 
-/* What is tinted on white turns white on the tint. */
+/* What is tinted on white turns white on the tint; «:where» lets the hover of a chip win. */
 .dish-group__parts .stepper__button,
 .dish-group__parts .badge--neutral,
-.dish-group__parts .ai-question__chip[aria-checked='false'] {
+.dish-group__parts .ai-question__chip:where([aria-checked='false']) {
   background: var(--color-surface);
 }
 
