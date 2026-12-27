@@ -186,7 +186,7 @@ describe('the request', () => {
     await t.check(await t.create());
     const logs = vi.mocked(console.log).mock.calls.flat().join('\n');
     expect(logs).toMatch(
-      /ai\.recipe_check .* prompt=1 .* ingredients=2 marks=1 unclear=0 result=ok/,
+      /ai\.recipe_check .* prompt=2 .* ingredients=2 marks=1 unclear=0 result=ok/,
     );
     expect(logs).not.toMatch(/Flour|Milk|nuts|gluten|Secret/i);
   });
