@@ -4,6 +4,7 @@ import type {
   FridgeItem,
   Person,
   ReadyDish,
+  RecipeCheck,
   SharedFridge,
   SharedRecipes,
   SharedResponse,
@@ -29,6 +30,7 @@ export const SHARED_STORES = [
   'sharedRecipes',
   'sharedFridge',
   'sharedReady',
+  'recipeChecks',
 ] as const;
 type SharedTx = IDBPTransaction<
   OctDb,
@@ -70,6 +72,16 @@ export async function dropClosed<S extends StoreNames<OctDb>[]>(
   }
   if (recipes.length) await kv.put(cursors, 'sharedCursors');
 
+  // A permission ends only with the access, so without one the recipes were closed (ADR-0078 §6).
+  // shortcut: closed and allowed again between two syncs goes unseen, the check stays until a full
+  // sync; an id of the permission in `Person` would tell.
+  const allowed = new Set(
+    people
+      .filter((p) => p.sharesWithMe.recipes && p.sharesWithMe.recipeChecks)
+      .map((p) => p.id),
+  );
+  const checks = await dropPersonChecks(tx, (c) => !allowed.has(c.personId));
+
   const reads = await readsOf(kv);
   const fridges = closed(reads, open('fridge'));
   for (const id of fridges) {
@@ -86,7 +98,23 @@ export async function dropClosed<S extends StoreNames<OctDb>[]>(
       ? fridges.length > 0
       : choice !== 'mine' && !open('fridge').has(choice);
   if (lost) await kv.put('mine', 'fridgeChoice');
-  return recipes.length > 0 || fridges.length > 0 || lost;
+  return recipes.length > 0 || checks || fridges.length > 0 || lost;
+}
+
+/** Drops the checks of other people's recipes that match; true if any did. */
+async function dropPersonChecks(
+  tx: SharedTx,
+  gone: (check: RecipeCheck & { personId: number }) => boolean,
+) {
+  const checks = tx.objectStore('recipeChecks');
+  let any = false;
+  for (const check of await checks.getAll()) {
+    const { personId } = check;
+    if (personId === undefined || !gone({ ...check, personId })) continue;
+    await checks.delete(check.recipeId);
+    any = true;
+  }
+  return any;
 }
 
 /** `again`: a sync ended meanwhile, so the list of people may be newer. */
@@ -231,9 +259,14 @@ async function storeRecipes(
     ([, recipeId]) => !ids.has(recipeId),
   );
   for (const key of gone) await recipes.delete(key);
+  // By `ids`, not by `gone`: a check may have come before its recipe did.
+  const checks = await dropPersonChecks(
+    tx,
+    (c) => c.personId === id && !ids.has(c.recipeId),
+  );
   await kv.put({ ...cursors, [id]: page.cursor }, 'sharedCursors');
   await tx.done;
-  if (page.changed.length || gone.length) emitChange();
+  if (page.changed.length || gone.length || checks) emitChange();
   return page.more;
 }
 

@@ -357,6 +357,7 @@ export const checkOf = (
   diet = GLUTEN_FREE,
 ): RecipeCheck => ({
   recipeId: recipe.id,
+  ...('personId' in recipe && { personId: recipe.personId as number }),
   diet,
   items: checkedNames(recipe.ingredients).map((name) => {
     const m = marks[name];

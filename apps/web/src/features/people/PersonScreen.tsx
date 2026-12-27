@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { BookOpen, Refrigerator, Utensils } from 'lucide-react';
+import { BookOpen, Refrigerator, Search, Utensils } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
 import type { FridgeItem, Person, PersonShares } from '@oct/shared';
 import {
@@ -19,7 +19,7 @@ import {
   useReadyDishes,
   useRecipes,
 } from '../../data/DataContext';
-import { storePerson } from '../../data/people';
+import { answerRecipeChecks, storePerson } from '../../data/people';
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { List, ListRow } from '../../ui/List/List';
@@ -38,12 +38,17 @@ import {
   type EndingFridge,
 } from './FridgeAccessSheets';
 import { PEOPLE_PATH } from './joinCode';
-import { GotRecipesSheet, OpenRecipesSheet } from './RecipeAccessSheets';
+import {
+  AllowChecksSheet,
+  GotRecipesSheet,
+  OpenRecipesSheet,
+} from './RecipeAccessSheets';
 
 /** What is asked or shown over the screen. */
 type Step =
   | 'open'
   | 'close'
+  | 'checks'
   | 'got'
   | 'opt_out'
   | 'open_fridge'
@@ -61,6 +66,7 @@ export function PersonScreen({ id }: { id: number }) {
   const db = useDb();
   const online = useOnline();
   const hint = useId();
+  const recipesId = useId();
   const [, navigate] = useLocation();
   const people = usePeople();
   const hidden = useRecipes()?.filter((r) => r.hidden).length ?? 0;
@@ -144,8 +150,18 @@ export function PersonScreen({ id }: { id: number }) {
     ...(person.shares.fridge ? [ending(true)] : []),
     ...(person.sharesWithMe.fridge ? [ending(false)] : []),
   ];
+  const answer = async (allow: boolean) => {
+    const allowed = await answerRecipeChecks(db, [id], allow);
+    flushSync(close); // else the toast lands in the closing sheet
+    if (!allowed) return;
+    toast({ text: t('people.checks_allowed') });
+    // The row it was opened from goes away.
+    const recipes = document.getElementById(recipesId);
+    if (recipes) restore(recipes, true);
+  };
   const switchFor = (what: Shared, onChange: (on: boolean) => void) => (
     <Switch
+      id={what === 'recipes' ? recipesId : undefined}
       checked={on(what)}
       onChange={onChange}
       label={`${t('people.i_share')}: ${t(`people.${what}`)}`}
@@ -195,6 +211,19 @@ export function PersonScreen({ id }: { id: number }) {
         >
           {t('people.recipes')}
         </ListRow>
+        {/* null: not asked yet; none at all: an older server. */}
+        {on('recipes') &&
+          (person.shares.recipeChecks === null ||
+            person.shares.recipeChecks === false) && (
+            <ListRow
+              icon={<Search />}
+              disabled={!online}
+              description={t('people.checks_none')}
+              onClick={() => online && !turning && setStep('checks')}
+            >
+              {t('people.checks')}
+            </ListRow>
+          )}
         <ListRow
           icon={<Refrigerator />}
           disabled={!online}
@@ -242,6 +271,13 @@ export function PersonScreen({ id }: { id: number }) {
             await write(() => shareRecipes(id, true));
             close();
           }}
+          onClose={close}
+        />
+      )}
+      {step === 'checks' && (
+        <AllowChecksSheet
+          names={[person.name]}
+          onAnswer={answer}
           onClose={close}
         />
       )}

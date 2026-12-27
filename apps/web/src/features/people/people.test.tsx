@@ -607,6 +607,8 @@ describe('PersonScreen: recipes (OCT-1277)', () => {
     expect(
       await screen.findByText('All recipes, future ones too'),
     ).toBeTruthy();
+    // Said before the access is on (AC-D.4).
+    screen.getByText('Ingredient names may go to the other person’s AI');
     expect(await state()).toBe('false');
     await click('Not now');
     expect(document.activeElement).toBe(await mine());
@@ -618,7 +620,7 @@ describe('PersonScreen: recipes (OCT-1277)', () => {
     await waitFor(async () => expect(await state()).toBe('true'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sent(PATCH, 'PATCH').map((c) => c.body)).toEqual([
-      { shareRecipes: true },
+      { shareRecipes: true, recipeChecks: true },
     ]);
   });
 
@@ -663,6 +665,51 @@ describe('PersonScreen: recipes (OCT-1277)', () => {
     await click('Close');
     await waitFor(async () => expect(await state()).toBe('false'));
     expect(sent(PATCH, 'PATCH')[0]!.body).toEqual({ shareRecipes: false });
+  });
+
+  const checks = (recipeChecks: boolean | null | undefined, recipes = true) => {
+    const p = person(3, 'Anna', true, { mine: recipes });
+    return { ...p, shares: { ...p.shares, recipeChecks } };
+  };
+  const ROW = /^Dietary restriction checks/;
+
+  it.each([
+    [null, true],
+    [false, true],
+    [true, false],
+    [undefined, false],
+  ])('the row of the checks: %s', async (value, shown) => {
+    people = [checks(value)];
+    await open(<PersonScreen id={3} />);
+    await screen.findByText('All open, future ones too');
+    expect(!!screen.queryByRole('button', { name: ROW })).toBe(shown);
+  });
+
+  it('no row while the recipes are closed', async () => {
+    people = [checks(null, false)];
+    await open(<PersonScreen id={3} />);
+    await mine();
+    expect(screen.queryByRole('button', { name: ROW })).toBeNull();
+  });
+
+  it('allows the checks from the row; the focus goes to «Recipes»', async () => {
+    people = [checks(false)];
+    serve((c) => {
+      if (c.url !== PATCH) return;
+      people = [checks(true)];
+      return Response.json(people[0]);
+    });
+    await open(<PersonScreen id={3} />);
+    await click(ROW);
+    await click('Allow checks');
+    expect(await screen.findByText('Recipe checks allowed')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: ROW })).toBeNull(),
+    );
+    expect(document.activeElement).toBe(await mine());
+    expect(sent(PATCH, 'PATCH').map((c) => c.body)).toEqual([
+      { recipeChecks: true },
+    ]);
   });
 
   it('says how many recipes are hidden', async () => {

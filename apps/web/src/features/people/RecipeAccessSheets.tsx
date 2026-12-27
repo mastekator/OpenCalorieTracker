@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen, Copy, EyeOff } from 'lucide-react';
+import { BookOpen, Copy, EyeOff, Info, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -32,6 +32,12 @@ export function Facts({ items }: { items: Fact[] }) {
     </ul>
   );
 }
+
+const checkFact = (t: ReturnType<typeof useT>['t']): Fact => [
+  <Sparkles />,
+  t('people.checks_fact'),
+  t('people.checks_fact_hint'),
+];
 
 /** Before the recipes are opened: what the person will see; only its button opens them (OCT-1233 A1). */
 export function OpenRecipesSheet({
@@ -73,11 +79,64 @@ export function OpenRecipesSheet({
               t('people.recipes_all_hint'),
             ],
             [<Copy />, t('people.recipes_use'), t('people.recipes_use_hint')],
+            checkFact(t),
             [
               <EyeOff />,
               t('people.recipes_hide'),
               t('people.recipes_hide_hint'),
             ],
+          ]}
+        />
+      </div>
+    </Sheet>
+  );
+}
+
+/** For recipes opened before the checks were there: one answer for everyone in `names` (ADR-0078 §6). */
+export function AllowChecksSheet({
+  names,
+  onAnswer,
+  onClose,
+}: {
+  names: string[];
+  onAnswer: (allow: boolean) => Promise<void>;
+  /** Closed without an answer. */
+  onClose: () => void;
+}) {
+  const { t } = useT();
+  const { busy, error, run } = useSubmit();
+  return (
+    <Sheet
+      open
+      title={t('people.checks_title')}
+      onClose={onClose}
+      footer={
+        <div className="people-sheet__actions">
+          {error && <Banner tone="danger">{t(`errors.${error}`)}</Banner>}
+          <Button loading={busy} onClick={() => void run(() => onAnswer(true))}>
+            {t('people.checks_allow')}
+          </Button>
+          <Button
+            variant="plain"
+            disabled={busy}
+            onClick={() => void run(() => onAnswer(false))}
+          >
+            {t('people.not_now')}
+          </Button>
+        </div>
+      }
+    >
+      <div className="people-sheet">
+        <p className="people-sheet__name">{names.join(', ')}</p>
+        <Facts
+          items={[
+            checkFact(t),
+            [
+              <BookOpen />,
+              t('people.checks_same'),
+              t('people.checks_same_hint'),
+            ],
+            [<Info />, t('people.checks_off'), t('people.checks_off_hint')],
           ]}
         />
       </div>

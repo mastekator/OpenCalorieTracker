@@ -160,7 +160,7 @@ const log = async () =>
 const setDiet = (diet: Diet) =>
   db.put('kv', { profile: {}, manual: null, diet, rev: 1 } as never, 'profile');
 
-it('shows everything but no way to change it or to ask the AI', async () => {
+it('shows everything but no way to change it, nor to check it without a permission', async () => {
   await db.put(
     'kv',
     { locale: 'en', microsEnabled: true } as never,
@@ -175,7 +175,7 @@ it('shows everything but no way to change it or to ask the AI', async () => {
   screen.getByText('Better the next day');
   screen.getByText('Ingredients · 8');
   screen.getByText('Steps · 3');
-  await screen.findByText(/hasn’t been checked against your food/);
+  await screen.findByText(/hasn’t been checked against your dietary/);
   expect(
     document.querySelector('.recipe__photo img')?.getAttribute('src'),
   ).toBe('/api/people/2/photos/pilaf.jpg');
@@ -190,7 +190,7 @@ it('without restrictions says nothing of them', async () => {
   await share(ANNA, { ...CHEESECAKE, id: 21 });
   await open(21);
   await screen.findByText('Author: Anna');
-  expect(screen.queryByText(/food restrictions/)).toBeNull();
+  expect(screen.queryByText(/dietary restrictions/)).toBeNull();
   expect(screen.queryByText('Add ingredients')).toBeNull();
 });
 
@@ -258,4 +258,135 @@ it('an old address: one text, whatever the reason', async () => {
   cleanup();
   await open(21, person(77, 'Nobody'));
   await screen.findByText('Recipe unavailable');
+});
+
+it.each([
+  ['allowed, with AI', true, 'ready', true],
+  ['allowed, no AI', true, 'not_configured', false],
+  ['not allowed', false, 'ready', false],
+])('the check: %s', async (_, recipeChecks, recognition, shown) => {
+  vi.stubGlobal('fetch', async (url: string) => {
+    urls.push(url);
+    if (url.startsWith('/api/ai/status'))
+      return Response.json({
+        recognition,
+        interview: 'not_configured',
+        providerName: null,
+        baseUrlHost: null,
+        refineLimit: null,
+      });
+    throw new TypeError('offline');
+  });
+  await setDiet({ ...NO_DIET, avoid: ['gluten_free'] });
+  await share(
+    { ...ANNA, sharesWithMe: { ...ANNA.sharesWithMe, recipeChecks } },
+    { ...PILAF, id: 21 },
+  );
+  await open(21);
+  await screen.findByText(/hasn’t been checked/);
+  await waitFor(() =>
+    expect(urls.some((u) => u.startsWith('/api/ai/status'))).toBe(true),
+  );
+  const name = /^Check against my restrictions/;
+  if (shown) await screen.findByRole('button', { name });
+  else {
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+});
+
+const TITLE = 'Recipes can now be checked against dietary restrictions';
+/** Who has the user's recipes open, and what they answered. */
+const viewer = (
+  id: number,
+  name: string,
+  recipeChecks: boolean | null | undefined,
+  recipes = true,
+): Person => ({
+  id,
+  name,
+  shares: { dishes: true, recipes, recipeChecks },
+  sharesWithMe: { dishes: true },
+  lastSharedAt: null,
+});
+/** The server keeps the answers; `broken`: ids that fail. */
+const answering = (list: Person[], broken = new Set<number>()) => {
+  const sent: [number, unknown][] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const id = Number(/^\/api\/people\/(\d+)$/.exec(url)?.[1]);
+    if (!id || init?.method !== 'PATCH') throw new TypeError('offline');
+    const body = JSON.parse(String(init.body)) as { recipeChecks: boolean };
+    sent.push([id, body]);
+    if (broken.has(id))
+      return Response.json({ error: { code: 'internal' } }, { status: 500 });
+    const p = list.find((x) => x.id === id)!;
+    return Response.json({ ...p, shares: { ...p.shares, ...body } });
+  });
+  return sent;
+};
+const press = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name }));
+
+it.each([
+  ['answered, closed or an older server', false],
+  ['not asked yet, with no recipes of their own', true],
+])('the message to the author: %s', async (_, asked) => {
+  await db.put(
+    'kv',
+    [
+      viewer(1, 'Zoe', true),
+      viewer(2, 'Anna', false),
+      viewer(3, 'Boris', undefined),
+      viewer(4, 'Vera', null, false),
+      ...(asked ? [viewer(5, 'Mom', null)] : []),
+    ],
+    'people',
+  );
+  await show(<KitchenScreen />);
+  await screen.findByRole('button', { name: 'New recipe' });
+  if (asked) await screen.findByText(TITLE);
+  else expect(screen.queryByText(TITLE)).toBeNull();
+});
+
+it('«Not now» answers for everyone not asked yet; the focus stays on the screen', async () => {
+  const people = [viewer(1, 'Zoe', null), viewer(2, 'Anna', null)];
+  const sent = answering(people);
+  await db.put('kv', people, 'people');
+  await show(<KitchenScreen />);
+  await screen.findByText(TITLE);
+  await press('Not now');
+  await waitFor(() => expect(screen.queryByText(TITLE)).toBeNull());
+  expect(sent).toEqual([
+    [1, { recipeChecks: false }],
+    [2, { recipeChecks: false }],
+  ]);
+  expect(document.activeElement?.textContent).toBe('Recipes');
+  expect(screen.queryByText('Recipe checks allowed')).toBeNull();
+});
+
+it('«Allow checks» for those named; closing is no answer; a retry sends what is left', async () => {
+  const people = [viewer(1, 'Zoe', null), viewer(2, 'Anna', null)];
+  const broken = new Set([2]);
+  const sent = answering(people, broken);
+  await db.put('kv', people, 'people');
+  await show(<KitchenScreen />);
+  await press('Learn more');
+  await screen.findByText('Zoe, Anna');
+  await press('Close');
+  expect(sent).toEqual([]);
+  screen.getByText(TITLE);
+
+  await press('Learn more');
+  await press('Allow checks');
+  await screen.findByRole('alert');
+  // Still about both, although one is answered.
+  screen.getByText('Zoe, Anna');
+  broken.clear();
+  sent.length = 0;
+  await press('Allow checks');
+  await screen.findByText('Recipe checks allowed');
+  expect(sent).toEqual([[2, { recipeChecks: true }]]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(screen.queryByText(TITLE)).toBeNull());
+  expect(document.activeElement?.textContent).toBe('Recipes');
 });

@@ -259,7 +259,7 @@ export function OtherCookScreen({
   );
 }
 
-/** Another person's recipe from the local copy: cooked, logged and copied, never changed or sent to the AI. */
+/** Another person's recipe from the local copy: cooked, logged and copied, never changed; checked when they allow it. */
 export function OtherRecipeScreen({
   person,
   id,
@@ -277,14 +277,35 @@ export function OtherRecipeScreen({
   const copies = useRecipes()?.filter((r) => r.copiedFrom === Number(id));
   const settings = useSettings();
   const diet = useProfile()?.diet;
+  const stored = useRecipeCheck(Number(id));
+  const withConsent = useAiConsent();
+  const ai = useAiStatus();
+  const hasAi = !!ai.status && ai.status.recognition !== 'not_configured';
+  const allowed = usePeople()?.some(
+    (p) => p.id === Number(person) && p.sharesWithMe.recipeChecks,
+  );
   // The copies too: «Save to my recipes» must not turn into «You already have a copy» at once.
-  if (waiting || !copies) return null;
+  if (waiting || !copies || stored === undefined) return null;
   if (!recipe) return <RecipeGone />;
   return (
     <RecipeView
       recipe={recipe}
       gone={gone}
-      unchecked={!!diet && hasDiet(diet)}
+      check={
+        diet && hasDiet(diet)
+          ? {
+              diet,
+              stored,
+              onCheck:
+                hasAi && allowed
+                  ? () =>
+                      withConsent('check', () =>
+                        checkRecipe(db, recipe.id, recipe.personId),
+                      )
+                  : undefined,
+            }
+          : undefined
+      }
       units={units}
       today={today}
       online={online}
@@ -362,8 +383,6 @@ type Props = {
   recipe: Recipe & Partial<Pick<OtherRecipe, 'personId' | 'author'>>;
   /** Another person's recipe is no longer open: only a serving or a cooking already started stays. */
   gone?: boolean;
-  /** The user has food restrictions this recipe was not checked against (AC-B.12). */
-  unchecked?: boolean;
   /** «Check against my restrictions» (ADR-0078): only with restrictions; the button only with `onCheck`. */
   check?: {
     diet: Diet;
@@ -420,7 +439,6 @@ type Props = {
 export function RecipeView({
   recipe,
   gone = false,
-  unchecked = false,
   check,
   today,
   online,
@@ -456,6 +474,12 @@ export function RecipeView({
   const [estimating, setEstimating] = useState(false);
   // The answer before the local copy is read again: no button flashes in between.
   const [answer, setAnswer] = useState<StoredCheck>();
+  // Not needed once it is stored: a check dropped with the access must not come back from here.
+  if (
+    answer &&
+    (gone || (check?.stored && check.stored.checkedAt >= answer.checkedAt))
+  )
+    setAnswer(undefined);
   const lastCheck =
     answer && !(check?.stored && check.stored.checkedAt >= answer.checkedAt)
       ? answer
@@ -848,7 +872,7 @@ export function RecipeView({
             </List>
           </div>
         )}
-        {theirs && (onCopy || unchecked || recipe.note) && (
+        {theirs && (onCopy || recipe.note) && (
           <div className="recipe__theirs">
             {onCopy && (
               <List>
@@ -881,12 +905,6 @@ export function RecipeView({
                 )}
               </List>
             )}
-            {unchecked && (
-              <p className="recipe__unchecked">
-                <Info aria-hidden="true" />
-                <span>{t('recipe.unchecked')}</span>
-              </p>
-            )}
             {recipe.note && (
               // The own one is read in the editor, which another person's recipe does not have.
               <List title={t('editor.note')}>
@@ -898,6 +916,12 @@ export function RecipeView({
           </div>
         )}
         <div className="recipe__ingredients">
+          {theirs && check && !checked && (
+            <p className="recipe__unchecked">
+              <Info aria-hidden="true" />
+              <span>{t('recipe.unchecked')}</span>
+            </p>
+          )}
           {check && recipe.ingredients.length > 0 && !recipe.per100 && (
             <RecipeCheck
               // The names as they are written now.
@@ -913,6 +937,7 @@ export function RecipeView({
               }
               diet={check.diet}
               online={online}
+              theirs={theirs}
               onCheck={check.onCheck}
               onAnswer={setAnswer}
             />
