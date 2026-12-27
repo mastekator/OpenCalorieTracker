@@ -10,6 +10,8 @@
 .version-card__head {
   display: flex;
   align-items: center;
+  /* Large text: the total goes under the device name. */
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -42,7 +44,7 @@
 .version-card__titles {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 min-content;
   min-width: 0;
 }
 
@@ -66,6 +68,7 @@
   flex: none;
   align-items: baseline;
   gap: var(--space-1);
+  margin-inline-start: auto;
   font-size: var(--text-headline-size);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -125,7 +128,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: end;
-  white-space: nowrap;
 }
 
 .version-card__thumb {

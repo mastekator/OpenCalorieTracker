@@ -1,7 +1,11 @@
 import { useState, type ComponentProps } from 'react';
 import { expect, fn } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { largerText, pastBox } from '../../../.storybook/largeText';
+import {
+  largerText,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
 import { DishRow } from '../DishRow/DishRow';
 import { DishGroupRow } from './DishGroupRow';
@@ -131,4 +135,20 @@ export const LongWord320: Story = {
 export const Long320LargeText: Story = {
   ...LongWord320,
   decorators: [largerText],
+};
+/** 200 %: «2 questions» wraps inside its pill instead of running onto the chevron. */
+export const Questions320LargestText: Story = {
+  args: full,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    await expect(
+      pastBox(canvasElement, '.dish-group, .dish-group__asks'),
+    ).toEqual([]);
+  },
+};
+export const Questions320LargestTextRussian: Story = {
+  ...Questions320LargestText,
+  globals: { ...Questions320LargestText.globals, ...ru },
 };

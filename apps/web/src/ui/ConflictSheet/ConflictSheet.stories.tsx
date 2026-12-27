@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import type { Meal } from '@oct/shared';
-import { pastBox } from '../../../.storybook/largeText';
+import { largestText, pastBox, textRect } from '../../../.storybook/largeText';
 import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
 import { ConflictSheet } from './ConflictSheet';
 
@@ -212,6 +212,21 @@ export const DishApartRu: Story = {
 export const DishDeleted: Story = {
   args: { ...deleted, mine: partChanged.mine },
 };
+/** Nothing leaves its card, and the total does not lie on the device name. */
+const cardsFit: Story['play'] = async ({ canvasElement }) => {
+  const { body } = canvasElement.ownerDocument;
+  await waitFor(() =>
+    expect(body.querySelectorAll('.version-card')).toHaveLength(2),
+  );
+  await expect(pastBox(body, '.version-card')).toEqual([]);
+  for (const head of body.querySelectorAll('.version-card__head')) {
+    const titles = textRect(head.querySelector('.version-card__titles')!);
+    const kcal = textRect(head.querySelector('.version-card__kcal')!);
+    await expect(titles.right <= kcal.left || titles.bottom <= kcal.top).toBe(
+      true,
+    );
+  }
+};
 /** 80 characters and a word of 40 at 320 px. */
 export const DishLong320: Story = {
   args: {
@@ -225,9 +240,24 @@ export const DishLong320: Story = {
     }),
   },
   globals: { viewport: { value: 'phone320' } },
-  play: async ({ canvasElement }) => {
-    await expect(
-      pastBox(canvasElement.ownerDocument.body, '.version-card'),
-    ).toEqual([]);
-  },
+  play: cardsFit,
+};
+/** 200 %: weight and kcal wrap in the card, the total goes under the device name. */
+export const DishPart320LargestText: Story = {
+  args: partChanged,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: cardsFit,
+};
+export const DishPart320LargestTextRu: Story = {
+  ...DishPart320LargestText,
+  globals: { ...DishPart320LargestText.globals, locale: 'ru' },
+};
+export const DishLong320LargestText: Story = {
+  ...DishLong320,
+  decorators: [largestText],
+};
+export const DishLong320LargestTextRu: Story = {
+  ...DishLong320LargestText,
+  globals: { ...DishLong320.globals, locale: 'ru' },
 };
