@@ -1726,6 +1726,7 @@ export const en = {
     goal_changed_sub:
       'It will be {n} kcal: {burn} burned {sign} {d} for {goal}.',
     goal_changed_n: 'It will be {n} kcal.',
+    goal_changed_protein: 'Protein: {n}% instead of {old}%.',
     for_lose: 'losing',
     for_gain: 'gaining',
     recalc: 'Recalculate',
