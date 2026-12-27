@@ -13,6 +13,9 @@ import { SessionContext } from '../../app/SessionContext';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { AiConsentProvider } from '../ai/AiConsent';
 import { renderLoaded } from '../../test-utils';
+import { ToastProvider } from '../../ui/Toast/Toast';
+import { MealEditScreen, type MealDraftState } from './MealEditScreen';
+import { CAMPUR_MEAL, lastWhole } from './parts.fixtures';
 import { RecognitionScreen, SLOW_MS, TIMEOUT_MS } from './RecognitionScreen';
 
 const URL = '/api/photos/p1/recognize';
@@ -395,6 +398,68 @@ describe('RecognitionScreen', () => {
       await waitFor(() =>
         expect(location.state).toMatchObject({ wholeQuestions }),
       );
+    });
+
+    it('a dish next to a package reaches the edit screen as one dish, with its question and last time (OCT-1426)', async () => {
+      barcodes = codes({
+        code: CODE,
+        result: { product, from: 'off', off: 'found' },
+      });
+      respond(
+        json(200, {
+          dishes: [
+            { ...dish, name: 'Yogurt', barcode: CODE },
+            ...CAMPUR_MEAL.dishes,
+          ],
+          questions: [],
+          wholeQuestions: CAMPUR_MEAL.wholeQuestions,
+        }),
+      );
+      const location = await setup();
+      await waitFor(() => expect(location.history.at(-1)).toBe(EDIT));
+      const state = location.state as Extract<
+        MealDraftState,
+        { dishes: unknown }
+      >;
+      cleanup();
+
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          names?: string[];
+          dishes?: unknown[];
+        };
+        return Response.json(
+          url === '/api/dishes/previous-whole'
+            ? body.names!.map(() => lastWhole(CAMPUR_MEAL.dishes, 1.5))
+            : (body.dishes ?? []).map(() => null),
+        );
+      });
+      await renderLoaded(
+        <I18nProvider>
+          <ToastProvider>
+            <MealEditScreen
+              dishes={state.dishes}
+              questions={state.questions}
+              wholeQuestions={state.wholeQuestions}
+              units="metric"
+              recognition="ready"
+              onSave={async () => {}}
+              onClose={() => {}}
+            />
+          </ToastProvider>
+        </I18nProvider>,
+      );
+      const folded = screen.getByRole('button', { name: /^Nasi campur, / });
+      expect(folded.getAttribute('aria-label')).toContain('5 parts');
+      expect(folded.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByText('Greek yogurt 2%')).toBeTruthy();
+      expect(screen.queryByText('Steamed rice')).toBeNull();
+      expect(
+        screen.getByRole('radiogroup', { name: /What is it\?/ }),
+      ).toBeTruthy();
+      expect(
+        await screen.findByRole('group', { name: /Replaces all parts/ }),
+      ).toBeTruthy();
     });
 
     it('glues the AI dishes with the product found by its barcode (ADR-0034 §2)', async () => {

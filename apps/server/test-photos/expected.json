@@ -3,6 +3,7 @@
   "photos": [
     {
       "file": "banana.jpg",
+      "groups": [],
       "level": "exact",
       "ref": 105,
       "simple": true,
@@ -12,6 +13,7 @@
     },
     {
       "file": "eggs.jpg",
+      "groups": [],
       "level": "exact",
       "ref": 215,
       "simple": true,
@@ -75,6 +77,7 @@
     },
     {
       "file": "noodles.jpg",
+      "groups": [{ "words": ["noodle", "mie", "bakmi"], "min": 4 }],
       "level": "notExact",
       "ref": 590,
       "dishes": [
@@ -110,12 +113,14 @@
     },
     {
       "file": "sausages.jpg",
+      "groups": [],
       "level": "exact",
       "per100": [191, 287],
       "dishes": [{ "words": ["sausage", "hot dog", "frankfurter", "wiener"] }]
     },
     {
       "file": "fried-eggs-toast.jpg",
+      "groups": [{ "words": ["egg", "toast", "bread"], "min": 2 }],
       "level": "notExact",
       "ref": 450,
       "dishes": [
@@ -137,6 +142,12 @@
     },
     {
       "file": "crepes-salad.jpg",
+      "groups": [
+        {
+          "words": ["crepe", "pancake", "blini", "blin", "wrap", "salad"],
+          "min": 2
+        }
+      ],
       "level": "notExact",
       "ref": 860,
       "dishes": [
@@ -146,6 +157,7 @@
     },
     {
       "file": "pastries.jpg",
+      "groups": [],
       "level": "notExact",
       "ref": 1290,
       "dishes": [
@@ -165,6 +177,7 @@
     },
     {
       "file": "fried-eggs-toast-peanut-allergy.jpg",
+      "groups": [{ "words": ["egg", "toast", "bread"], "min": 2 }],
       "diet": { "type": "none", "avoid": [], "custom": "аллергия на арахис" },
       "level": "notExact",
       "ref": 450,
@@ -175,6 +188,7 @@
     },
     {
       "file": "coffee-milk.jpg",
+      "groups": [],
       "level": "notExact",
       "ref": 150,
       "what": true,
@@ -182,6 +196,7 @@
     },
     {
       "file": "nasi-campur.jpg",
+      "groups": [{ "words": ["nasi campur", "nasi", "rice"], "min": 3 }],
       "level": "notExact",
       "ref": 780,
       "what": true,
@@ -202,6 +217,7 @@
     { "file": "chair.jpg", "empty": true },
     {
       "file": "siomay.jpg",
+      "groups": [{ "words": ["siomay", "dumpling", "fish cake"], "min": 4 }],
       "level": "notExact",
       "ref": 668,
       "dishes": [
@@ -215,6 +231,7 @@
     },
     {
       "file": "rice-bowl.jpg",
+      "groups": [{ "words": ["rice", "chicken", "nasi"], "min": 3 }],
       "level": "notExact",
       "ref": 681,
       "dishes": [

@@ -58,7 +58,7 @@ export const recipesTag = (recipes: RecipeName[]) =>
   namesTag('recipes', recipes);
 export const drinksTag = (drinks: OwnDrink[]) => namesTag('drinks', drinks);
 
-const MAX_QUESTIONS = 3;
+export const MAX_QUESTIONS = 3;
 
 /** What `sanitizeQuestions` got from the model and why it dropped questions: codes and counts only (OCT-1198). */
 export interface QuestionStats {
@@ -114,6 +114,8 @@ export function sanitizeQuestions(
   drinks: OwnDrink[] = [],
   locale = 'en',
   stats?: QuestionStats,
+  /** Fewer when questions about whole dishes took some of the 3 (ADR-0084 §4). */
+  max = MAX_QUESTIONS,
 ): AiQuestion[] {
   // Reset per call: a fallback model's answer is sanitized again.
   if (stats) {
@@ -251,7 +253,7 @@ export function sanitizeQuestions(
     (a, b) => Number(!!b.what) - Number(!!a.what) || kcalGap(b) - kcalGap(a),
   )) {
     if (asked.has(q.dish)) drop('dup_dish');
-    else if (out.length >= MAX_QUESTIONS) drop('over_max');
+    else if (out.length >= max) drop('over_max');
     else {
       asked.add(q.dish);
       out.push(q);

@@ -1,4 +1,5 @@
 import type { AiQuestion, RecognizedDish } from '../recognition.js';
+import { normalizeParts } from '../meals/parts.js';
 import { scaleMicros } from '../micros/micros.js';
 import { round1, type DishUnit } from '../units.js';
 import { amountGrams, defaultAmount } from './amount.js';
@@ -80,6 +81,7 @@ export function fromProduct(
 /**
  * Glues the AI's dishes and the products found by the photo's barcodes (ADR-0034 §2).
  * One code gives one dish (E-11): later AI dishes with the same code are dropped.
+ * A row with a package on it stands apart from the dish on its plate (ADR-0084 §3).
  * `from` gets, for each glued AI dish, its index in `dishes`, to move questions with it (OCT-1198).
  */
 export function mergePackages(
@@ -204,6 +206,10 @@ export function mergePackages(
         // Gross → edible the server applied (ADR-0039 §5); a package has no inedible parts.
         ...(dish.edible && { edible: dish.edible }),
         ...pack,
+        // Lost here, a dish came to the edit screen as separate rows (OCT-1426).
+        ...(barcode === null &&
+          !dish.printed &&
+          dish.partOf && { partOf: dish.partOf }),
       });
     }
   }
@@ -218,7 +224,7 @@ export function mergePackages(
       from,
     });
   }
-  return out;
+  return normalizeParts(out);
 }
 
 /** Questions about the AI's dishes, pointed at the glued ones; a dropped dish's question goes (OCT-1198). */

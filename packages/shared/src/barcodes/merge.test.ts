@@ -415,6 +415,53 @@ describe('mergePackages', () => {
   });
 });
 
+describe('dishes with parts (ADR-0084 §3)', () => {
+  const partOf = { id: 'p', name: 'Rice with chicken' };
+  const part = (name: string, over: Partial<PackageHintDish> = {}) =>
+    ai({ name, partOf, ...over });
+  const groups = (...args: Parameters<typeof mergePackages>) =>
+    mergePackages(...args).map((d) => [d.name, d.partOf?.id ?? null]);
+
+  it('a dish stays a dish next to a package', () => {
+    const got = mergePackages(
+      [part('Rice'), ai({ barcode: A }), part('Chicken')],
+      [hit(A, product())],
+    );
+    expect(got.map((d) => [d.name, d.partOf ?? null])).toEqual([
+      ['Rice', partOf],
+      ['Greek yogurt 2%', null],
+      ['Chicken', partOf],
+    ]);
+  });
+
+  it('a row with a package on it stands apart, whatever its code gave', () => {
+    const rest = [part('Rice'), part('Chicken')];
+    for (const [over, lookups] of [
+      [{ barcode: A }, [hit(A, product())]],
+      [{ barcode: A }, [hit(A, product({ name: 'Yogurt', kcal100: null }))]],
+      [{ barcode: A }, []],
+      [{ label: true }, []],
+      [{ printed: hit(B, product({ code: B })) }, []],
+      [{ printed: hit(B, null) }, []],
+    ] satisfies [Partial<PackageHintDish>, ReturnType<typeof hit>[]][])
+      expect(
+        groups([part('Yogurt', over), ...rest], lookups).map(([, id]) => id),
+      ).toEqual([null, 'p', 'p']);
+  });
+
+  it('one part left is an ordinary row', () => {
+    expect(
+      groups(
+        [part('Rice'), part('Yogurt', { barcode: A })],
+        [hit(A, product())],
+      ),
+    ).toEqual([
+      ['Rice', null],
+      ['Greek yogurt 2%', null],
+    ]);
+  });
+});
+
 describe('remapQuestions (OCT-1198)', () => {
   const ask = (dish: number) => ({ dish, guess: 0 }) as AiQuestion;
   it('keeps questions on their dishes when a repeated code drops a dish before them', () => {

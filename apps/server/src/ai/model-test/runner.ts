@@ -7,6 +7,7 @@ import {
   type AiTestPhoto,
   type AiTestStopReason,
   type RecognizedDish,
+  type WholeQuestion,
 } from '@oct/shared';
 import { readBarcodes } from '../../barcodes/read.js';
 import { ApiError } from '../../http/errors.js';
@@ -115,6 +116,7 @@ export async function testPhotos(
       file: string,
       stats: QuestionStats,
       kept: AiQuestion[],
+      whole: WholeQuestion[],
     ) => void;
     /** The dishes of a recognized photo, on edible grams like the app shows them. */
     onDishes?: (file: string, dishes: RecognizedDish[]) => void;
@@ -150,7 +152,12 @@ export async function testPhotos(
           [],
           stats,
         );
-        opts.onQuestions?.(exp.file, stats, answer.questions);
+        opts.onQuestions?.(
+          exp.file,
+          stats,
+          answer.questions,
+          answer.wholeQuestions ?? [],
+        );
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(answer, () => new Map(), 'en');
         opts.onDishes?.(exp.file, got.dishes);
@@ -163,7 +170,7 @@ export async function testPhotos(
           ...photo,
           ...checked,
           ...checkBase(exp, based, checked.result),
-          questions: got.questions.length,
+          questions: got.questions.length + (got.wholeQuestions?.length ?? 0),
         };
       }
     } catch (err) {

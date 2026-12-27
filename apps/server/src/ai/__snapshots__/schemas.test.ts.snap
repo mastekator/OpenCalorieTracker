@@ -1145,6 +1145,9 @@ exports[`model response schemas (OCT-437) > recognize with diet and ingredients:
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "printedBarcode": {
             "type": [
               "string",
@@ -1191,8 +1194,28 @@ exports[`model response schemas (OCT-437) > recognize with diet and ingredients:
           "printedBarcode",
           "packG",
           "pieces",
+          "plate",
           "mayContain",
           "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
         ],
         "type": "object",
       },
@@ -1265,6 +1288,9 @@ exports[`model response schemas (OCT-437) > recognize with diet and ingredients:
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -1281,6 +1307,7 @@ exports[`model response schemas (OCT-437) > recognize with diet and ingredients:
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -1288,6 +1315,7 @@ exports[`model response schemas (OCT-437) > recognize with diet and ingredients:
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],
@@ -1418,6 +1446,9 @@ exports[`model response schemas (OCT-437) > recognize with ingredients: no optio
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "printedBarcode": {
             "type": [
               "string",
@@ -1464,7 +1495,27 @@ exports[`model response schemas (OCT-437) > recognize with ingredients: no optio
           "printedBarcode",
           "packG",
           "pieces",
+          "plate",
           "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
         ],
         "type": "object",
       },
@@ -1537,6 +1588,9 @@ exports[`model response schemas (OCT-437) > recognize with ingredients: no optio
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -1553,6 +1607,7 @@ exports[`model response schemas (OCT-437) > recognize with ingredients: no optio
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -1560,6 +1615,7 @@ exports[`model response schemas (OCT-437) > recognize with ingredients: no optio
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],
@@ -1660,6 +1716,9 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "printedBarcode": {
             "type": [
               "string",
@@ -1706,6 +1765,26 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "printedBarcode",
           "packG",
           "pieces",
+          "plate",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
         ],
         "type": "object",
       },
@@ -1778,6 +1857,9 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -1794,6 +1876,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -1801,6 +1884,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],

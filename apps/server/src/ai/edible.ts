@@ -8,6 +8,7 @@ import {
   type AiQuestion,
   type Edible,
   type RecognizedDish,
+  type WholeQuestion,
 } from '@oct/shared';
 
 /** Prompt rules for gross weight and the edible share, shared by recognition and refining (ADR-0039 §2). */
@@ -50,7 +51,12 @@ export function edibleHints(d: RecognizedDish) {
   };
 }
 
-type Answer<D> = { dishes: D[]; questions: AiQuestion[] };
+type Answer<D> = {
+  dishes: D[];
+  questions: AiQuestion[];
+  /** Passed through; they come first within the limit of 3 (ADR-0084 §4). */
+  wholeQuestions?: WholeQuestion[];
+};
 
 /** The key a share is remembered by: a known reference key, else the name's key. */
 export const edibleKey = (d: Pick<RecognizedDish, 'name' | 'edibleRef'>) =>
@@ -82,7 +88,7 @@ export function pickEdible(
  * hints never leave the server. `prefs` reads the user's shares by key; they never reach the prompt.
  */
 export function applyEdible<D extends RecognizedDish>(
-  { dishes, questions }: Answer<D>,
+  { dishes, questions, wholeQuestions }: Answer<D>,
   prefs: (keys: string[]) => Map<string, number>,
   locale: string,
   isFixed: (dish: D) => boolean = () => false,
@@ -147,6 +153,7 @@ export function applyEdible<D extends RecognizedDish>(
     questions: [
       ...asked,
       ...questions.filter((q) => !askedDishes.has(q.dish)),
-    ].slice(0, MAX_QUESTIONS),
+    ].slice(0, MAX_QUESTIONS - (wholeQuestions?.length ?? 0)),
+    ...(wholeQuestions && { wholeQuestions }),
   };
 }
