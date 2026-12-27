@@ -63,6 +63,29 @@ describe('applyMealPatch + sameMealContent', () => {
     ).toBe(true);
   });
 
+  it('compares the dish of a part: no mark and null are the same (ADR-0084 §2)', () => {
+    const partOf = { id: 'a', name: 'Bowl' };
+    const whole = {
+      ...meal,
+      items: [dish, dish].map((i) => ({ ...i, partOf })),
+    };
+    const as = (p?: object | null) =>
+      applyMealPatch(whole, {
+        items: [input, input].map((i) => ({
+          ...i,
+          partOf: p as typeof partOf,
+        })),
+      });
+    expect(sameMealContent(as(partOf), whole)).toBe(true);
+    expect(sameMealContent(as({ ...partOf, name: 'Soup' }), whole)).toBe(false);
+    expect(sameMealContent(as({ ...partOf, id: 'b' }), whole)).toBe(false);
+    expect(sameMealContent(as(), whole)).toBe(false);
+    expect(sameMealContent(as(), as(null))).toBe(true);
+    expect(
+      sameMealContent(applyMealPatch(whole, { mealType: 'breakfast' }), whole),
+    ).toBe(true);
+  });
+
   it('dishes compare in order', () => {
     const two = { ...meal, items: [dish, { ...dish, name: 'Tea' }] };
     const swapped = { ...meal, items: [{ ...dish, name: 'Tea' }, dish] };

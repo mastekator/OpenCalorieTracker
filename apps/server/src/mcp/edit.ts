@@ -28,13 +28,14 @@ import { isOwnEntry, markMcpEdit, type McpKind } from './mark.js';
 import { mcpMeal, type Tool, type ToolCtx } from './read.js';
 import {
   CHANGE,
-  dishArg,
   doseOut,
   drinkOut,
   invalid,
+  mealDishArg,
   notFound,
   toItem,
   when,
+  withPart,
   zodInvalid,
 } from './write.js';
 
@@ -60,7 +61,7 @@ const editMealArgs = z.object({
   mealType: mealTypeSchema.optional(),
   dishes: z
     .array(
-      dishArg.extend({
+      mealDishArg.extend({
         index: z
           .number()
           .int()
@@ -157,6 +158,42 @@ const changedDish = (old: MealItem, d: EditDish, i: number): MealItemInput => {
 };
 
 /**
+ * The dish each edited row is a part of. No `partOf` keeps the row's own; the id of a dish of the
+ * meal joins it and keeps its picture. The first new name renames the whole dish.
+ */
+const editedParts = (before: MealItem[], dishes: EditDish[]) => {
+  const known = new Map(
+    before.flatMap(({ partOf: p }) =>
+      p
+        ? [
+            [
+              p.id,
+              {
+                id: p.id,
+                name: p.name,
+                ...(p.illustrationManual && { illustration: p.illustration }),
+              },
+            ],
+          ]
+        : [],
+    ),
+  );
+  const renamed = new Map<string, string>();
+  for (const { partOf: p } of dishes)
+    if (p && !renamed.has(p.id) && p.name !== known.get(p.id)?.name)
+      renamed.set(p.id, p.name);
+  return dishes.map((d) => {
+    const p =
+      d.partOf === undefined && d.index !== undefined
+        ? before[d.index]?.partOf
+        : d.partOf;
+    if (!p) return null;
+    const dish = known.get(p.id) ?? { id: p.id, name: p.name };
+    return { ...dish, name: renamed.get(p.id) ?? dish.name };
+  });
+};
+
+/**
  * Edit and delete tools (ADR-0062 §2, §4, §6), visible only with write access. An edit needs the
  * entry's `rev`; deletion — an entry the assistant logged that nobody changed since.
  */
@@ -174,7 +211,7 @@ export const editTools = (deps: AppDeps): Record<string, Tool> => {
   return {
     edit_meal: {
       description:
-        "Edit a meal by its clientId and `rev` of list_meals. `dishes` replaces the list: {index, …changes} keeps the meal's dish (grams alone rescale kcal and macros), any other is a new dish as in log_meal. Removing a dish works only on a meal the assistant logged. The photo stays. Answers `before` and `after`; `conflict` — the meal changed since, nothing saved.",
+        "Edit a meal by its clientId and `rev` of list_meals. `dishes` replaces the list: {index, …changes} keeps the meal's dish (grams alone rescale kcal and macros), any other is a new dish as in log_meal. `partOf` groups dishes into one with parts, null takes a part out, omitted keeps it as is; a new name renames the whole dish. Removing a dish works only on a meal the assistant logged. The photo stays. Answers `before` and `after`; `conflict` — the meal changed since, nothing saved.",
       args: editMealArgs,
       annotations: CHANGE,
       visible: canWrite,
@@ -189,13 +226,18 @@ export const editTools = (deps: AppDeps): Record<string, Tool> => {
         let items: MealItemInput[] | undefined;
         if (a.dishes) {
           const kept = new Set<number>();
+          const parts = editedParts(before.items, a.dishes);
           items = a.dishes.map((d, i) => {
             if (d.index === undefined) {
               const it = toItem(db, userId, ctx.settings.locale, d, i);
               // As log_meal saves it: a dish typed by the assistant is 'api'.
-              return it.source === 'manual'
-                ? { ...it, source: 'api' as DishSource }
-                : it;
+              return withPart(
+                it.source === 'manual'
+                  ? { ...it, source: 'api' as DishSource }
+                  : it,
+                parts[i],
+                i,
+              );
             }
             const old = before.items[d.index];
             if (!old)
@@ -204,7 +246,7 @@ export const editTools = (deps: AppDeps): Record<string, Tool> => {
                 `Expected 0–${before.items.length - 1}`,
               );
             kept.add(d.index);
-            return changedDish(old, d, i);
+            return withPart(changedDish(old, d, i), parts[i], i);
           });
           if (!own && before.items.some((_, i) => !kept.has(i))) throw notOwn();
         }

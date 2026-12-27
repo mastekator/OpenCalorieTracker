@@ -158,6 +158,7 @@ export * from './ai-consent.js';
 export * from './meals.js';
 export * from './meals/content.js';
 export * from './meals/copy.js';
+export * from './meals/parts.js';
 export * from './meals/split.js';
 export * from './nutrition.js';
 export * from './micros/micros.js';

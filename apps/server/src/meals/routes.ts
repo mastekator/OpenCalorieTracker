@@ -7,6 +7,7 @@ import {
   mealInputSchema,
   mealPatchSchema,
   nameKey,
+  normalizeParts,
   previousDishesSchema,
   sameMealContent,
   type Meal,
@@ -116,8 +117,9 @@ export function mealStore({
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
          fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id,
-         ready_dish_id, may_contain, micros, given_g)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ready_dish_id, may_contain, micros, given_g,
+         part_of_id, part_of_name, part_of_key, part_of_illustration)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
@@ -135,7 +137,7 @@ export function mealStore({
         ? id
         : null;
     };
-    items.forEach((i, pos) => {
+    normalizeParts(items).forEach((i, pos) => {
       const isAi = i.source === 'ai';
       // A quick dish has no amount and is never matched by name (ADR-0044 §1).
       const d = i.source === 'quick' ? undefined : i;
@@ -166,6 +168,10 @@ export function mealStore({
         // An empty object is stored as unknown; scaleMicros drops `known` entries without a value.
         storedMicros(d?.micros),
         d?.givenG ?? null,
+        d?.partOf?.id ?? null,
+        d?.partOf?.name ?? null,
+        d?.partOf ? nameKey(d.partOf.name) : null,
+        d?.partOf?.illustration ?? null,
       );
       if (d)
         remember(

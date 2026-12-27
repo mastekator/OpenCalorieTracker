@@ -844,6 +844,69 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
     );
     expect(names).not.toContain('get_supplements');
   });
+
+  it.each([
+    ['an old AI dish', 'ai', {}, true],
+    ['a manual dish', 'manual', {}, false],
+    [
+      'an AI dish with fiber from the label',
+      'ai',
+      { label: ['fiberG'] },
+      false,
+    ],
+  ] as const)(
+    'marks fiber as an estimate: %s',
+    async (_, source, mark, estimated) => {
+      const t = await setup();
+      t.db
+        .prepare(
+          `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal, updated_at)
+         SELECT id, 'female', '1990-01-01', 165, 60, 'light', 'maintain', 0 FROM users WHERE email = 'b@example.com'`,
+        )
+        .run();
+      expect(
+        (
+          await t.call('PATCH', '/api/account/settings', {
+            microsEnabled: true,
+          })
+        ).status,
+      ).toBe(200);
+      const day = '2026-07-01';
+      const meal = {
+        clientId: randomUUID(),
+        eatenAt: `${day}T09:00:00.000Z`,
+        tzOffsetMin: 0,
+        localDate: day,
+        mealType: 'lunch',
+        items: [
+          {
+            name: 'Oats',
+            grams: 100,
+            kcal: 380,
+            proteinG: 13,
+            fatG: 7,
+            carbsG: 60,
+            source,
+            micros: { fiberG: 4, ...mark },
+          },
+        ],
+      };
+      expect((await t.call('POST', '/api/meals', meal)).status).toBe(201);
+      const tool = async (name: string, args: unknown) =>
+        (await t.rpc('tools/call', { name, arguments: args })).result
+          .structuredContent;
+      const flag = estimated ? { estimated: true } : {};
+      expect((await tool('get_day', { date: day })).micros.fiberG).toEqual({
+        total: 4,
+        reference: 25,
+        ...flag,
+      });
+      expect(
+        (await tool('list_meals', { from: day, to: day })).meals[0].dishes[0]
+          .micros,
+      ).toEqual({ fiberG: 4, ...flag });
+    },
+  );
 });
 
 describe('MCP log_meal (ADR-0062 §4, §5)', () => {
@@ -1895,6 +1958,158 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
       dishes: users.dishes,
     });
     await t.notOwn({ kind: 'meal', id: users.clientId });
+  });
+
+  it('groups, ungroups and renames a dish with its parts (ADR-0084 §10, AC-H.2)', async () => {
+    const t = await editor();
+    const row = (name: string) => ({ name, grams: 100, kcal: 100 });
+    const curry = { id: 'c', name: 'Curry' };
+    const parts = (m: { dishes: { partOf: unknown }[] }) =>
+      m.dishes.map((d) => d.partOf);
+    const { meal } = await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [
+        { ...row('Rice'), partOf: curry },
+        { ...row('Sauce'), partOf: curry },
+        row('Bread'),
+        { name: 'Tea', kcal: 40 },
+      ],
+    });
+    expect(parts(meal)).toEqual([curry, curry, null, null]);
+    const [listed] = (
+      await t.tool('list_meals', { from: meal.localDate, to: meal.localDate })
+    ).meals;
+    expect(listed).toEqual(meal);
+    t.db.exec(
+      "UPDATE meal_items SET part_of_illustration = 'soup' WHERE part_of_id = 'c'",
+    );
+
+    let { rev } = meal;
+    const edit = async (dishes: unknown[]) => {
+      const { after } = await t.tool('edit_meal', {
+        id: meal.clientId,
+        rev,
+        dishes,
+      });
+      rev = after.rev;
+      return after;
+    };
+    const pictures = () =>
+      t.db
+        .prepare(
+          'SELECT part_of_illustration FROM meal_items WHERE part_of_id IS NOT NULL',
+        )
+        .pluck()
+        .all();
+    const keep = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }];
+    const set = (at: number, change: object) =>
+      keep.map((d, i) => (i === at ? { ...d, ...change } : d));
+
+    // Not named: nothing changes, the picture picked by hand included.
+    const heavier = await edit(set(0, { grams: 200 }));
+    expect(heavier.dishes[0]).toMatchObject({ kcal: 200, partOf: curry });
+    expect(parts(heavier)).toEqual([curry, curry, null, null]);
+    expect(pictures()).toEqual(['soup', 'soup']);
+    // A row joins, and a new one with it.
+    expect(
+      parts(
+        await edit([
+          ...set(2, { partOf: curry }),
+          { ...row('Peas'), partOf: curry },
+        ]),
+      ),
+    ).toEqual([curry, curry, curry, null, curry]);
+    expect(pictures()).toEqual(['soup', 'soup', 'soup', 'soup']);
+    await edit(keep);
+    // The first new name renames the whole dish; the old one is not new.
+    const thai = { id: 'c', name: 'Thai curry' };
+    expect(
+      parts(
+        await edit([
+          { index: 0, partOf: curry },
+          { index: 1, partOf: thai },
+          { index: 2, partOf: { id: 'c', name: 'Other' } },
+          { index: 3 },
+        ]),
+      ),
+    ).toEqual([thai, thai, thai, null]);
+    expect(pictures()).toEqual(['soup', 'soup', 'soup']);
+    // One part out, then another: the last one is an ordinary row.
+    expect(parts(await edit(set(1, { partOf: null })))).toEqual([
+      thai,
+      null,
+      thai,
+      null,
+    ]);
+    expect(parts(await edit(set(0, { partOf: null })))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+
+    for (const [name, args] of [
+      [
+        'edit_meal',
+        { id: meal.clientId, rev, dishes: set(3, { partOf: curry }) },
+      ],
+      ['log_meal', { key: 'meal-0002', dishes: [{ kcal: 40, partOf: curry }] }],
+    ] as const) {
+      const r = await t.res(name, args);
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toContain('.partOf');
+    }
+    expect(t.meal(meal.clientId)!.edit_rev).toBe(rev);
+  });
+
+  it("groups the user's own meal but still removes no dish from it", async () => {
+    const t = await editor();
+    const row = (name: string) => ({
+      name,
+      grams: 100,
+      kcal: 100,
+      proteinG: 1,
+      fatG: 1,
+      carbsG: 1,
+      source: 'manual',
+    });
+    const res = await t.call('POST', '/api/meals', {
+      clientId: randomUUID(),
+      eatenAt: '2026-01-05T09:00:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-01-05',
+      mealType: 'lunch',
+      items: [row('Rice'), row('Sauce')],
+    });
+    const { clientId, editRev } = (await res.json()) as {
+      clientId: string;
+      editRev: number;
+    };
+    const partOf = { id: 'c', name: 'Curry' };
+    const { after } = await t.tool('edit_meal', {
+      id: clientId,
+      rev: editRev,
+      dishes: [
+        { index: 0, partOf },
+        { index: 1, partOf },
+      ],
+    });
+    expect(after.dishes).toMatchObject([{ partOf }, { partOf }]);
+    const removing = await t.res('edit_meal', {
+      id: clientId,
+      rev: after.rev,
+      dishes: [{ index: 0 }],
+    });
+    expect(JSON.parse(removing.content[0].text).error).toBe('not_own_entry');
+    const apart = await t.tool('edit_meal', {
+      id: clientId,
+      rev: after.rev,
+      dishes: [{ index: 0, partOf: null }, { index: 1 }],
+    });
+    expect(apart.after.dishes).toMatchObject([
+      { partOf: null },
+      { partOf: null },
+    ]);
   });
 
   it('edits a drink and a recipe by rev', async () => {

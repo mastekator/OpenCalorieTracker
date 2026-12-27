@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  inputItem,
   readyLeftG,
   uuid,
   type Meal,
@@ -65,6 +66,27 @@ const quick: MealItemInput = {
   fatG: 6,
   carbsG: 7,
 };
+
+const part = (
+  name: string,
+  grams: number,
+  id = 'plate',
+  whole = 'Rice plate',
+): MealItemInput => ({
+  name,
+  grams,
+  unit: 'g',
+  kcal: grams * 2,
+  proteinG: grams / 10,
+  fatG: grams / 20,
+  carbsG: grams / 5,
+  source: 'manual',
+  partOf: { id, name: whole },
+});
+/** A dish with three parts. */
+const plate = [part('Rice', 200), part('Chicken', 120), part('Sauce', 30.5)];
+const groups = (m: { items: Meal['items'] | Offer['items'] }) =>
+  m.items.map((i) => [i.name, i.grams, i.partOf?.name ?? null]);
 
 /** Ann (admin), Bob and Eve; Ann and Bob are linked. */
 async function setup() {
@@ -302,6 +324,46 @@ describe('sending', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('splits a dish with all its parts by one share (ADR-0084 §8)', async () => {
+    const t = await setup();
+    // The parts need not stand together.
+    const meal = await t.addMeal([plate[0]!, tea, plate[1]!, plate[2]!]);
+    const { split, meal: mine } = await t.send(meal, {
+      dish: { partOfId: 'plate' },
+      parts: 4,
+    });
+    expect(split.dishName).toBe('Rice plate');
+    expect(mine.items.map((i) => [i.name, i.grams, i.givenG])).toEqual([
+      ['Rice', 50, 150],
+      ['Tea', 200, null],
+      ['Chicken', 30, 90],
+      ['Sauce', 7.6, 22.9],
+    ]);
+    expect(mine.items.map((i) => i.partOf?.id)).toEqual([
+      'plate',
+      undefined,
+      'plate',
+      'plate',
+    ]);
+  });
+
+  it('names the part that is too small, and refuses an unknown dish', async () => {
+    const t = await setup();
+    const meal = await t.addMeal([tea, plate[0]!, part('Salt', 0.1)]);
+    const refused = async (partOfId: string) =>
+      t.ann.call('POST', '/splits', t.input(meal, { dish: { partOfId } }));
+    expect(await refused('plate')).toEqual({
+      status: 400,
+      body: { error: { code: 'split_too_small', details: { name: 'Salt' } } },
+    });
+    expect(await refused('other')).toMatchObject({
+      status: 400,
+      body: code('validation_failed'),
+    });
+    expect(await t.readMeal(meal.id)).toEqual(meal);
+    expect(t.count()).toBe(0);
+  });
+
   it('answers a repeat with the first result, also of a parallel request', async () => {
     const t = await setup();
     const meal = await t.addMeal([pizza], true);
@@ -487,6 +549,163 @@ describe('getting the whole back', () => {
     // Edited since the split: the mark stays.
     expect(back!.split).toBe(true);
     expect(mine.items).toHaveLength(2);
+  });
+
+  describe('of a dish with parts (ADR-0084 §8)', () => {
+    const wholePlate = plate.map((i) => [
+      i.name,
+      i.source === 'quick' ? null : i.grams,
+      'Rice plate',
+    ]);
+    const dish = { partOfId: 'plate' };
+    const patch = async (t: Setup, meal: Meal, items: MealItemInput[]) => {
+      const res = await t.ann.call<Meal>('PATCH', `/meals/${meal.id}`, {
+        items,
+      });
+      expect(res.status).toBe(200);
+      return res.body;
+    };
+    const undo = async (t: Setup, id: number) => {
+      const res = await t.act(id, 'recall', { restore: true });
+      expect(res.status).toBe(200);
+      return res.body.meal!;
+    };
+
+    it('untouched: exactly as it was', async () => {
+      const t = await setup();
+      const meal = await t.addMeal([...plate, tea]);
+      const { split } = await t.send(meal, { dish, parts: 7, mine: 3 });
+      const back = await undo(t, split.id);
+      expect(back.items).toEqual(meal.items);
+    });
+
+    it('taken apart: whole weights, the rows stay separate', async () => {
+      const t = await setup();
+      const meal = await t.addMeal(plate);
+      const { split, meal: mine } = await t.send(meal, { dish });
+      await patch(
+        t,
+        meal,
+        mine.items.map((i) => ({ ...inputItem(i), partOf: null })),
+      );
+      const back = await undo(t, split.id);
+      expect(dishes(back)).toEqual(dishes(meal));
+      expect(back.items.map((i) => i.partOf)).toEqual([null, null, null]);
+    });
+
+    it('renamed: whole weights under the new name', async () => {
+      const t = await setup();
+      const meal = await t.addMeal(plate);
+      const { split, meal: mine } = await t.send(meal, { dish });
+      await patch(
+        t,
+        meal,
+        mine.items.map((i) => ({
+          ...inputItem(i),
+          partOf: { id: 'plate', name: 'Lunch box' },
+        })),
+      );
+      const back = await undo(t, split.id);
+      expect(dishes(back)).toEqual(dishes(meal));
+      expect(back.items.map((i) => i.partOf?.name)).toEqual(
+        Array(3).fill('Lunch box'),
+      );
+    });
+
+    it('deleted: the given parts come back as the dish', async () => {
+      const t = await setup();
+      const meal = await t.addMeal([...plate, tea]);
+      const { split } = await t.send(meal, { dish });
+      await patch(t, meal, [tea]);
+      expect(groups(await undo(t, split.id))).toEqual([
+        ['Tea', 200, null],
+        ['Rice', 100, 'Rice plate'],
+        ['Chicken', 60, 'Rice plate'],
+        ['Sauce', 15.2, 'Rice plate'],
+      ]);
+    });
+
+    it('one part of three deleted: its given share joins the dish', async () => {
+      const t = await setup();
+      const meal = await t.addMeal(plate);
+      const { split, meal: mine } = await t.send(meal, { dish });
+      await patch(t, meal, mine.items.slice(0, 2).map(inputItem));
+      expect(groups(await undo(t, split.id))).toEqual([
+        ['Rice', 200, 'Rice plate'],
+        ['Chicken', 120, 'Rice plate'],
+        ['Sauce', 15.2, 'Rice plate'],
+      ]);
+    });
+
+    it('one part split and deleted: it returns to its dish', async () => {
+      const t = await setup();
+      const meal = await t.addMeal(plate);
+      const { split, meal: mine } = await t.send(meal, { dish: 1 });
+      await patch(t, meal, [mine.items[0]!, mine.items[2]!].map(inputItem));
+      expect(groups(await undo(t, split.id))).toEqual([
+        ['Rice', 200, 'Rice plate'],
+        ['Sauce', 30.5, 'Rice plate'],
+        ['Chicken', 60, 'Rice plate'],
+      ]);
+    });
+
+    it('two identical dishes: the one that was split', async () => {
+      const t = await setup();
+      const second = plate.map((i) => ({
+        ...i,
+        partOf: { id: 'second', name: 'Rice plate' },
+      }));
+      const a = await t.send(await t.addMeal([...plate, ...second]), { dish });
+      const b = await t.send(a.meal, { dish: { partOfId: 'second' } });
+      const back = await undo(t, b.split.id);
+      expect(back.items.map((i) => i.grams)).toEqual([
+        100, 60, 15.3, 200, 120, 30.5,
+      ]);
+    });
+
+    it.each([
+      ['an equal part', 200],
+      ['a part of another weight', 300],
+    ])('a changed part leaves %s of another dish alone', async (_, grams) => {
+      const t = await setup();
+      const first = [part('Rice', grams, 'first'), part('Egg', 50, 'first')];
+      const a = await t.send(await t.addMeal([...first, ...plate]), {
+        dish: { partOfId: 'first' },
+      });
+      const b = await t.send(a.meal, { dish });
+      const items = b.meal.items.map(inputItem);
+      await patch(
+        t,
+        b.meal,
+        items.map((i, n) => (n === 2 ? { ...i, kcal: 1 } : i)),
+      );
+      const back = await undo(t, b.split.id);
+      expect(back.items[0]).toMatchObject({
+        grams: grams / 2,
+        givenG: grams / 2,
+      });
+      expect(back.items[2]).toMatchObject({ kcal: 1, givenG: null });
+      expect(groups(back).slice(2)).toEqual([
+        ['Rice', 100, 'Rice plate'],
+        ['Chicken', 120, 'Rice plate'],
+        ['Sauce', 30.5, 'Rice plate'],
+        ['Rice', 100, 'Rice plate'],
+      ]);
+    });
+
+    it('a snapshot from before parts keeps the dish the rows are in now', async () => {
+      const t = await setup();
+      const meal = await t.addMeal(plate);
+      const { split } = await t.send(meal, { dish });
+      const items = JSON.parse(
+        t.db.prepare('SELECT items FROM splits').pluck().get() as string,
+      ) as Record<string, MealItemInput>[];
+      for (const d of items)
+        for (const k of ['before', 'mine', 'given'])
+          delete (d[k] as { partOf?: unknown }).partOf;
+      t.db.prepare('UPDATE splits SET items = ?').run(JSON.stringify(items));
+      expect(groups(await undo(t, split.id))).toEqual(wholePlate);
+    });
   });
 
   it.each([
@@ -1143,6 +1362,75 @@ describe('the recipient', () => {
     ]);
     expect((await t.bob.sync()).illustrationChoices).toBeUndefined();
   });
+
+  it('gets a dish with its parts, also inside a whole meal (ADR-0084 §8)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([...plate, tea]));
+    const expected = [
+      ['Rice', 100, 'Rice plate'],
+      ['Chicken', 60, 'Rice plate'],
+      ['Sauce', 15.2, 'Rice plate'],
+      ['Tea', 100, null],
+    ];
+    const [offer] = await offers(t);
+    expect(groups(offer!)).toEqual(expected);
+    expect(offer!.items[3]).not.toHaveProperty('partOf');
+    const { body } = await accept(t, split.id);
+    expect(groups(body)).toEqual(expected);
+    expect(new Set(body.items.map((i) => i.partOf?.id)).size).toBe(2);
+    // The picture was automatic and stays so.
+    expect(body.items[0]!.partOf).toMatchObject({
+      illustration: offer!.items[0]!.partOf!.illustration,
+      illustrationManual: false,
+    });
+  });
+
+  it('gets one part of a dish as an ordinary row', async () => {
+    const t = await setup();
+    const { split, meal } = await t.send(await t.addMeal(plate), { dish: 1 });
+    expect(split.dishName).toBe('Chicken');
+    expect(groups(meal)[1]).toEqual(['Chicken', 60, 'Rice plate']);
+    expect(groups((await offers(t))[0]!)).toEqual([['Chicken', 60, null]]);
+    expect(groups((await accept(t, split.id)).body)).toEqual([
+      ['Chicken', 60, null],
+    ]);
+  });
+
+  it.each([
+    ['chosen for the dish', 'coffee', 'coffee'],
+    ['remembered for its name', undefined, 'soup'],
+  ] as const)(
+    "sees and keeps the sender's picture %s",
+    async (_, picked, illustration) => {
+      const t = await setup();
+      await t.ann.call('PUT', '/illustrations/choices', {
+        name: 'Rice plate',
+        illustration: 'soup',
+      });
+      const { split } = await t.send(
+        await t.addMeal(
+          plate.map((i) => ({
+            ...i,
+            partOf: {
+              id: 'plate',
+              name: 'Rice plate',
+              ...(picked && { illustration: picked }),
+            },
+          })),
+        ),
+        { dish: { partOfId: 'plate' } },
+      );
+      expect((await offers(t))[0]!.items[0]!.partOf).toEqual({
+        id: 'plate',
+        name: 'Rice plate',
+        illustration,
+      });
+      expect((await accept(t, split.id)).body.items[0]!.partOf).toMatchObject({
+        illustration,
+        illustrationManual: true,
+      });
+    },
+  );
 
   it('has nothing in the diary before accepting, an ordinary entry after (AC-E.4, I.4, I.6)', async () => {
     const t = await setup();

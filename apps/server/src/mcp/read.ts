@@ -128,7 +128,7 @@ const nutrients = (n: Nutrients) => ({
 });
 
 /** Known micros to 0.1; null when nothing is known (AC-1.3). The partial-coverage marks stay out. */
-const microsOut = (m: Micros | null | undefined) =>
+const microsOut = (m: Micros | null | undefined, source: string) =>
   m
     ? {
         ...Object.fromEntries(
@@ -137,7 +137,9 @@ const microsOut = (m: Micros | null | undefined) =>
             round1(m[k]!),
           ]),
         ),
-        ...(MICRO_KEYS.some((k) => isEstimate(m, k)) && { estimated: true }),
+        ...(MICRO_KEYS.some((k) => isEstimate(m, k, source)) && {
+          estimated: true,
+        }),
       }
     : null;
 
@@ -151,7 +153,7 @@ export const mcpMeal = (m: Meal, withMicros: boolean) => {
     ...(withMicros && {
       dishes: p.dishes.map((d, i) => ({
         ...d,
-        micros: microsOut(m.items[i]!.micros),
+        micros: microsOut(m.items[i]!.micros, m.items[i]!.source),
       })),
     }),
   };
@@ -259,9 +261,7 @@ const dayModules = (
           {
             total: totals[k] ? round1(totals[k].total) : null,
             reference: microReference(k, profile.sex, profile.birthDate, date),
-            ...(items.some((i) => isEstimate(i.micros, k)) && {
-              estimated: true,
-            }),
+            ...(food.estimated.includes(k) && { estimated: true }),
           },
         ]),
       ),
@@ -381,7 +381,7 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and, with its module on, micros (null — no data; \`estimated\` — from a photo); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut (\`truncated: true\`).`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and, with its module on, micros (null — no data; \`estimated\` — from a photo); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. Rows with the same \`partOf.id\` are parts of one dish. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut (\`truncated: true\`).`,
     args: period,
     annotations: READ,
     run: (userId, { from, to }: { from: string; to: string }, ctx: ToolCtx) => {

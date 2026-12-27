@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
   entryDay,
+  groupDishes,
   inputItem,
   MEAL_ITEMS_MAX,
   SPLITS_PENDING_MAX,
@@ -128,15 +129,32 @@ export function splitRoutes(deps: AppDeps) {
     if (waiting >= SPLITS_PENDING_MAX) throw new ApiError(409, 'split_limit');
     const items = meal.items.map(inputItem);
     const { dish } = input;
-    if (dish !== undefined && dish >= items.length)
+    const whole =
+      typeof dish === 'object'
+        ? groupDishes(meal.items).find((g) => g.partOf?.id === dish.partOfId)
+        : undefined;
+    const at =
+      typeof dish === 'object'
+        ? (whole?.at ?? [])
+        : dish === undefined
+          ? items.map((_, i) => i)
+          : dish < items.length
+            ? [dish]
+            : [];
+    if (!at.length)
       throw new ApiError(400, 'validation_failed', [
         { path: ['dish'], code: 'custom' },
       ]);
-    const at = dish === undefined ? items.map((_, i) => i) : [dish];
     const before = at.map((i) => items[i]!);
     const parts = splitItems(before, input.parts, input.mine);
-    if (!parts) throw new ApiError(400, 'split_too_small');
-    return { toUser, row, items, at, before, parts };
+    if (!parts)
+      throw new ApiError(400, 'split_too_small', {
+        name: before.find((i) => !splitItems([i], input.parts, input.mine))!
+          .name,
+      });
+    const dishName =
+      dish === undefined ? null : (whole?.partOf?.name ?? before[0]!.name);
+    return { toUser, row, items, at, before, parts, dishName };
   };
 
   /** Puts the given part back; call inside the transaction that marks the offer. */
@@ -234,7 +252,7 @@ export function splitRoutes(deps: AppDeps) {
               p.toUser,
               p.toUser,
               input.mealClientId,
-              input.dish === undefined ? null : p.before[0]!.name,
+              p.dishName,
               p.row.eaten_at,
               p.row.meal_type,
               Number(

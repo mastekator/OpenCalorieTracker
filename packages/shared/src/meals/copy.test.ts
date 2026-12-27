@@ -238,6 +238,79 @@ describe('planCopy', () => {
     ]);
   });
 
+  describe('dishes with parts (ADR-0084 §2)', () => {
+    const part = (name: string, id: string) =>
+      dish(name, {
+        partOf: {
+          id,
+          name: 'Siomay',
+          illustration: 'soup',
+          illustrationManual: false,
+        },
+      });
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => dish(`R${i}`));
+    const plan = (sources: Meal[], targets: Meal[] = []) =>
+      planCopy(sources, targets, '2026-11-22', undefined, NOW).map((a) =>
+        (a.kind === 'create' ? a.input : a).items.map((i) => ({
+          name: i.name,
+          dish: i.source === 'quick' ? undefined : i.partOf?.id,
+        })),
+      );
+    const ids = (items: { dish?: string }[]) => [
+      ...new Set(items.flatMap((i) => i.dish ?? [])),
+    ];
+
+    it('gives every copied dish an id of its own', () => {
+      const source = meal({
+        items: [
+          part('A', 'x'),
+          dish('Tea'),
+          part('B', 'x'),
+          part('C', 'y'),
+          part('D', 'y'),
+        ],
+      });
+      // The same day copied twice into one meal.
+      const [items] = plan([source, source], [meal()]);
+      expect(items!.map((i) => i.name).join('')).toBe('ABTeaCDABTeaCD');
+      const found = ids(items!);
+      expect(found).toHaveLength(4);
+      expect(found).not.toContain('x');
+      expect(found).not.toContain('y');
+      expect(items![0]!.dish).toBe(items![1]!.dish);
+      expect(items![2]!.dish).toBeUndefined();
+    });
+
+    it('moves a dish that does not fit in the target whole, with what follows', () => {
+      const source = meal({
+        items: [dish('A'), part('B', 'x'), part('C', 'x'), dish('D')],
+      });
+      expect(
+        plan([source, meal()], [meal({ items: rows(48) })]).map((items) =>
+          items.map((i) => i.name),
+        ),
+      ).toEqual([['A'], ['B', 'C', 'D'], ['Oatmeal']]);
+    });
+
+    it('does not cut a dish between new meals', () => {
+      const source = meal({
+        items: [...rows(49), part('B', 'x'), part('C', 'x')],
+      });
+      const [first, second] = plan([source]);
+      expect(first).toHaveLength(49);
+      expect(second!.map((i) => i.name)).toEqual(['B', 'C']);
+      expect(ids(second!)).toHaveLength(1);
+    });
+
+    it('still copies a dish of more parts than a meal holds', () => {
+      const source = meal({
+        items: Array.from({ length: 55 }, (_, i) => part(`P${i}`, 'x')),
+      });
+      expect(plan([source]).map((i) => i.length)).toEqual([50, 5]);
+    });
+  });
+
   it('skips a full target', () => {
     const target = meal({ items: Array.from({ length: 50 }, () => dish('X')) });
     const plan = planCopy([meal()], [target], '2026-11-22', undefined, NOW);

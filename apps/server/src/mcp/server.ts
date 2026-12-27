@@ -73,7 +73,11 @@ export function mcpRoutes(deps: AppDeps) {
     Object.entries(tools).map(([name, t]) => ({
       name,
       description: t.description,
-      inputSchema: z.toJSONSchema(t.args, { io: 'input' }),
+      // Without `$schema`, the same line in every tool: the list has a size budget (AC-4.2).
+      inputSchema: {
+        ...z.toJSONSchema(t.args, { io: 'input' }),
+        $schema: undefined,
+      },
       annotations: t.annotations,
     }));
 

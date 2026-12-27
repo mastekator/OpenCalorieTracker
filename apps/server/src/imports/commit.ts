@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import {
   type Micros,
   nameKey,
+  normalizeParts,
   type Locale,
   type DishUnit,
   type MealType,
@@ -33,7 +35,21 @@ export interface ImportMeal {
     illustration?: string;
     foodId?: string;
     micros?: Micros;
+    partOf?: { id: string; name: string; illustration?: string } | null;
   }[];
+}
+
+/** Dishes with parts after the rows were checked: a row that became quick is out; each dish gets a new id. */
+function importParts<T extends ImportMeal['dishes'][number]>(dishes: T[]) {
+  const ids = new Map<string, string>();
+  return normalizeParts(
+    dishes.map((d) => {
+      if (d.quick || !d.partOf) return { ...d, partOf: null };
+      const { id } = d.partOf;
+      if (!ids.has(id)) ids.set(id, randomUUID());
+      return { ...d, partOf: { ...d.partOf, id: ids.get(id)! } };
+    }),
+  );
 }
 
 /**
@@ -54,10 +70,12 @@ export async function draftMeals(
         tzOffsetMin: m.tzOffsetMin,
         mealType: m.mealType,
         // Same rule as the preview (octRows): a quick dish under 1 kcal is not written.
-        dishes: m.dishes.flatMap((d) => {
-          const q = octDish(d);
-          return q ? [q] : [];
-        }),
+        dishes: importParts(
+          m.dishes.flatMap((d) => {
+            const q = octDish(d);
+            return q ? [q] : [];
+          }),
+        ),
       }))
       .filter((m) => m.dishes.length > 0);
   const meals = new Map<string, ImportMeal>();
@@ -112,8 +130,9 @@ export async function commitMeals(
   );
   const insertItem = db.prepare(
     `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
-       fat_g, carbs_g, source, illustration, food_id, micros)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       fat_g, carbs_g, source, illustration, food_id, micros,
+       part_of_id, part_of_name, part_of_key, part_of_illustration)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   // An import id can be reused after a delete; its new meals must not sit next to old tombstones.
   const untomb = db.prepare(
@@ -158,6 +177,10 @@ export async function commitMeals(
           d.quick ? null : (d.illustration ?? null),
           d.quick ? null : (d.foodId ?? null),
           d.quick ? null : storedMicros(d.micros),
+          d.partOf?.id ?? null,
+          d.partOf?.name ?? null,
+          d.partOf ? nameKey(d.partOf.name) : null,
+          d.partOf?.illustration ?? null,
         ),
       );
       untomb.run(userId, clientId);

@@ -240,9 +240,34 @@ describe('weekCheckin', () => {
 
   it('AC-3.5: the trend at the target → goal reached, before any suggestion', () => {
     const c = run({ weighings: weighings(60, -0.05, 82) });
-    expect(c.conclusion).toEqual({ kind: 'goal_reached', targetKg: 80 });
+    if (c.pace.status !== 'ok') throw new Error(c.pace.status);
+    // The pace is ready: the same trend its distance to the goal is counted from.
+    expect(c.conclusion).toEqual({
+      kind: 'goal_reached',
+      targetKg: 80,
+      trendKg: expect.closeTo(80 - c.pace.toGoalKg!, 10),
+    });
     expect(c.card.state).toBe('goal_reached');
   });
+
+  it.each([
+    ['lose', 75],
+    ['gain', 85],
+  ] as const)(
+    'OCT-1417: %s, the pace is not ready → the trend, not the target',
+    (goal, kg) => {
+      const c = run({
+        weighings: weighings(3, 0, kg),
+        profile: { ...LOSE, goal },
+      });
+      expect(c.pace.status).toBe('insufficient');
+      expect(c.conclusion).toEqual({
+        kind: 'goal_reached',
+        targetKg: 80,
+        trendKg: expect.closeTo(kg, 10),
+      });
+    },
+  );
 
   it('E-11: «Keep going» with this target → no goal reached', () => {
     const c = run({

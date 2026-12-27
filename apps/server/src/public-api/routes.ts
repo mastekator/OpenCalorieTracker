@@ -67,7 +67,8 @@ export const apiMealSchema = z.object({
             .optional()
             .transform(() => undefined),
         }),
-        quickItemInputSchema,
+        // `null` as GET gives it, so a quick dish can be sent back.
+        quickItemInputSchema.extend({ partOf: z.null().optional() }),
       ]),
     )
     .min(1)
@@ -119,6 +120,10 @@ export function readDays(
   };
 }
 
+/** The dish a row is a part of, without its picture (ADR-0084 §10). */
+export const publicPartOf = ({ partOf }: Meal['items'][number]) =>
+  partOf ? { id: partOf.id, name: partOf.name } : null;
+
 /** A meal without photos and the app's internal fields. */
 export const publicMeal = (m: Meal) => ({
   clientId: m.clientId,
@@ -139,6 +144,7 @@ export const publicMeal = (m: Meal) => ({
     carbsG: i.carbsG,
     source: i.source,
     ...(i.foodId && { foodId: i.foodId }),
+    partOf: publicPartOf(i),
   })),
 });
 

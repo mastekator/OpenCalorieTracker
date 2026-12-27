@@ -140,6 +140,23 @@ export const GoalReached: Story = {
 };
 export const GoalReachedDark: Story = { ...GoalReached, globals: dark };
 export const GoalReachedRussian: Story = { ...GoalReached, globals: ru };
+const threeAt75 = checkinWeighings(3).map((w) => ({ ...w, weightKg: 75 }));
+/** Three weigh-ins, no pace yet: the trend is 75 kg, not the 80 kg goal (OCT-1417). */
+export const GoalReachedNoPace: Story = {
+  args: {
+    c: checkinOf({ weighings: threeAt75 }),
+    weighings: threeAt75,
+    maintenance: { kcal: 2700, burn: false },
+  },
+};
+export const GoalReachedNoPaceDark: Story = {
+  ...GoalReachedNoPace,
+  globals: dark,
+};
+export const GoalReachedNoPaceRussian: Story = {
+  ...GoalReachedNoPace,
+  globals: ru,
+};
 /** No expenditure yet: the maintenance target from the formula (E-10). */
 export const GoalReachedFormula: Story = {
   args: { ...GoalReached.args, maintenance: { kcal: 2700, burn: false } },

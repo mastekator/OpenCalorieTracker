@@ -79,6 +79,9 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
 - `fridge.yaml` runs another person's fridge on two accounts: an item, a serving of a cooked dish, the access closed.
   It takes its data from `scripts/split.js` too.
 
+Before its launch with `clearState` a flow runs `common/before-clear.yaml`: on Android it clears the data and waits two
+seconds, because Android kills an app that starts within a second after its data is cleared.
+
 After its launch with `clearState` a flow runs `common/address-screen.yaml`: it closes an iOS permission alert that a failed
 flow left open, which hides the app even after a reinstall, and waits for the address screen.
 

@@ -1,7 +1,9 @@
 import type { Database } from 'better-sqlite3';
 import {
+  isIllustrationId,
   mayContainSchema,
   microsSchema,
+  resolveParts,
   scaleMicros,
   type AnsweredSource,
   type MayContain,
@@ -32,6 +34,10 @@ export interface MealRow {
   split: number;
 }
 
+/** A dish before the picture of its whole is known. */
+type StoredItem = Omit<MealItem, 'partOf'> &
+  Pick<Parameters<typeof resolveParts>[0][number], 'partOf'>;
+
 /** Meals matching `where` (over `meals m`) in `order`: one query for meals, one for their dishes. */
 export function selectMeals(
   db: Database,
@@ -42,25 +48,42 @@ export function selectMeals(
   const rows = db
     .prepare(`SELECT * FROM meals m WHERE ${where} ORDER BY ${order}`)
     .all(...params) as MealRow[];
-  const items = new Map<number, MealItem[]>();
-  for (const { mealId, manual, mayContain, micros, ...i } of db
+  const items = new Map<number, StoredItem[]>();
+  for (const {
+    mealId,
+    manual,
+    mayContain,
+    micros,
+    partId,
+    partName,
+    partPicked,
+    partRemembered,
+    ...i
+  } of db
     .prepare(
       `SELECT i.meal_id AS mealId, i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
          i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.ai_provider AS aiProvider,
          i.ai_model AS aiModel, i.confidence, i.ai_grams AS aiGrams, i.may_contain AS mayContain, i.micros, i.recipe_id AS recipeId, i.ready_dish_id AS readyDishId, i.given_g AS givenG, i.barcode, i.food_id AS foodId, i.illustration IS NOT NULL AS manual,
-         COALESCE(i.illustration, c.illustration) AS illustration
+         COALESCE(i.illustration, c.illustration) AS illustration,
+         i.part_of_id AS partId, i.part_of_name AS partName, i.part_of_illustration AS partPicked,
+         w.illustration AS partRemembered
        FROM meal_items i JOIN meals m ON m.id = i.meal_id ${CHOICE_JOIN}
+       LEFT JOIN illustration_choices w ON w.user_id = m.user_id AND w.name_key = i.part_of_key
        WHERE ${where} ORDER BY i.meal_id, i.position`,
     )
     .all(...params) as (Omit<
     MealItem,
-    'illustration' | 'mayContain' | 'micros'
+    'illustration' | 'mayContain' | 'micros' | 'partOf'
   > & {
     mealId: number;
     mayContain: string | null;
     micros: string | null;
     manual: number;
     illustration: string | null;
+    partId: string | null;
+    partName: string | null;
+    partPicked: string | null;
+    partRemembered: string | null;
   })[]) {
     const list = items.get(mealId) ?? [];
     list.push({
@@ -72,11 +95,23 @@ export function selectMeals(
           ? 'quick'
           : resolveIllustration(i.illustration, i.name),
       illustrationManual: !!manual,
+      partOf:
+        partId === null || partName === null
+          ? null
+          : {
+              id: partId,
+              name: partName,
+              // A picture no longer in the set reads as not chosen.
+              illustration: isIllustrationId(partPicked) ? partPicked : null,
+              remembered: isIllustrationId(partRemembered)
+                ? partRemembered
+                : null,
+            },
     });
     items.set(mealId, list);
   }
   return rows.map((m): Meal => {
-    const list = items.get(m.id) ?? [];
+    const list = resolveParts(items.get(m.id) ?? []);
     const sum = (k: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') =>
       list.reduce((s, i) => s + i[k], 0);
     return {
