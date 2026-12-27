@@ -281,7 +281,7 @@ export function CheckinView({
           plain: true,
         }),
     activity && activityRow(activity),
-    weight.status === 'ok' && weight.count
+    weight.status === 'ok'
       ? row(
           'weight',
           t('checkin.weight'),
@@ -293,10 +293,14 @@ export function CheckinView({
             count: weight.count,
           }),
         )
-      : row('weight', t('checkin.weight'), t('checkin.weight_none'), '', {
-          plain: true,
-          action: act(t('checkin.weight_log'), onLogWeight),
-        }),
+      : weight.count
+        ? row('weight', t('checkin.weight'), t('adaptive.few'), '', {
+            plain: true,
+          })
+        : row('weight', t('checkin.weight'), t('checkin.weight_none'), '', {
+            plain: true,
+            action: act(t('checkin.weight_log'), onLogWeight),
+          }),
     pace.status === 'ok'
       ? row(
           'pace',
@@ -623,7 +627,9 @@ export function CheckinView({
     calc = {
       rows: [
         [
-          t('checkin.how_trend_on', { date: f.short(c.from) }),
+          t('checkin.how_trend_on', {
+            date: f.short(weight.startedOn ?? c.from),
+          }),
           f.weight(weight.startKg),
         ],
         [

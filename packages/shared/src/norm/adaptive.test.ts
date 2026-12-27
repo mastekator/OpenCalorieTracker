@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, nextCheckinDay } from '../dates.js';
 import type { DayTotals } from '../diary/summarize.js';
 import type { Weighing } from '../weight/schemas.js';
+import { weightTrend } from '../weight/trend.js';
 import {
   actualExpenditure,
   offerVisible,
@@ -199,6 +200,65 @@ describe('weightWindow', () => {
       weighingsNeeded: 1,
       tooClose: true,
       readyOn: addDays(today, 8),
+    });
+  });
+
+  describe('after a long gap (OCT-1408)', () => {
+    /** 75 kg `old` days ago, then 78.0 → 77.25 every 3 days up to yesterday. */
+    const gap = (old: number): Weighing[] => [
+      { date: addDays(today, -old), weightKg: 75 },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        date: addDays(today, 3 * i - 16),
+        weightKg: 78 - 0.15 * i,
+      })),
+    ];
+    const change = (w: Weighing[]) => {
+      const r = weightWindow(w, today);
+      if (r.status !== 'ok') throw new Error('window');
+      return r.trendChangeKg;
+    };
+
+    it('half a year: the pace and the expenditure count from inside the window', () => {
+      const w = gap(180);
+      const trend = weightTrend(w)!;
+      expect(change(w)).toBeCloseTo(
+        ((trend.at(-1)! - trend[1]!) / 15) * 21,
+        10,
+      );
+      expect(change(w)).toBeLessThan(-0.4);
+      const e = ok(actualExpenditure(meals(2000), w, today));
+      expect(e.trendChangeKg).toBe(change(w));
+      expect(e.kcal).toBeGreaterThan(2100);
+    });
+
+    it('a weighing 7 days before the window is the start, 8 days is not', () => {
+      for (const [old, start] of [
+        [28, 0],
+        [29, 1],
+      ] as const) {
+        const w = gap(old);
+        const trend = weightTrend(w)!;
+        const days = start ? 15 : old - 1;
+        expect(change(w)).toBeCloseTo(
+          ((trend.at(-1)! - trend[start]!) / days) * 21,
+          10,
+        );
+      }
+    });
+
+    it('weekly weighings count from the last one before the window', () => {
+      const w = Array.from({ length: 10 }, (_, i) => ({
+        date: addDays(today, 7 * i - 65),
+        weightKg: 80 - 0.5 * i,
+      }));
+      const trend = weightTrend(w)!;
+      // 2, 9, 16 and 23 days ago: three in the window are not enough.
+      expect(weightWindow(w, today).status).toBe('insufficient');
+      const daily = [...w, { date: addDays(today, -1), weightKg: 75.5 }];
+      expect(change(daily)).toBeCloseTo(
+        ((weightTrend(daily)!.at(-1)! - trend[6]!) / 22) * 21,
+        10,
+      );
     });
   });
 });

@@ -1733,6 +1733,10 @@ export const en = {
       sent: 'Daily totals for the week, dish names, your weight change, goal, age, sex and height are sent to the provider\u00a0— no photos, name or email.',
       sent_activity:
         'Daily totals for the week, dish names, active calories, your weight change, goal, age, sex and height are sent to the provider\u00a0— no photos, name or email.',
+      sent_profile:
+        'Daily totals for the week, dish names, goal, age, sex and height are sent to the provider\u00a0— no weight, photos, name or email.',
+      sent_profile_activity:
+        'Daily totals for the week, dish names, active calories, goal, age, sex and height are sent to the provider\u00a0— no weight, photos, name or email.',
       sent_no_weight:
         'Daily totals for the week and dish names are sent to the provider\u00a0— no weight, goal, profile, photos, name or email.',
       sent_no_weight_activity:

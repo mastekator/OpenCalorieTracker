@@ -246,6 +246,18 @@ describe('CheckinExplain (OCT-1128)', () => {
     expect(posts[0]!.useProfile).toBe(false);
   });
 
+  it('no weight change in the week: the line says no weight, the profile still goes (OCT-1408)', async () => {
+    await mount({
+      settings: { checkinExplainEnabled: false },
+      week: { ...c, weight: { status: 'insufficient', count: 1 } },
+    });
+    expect(
+      await screen.findByText(
+        /dish names, goal, age, sex and height.*no weight/,
+      ),
+    ).toBeTruthy();
+  });
+
   describe('activity (OCT-1341)', () => {
     const allow = (activity: boolean | null) => {
       consents = {

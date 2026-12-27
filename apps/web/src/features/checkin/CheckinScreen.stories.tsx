@@ -16,6 +16,7 @@ import {
   CHECKIN_PROFILE,
   CHECKIN_SETTINGS,
   CHECKIN_TODAY,
+  checkinAfterGap,
   checkinDays,
   checkinEnergy,
   checkinOf,
@@ -197,6 +198,20 @@ export const NotEnoughDataDark: Story = { ...NotEnoughData, globals: dark };
 export const NotEnoughDataRussian: Story = {
   ...NotEnoughData,
   globals: ru,
+};
+/** One weigh-in in the week after a long gap: no change to show, 320 px (OCT-1408). */
+export const WeightFew: Story = {
+  args: {
+    c: checkinOf({ weighings: checkinAfterGap('2026-11-22') }),
+    weighings: checkinAfterGap('2026-11-22'),
+  },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const WeightFewDark: Story = { ...WeightFew, globals: dark };
+export const WeightFewRussian: Story = { ...WeightFew, globals: ru };
+export const WeightFewRussianDark: Story = {
+  ...WeightFew,
+  globals: { ...dark, ...ru },
 };
 /** The data looks unusual. */
 export const Unusual: Story = {

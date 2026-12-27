@@ -87,7 +87,7 @@ const weekday = (date: string) =>
   WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
 
 /** Weight goes with the switch, `ok` weighings and pace, and a real conclusion (E-2, E-3). */
-const sendsWeight = (c: WeekCheckin, useProfile: boolean) =>
+export const checkinSendsWeight = (c: WeekCheckin, useProfile: boolean) =>
   useProfile &&
   c.conclusion?.kind !== 'insufficient' &&
   c.weight.status === 'ok' &&
@@ -114,7 +114,7 @@ export const checkinActivity = (
     to: c.to,
     today,
     lowIntake: isLowIntake(c.week.average, profile?.sex ?? null),
-    withWeight: sendsWeight(c, useProfile),
+    withWeight: checkinSendsWeight(c, useProfile),
   });
 
 /**
@@ -175,7 +175,7 @@ export function checkinInput(
     suggestedKcal:
       c.conclusion?.kind === 'suggestion' ? c.conclusion.suggestion.kcal : null,
     weight:
-      sendsWeight(c, useProfile) &&
+      checkinSendsWeight(c, useProfile) &&
       weight.status === 'ok' &&
       pace.status === 'ok'
         ? {
