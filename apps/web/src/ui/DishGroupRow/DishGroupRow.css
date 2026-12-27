@@ -86,9 +86,6 @@
 .dish-group__asks {
   position: relative;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
   min-width: 0;
   padding: 2px var(--space-2);
   border: 0;
@@ -107,10 +104,13 @@
   inset: calc(-1 * var(--space-3)) 0;
 }
 
+/* In the text line, so at large text the words wrap under it and not beside it. */
 .dish-group__asks .lucide {
-  flex: none;
+  display: inline-block;
   width: 1.2em;
   height: 1.2em;
+  margin-inline-end: var(--space-1);
+  vertical-align: -0.25em;
 }
 
 /* The tray: parts lie on a tinted ground, so the next dish on white is clearly not one of them. */
