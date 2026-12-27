@@ -18,7 +18,7 @@ The model test set: **Settings → AI provider → Test model** and `pnpm --filt
 
 Dishes with an inedible part (peel, stones, shells, bones) are scored on the edible part: the run passes the answer through the edible-share reference as the app does, so `ref` is the kcal of the edible grams, and the gross weight on a scale or receipt falls out of range (ADR-0039 §6).
 
-`awaiting`: cases with the same fields whose photo the set does not have yet: no free (CC0 or public domain) photo was found. They are never run. When the photo comes, move the case to `photos`, check `ref` against it and bump `set`.
+`awaiting`: cases with the same fields whose photo the set does not have yet: no free (CC0 or public domain) photo was found, or the project owner's photo is not in the repository. They are never run. When the photo comes, move the case to `photos`, check `ref` against it and bump `set`.
 
 A photo fails with every reason at once. **Bump `set` on any change of photos, words or `ref`**: runs of different sets are not comparable.
 

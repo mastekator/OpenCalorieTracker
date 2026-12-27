@@ -21,6 +21,7 @@ The settings test and `check-model` print the same ready row: provider, model, p
 
 | Provider  | Model                 | Passed | Date       | Notes                                     |
 | --------- | --------------------- | ------ | ---------- | ----------------------------------------- |
+| anthropic | claude-sonnet-5-6     | 10/22  | 2026-12-27 | 5.4 s/photo; OCT v0.9.0, prompt 28, set 9 |
 | google    | gemini-3.5-flash-lite | 12/20  | 2026-12-27 | 4.7 s/photo; OCT v0.9.0, prompt 27, set 8 |
 | anthropic | claude-haiku-5-5      | 10/20  | 2026-12-27 | 6.2 s/photo; OCT v0.9.0, prompt 27, set 8 |
 | anthropic | claude-sonnet-5-6     | 9/20   | 2026-12-27 | 5.6 s/photo; OCT v0.9.0, prompt 27, set 8 |
@@ -28,3 +29,16 @@ The settings test and `check-model` print the same ready row: provider, model, p
 | google    | gemini-3.5-flash-lite | 9/9    | 2026-11-19 | 6.8 s/photo; OCT v0.2.0, prompt 2, set 1  |
 
 Rows of different test sets (`set N`) are not comparable: set 2 checks every dish, its count and a kcal range of ±20% (items) or ±30% (mixed dishes) around a reference portion.
+
+## Portion size on Claude Sonnet 5.6
+
+Prompt 28 asks for the weight of the whole plate before its parts. One run before it and one after, on the same 20 photos (2026-12-27):
+
+| Prompt | Calories above the reference | Median difference in calories |
+| ------ | ---------------------------- | ----------------------------- |
+| 27     | 17 of 18 photos              | +27%                          |
+| 28     | 16 of 18 photos              | +25%                          |
+
+- The estimated weight barely moved: the median change per photo is 0%. Single foods are also above the reference: a bread slice stayed at 60 g (+56% kcal), grilled shrimp went from 380 g to 350 g (+57% kcal).
+- The two photos new in set 9 have no run on prompt 27. Siomay: 560 g and 860 kcal against a reference of 470 g and 668 kcal. Rice bowl: 490 g and 840 kcal against 400 g and 681 kcal.
+- The references are estimates, not weighed food, and one run per prompt does not separate a small change from noise. Check the grams before you save a meal.
