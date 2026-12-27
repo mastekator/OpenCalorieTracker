@@ -5,7 +5,9 @@ import { useLocation } from 'wouter';
 import {
   addDays,
   dietKeys,
+  dishNames,
   mealIllustration,
+  wholeDishes,
   type Offer,
   type OfferAccept,
   type OfferItem,
@@ -447,7 +449,7 @@ function useWords(today: string, units?: Units) {
         c: sum('carbsG'),
       });
     },
-    name: (item: OfferItem) => item.name || t('quick.untitled'),
+    name: (item: { name: string }) => item.name || t('quick.untitled'),
   };
 }
 
@@ -499,7 +501,7 @@ function OfferCard({
         <OfferPhoto offer={offer} />
         <div className="split-offer__text">
           <p className="split-offer__names">
-            {items.map(words.name).join(', ')}
+            {wholeDishes(items).map(words.name).join(', ')}
           </p>
           <p className="split-offer__sum">
             {[words.kcal(items), ...words.weights(items)].join(' · ')}
@@ -659,7 +661,7 @@ function OfferPhoto({ offer, large }: { offer: Offer; large?: boolean }) {
   if (!src || broken)
     return large ? null : (
       <DishIllustration
-        id={mealIllustration(offer.items)}
+        id={mealIllustration(wholeDishes(offer.items))}
         size="var(--thumb-size)"
       />
     );
@@ -680,7 +682,7 @@ function OfferPhoto({ offer, large }: { offer: Offer; large?: boolean }) {
         // Sent as a preview: that is the whole photo there is, not an expired one.
         full={photo?.full ? full : src}
         title={t('split_offer.from', { name: offer.fromName })}
-        alt={offer.items.map((i) => i.name).join(', ')}
+        alt={dishNames(offer.items).join(', ')}
       />
     </>
   );

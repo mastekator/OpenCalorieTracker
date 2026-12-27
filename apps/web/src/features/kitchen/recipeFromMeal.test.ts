@@ -59,4 +59,38 @@ describe('recipeFromMeal (AC-6.2)', () => {
     });
     expect(recipeInputSchema.safeParse(r.draft).success).toBe(true);
   });
+
+  const part = (name: string, kcal: number, id: string) => ({
+    ...item(name, 100, kcal),
+    partOf: { id, name: `Dish ${id}` },
+  });
+  it('the only dish with parts names the recipe, even next to a richer latte (AC-F.2)', () => {
+    const r = recipeFromMeal(
+      meal([
+        part('Tofu', 80, 'a'),
+        item('Latte', 300, 400),
+        part('Egg', 70, 'a'),
+      ]),
+    );
+    expect(r.draft!.name).toBe('Dish a');
+    expect(r.draft!.ingredients.map((i) => i.name)).toEqual([
+      'Tofu',
+      'Latte',
+      'Egg',
+    ]);
+    expect(recipeInputSchema.safeParse(r.draft).success).toBe(true);
+  });
+
+  it('two dishes with parts: the name is the richest one, counted whole', () => {
+    const two = [
+      part('Tofu', 150, 'a'),
+      part('Egg', 150, 'a'),
+      part('Rice', 100, 'b'),
+      part('Fish', 110, 'b'),
+    ];
+    const name = (...more: ReturnType<typeof item>[]) =>
+      recipeFromMeal(meal([...two, ...more])).draft!.name;
+    expect(name(item('Latte', 300, 200))).toBe('Dish a');
+    expect(name(item('Cake', 300, 400))).toBe('Cake');
+  });
 });

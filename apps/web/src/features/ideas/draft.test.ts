@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { MealIdea } from '@oct/shared';
-import { ideaRecipe, ideaRows } from './draft';
+import type { MealIdea, MealItem } from '@oct/shared';
+import { itemOf } from '../meals/refine';
+import { ideaRecipe, ideaRows, partRows } from './draft';
 import { NAMED_IDEA } from './fixtures';
 
 const per100 = { kcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 };
@@ -91,5 +92,58 @@ describe('idea drafts (ADR-0054 §4)', () => {
     expect(ideaRecipe(NAMED_IDEA).ingredients.map((i) => i.grams)).toEqual(
       grams,
     );
+  });
+
+  it('«Log» on an own dish with parts: the same parts, sums and vitamins as a new dish', () => {
+    const part = (name: string, over: Partial<MealItem> = {}) =>
+      ({
+        name,
+        grams: 120.5,
+        unit: 'g',
+        kcal: 210,
+        proteinG: 8,
+        fatG: 9,
+        carbsG: 20,
+        source: 'manual',
+        micros: { fiberG: 2 },
+        illustration: 'plate',
+        illustrationManual: false,
+        partOf: {
+          id: 'old',
+          name: 'Siomay',
+          illustration: 'fish',
+          illustrationManual: true,
+        },
+        ...over,
+      }) as MealItem;
+    const items = partRows([
+      part('Tofu', { source: 'ai', confidence: 0.5, aiGrams: 100 }),
+      part('Sauce', {
+        source: 'recipe',
+        recipeId: 4,
+        readyDishId: 9,
+        givenG: 5,
+      }),
+      part('Lime', { source: 'food', foodId: 'usda:1', grams: 0.4 }),
+    ]).map(itemOf);
+    const id = (items[0] as { partOf: { id: string } }).partOf.id;
+    expect(id).not.toBe('old');
+    const same = {
+      grams: 120.5,
+      kcal: 210,
+      proteinG: 8,
+      fatG: 9,
+      carbsG: 20,
+      micros: { fiberG: 2 },
+      partOf: { id, name: 'Siomay', illustration: 'fish' },
+    };
+    expect(items).toMatchObject([
+      { ...same, name: 'Tofu', source: 'history' },
+      { ...same, name: 'Sauce', source: 'recipe', recipeId: 4 },
+      { ...same, name: 'Lime', source: 'food', foodId: 'usda:1', grams: 0.4 },
+    ]);
+    // Leftovers are not taken again and nothing was given away.
+    for (const key of ['readyDishId', 'givenG', 'aiGrams', 'confidence'])
+      for (const i of items) expect(i).not.toHaveProperty(key);
   });
 });

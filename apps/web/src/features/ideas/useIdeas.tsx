@@ -23,7 +23,7 @@ import { ownIdeas, type OwnDish } from './ownIdeas';
 import type { useChosenFridge } from '../kitchen/useChosenFridge';
 import { NEW_RECIPE_PATH } from '../kitchen/KitchenScreen';
 import type { RecipeEditorState } from '../kitchen/RecipeEditor';
-import { ideaRecipe, ideaRows } from './draft';
+import { ideaRecipe, ideaRows, partRows } from './draft';
 import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
 /** Today with the sheet open: «Back» from a draft lands here and opens it again (OCT-783 K). */
@@ -228,7 +228,11 @@ export function useIdeas(
         }}
         onMore={more}
         onUpdate={() => update()}
-        onLog={(o) => toDraft([rowOf(o)])}
+        onLog={(o) =>
+          toDraft(
+            'dish' in o && o.dish.parts ? partRows(o.dish.parts) : [rowOf(o)],
+          )
+        }
         onLogIdea={(idea) => toDraft(ideaRows(idea), idea.name)}
         onRecipe={(idea) => {
           kept = form;

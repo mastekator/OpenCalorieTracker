@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dishNames, groupDishes, normalizeParts, scaleDish } from './parts.js';
+import {
+  dishNames,
+  groupDishes,
+  normalizeParts,
+  scaleDish,
+  wholeDishes,
+} from './parts.js';
 
 const x = { id: 'x', name: 'Siomay' };
 const y = { id: 'y', name: 'Siomay' };
@@ -102,5 +108,53 @@ describe('scaleDish', () => {
     expect(scaleDish(ten, 0.9)).toBeNull();
     expect(scaleDish([part(100), part(100)], 10_000)).not.toBeNull();
     expect(scaleDish([part(100), part(100)], 10_000.2)).toBeNull();
+  });
+});
+
+describe('wholeDishes (ADR-0084 §9)', () => {
+  const food = (
+    name: string,
+    grams: number | null,
+    kcal: number,
+    id?: string,
+    source = 'manual',
+  ) => ({
+    name,
+    source,
+    grams,
+    kcal,
+    proteinG: 1,
+    fatG: 2,
+    carbsG: 3,
+    illustration: 'plate' as const,
+    partOf: id ? { id, name: 'Siomay', illustration: 'fish' as const } : null,
+  });
+
+  it('one row per dish: sums, name and picture; parts apart, two alike dishes', () => {
+    const items = [
+      food('Tofu', 100, 80, 'x'),
+      food('Latte', 200, 120),
+      food('Egg', 50, 70, 'y'),
+      food('Sauce', 30.5, 90, 'x'),
+      food('Potato', 60, 50, 'y'),
+      food('Snack', null, 300, undefined, 'quick'),
+    ];
+    const whole = wholeDishes(items);
+    expect(whole.map((d) => [d.name, d.grams, d.kcal, d.fatG])).toEqual([
+      ['Siomay', 130.5, 170, 4],
+      ['Latte', 200, 120, 2],
+      ['Siomay', 110, 120, 4],
+      ['Snack', null, 300, 2],
+    ]);
+    expect(whole[0]).toMatchObject({
+      illustration: 'fish',
+      unit: 'g',
+      parts: [{ name: 'Tofu' }, { name: 'Sauce' }],
+    });
+  });
+
+  it('a meal without dishes stays the same', () => {
+    const items = [food('Tea', 200, 2), food('Rice', 150, 200)];
+    expect(wholeDishes(items)).toEqual(items);
   });
 });

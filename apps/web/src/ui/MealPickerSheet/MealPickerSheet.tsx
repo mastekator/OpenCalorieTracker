@@ -1,4 +1,4 @@
-import type { Meal } from '@oct/shared';
+import { dishNames, type Meal } from '@oct/shared';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../List/List';
 import { Sheet } from '../Sheet/Sheet';
@@ -27,7 +27,7 @@ export function MealPickerSheet({ open, meals, onPick, onClose }: Props) {
           {meals.map((m) => (
             <ListRow
               key={m.clientId}
-              description={m.items.map((i) => i.name).join(', ')}
+              description={dishNames(m.items).join(', ')}
               descriptionNowrap
               value={t('meal.kcal', { n: num(Math.round(m.kcal)) })}
               onClick={() => onPick(m)}

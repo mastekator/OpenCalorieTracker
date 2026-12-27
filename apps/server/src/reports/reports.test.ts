@@ -337,6 +337,32 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
   });
 
+  it('counts a dish with parts once, for the AI too; taking it apart turns the report stale (ADR-0084 §9)', async () => {
+    const t = await setup();
+    const part = (name: string, kcal: number) => ({
+      ...t.item(kcal),
+      name,
+      partOf: { id: 'x', name: 'Siomay' },
+    });
+    const items = [part('Tofu', 400), part('Egg', 200)];
+    const patch = (body: unknown[]) =>
+      t.call('PATCH', `/meals/${t.meals[0]!.id}`, { items: body });
+    expect((await patch(items)).status).toBe(200);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const report = await t.read(id);
+    expect(report.stale).toBe(false);
+    const siomay = report.data.dishes.frequent.find((d) => d.name === 'Siomay');
+    expect(siomay).toMatchObject({ times: 1, totalKcal: 600 });
+    const sent = JSON.stringify([report.data, review.fn.mock.lastCall]);
+    expect(sent).toContain('Siomay');
+    expect(sent).not.toMatch(/Tofu|Egg/);
+
+    const apart = items.map((i) => ({ ...i, partOf: null }));
+    expect((await patch(apart)).status).toBe(200);
+    expect((await t.read(id)).stale).toBe(true);
+  });
+
   it('takes "Data in the report" from the account, whatever the request says (ADR-0059 §2)', async () => {
     const t = await setup();
     expect(

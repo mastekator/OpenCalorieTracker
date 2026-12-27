@@ -18,6 +18,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import {
   addDays,
+  dishesOf,
   type AccountSettings,
   type AccountSettingsPatch,
   type ReportDataV1,
@@ -743,6 +744,49 @@ describe('report states (OCT-954)', () => {
       await screen.findByRole('dialog', { name: 'Custom period' }),
     ).toBeTruthy();
   });
+});
+
+describe('a dish with parts (OCT-1425)', () => {
+  it.each([`/report?from=${FROM}&to=${TO}`, '/reports/7'])(
+    '%s: one frequent dish, its sheet has the days with the kcal of all parts',
+    async (path) => {
+      const part = (name: string, kcal: number) => ({
+        name,
+        grams: 200,
+        kcal,
+        partOf: { id: 'x', name: 'Siomay', illustration: 'plate' },
+      });
+      periodMeals = periodMeals.map((m) => ({
+        ...m,
+        items: [part('Tofu', 1500), part('Egg', 500)],
+      }));
+      // The saved report keeps the server's snapshot of the same meals.
+      patch = {
+        text: REVIEW_V2,
+        data: {
+          ...BY_WEIGHT.slower,
+          dishes: dishesOf(
+            periodMeals.map((m) => ({
+              ...m,
+              items: [{ name: 'Siomay', grams: 400, kcal: 2000 }],
+            })),
+          ),
+        },
+      };
+      gets = ['ready'];
+      await renderAt(path);
+      const row = await screen.findByRole('button', { name: /^Siomay/ });
+      expect(row.textContent).toContain('3 times');
+      expect(row.textContent).toContain('2,000 kcal per serving');
+      expect(screen.queryByText('Tofu')).toBeNull();
+      fireEvent.click(row);
+      const days = within(screen.getByRole('dialog')).getAllByRole('button', {
+        name: /Lunch/,
+      });
+      expect(days).toHaveLength(3);
+      expect(days[0]!.textContent).toMatch(/2,000/);
+    },
+  );
 });
 
 describe('draft by the account settings (OCT-953)', () => {

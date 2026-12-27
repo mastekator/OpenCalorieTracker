@@ -224,6 +224,22 @@ it('shows only the given part and logs it in one tap, as it is', async () => {
   expect(history.at(-1)).toBe('/meal/offer-1');
 });
 
+it('a dish with parts goes by its name (ADR-0084 §9)', async () => {
+  const partOf = { id: 'x', name: 'Siomay', illustration: 'plate' as const };
+  await show([
+    offer(1, {
+      items: [
+        dish({ name: 'Tofu', partOf }),
+        dish({ name: 'Egg', partOf }),
+        dish({ name: '' }),
+      ],
+    }),
+  ]);
+  expect(card().querySelector('.split-offer__names')!.textContent).toBe(
+    'Siomay, Quick entry',
+  );
+});
+
 it('the day and the meal can be changed first', async () => {
   await show([offer(1, { eatenAt: at(yesterday, '00:01') })]);
   // 00:01 is a night meal: its day or the one before.

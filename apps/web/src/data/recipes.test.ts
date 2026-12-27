@@ -337,3 +337,41 @@ it('frequentHistoryDishes: most eaten first with the latest values, only since t
     ['Soup', 300, 1, { lunch: 1 }],
   ]);
 });
+
+it('a dish with parts: once in frequentHistoryDishes, its parts in findHistoryDishes (ADR-0084 §9)', async () => {
+  db = await openUserDb(7);
+  const part = (name: string, grams: number, id: string) => ({
+    name,
+    grams,
+    kcal: grams,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    source: 'manual',
+    partOf: { id, name: 'Siomay', illustration: 'plate' },
+  });
+  for (const [clientId, day] of [
+    ['a', '01'],
+    ['b', '02'],
+  ] as const)
+    await db.put('meals', {
+      clientId,
+      eatenAt: `2026-11-${day}T12:00:00.000Z`,
+      mealType: 'lunch',
+      localDate: `2026-11-${day}`,
+      items: [part('Tofu', 100, clientId), part('Sauce', 30, clientId)],
+    } as unknown as Meal);
+  const found = await frequentHistoryDishes(db, '2026-10-01T00:00:00.000Z');
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({
+    name: 'Siomay',
+    grams: 130,
+    kcal: 130,
+    times: 2,
+    parts: [{ name: 'Tofu' }, { name: 'Sauce' }],
+  });
+  expect((await findHistoryDishes(db, 'tofu')).map((d) => d.name)).toEqual([
+    'Tofu',
+  ]);
+  expect(await findHistoryDishes(db, 'siomay')).toEqual([]);
+});

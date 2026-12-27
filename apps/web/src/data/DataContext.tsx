@@ -34,7 +34,9 @@ import {
   type Drink,
   type DrinkInput,
   type Integrations,
+  wholeDishes,
   type Meal,
+  type MealItem,
   type MealType,
   type MeResponse,
   type ProfileResponse,
@@ -1546,6 +1548,8 @@ export type HistoryDish = Nutrients & {
   eatenAt: string;
   /** Logged from the food database (ADR-0042 §5). */
   foodId?: string;
+  /** A dish with parts, as it was logged (ADR-0084 §9). */
+  parts?: MealItem[];
 };
 
 /** `times`: how many times in the window; `byMeal`: the same per meal type. */
@@ -1556,10 +1560,11 @@ export type FrequentDish = HistoryDish & {
 
 /**
  * Every reusable dish of the local diary, newest first: items with grams, no drink recipe
- * servings. Callers keep the first (latest) one per name.
+ * servings. Callers keep the first (latest) one per name. `whole`: a dish with parts is one, not its parts.
  */
 async function diaryDishes(
   db: Db,
+  whole = false,
 ): Promise<(HistoryDish & { mealType: MealType })[]> {
   // shortcut: reads every local meal per call; add an index if long diaries get slow.
   const meals = (await db.getAll('meals')).sort((a, b) =>
@@ -1570,9 +1575,11 @@ async function diaryDishes(
     (await db.getAll('recipes')).filter((r) => r.isDrink).map((r) => r.id),
   );
   return meals.flatMap((m) =>
-    m.items.flatMap((i) => {
+    (whole ? wholeDishes(m.items) : m.items).flatMap((i) => {
       const { name, grams, unit, kcal, proteinG, fatG, carbsG } = i;
-      if (!grams || drinks.has(i.recipeId ?? 0)) return [];
+      const parts = 'parts' in i ? i.parts : undefined;
+      const row = 'parts' in i ? undefined : i;
+      if (!grams || drinks.has(row?.recipeId ?? 0)) return [];
       return [
         {
           name,
@@ -1584,8 +1591,9 @@ async function diaryDishes(
           carbsG,
           eatenAt: m.eatenAt,
           mealType: m.mealType,
-          ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
-          ...(i.micros && { micros: i.micros }),
+          ...(row?.source === 'food' && row.foodId && { foodId: row.foodId }),
+          ...(row?.micros && { micros: row.micros }),
+          ...(parts && { parts }),
         },
       ];
     }),
@@ -1621,7 +1629,7 @@ export async function frequentHistoryDishes(
   since: string,
 ): Promise<FrequentDish[]> {
   const found = new Map<string, FrequentDish>();
-  for (const { mealType, ...d } of await diaryDishes(db)) {
+  for (const { mealType, ...d } of await diaryDishes(db, true)) {
     if (d.eatenAt < since) break;
     const seen = found.get(nameKey(d.name));
     if (seen) {

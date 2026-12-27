@@ -313,6 +313,56 @@ export const Narrow320LargeTextRussian: Story = {
   globals: { ...Narrow320LargeText.globals, locale: 'ru' },
 };
 
+const parts = (name: string, ...names: string[]) =>
+  dishes(...names).map((d) => ({
+    ...d,
+    partOf: {
+      id: name,
+      name,
+      illustration: matchIllustration(name),
+      illustrationManual: false,
+    },
+  }));
+const DISH_80 =
+  'Steamed siomay with potato, cabbage, boiled egg, tofu and a rich peanut sauce!!!';
+/** OCT-1425: a dish with parts goes by its name; an 80-character one ends in «…» at 320 px. */
+export const DishWithParts: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  render: () => (
+    <List title="Today">
+      {[
+        meal({
+          id: 2,
+          items: [
+            ...parts('Chicken soup', 'Broth', 'Noodles', 'Egg'),
+            ...dishes('Latte'),
+          ],
+          kcal: 640,
+        }),
+        meal({
+          id: 1,
+          items: [...parts(DISH_80, 'Tofu', 'Egg'), ...dishes('Latte')],
+          kcal: 1640,
+        }),
+      ].map((m) => (
+        <MealRow key={m.id} meal={m} onOpen={() => {}} />
+      ))}
+    </List>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText('Chicken soup, Latte')).toBeVisible();
+    await expect(canvas.queryByText(/Tofu|Noodles/)).toBeNull();
+    const long = canvas.getByText(`${DISH_80}, Latte`);
+    await expect(long.scrollWidth).toBeGreaterThan(long.clientWidth);
+    await expect(wrapped(canvasElement, '.meal-row__dishes')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.meal-row *')).toEqual([]);
+  },
+};
+export const DishWithPartsDark: Story = {
+  ...DishWithParts,
+  globals: { ...DishWithParts.globals, theme: 'dark' },
+};
+
 /** Badges wider than the row's text column, and statuses cut by their badge. Not pastBox: it counts the text a cut name hides. */
 const pastBadge = (root: HTMLElement) =>
   [...root.querySelectorAll('.meal-row__split')].flatMap((el) => {

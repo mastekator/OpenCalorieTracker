@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  buildReport,
   dayFacts,
   dayMicros,
   mlToFlOz,
@@ -15,6 +16,7 @@ import { readDrinkEntries } from '../drinks/routes.js';
 import { foodIndex } from '../foods/search.js';
 import { readMeals } from '../meals/read.js';
 import { serverToday } from '../profile/routes.js';
+import { reportInput } from '../reports/routes.js';
 import { aiSetup } from '../test/ai.js';
 import { visibleTools, type Tool } from './read.js';
 import { MAX_BATCH, MCP_INSTRUCTIONS } from './server.js';
@@ -555,6 +557,50 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     expect((await tool(t, 'get_reports')).structuredContent).toEqual({
       reports: [],
     });
+  });
+
+  it('get_reports names a dish with parts, not its parts (ADR-0084 §9)', async () => {
+    const t = await setup();
+    const part = (name: string) => ({
+      name,
+      grams: 100,
+      kcal: 200,
+      proteinG: 5,
+      fatG: 5,
+      carbsG: 5,
+      source: 'manual',
+      partOf: { id: 'x', name: 'Siomay' },
+    });
+    const res = await t.call('POST', '/api/meals', {
+      clientId: randomUUID(),
+      eatenAt: '2026-03-02T08:00:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-03-02',
+      mealType: 'lunch',
+      items: [part('Tofu'), part('Egg')],
+    });
+    expect(res.status).toBe(201);
+    const { userId } = t.db
+      .prepare('SELECT user_id AS userId FROM meals')
+      .get() as { userId: number };
+    const { input } = reportInput(
+      t.db,
+      userId,
+      '2026-03-01',
+      '2026-03-07',
+      '2026-03-07',
+    );
+    const id = Number(
+      t.db
+        .prepare(
+          "INSERT INTO reports (user_id, from_date, to_date, use_profile, status, data, text, locale, input_hash, created_at, updated_at) VALUES (?, '2026-03-01', '2026-03-07', 0, 'ready', ?, '{\"v\":2}', 'en', '', 1, 1)",
+        )
+        .run(userId, JSON.stringify(buildReport(input))).lastInsertRowid,
+    );
+    const report = (await tool(t, 'get_reports', { id })).structuredContent;
+    expect(report.data.dishes.frequent).toMatchObject([
+      { name: 'Siomay', times: 1, totalKcal: 400 },
+    ]);
   });
 
   it('get_reports gives activity only with the diet switch (ADR-0079)', async () => {
