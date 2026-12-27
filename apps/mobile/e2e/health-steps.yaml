@@ -4,8 +4,7 @@ appId: io.github.mastekator.opencalorietracker
 # On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
 androidWebViewHierarchy: devtools
 ---
-# Clearing the data of an open app makes Android kill its next process too, a second later.
-- stopApp
+- runFlow: common/before-clear.yaml
 - launchApp:
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.

@@ -1,0 +1,12 @@
+# Before every launch with `clearState`. On Android clearing the data arms a one-second timer that kills whatever
+# process the app has when it fires, a just launched one too, and the flow then waits on an empty screen (OCT-1407).
+# So the data is cleared here first and the timer runs out before the launch.
+appId: io.github.mastekator.opencalorietracker
+---
+- stopApp
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+      - runScript: ../scripts/pause.js
