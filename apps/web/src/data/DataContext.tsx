@@ -1461,34 +1461,55 @@ export async function estimateRecipeMicros(db: Db, id: number) {
 /**
  * «Check against my restrictions» (ADR-0078 §3): POST /api/ai/recipes/:id/check. Kept only while the
  * recipe and the restrictions are; an answer not for what is here means the server has newer data.
+ * `personId`: another person's recipe, kept only while they allow it (§6).
  */
-export async function checkRecipe(db: Db, id: number) {
+export async function checkRecipe(db: Db, id: number, personId?: number) {
+  const theirs = personId !== undefined;
+  const refresh = async () => {
+    await pullFresh(db).catch(() => {});
+    // A sync brings the recipes of others in the background: wait, or the old one shows as changed.
+    if (theirs) await readRecipe(db, personId, id).catch(() => {});
+  };
   let check: RecipeCheck;
   try {
     check = await api(
-      `/api/ai/recipes/${id}/check`,
+      theirs
+        ? `/api/ai/people/${personId}/recipes/${id}/check`
+        : `/api/ai/recipes/${id}/check`,
       z.custom<RecipeCheck>((v) =>
         Array.isArray((v as RecipeCheck | null)?.items),
       ),
       { method: 'POST' },
     );
   } catch (err) {
-    // No such recipe, ingredients or restrictions on the server any more.
+    // No such recipe, permission, ingredients or restrictions on the server any more.
     if (err instanceof ApiError && (err.status === 400 || err.status === 404))
-      await pullFresh(db).catch(() => {});
+      await refresh();
     throw err;
   }
-  const tx = db.transaction(['recipes', 'kv', 'recipeChecks'], 'readwrite');
-  const recipe = await tx.objectStore('recipes').get(id);
-  const diet = (
-    (await tx.objectStore('kv').get('profile')) as ProfileResponse | undefined
-  )?.diet;
-  const kept = recipe && diet && hasDiet(diet);
+  const tx = db.transaction(
+    ['recipes', 'sharedRecipes', 'kv', 'recipeChecks'],
+    'readwrite',
+  );
+  const recipe = await (theirs
+    ? tx.objectStore('sharedRecipes').get([personId, id])
+    : tx.objectStore('recipes').get(id));
+  const kv = tx.objectStore('kv');
+  const diet = ((await kv.get('profile')) as ProfileResponse | undefined)?.diet;
+  const people = theirs && ((await kv.get('people')) as Person[] | undefined);
+  const allowed =
+    !theirs ||
+    (people || []).some(
+      (p) => p.id === personId && p.sharesWithMe.recipeChecks,
+    );
+  const kept = recipe && allowed && diet && hasDiet(diet);
   if (kept) await tx.objectStore('recipeChecks').put(check);
   await tx.done;
   emitChange();
   if (!kept || recipeCheckState(check, recipe.ingredients, diet) !== 'fresh')
-    await pullFresh(db).catch(() => {});
+    await refresh();
+  // Closed while it was asked: the answer must not show either.
+  if (theirs && !kept) throw new ApiError(404, 'not_found');
   return check;
 }
 

@@ -31,6 +31,7 @@ import {
   type Meal,
   photoToFridge,
   type Cook,
+  type Person,
   type Recipe,
   type Units,
 } from '@oct/shared';
@@ -51,6 +52,7 @@ import {
   useDrinkEntries,
   useNorm,
   useOtherRecipes,
+  usePeople,
   usePeriod,
   useReadyDishes,
   useRecipes,
@@ -61,6 +63,7 @@ import {
   type OtherRecipe,
 } from '../../data/DataContext';
 import { deleteMeal, patchSettings } from '../../data/outbox';
+import { answerRecipeChecks } from '../../data/people';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
 import { searchFoods, searchOff } from '../../api/foods';
 import type {
@@ -89,6 +92,8 @@ import { UNDO_MS } from '../diary/undoDelete';
 import { useToday } from '../diary/useToday';
 import { useIdeas } from '../ideas/useIdeas';
 import { PEOPLE_PATH } from '../people/joinCode';
+import { AllowChecksSheet } from '../people/RecipeAccessSheets';
+import { codeOf } from '../admin/useAdminList';
 import {
   FridgeItemSheet,
   type SaveFridgeItem,
@@ -127,6 +132,7 @@ export function KitchenScreen() {
   const others = useOtherRecipes();
   const settings = useSettings();
   const units = settings?.units;
+  const people = usePeople();
   const chosen = useChosenFridge();
   const { online, person } = chosen;
   const allReady = useReadyDishes();
@@ -254,6 +260,15 @@ export function KitchenScreen() {
       // Both at once: the filter must not appear a moment after the list.
       recipes={others && recipes}
       others={others}
+      checks={{
+        // Whatever the others' restrictions are: it would tell of them (AC-D.2).
+        people: online
+          ? people?.filter(
+              (p) => p.shares.recipes && p.shares.recipeChecks === null,
+            )
+          : undefined,
+        onAnswer: (ids, allow) => answerRecipeChecks(db, ids, allow),
+      }}
       fridge={{
         ...chosen,
         units: units ?? 'metric',
@@ -374,6 +389,7 @@ const hrefOf = (r: Recipe | OtherRecipe) =>
 export function KitchenView({
   recipes,
   others = NO_RECIPES,
+  checks,
   ai = false,
   meals = [],
   ready,
@@ -385,6 +401,11 @@ export function KitchenView({
   recipes: Recipe[] | undefined;
   /** Other people's recipes, by author, then by name; none: the screen says nothing of them (AC-B.1). */
   others?: OtherRecipe[];
+  /** Who has the recipes open and may not check them, until answered; resolves to whether any may now. */
+  checks?: {
+    people?: Pick<Person, 'id' | 'name'>[];
+    onAnswer: (ids: number[], allow: boolean) => Promise<boolean>;
+  };
   /** None: no «Recipes / Fridge» segment. */
   fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
@@ -427,6 +448,19 @@ export function KitchenView({
       '[role="radio"][aria-checked="true"]',
     );
     if (tab) restore(tab, true);
+  };
+  /** Who the sheet is about, as it was opened. */
+  const [asked, setAsked] = useState<Pick<Person, 'id' | 'name'>[]>();
+  const [declining, setDeclining] = useState(false);
+  const answerChecks = async (who: { id: number }[], allow: boolean) => {
+    const allowed = await checks!.onAnswer(
+      who.map((p) => p.id),
+      allow,
+    );
+    flushSync(() => setAsked(undefined)); // else the toast lands in the closing sheet
+    // The message goes away with the pressed button.
+    focusTop();
+    if (allow && allowed) toast({ text: t('people.checks_allowed') });
   };
   /** The title of the fridge list; none: the list is not on the screen. */
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -780,6 +814,40 @@ export function KitchenView({
           )
         ) : (
           <>
+            {!!checks?.people?.length && (
+              <Banner
+                title={t('recipes.checks.title')}
+                actions={
+                  <>
+                    <Button
+                      small
+                      variant="plain"
+                      disabled={declining}
+                      onClick={() => setAsked(checks.people)}
+                    >
+                      {t('recipes.checks.more')}
+                    </Button>
+                    <Button
+                      small
+                      variant="plain"
+                      loading={declining}
+                      onClick={() => {
+                        setDeclining(true);
+                        answerChecks(checks.people!, false)
+                          .catch((err: unknown) =>
+                            toast({ text: t(`errors.${codeOf(err)}`) }),
+                          )
+                          .finally(() => setDeclining(false));
+                      }}
+                    >
+                      {t('people.not_now')}
+                    </Button>
+                  </>
+                }
+              >
+                {t('recipes.checks.body')}
+              </Banner>
+            )}
             {ready}
             {filters.length > 1 && (
               <>
@@ -899,6 +967,13 @@ export function KitchenView({
           </>
         )}
       </main>
+      {asked && (
+        <AllowChecksSheet
+          names={asked.map((p) => p.name)}
+          onAnswer={(allow) => answerChecks(asked, allow)}
+          onClose={() => setAsked(undefined)}
+        />
+      )}
       <Sheet open={add} title={t('recipes.add')} onClose={() => setAdd(false)}>
         <List>
           <ListRow icon={<Pencil />} href={NEW_RECIPE_PATH}>

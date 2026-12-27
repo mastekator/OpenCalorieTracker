@@ -663,3 +663,78 @@ export const OthersLong320LargeTextRussian: Story = {
   ...OthersLong320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
+
+/** The recipes were opened before they could be checked: asked once, until answered (OCT-1305). */
+const ASK: Story = {
+  args: {
+    checks: {
+      people: [
+        { id: 1, name: 'Sasha' },
+        { id: 2, name: 'Mom' },
+      ],
+      onAnswer: fn(async () => true),
+    },
+  },
+};
+const LEARN = /^(Learn more|Подробнее)$/;
+const openAsk: Story['play'] = async ({ canvas, canvasElement }) => {
+  fireEvent.click(await canvas.findByRole('button', { name: LEARN }));
+  const root = canvasElement.ownerDocument.body;
+  await within(root).findByRole('dialog');
+  await expect(pastWindow(root, 'dialog[open] *')).toEqual([]);
+};
+export const ChecksAsk: Story = ASK;
+export const ChecksAskDark: Story = { ...ASK, globals: dark };
+export const ChecksAskRussian: Story = { ...ASK, globals: { locale: 'ru' } };
+export const ChecksAskDesktop: Story = { ...ASK, globals: desktop };
+export const ChecksAskLargeTextRussian: Story = {
+  ...ASK,
+  decorators: [largerText],
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: LEARN });
+    await expect(pastWindow(canvasElement, '.banner *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.banner')).toEqual([]);
+  },
+};
+export const ChecksAllow: Story = { ...ASK, play: openAsk };
+export const ChecksAllowRussianDark: Story = {
+  ...ChecksAllow,
+  globals: { locale: 'ru', ...dark },
+};
+/** An 80-character name and a 40-character word at 320 px and 175 %. */
+export const ChecksAllowLongNames: Story = {
+  ...ChecksAllow,
+  args: {
+    checks: {
+      ...ASK.args!.checks!,
+      people: [
+        {
+          id: 1,
+          name: 'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside',
+        },
+        { id: 2, name: 'Superlongnamewithoutanyspacesatallforty0' },
+      ],
+    },
+  },
+  decorators: [largerText],
+  globals: { viewport: { value: 'phone320' } },
+};
+export const ChecksAllowFailed: Story = {
+  args: {
+    checks: {
+      ...ASK.args!.checks!,
+      onAnswer: fn(() => Promise.reject(new Error('no'))),
+    },
+  },
+  play: async (context) => {
+    await openAsk(context);
+    const page = within(context.canvasElement.ownerDocument.body);
+    fireEvent.click(
+      await page.findByRole('button', {
+        name: /^(Allow checks|Разрешить проверку)$/,
+      }),
+    );
+    await page.findByRole('alert');
+  },
+};

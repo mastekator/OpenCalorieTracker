@@ -1,9 +1,16 @@
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { register, saveToday, serverMeals, signIn, unique } from './app';
+import {
+  connect,
+  register,
+  saveToday,
+  serverMeals,
+  signIn,
+  unique,
+} from './app';
 import { startProvider } from './fake-provider';
 
-// The AI limit is used up, with the real server and a fake provider (OCT-1303): no /api answer is
+// What needs the AI with the real server and a fake provider (OCT-1303, OCT-1318): no /api answer is
 // mocked. One provider and one AI state for all, so in order; each test sets the provider itself.
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
@@ -161,4 +168,149 @@ test('the goal chat opens after a 429, says about the limit and fills in the for
   await chat.getByRole('button', { name: 'Fill in the form' }).click();
   await expect(chat).toBeHidden();
   await expect(page.getByLabel(/^Height/)).toHaveValue('183');
+});
+
+test('another person’s recipe: allowed by the author, checked, changed, closed (OCT-1318)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const send = async (
+    page: Page,
+    method: 'POST' | 'PUT' | 'PATCH',
+    path: string,
+    data: object,
+  ) => {
+    const res = await page.request.fetch(`/api${path}`, { method, data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return (await res.json()) as { id: number; updatedAt: string };
+  };
+  const recipe = (...names: string[]) => ({
+    name: 'Pasta',
+    cookedG: null,
+    servings: 2,
+    note: null,
+    photoId: null,
+    steps: [],
+    per100: null,
+    servingG: null,
+    ingredients: names.map((name) => ({
+      name,
+      grams: 200,
+      kcal: 300,
+      proteinG: 5,
+      fatG: 5,
+      carbsG: 40,
+      source: 'manual',
+    })),
+  });
+  const saved = await send(
+    anna,
+    'POST',
+    '/recipes',
+    recipe('Spaghetti', 'Tomatoes'),
+  );
+  const sync = await anna.request.get('/api/sync?since=0');
+  const { people } = (await sync.json()) as { people: { id: number }[] };
+  // Opened as before the checks were there: without an answer about them.
+  await send(anna, 'PATCH', `/people/${people[0]!.id}`, { shareRecipes: true });
+  await send(boris, 'PUT', '/profile', {
+    profile: {
+      sex: 'male',
+      birthDate: '1990-01-01',
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goal: 'maintain',
+      targetWeightKg: null,
+      deadline: null,
+    },
+    manual: null,
+    diet: { type: 'none', avoid: ['gluten_free'], custom: null },
+  });
+
+  const unchecked = boris.getByText(/hasn’t been checked against your dietary/);
+  const button = boris.getByRole('button', {
+    name: /^Check against my restrictions/,
+  });
+  const openRecipe = async () => {
+    await boris.goto('/kitchen');
+    await boris.getByRole('link', { name: /Pasta.*Author: Anna/ }).click();
+  };
+  await openRecipe();
+  await expect(unchecked).toBeVisible();
+  await expect(boris.getByText('Ingredients · 2')).toBeVisible();
+  await expect(button).toHaveCount(0);
+
+  await anna.goto('/kitchen');
+  await anna.getByRole('button', { name: 'Learn more' }).click();
+  await expect(
+    anna.getByText('Ingredient names may go to the other person’s AI'),
+  ).toBeVisible();
+  await anna.getByRole('button', { name: 'Allow checks' }).click();
+  await expect(anna.getByText('Recipe checks allowed')).toBeVisible();
+  await expect(anna.getByRole('button', { name: 'Learn more' })).toHaveCount(0);
+
+  const row = (index: number, ...keys: string[]) => ({
+    index,
+    keys,
+    custom: [],
+    unclear: false,
+  });
+  provider.answers({ items: [row(0, 'gluten'), row(1)] });
+  await openRecipe();
+  await button.click();
+  await expect(
+    boris.getByRole('heading', { name: 'Possible conflicts: 1' }),
+  ).toBeVisible();
+  await expect(boris.getByText(/May contain/)).toHaveCount(1);
+  await expect(unchecked).toHaveCount(0);
+
+  await send(anna, 'PUT', `/recipes/${saved.id}`, {
+    ...recipe('Rice noodles', 'Tomatoes'),
+    updatedAt: saved.updatedAt,
+  });
+  await openRecipe();
+  await expect(boris.getByText('Rice noodles')).toBeVisible();
+  await expect(unchecked).toBeVisible();
+  await expect(button).toContainText('The ingredients have changed');
+  await expect(boris.getByText(/May contain/)).toHaveCount(0);
+  provider.answers({ items: [row(0), row(1)] });
+  await button.click();
+  await expect(
+    boris.getByRole('heading', { name: 'No obvious conflicts found' }),
+  ).toBeVisible();
+
+  const checks = () =>
+    boris.evaluate(async () => {
+      let left = 0;
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('oct-')) continue;
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        if (db.objectStoreNames.contains('recipeChecks'))
+          left += await new Promise<number>((resolve) => {
+            const count = db
+              .transaction('recipeChecks')
+              .objectStore('recipeChecks')
+              .count();
+            count.onsuccess = () => resolve(count.result);
+          });
+        db.close();
+      }
+      return left;
+    });
+  expect(await checks()).toBe(1);
+  await send(anna, 'PATCH', `/people/${people[0]!.id}`, {
+    shareRecipes: false,
+  });
+  await boris.reload();
+  await expect(boris.getByText('Recipe unavailable')).toBeVisible();
+  await expect.poll(checks).toBe(0);
+  await other.close();
 });

@@ -1189,6 +1189,18 @@ export const en = {
     recipes_hide: 'You can hide any recipe',
     recipes_hide_hint: 'In the recipe menu: “Hide from others”',
     recipes_open_ok: 'Open recipes',
+    checks: 'Dietary restriction checks',
+    checks_none: 'Not allowed',
+    checks_title: 'Allow recipe checks?',
+    checks_fact: 'Ingredient names may go to the other person’s AI',
+    checks_fact_hint:
+      'If they check a recipe against dietary restrictions. Your name, the recipe name, photos, steps and amounts are not sent.',
+    checks_same: 'Your recipes stay open as before',
+    checks_same_hint: 'Without permission, they just can’t be checked',
+    checks_off: 'Checks can’t be turned off separately',
+    checks_off_hint: 'If you change your mind, close access to your recipes',
+    checks_allow: 'Allow checks',
+    checks_allowed: 'Recipe checks allowed',
     recipes_failed: 'Couldn’t open access. Nothing changed.',
     recipes_close_title: 'Close your recipes?',
     recipes_close_body:
@@ -5500,6 +5512,11 @@ export const en = {
     },
   },
   recipes: {
+    checks: {
+      title: 'Recipes can now be checked against dietary restrictions',
+      body: 'To do that, ingredient names go to the AI provider of whoever is checking. It’s off for your recipes until you allow it.',
+      more: 'Learn more',
+    },
     title: 'Recipes',
     author: 'Author: {name}',
     new: 'New recipe',
@@ -5573,6 +5590,7 @@ export const en = {
     check: {
       btn: 'Check against my restrictions',
       sub: 'By ingredient names, using AI',
+      sub_theirs: 'Uses your AI. The author won’t know',
       recipe_changed: 'The ingredients have changed, check again',
       diet_changed: 'Your restrictions have changed, check again',
       offline: 'You can check once you’re online',
@@ -5588,6 +5606,8 @@ export const en = {
       all_unclear: 'The names don’t say enough',
       all_unclear_sub:
         'No ingredients were checked. Make the names clearer and check again.',
+      all_unclear_sub_theirs:
+        'No ingredients were checked. Look at the ingredients yourself.',
       unclear_n: 'Couldn’t check: {n}',
       unclear: 'Unclear from the name',
       note: 'Only the names were checked. Package labels, traces of allergens and cooking methods were not.',
@@ -5599,7 +5619,7 @@ export const en = {
     zero_kcal: 'not counted in kcal',
     author_only: 'Only the author can change this recipe',
     unchecked:
-      'This recipe hasn’t been checked against your food restrictions.',
+      'This recipe hasn’t been checked against your dietary restrictions.',
     cooked_offline: '“Cooked” needs a connection. You can log a serving now.',
     copy: {
       save: 'Save to my recipes',

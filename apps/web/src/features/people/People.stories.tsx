@@ -426,6 +426,27 @@ export const OpenRecipesFailed: Story = {
     );
   },
 };
+/** Open, but not to be checked against restrictions; the row leads to the sheet (OCT-1305). */
+const unasked = (name: string): Person => {
+  const p = person(1, name, true, true);
+  return { ...p, shares: { ...p.shares, recipeChecks: false } };
+};
+export const ChecksNotAllowed: Story = {
+  ...RecipesOpen,
+  beforeEach: serve({ people: [unasked('Sasha')] }),
+};
+export const ChecksNotAllowedDark: Story = { ...ChecksNotAllowed, ...dark };
+export const ChecksNotAllowedRussian: Story = {
+  ...ChecksNotAllowed,
+  globals: { locale: 'ru' },
+};
+export const ChecksNotAllowedOffline: Story = {
+  ...RecipesOpen,
+  beforeEach: serve({ people: [unasked('Sasha')], offline: true }),
+};
+const openChecks: Play = (context) => press(context, 'people.checks');
+export const AllowChecks: Story = { ...ChecksNotAllowed, play: openChecks };
+export const AllowChecksDark: Story = { ...AllowChecks, ...dark };
 export const CloseRecipes: Story = { ...RecipesOpen, play: turn };
 export const CloseRecipesDark: Story = { ...CloseRecipes, ...dark };
 
@@ -467,6 +488,15 @@ export const GotRecipesLongWordRussian: Story = {
 };
 export const CloseRecipesLongName: Story = narrow(NAME_80, turn);
 export const CloseRecipesLongWord: Story = narrow(WORD_40, turn);
+export const AllowChecksLongName: Story = {
+  ...narrow(NAME_80, openChecks),
+  beforeEach: serve({ people: [unasked(NAME_80)] }),
+};
+export const AllowChecksLongWordRussian: Story = {
+  ...narrow(WORD_40, openChecks),
+  beforeEach: serve({ people: [unasked(WORD_40)] }),
+  globals: { ...GotRecipesLongWord.globals, locale: 'ru' },
+};
 export const OpenRecipesLongWord: Story = {
   ...narrow(WORD_40, turn),
   beforeEach: serve({ people: [person(1, WORD_40)] }),
