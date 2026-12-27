@@ -5,6 +5,7 @@ import {
   kcalSchema,
   macroSchema,
   mealTypeSchema,
+  partOfSchema,
 } from '../meals.js';
 import { energyDaySchema } from '../energy.js';
 import { fridgeItemSchema } from '../fridge/fridge.js';
@@ -59,6 +60,13 @@ export const octExportDishSchema = z
     foodId: foodIdSchema.optional().catch(undefined),
     /** Fiber and micronutrients of the dish (ADR-0053 §2); a broken snapshot is dropped. */
     micros: microsSchema.optional().catch(undefined),
+    /** The dish this row is a part of (ADR-0084 §10); a broken mark or picture is dropped alone. */
+    partOf: partOfSchema
+      .extend({
+        illustration: illustrationIdSchema.optional().catch(undefined),
+      })
+      .optional()
+      .catch(undefined),
   })
   .refine((d) =>
     d.source === 'quick'
@@ -223,6 +231,7 @@ export const MEALS_CSV_HEADER = [
   'carbs_g',
   'source',
   'photo',
+  'part_of',
 ] as const;
 
 export const WEIGHINGS_CSV_HEADER = [

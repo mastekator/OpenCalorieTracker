@@ -26,6 +26,7 @@ import {
   mealInputSchema,
   mealTypeSchema,
   normalizeGtin,
+  partOfSchema,
   quickItemInputSchema,
   recipePortion,
   round1,
@@ -110,6 +111,18 @@ export const dishArg = z.object({
 });
 type DishArg = z.infer<typeof dishArg>;
 
+/** A dish of a meal; a recipe's ingredient has no `partOf`. */
+export const mealDishArg = dishArg.extend({
+  partOf: partOfSchema
+    .omit({ illustration: true })
+    .nullable()
+    .optional()
+    .describe(
+      'The dish this row is a part of: rows with the same `id` (your own, up to 36 chars) are one dish named `name`, from two rows on; null — a dish of its own. Needs grams',
+    ),
+});
+type MealDishArg = z.infer<typeof mealDishArg>;
+
 const key = z
   .string()
   .min(8)
@@ -129,7 +142,7 @@ const logMealArgs = z.object({
   date,
   time,
   mealType: mealTypeSchema.optional(),
-  dishes: z.array(dishArg).min(1),
+  dishes: z.array(mealDishArg).min(1),
 });
 type LogMealArgs = z.infer<typeof logMealArgs>;
 
@@ -250,6 +263,21 @@ export const when = (
   const at = guess - offsetMin(ms, tz) * 60_000;
   if (at > Date.now()) throw invalid('time', 'In the future');
   return at;
+};
+
+/** The row as a part of `partOf`; one without grams cannot be a part (ADR-0084 §1). */
+export const withPart = (
+  item: MealItemInput,
+  partOf: z.infer<typeof partOfSchema> | null | undefined,
+  i: number,
+): MealItemInput => {
+  if (!partOf) return item;
+  if (item.source === 'quick')
+    throw invalid(
+      `dishes[${i}].partOf`,
+      'A dish without grams cannot be a part; give null',
+    );
+  return { ...item, partOf };
 };
 
 /** One dish as the app would save it: kcal and macros of a reference come from the server. */
@@ -493,8 +521,8 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
             : { meal: mcpMeal(readMeal(db, id), micros) };
         });
         if (again) return again;
-        const items = a.dishes.map((d, i) =>
-          toItem(db, userId, ctx.settings.locale, d, i),
+        const items = a.dishes.map((d: MealDishArg, i) =>
+          withPart(toItem(db, userId, ctx.settings.locale, d, i), d.partOf, i),
         );
         const input = mealInputSchema.safeParse({
           clientId: randomUUID(),

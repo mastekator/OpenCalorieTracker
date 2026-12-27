@@ -190,8 +190,35 @@ describe('webhook outbox (ADR-0027 §3)', () => {
         fatG: 0,
         carbsG: 0,
         source: 'quick',
+        partOf: null,
       },
     ]);
+  });
+
+  it('tells the dish of a part, null for an ordinary one (ADR-0084 §10)', async () => {
+    const t = await setup();
+    await t.hook();
+    const partOf = { id: 'd1', name: 'Curry' };
+    const item = {
+      grams: 100,
+      kcal: 100,
+      proteinG: 1,
+      fatG: 1,
+      carbsG: 1,
+      source: 'manual',
+    };
+    await t.meal({
+      items: [
+        { ...item, name: 'Rice', partOf: { ...partOf, illustration: 'soup' } },
+        { ...item, name: 'Sauce', partOf },
+        { ...item, name: 'Bread' },
+      ],
+    });
+    expect(
+      JSON.parse(t.outbox()[0]!.body).data.meal.items.map(
+        (i: { partOf: unknown }) => i.partOf,
+      ),
+    ).toEqual([partOf, partOf, null]);
   });
 
   it('sends nothing for an import undo', async () => {

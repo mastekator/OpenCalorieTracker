@@ -204,16 +204,17 @@ A cooked dish kept as leftovers: a snapshot of the recipe at cooking time. Recip
 
 ### Dish
 
-| Key                                  | Type                  | Notes                                                                                                                                             |
-| ------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                               | string                | May be empty only on a `quick` dish.                                                                                                              |
-| `grams`                              | number or null        | Amount in `unit`. `0` for a meal total without dishes. `null` only on a `quick` dish.                                                             |
-| `unit`                               | `"g"`, `"ml"` or null | `null` only on a `quick` dish.                                                                                                                    |
-| `kcal`, `proteinG`, `fatG`, `carbsG` | number                | For the whole amount, not per 100 g.                                                                                                              |
-| `source`                             | string                | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `quick` (kcal and macros only, no amount), `import`. |
-| `illustration`                       | string, optional      | Illustration chosen by hand.                                                                                                                      |
-| `foodId`                             | string, optional      | Built-in food database product (`usda:<id>`) of a `food` dish.                                                                                    |
-| `micros`                             | object, optional      | Known vitamins and minerals for the whole amount, see below.                                                                                      |
+| Key                                  | Type                  | Notes                                                                                                                                                                       |
+| ------------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                               | string                | May be empty only on a `quick` dish.                                                                                                                                        |
+| `grams`                              | number or null        | Amount in `unit`. `0` for a meal total without dishes. `null` only on a `quick` dish.                                                                                       |
+| `unit`                               | `"g"`, `"ml"` or null | `null` only on a `quick` dish.                                                                                                                                              |
+| `kcal`, `proteinG`, `fatG`, `carbsG` | number                | For the whole amount, not per 100 g.                                                                                                                                        |
+| `source`                             | string                | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `quick` (kcal and macros only, no amount), `import`.                           |
+| `illustration`                       | string, optional      | Illustration chosen by hand.                                                                                                                                                |
+| `foodId`                             | string, optional      | Built-in food database product (`usda:<id>`) of a `food` dish.                                                                                                              |
+| `micros`                             | object, optional      | Known vitamins and minerals for the whole amount, see below.                                                                                                                |
+| `partOf`                             | object, optional      | The dish this row is a part of: `id`, `name` and, only if chosen by hand, `illustration`. Rows of a meal with the same `id` are one dish. Import gives the dish a new `id`. |
 
 `micros` holds `fiberG`, `sodiumMg`, `potassiumMg`, `calciumMg`, `ironMg`, `magnesiumMg`, `vitCMg` and `vitDMcg`; a missing key means no data. `known` (share of kcal a value covers, by key), `label` (keys read from the package) and `photo` are optional. `photo` means every key outside `label` is estimated from a photo; its optional `items` list the estimated ingredients (`name`, `grams`, `known`). Older files have no `photo`.
 
@@ -226,12 +227,12 @@ UTF-8 with BOM, comma separator, dot as the decimal mark, quoting by RFC 4180. A
 `meals.csv`, one row per dish:
 
 ```csv
-date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo
-2026-11-20,11:15,breakfast,Oatmeal,183.4,g,250.37,8.1,4.4,44.12,ai,photos/42.jpg
-2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,barcode,photos/42.jpg
+date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo,part_of
+2026-11-20,11:15,breakfast,Oatmeal,183.4,g,250.37,8.1,4.4,44.12,ai,photos/42.jpg,
+2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,barcode,photos/42.jpg,
 ```
 
-`date` and `time` are local to the device that logged the meal. `unit` says whether `grams` is grams or millilitres. A `quick` dish has empty `grams` and `unit` cells; importing this file restores it as a quick dish.
+`date` and `time` are local to the device that logged the meal. `unit` says whether `grams` is grams or millilitres. A `quick` dish has empty `grams` and `unit` cells; importing this file restores it as a quick dish. `part_of` is the name of the dish the row is a part of, empty for a dish of its own; CSV import does not put the parts back together, JSON import does. Older files have no `part_of`.
 
 `weighings.csv`:
 

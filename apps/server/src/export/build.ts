@@ -56,6 +56,9 @@ interface Row {
   illustration: OctExportMeal['dishes'][number]['illustration'] | null;
   foodId: string | null;
   micros: string | null;
+  partId: string | null;
+  partName: string | null;
+  partIllustration: OctExportMeal['dishes'][number]['illustration'] | null;
 }
 
 /** What GET /export streams and GET /export/summary reports (ADR-0026 §2–3). */
@@ -108,7 +111,8 @@ export async function planExport(
          m.tz_offset_min AS tzOffsetMin, m.meal_type AS mealType, m.photo_id AS photoId,
          m.photo_full AS photoFull, m.photo_expires_at AS photoExpiresAt,
          i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG, i.fat_g AS fatG,
-         i.carbs_g AS carbsG, i.source, i.illustration, i.food_id AS foodId, i.micros
+         i.carbs_g AS carbsG, i.source, i.illustration, i.food_id AS foodId, i.micros,
+         i.part_of_id AS partId, i.part_of_name AS partName, i.part_of_illustration AS partIllustration
        FROM meals m JOIN meal_items i ON i.meal_id = m.id
        WHERE m.user_id = @userId AND ${inPeriod('m.local_date')}
        ORDER BY m.local_date, m.eaten_at, m.id, i.position`,
@@ -149,6 +153,15 @@ export async function planExport(
       ...(r.illustration ? { illustration: r.illustration } : {}),
       ...(r.foodId ? { foodId: r.foodId } : {}),
       ...(r.micros ? { micros: JSON.parse(r.micros) as Micros } : {}),
+      ...(r.partId && r.partName
+        ? {
+            partOf: {
+              id: r.partId,
+              name: r.partName,
+              ...(r.partIllustration && { illustration: r.partIllustration }),
+            },
+          }
+        : {}),
     });
   }
   const weighings = db
@@ -324,6 +337,7 @@ export async function planExport(
           d.carbsG,
           d.source,
           m.photo ?? '',
+          d.partOf?.name ?? '',
         ]);
     }
     text.push({ name: 'meals.csv', data: Buffer.from(csv) });

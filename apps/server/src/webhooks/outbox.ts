@@ -3,7 +3,7 @@ import type { Database } from 'better-sqlite3';
 import { addDays, type Meal } from '@oct/shared';
 import type { Config } from '../config.js';
 import { integrationsPolicy } from '../integrations/routes.js';
-import { readDay } from '../public-api/routes.js';
+import { publicPartOf, readDay } from '../public-api/routes.js';
 import type { Secrets } from '../secrets.js';
 import { logDelivery, WEBHOOK_SECRET_PURPOSE } from './routes.js';
 import { deliver as realDeliver, type Deliver } from './send.js';
@@ -63,6 +63,7 @@ export function enqueueMealSaved(
           fatG: i.fatG,
           carbsG: i.carbsG,
           source: i.source,
+          partOf: publicPartOf(i),
         })),
         kcal: m.kcal,
         proteinG: m.proteinG,

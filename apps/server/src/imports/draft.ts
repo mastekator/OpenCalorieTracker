@@ -126,7 +126,11 @@ export async function csvRecords(path: string, draft: Draft, locale: Locale) {
     columns: mapping.columns,
     headers,
     // Quick dishes are told only by the `source` column of our own export (ADR-0044 §1).
-    sourceColumn: MEALS_CSV_HEADER.every((h, i) => headers[i]?.trim() === h)
+    // Files from before `part_of` end with `photo`.
+    sourceColumn: MEALS_CSV_HEADER.slice(
+      0,
+      MEALS_CSV_HEADER.indexOf('photo') + 1,
+    ).every((h, i) => headers[i]?.trim() === h)
       ? MEALS_CSV_HEADER.indexOf('source')
       : undefined,
     dateOrder,
