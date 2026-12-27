@@ -385,7 +385,10 @@ const OWNER: Story = {
   args: {
     fridge: fridge({
       items: THEIRS,
-      together: ['Anna', 'Sasha'],
+      together: [
+        { id: 1, name: 'Anna' },
+        { id: 2, name: 'Sasha' },
+      ],
       names: names(PEOPLE),
       cooks: async () => [],
     }),
@@ -425,7 +428,11 @@ export const SharedFridgeMoveEmptyRussian: Story = {
   globals: { locale: 'ru' },
 };
 /** Opened to each other: the hint in «Mine» until «Got it» (E-1). */
-const mutual = { person: undefined, mutual: true, together: ['Anna'] };
+const mutual = {
+  person: undefined,
+  mutual: true,
+  together: [{ id: 1, name: 'Anna' }],
+};
 export const SharedFridgeMutual = sharedState(mutual);
 export const SharedFridgeMutualDark: Story = {
   ...SharedFridgeMutual,
@@ -546,7 +553,7 @@ const LONG_OWNER: Story = {
   args: {
     fridge: fridge({
       items: LONG_ITEMS,
-      together: LONG_PEOPLE.map((p) => p.name),
+      together: LONG_PEOPLE,
       names: names(LONG_PEOPLE),
     }),
   },

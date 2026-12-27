@@ -35,6 +35,7 @@ const reason = (err: unknown): Failed => {
 /** «Move mine here?» (OCT-1233 B, AC-C.10): what goes, what changes; all or nothing. Mounted while open. */
 export function MoveSheet({
   name,
+  losing,
   counts: live,
   free,
   online,
@@ -44,6 +45,8 @@ export function MoveSheet({
 }: {
   /** Whose fridge it goes to. */
   name: string;
+  /** Who else uses the user's own fridge: what is moved goes from them too (OCT-1396). */
+  losing: string[];
   counts: MoveCounts;
   /** Places left there. */
   free: number;
@@ -54,7 +57,7 @@ export function MoveSheet({
   onMine: () => void;
   onClose: () => void;
 }) {
-  const { t, num } = useT();
+  const { t, num, locale } = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Failed | null>(null);
   // As they were on «Move», also while the answer is lost: the own list then empties in parts
@@ -132,6 +135,16 @@ export function MoveSheet({
           </>
         ) : (
           <>
+            {!!losing.length && failed !== 'closed' && (
+              <Banner tone="warning">
+                {t(
+                  losing.length === 1
+                    ? 'fridge.move.lose_one'
+                    : 'fridge.move.lose_many',
+                  { names: new Intl.ListFormat(locale).format(losing) },
+                )}
+              </Banner>
+            )}
             <List title={t('fridge.move.what')}>
               {!!counts.items && (
                 <ListRow icon={<Refrigerator />} value={num(counts.items)}>
