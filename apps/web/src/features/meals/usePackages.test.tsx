@@ -26,6 +26,7 @@ const estimate: Recognized = {
   source: 'ai',
   barcode: CODE,
   check: true,
+  partOf: { id: 'a', name: 'Bowl' },
 };
 const codes: PhotoBarcodesResponse['codes'] = [];
 
@@ -88,6 +89,8 @@ describe('usePackages: onLabel', () => {
     expect(onReplace).toHaveBeenCalledOnce();
     expect(rows()).toHaveLength(1);
     expect(rows()[0]!.original.kcal).toBe(98);
+    // Still a part of its dish (ADR-0084).
+    expect(rows()[0]!.partOf).toEqual(estimate.partOf);
     await screen.findByText('Updated from the label');
     expect(result.current.reading).toBe(false);
     expect(history.state).toEqual({});

@@ -5,6 +5,7 @@ import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
   largerText,
+  pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
 import { Router, useLocation } from 'wouter';
@@ -13,6 +14,12 @@ import { LeaveGuard } from '../../app/LeaveGuard';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
 import { MEAL_EDIT_PATH } from './RecognitionScreen';
+import {
+  BOWL_MEAL,
+  BOWL_MEAL_RU,
+  LONG_MEAL,
+  LONG_WORD,
+} from './parts.fixtures';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { ideaRows } from '../ideas/draft';
@@ -1032,4 +1039,81 @@ export const Refine320LargeText: Story = {
 export const Refine320LargeTextRussian: Story = {
   ...Refine320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1423: the bowl of six parts is one row; total, dish and «Save» fit 390 × 844 without scrolling (AC-B.2). */
+const bowl = { ...refineReady, ...BOWL_MEAL };
+export const DishWithParts: Story = {
+  args: bowl,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /6 parts|6 частей/ });
+    const body = canvasElement.querySelector('.meal-edit__body')!;
+    await expect(
+      canvasElement.querySelectorAll('.dish-group__parts'),
+    ).toHaveLength(0);
+    // Only at the size the criterion names: the width check opens stories at 320 px.
+    if (innerWidth === 390)
+      await expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
+  },
+};
+export const DishWithPartsDark: Story = { ...DishWithParts, globals: dark };
+export const DishWithPartsRussian: Story = {
+  ...DishWithParts,
+  args: { ...bowl, ...BOWL_MEAL_RU },
+  globals: { locale: 'ru' },
+};
+export const DishWithPartsDesktop: Story = { args: bowl, globals: desktop };
+
+/** «2 questions» opens the dish at the first of them, the focus on its checked option (AC-B.4). */
+export const DishWithPartsOpen: Story = {
+  args: bowl,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: /^(Show questions|Показать вопросы)/,
+      }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toHaveAttribute('aria-checked', 'true'),
+    );
+    await expect(document.activeElement!.closest('[data-row]')).toBe(
+      document.querySelector('.dish-group__parts > li'),
+    );
+  },
+};
+export const DishWithPartsOpenDark: Story = {
+  ...DishWithPartsOpen,
+  globals: dark,
+};
+export const DishWithPartsOpenRussian: Story = {
+  ...DishWithPartsOpen,
+  args: { ...bowl, ...BOWL_MEAL_RU },
+  globals: { locale: 'ru' },
+};
+export const DishWithPartsOpenDesktop: Story = {
+  ...DishWithPartsOpen,
+  globals: desktop,
+};
+
+/** Ten parts, a name of 80 characters, a word of 40: nothing sticks out at 320 px. */
+const fitsList: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findByText(LONG_WORD);
+  await expect(pastBox(canvasElement, '.meal-edit__list')).toEqual([]);
+};
+export const DishWithPartsLong320: Story = {
+  ...DishWithPartsOpen,
+  args: { ...refineReady, ...LONG_MEAL },
+  globals: { viewport: { value: 'phone320' } },
+  play: async (ctx) => {
+    await DishWithPartsOpen.play!(ctx);
+    await fitsList(ctx);
+  },
+};
+export const DishWithPartsLong320Russian: Story = {
+  ...DishWithPartsLong320,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const DishWithPartsLong320LargeText: Story = {
+  ...DishWithPartsLong320,
+  decorators: [largerText],
 };

@@ -128,9 +128,9 @@ describe('diffMeals', () => {
       { ...meal, items: [dish, second] },
       { ...meal, items: [dish, { ...second, grams: 120 }] },
     );
-    expect(dishes.map((d) => [d.theirs?.grams, d.changed])).toEqual([
-      [200, false],
-      [120, true],
+    expect(dishes).toMatchObject([
+      { theirs: { grams: 200 }, changed: false },
+      { theirs: { grams: 120 }, changed: true },
     ]);
   });
 
@@ -141,5 +141,106 @@ describe('diffMeals', () => {
       photo: { id: 'p1' },
     });
     expect(fields).toEqual(['photo']);
+  });
+});
+
+describe('diffMeals: a dish with parts (ADR-0084 §2)', () => {
+  type Item = Omit<typeof dish, 'name'> & {
+    name: string;
+    partOf?: { id: string; name: string };
+  };
+  const rice: Item = { ...dish, name: 'Rice' };
+  const egg: Item = { ...dish, name: 'Egg' };
+  const as = (items: Item[]) => ({ ...meal, items });
+  const inDish = (items: Item[], id = 'a', name = 'Bowl') =>
+    items.map((i) => ({ ...i, partOf: { id, name } }));
+  const more = (i: Item) => ({ ...i, grams: 300 });
+  /** `[dish or row in mine, in theirs, changed, its changed parts]` */
+  const show = (mine: Item[], theirs: Item[]) =>
+    diffMeals(as(mine), as(theirs)).dishes.map((d) => {
+      if (!('parts' in d))
+        return [d.mine?.name ?? null, d.theirs?.name ?? null, d.changed];
+      return [
+        d.mine?.partOf?.name ?? null,
+        d.theirs?.partOf?.name ?? null,
+        d.changed,
+        d.parts
+          .filter((p) => p.changed)
+          .map((p) => [p.mine?.grams ?? null, p.theirs?.grams ?? null]),
+      ];
+    });
+
+  it('a changed part is found within its dish, though another has the same one', () => {
+    const second = inDish([rice, egg], 'b', 'Plate');
+    expect(
+      show(
+        [...inDish([rice, egg]), ...second],
+        [...second, ...inDish([more(rice), egg])],
+      ),
+    ).toEqual([
+      ['Bowl', 'Bowl', true, [[200, 300]]],
+      ['Plate', 'Plate', false, []],
+    ]);
+  });
+
+  it('renamed: one dish, no part changed; another `id` pairs by the name', () => {
+    expect(
+      show(inDish([rice, egg]), inDish([rice, egg], 'a', 'Bibimbap')),
+    ).toEqual([['Bowl', 'Bibimbap', true, []]]);
+    expect(
+      show(inDish([rice, egg]), inDish([rice, egg], 'z', 'bowl ')),
+    ).toEqual([['Bowl', 'bowl ', true, []]]);
+    expect(show(inDish([rice, egg]), inDish([rice, egg], 'z'))).toEqual([
+      ['Bowl', 'Bowl', false, []],
+    ]);
+  });
+
+  it('taken apart in either version: its rows are not added or removed ones', () => {
+    // An ordinary row of the same name is matched by its numbers first.
+    const small = { ...rice, grams: 50 };
+    expect(
+      show([...inDish([rice, egg]), small], [small, rice, more(egg)]),
+    ).toEqual([
+      ['Bowl', null, true, [[200, 300]]],
+      ['Rice', 'Rice', false],
+    ]);
+    expect(show([rice, egg], inDish([rice, egg]))).toEqual([
+      [null, 'Bowl', true, []],
+    ]);
+  });
+
+  it('a part taken out of the dish is the same food beside it', () => {
+    const { dishes } = diffMeals(
+      as(inDish([rice, egg, { ...dish, name: 'Kimchi' }])),
+      as([...inDish([rice, egg]), { ...dish, name: 'Kimchi' }]),
+    );
+    expect(dishes).toHaveLength(1);
+    expect(dishes[0]).toMatchObject({
+      changed: true,
+      parts: [
+        { changed: false },
+        { changed: false },
+        {
+          mine: { name: 'Kimchi', partOf: { id: 'a' } },
+          theirs: { name: 'Kimchi' },
+          changed: true,
+        },
+      ],
+    });
+  });
+
+  it('a dish only one version has', () => {
+    expect(show([rice], [rice, ...inDish([more(egg), egg])])).toEqual([
+      ['Rice', 'Rice', false],
+      [
+        null,
+        'Bowl',
+        true,
+        [
+          [null, 300],
+          [null, 200],
+        ],
+      ],
+    ]);
   });
 });

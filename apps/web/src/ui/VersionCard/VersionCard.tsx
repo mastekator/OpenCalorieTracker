@@ -12,13 +12,17 @@ import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
 import './VersionCard.css';
 
-/** One line of a version: a meal field (secondary label) or a dish; `note` marks a dish only one version has. */
+/**
+ * One line of a version: a meal field (secondary label), a dish or a `part` of the dish above;
+ * `note` marks a dish only one version has, or one whose food is in rows of its own here.
+ */
 export type VersionRow = {
   key: string;
   label: ReactNode;
   value: ReactNode;
   field?: boolean;
-  note?: 'only' | 'missing';
+  part?: boolean;
+  note?: 'only' | 'missing' | 'apart';
 };
 
 type Props = {
@@ -152,7 +156,7 @@ function Rows({ rows }: { rows: VersionRow[] }) {
       {rows.map((r) => (
         <li
           key={r.key}
-          className={`version-card__row${r.field ? ' version-card__row--field' : ''}${r.note === 'missing' ? ' version-card__row--missing' : ''}`}
+          className={`version-card__row${r.field ? ' version-card__row--field' : ''}${r.part ? ' version-card__row--part' : ''}${r.note === 'missing' ? ' version-card__row--missing' : ''}`}
         >
           <span className="version-card__label">
             {r.note === 'missing' ? <s>{r.label}</s> : r.label}
@@ -162,7 +166,7 @@ function Rows({ rows }: { rows: VersionRow[] }) {
                 {t(
                   r.note === 'only'
                     ? 'sync.conflict.only_here'
-                    : 'sync.conflict.missing',
+                    : `sync.conflict.${r.note}`,
                 )}
               </Badge>
             )}
