@@ -83,8 +83,12 @@ export function FatPanel({
   const per = t(`weight_screen.per_${period}`);
   const pp = (v: number) => t('weight_screen.fat_pp', { pp: f.signed(v) });
   const mass = (kg: number) => `${f.signed(f.shown(kg))}${NB}${f.unit}`;
-  const date = (d: string) =>
-    d.slice(0, 4) === today.slice(0, 4) ? f.short(d) : f.shortYear(d);
+  const date = (d: string) => f.near(d, today);
+  // Counted from inside the period: say from when (ADR-0083 §2).
+  const since =
+    change && (start === null || change.from > start)
+      ? date(change.from)
+      : null;
 
   return (
     <>
@@ -94,6 +98,7 @@ export function FatPanel({
           goalPct={goalPct!}
           progress={progress}
           per={per}
+          since={since}
         />
       ) : (
         <div className="weight-card__now">
@@ -132,7 +137,12 @@ export function FatPanel({
           label={t('weight_screen.fat_chart', {
             count: points.length,
             trend: change
-              ? t('weight_screen.chart_trend', { diff: pp(change.fatPp) })
+              ? t(
+                  since
+                    ? 'weight_screen.fat_chart_since'
+                    : 'weight_screen.chart_trend',
+                  { diff: pp(change.fatPp), date: since ?? '' },
+                )
               : '',
             goal:
               goalPct === null
@@ -156,7 +166,9 @@ export function FatPanel({
                 ? t('weight_screen.fat_goal.trend_as_of', {
                     date: date(progress.basis.date),
                   })
-                : t('weight_screen.fat_trend_over', { period: per })}
+                : since
+                  ? t('weight_screen.fat_trend_since', { date: since })
+                  : t('weight_screen.fat_trend_over', { period: per })}
             </p>
             <dl className="weight-screen__fat-change">
               <div>
@@ -225,11 +237,14 @@ function FatHeadline({
   goalPct,
   progress: { basis, change, leftKg, message },
   per,
+  since,
 }: GoalProps &
   Pick<Props, 'online' | 'onRemoveGoal'> & {
     goalPct: number;
     progress: FatProgress;
     per: string;
+    /** The day the change starts when it is inside the period. */
+    since: string | null;
   }) {
   const { t } = useT();
   const f = useWeightFormat(units);
@@ -343,19 +358,21 @@ function FatHeadline({
       )}
       {change && message === 'lean_loss' && (
         <Banner title={t('weight_screen.fat_goal.lean_loss_title')}>
-          {t('weight_screen.fat_goal.lean_loss', {
+          {t(`weight_screen.fat_goal.lean_loss${since ? '_since' : ''}`, {
             weight: mass(change.fatMassKg + change.leanMassKg),
             lean: mass(change.leanMassKg),
             period: per,
+            date: since ?? '',
           })}
         </Banner>
       )}
       {change && message === 'fat_gain' && (
         <Banner title={t('weight_screen.fat_goal.fat_gain_title')}>
-          {t('weight_screen.fat_goal.fat_gain', {
+          {t(`weight_screen.fat_goal.fat_gain${since ? '_since' : ''}`, {
             fat: mass(change.fatMassKg),
             lean: mass(change.leanMassKg),
             period: per,
+            date: since ?? '',
           })}
         </Banner>
       )}

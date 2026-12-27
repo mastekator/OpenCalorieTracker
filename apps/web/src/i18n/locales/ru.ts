@@ -1713,6 +1713,7 @@ const ru: DeepPartial<typeof en> = {
     first: 'Первое взвешивание',
     goal: 'Цель {weight}',
     to_go: '· осталось {weight}',
+    to_go_trend: '· осталось {weight} по тренду',
     goal_reached: '· достигнута',
     no_goal: 'Цель не задана',
     set_goal: 'Задать',
@@ -2012,7 +2013,9 @@ const ru: DeepPartial<typeof en> = {
       many: 'График процента жира: {count} значений{trend}{goal}',
       other: 'График процента жира: {count} значения{trend}{goal}',
     },
+    fat_chart_since: ', с {date} по тренду {diff}',
     fat_trend_over: 'За {period} по тренду:',
+    fat_trend_since: 'С {date} по тренду:',
     fat_trend_soon: 'Тренд появится после 3\u00a0взвешиваний с процентом жира',
     fat_row: 'Жир',
     fat_mass: 'Жировая масса',
@@ -2044,9 +2047,13 @@ const ru: DeepPartial<typeof en> = {
       lean_loss_title: 'Вес уходит заметно за счёт безжировой массы',
       lean_loss:
         'Из {weight} за {period} на неё пришлось {lean}. Часть этого может быть водой. Обычно помогают белок, силовые тренировки и темп помедленнее.',
+      lean_loss_since:
+        'Из {weight} с {date} на неё пришлось {lean}. Часть этого может быть водой. Обычно помогают белок, силовые тренировки и темп помедленнее.',
       fat_gain_title: 'Жир растёт быстрее безжировой массы',
       fat_gain:
         '{fat} против {lean} за {period}. Обычно помогают профицит поменьше и силовые тренировки.',
+      fat_gain_since:
+        'С {date}: {fat} против {lean}. Обычно помогают профицит поменьше и силовые тренировки.',
       stale_title: 'Последний замер жира\u00a0— {date}',
       stale:
         'Прогресс посчитан на эту дату. Взвесьтесь с жиром, чтобы его обновить.',

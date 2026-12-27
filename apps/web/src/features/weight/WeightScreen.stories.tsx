@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { addDays, daysBetween } from '@oct/shared';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import {
   brokenWords,
   largeText,
+  pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
@@ -117,6 +118,32 @@ export const ShortHistoryDark: Story = { ...ShortHistory, globals: dark };
 export const ShortHistoryRussian: Story = {
   ...ShortHistory,
   globals: { locale: 'ru' },
+};
+/** OCT-1406: one old weigh-in, then a gap of months: the trend counts from the first one inside. */
+export const Gap: Story = {
+  args: {
+    weighings: [
+      { date: addDays(TODAY, -229), weightKg: 75, status: 'synced' },
+      ...DIARY.filter((w) => w.date > addDays(TODAY, -53)),
+    ],
+  },
+};
+export const GapDark: Story = { ...Gap, globals: dark };
+export const GapRussian: Story = { ...Gap, globals: { locale: 'ru' } };
+/** 320 px, 150 % text: the goal row wraps inside the card. */
+export const GapNarrowLarge: Story = {
+  ...Gap,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(/by trend$|по тренду$/);
+    await expect(pastBox(canvasElement, '.weight-card__goal')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.weight-screen *')).toEqual([]);
+  },
+};
+export const GapNarrowLargeRussianDark: Story = {
+  ...GapNarrowLarge,
+  globals: { ...GapNarrowLarge.globals, locale: 'ru', ...dark },
 };
 /** No weigh-ins in the picked period (3 months): a quiet line in the chart's place. */
 export const EmptyPeriod: Story = {

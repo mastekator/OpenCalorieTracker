@@ -258,6 +258,59 @@ describe('WeightView', () => {
     expect(props.onEdit).toHaveBeenCalledWith('2026-11-12');
   });
 
+  describe('a long gap before the period (OCT-1406)', () => {
+    const today = '2026-12-27';
+    const weighings = [
+      w('2026-05-12', 75),
+      ...Array.from({ length: 53 }, (_, i) =>
+        w(addDays('2026-11-05', i), 78 - (1.8 * i) / 52),
+      ),
+    ].map((x, i) => ({ ...x, bodyFatPct: i ? 25 - i / 50 : 15 }));
+    const label = () =>
+      plain(screen.getByRole('img').getAttribute('aria-label'));
+
+    it('counts from the first weigh-in inside and says since when', async () => {
+      await show({ today, weighings });
+      const line = plain(screen.getByText(/^Trend since /).textContent)!;
+      expect(line).toMatch(/^Trend since Nov 5: −(0\.9|1\.\d) kg$/);
+      expect(label()).toMatch(
+        /^Weight chart since Nov 5: latest weigh-in 76\.2 kg, trend −/,
+      );
+      fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
+      screen.getByText(/^Trend over the past month: −/);
+      for (const name of ['Year', 'All']) {
+        fireEvent.click(screen.getByRole('radio', { name }));
+        screen.getByText(/^Trend since May 12: \+/);
+      }
+    });
+
+    it('body fat too', async () => {
+      localStorage.setItem(CHART_MODE_KEY, 'fat');
+      await show({ today, weighings });
+      screen.getByText('Trend since Nov 5:');
+      expect(label()).toMatch(/, trend since Nov 5 −/);
+      fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
+      screen.getByText('Trend over the past month:');
+      expect(label()).toMatch(/, trend −/);
+    });
+
+    it('one weigh-in in the period: the chart without a change', async () => {
+      await show({
+        today,
+        weighings: [
+          w('2026-05-10', 75),
+          w('2026-05-11', 75),
+          w('2026-05-12', 75),
+          w('2026-12-20', 78),
+        ],
+      });
+      expect(label()).toBe(
+        'Weight chart since Dec 20: latest weigh-in 78.0 kg, goal 73 kg.',
+      );
+      expect(screen.queryByText(/^Trend |^The trend appears/)).toBeNull();
+    });
+  });
+
   it('one weighing: no trend yet', async () => {
     const { container } = await show({ weighings: [w(TODAY, 80.2)] });
     screen.getByText('The trend appears after your third weigh-in');
@@ -373,7 +426,7 @@ describe('WeightView', () => {
         plain(container.querySelector('.weight-card__big')!.textContent),
       ).toMatch(/^24\.2%body fat · today$/);
       screen.getByRole('img', {
-        name: /^Body fat chart: 10 readings, trend −/,
+        name: /^Body fat chart: 10 readings, trend since Sep.14 −/,
       });
       expect(dots(container)).toBe(10);
       expect(rows(container)).toEqual([
@@ -553,7 +606,7 @@ describe('WeightView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove goal' }));
       expect(onRemoveFatGoal).toHaveBeenCalledOnce();
       fireEvent.click(screen.getByRole('radio', { name: 'Weight' }));
-      screen.getByText(/to go$/);
+      screen.getByText(/to go by trend$/);
       cleanup();
       localStorage.setItem(CHART_MODE_KEY, 'fat');
       await show({ ...over, online: false });

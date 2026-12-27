@@ -1628,6 +1628,7 @@ export const en = {
     first: 'First weigh-in',
     goal: 'Goal {weight}',
     to_go: '· {weight} to go',
+    to_go_trend: '· {weight} to go by trend',
     goal_reached: '· reached',
     no_goal: 'No goal set',
     set_goal: 'Set goal',
@@ -1905,7 +1906,9 @@ export const en = {
       one: 'Body fat chart: {count} reading{trend}{goal}.',
       other: 'Body fat chart: {count} readings{trend}{goal}.',
     },
+    fat_chart_since: ', trend since {date} {diff}',
     fat_trend_over: 'Trend over {period}:',
+    fat_trend_since: 'Trend since {date}:',
     fat_trend_soon: 'The trend appears after 3 weigh-ins with body fat',
     fat_row: 'Body fat',
     fat_mass: 'Fat mass',
@@ -1937,9 +1940,13 @@ export const en = {
       lean_loss_title: 'A good part of the weight lost is lean mass',
       lean_loss:
         'Of {weight} over {period}, {lean} was lean mass. Some of it may be water. Protein, strength training and a slower pace usually help.',
+      lean_loss_since:
+        'Of {weight} since {date}, {lean} was lean mass. Some of it may be water. Protein, strength training and a slower pace usually help.',
       fat_gain_title: 'Fat is growing faster than lean mass',
       fat_gain:
         '{fat} against {lean} over {period}. A smaller surplus and strength training usually help.',
+      fat_gain_since:
+        '{fat} against {lean} since {date}. A smaller surplus and strength training usually help.',
       stale_title: 'Last body fat reading: {date}',
       stale:
         'Progress is as of that date. Weigh in with body fat to update it.',
