@@ -26,6 +26,7 @@ import {
   type PackageModelRecognition,
   type PackageRecognition,
   type RecognizedDish,
+  hasDiet,
 } from '@oct/shared';
 import {
   callModel,
@@ -34,7 +35,7 @@ import {
   noVisionError,
   quickReasoning,
 } from './common.js';
-import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
+import { DIET_PROMPT, dietTag } from './diet.js';
 import { EDIBLE_PROMPT, edibleHints } from './edible.js';
 import {
   QUESTIONS_PROMPT,

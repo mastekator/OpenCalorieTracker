@@ -121,7 +121,7 @@ describe('AgentChat', () => {
     );
     expect(await screen.findByText('Restrictions')).toBeTruthy();
     expect(screen.getByText('vegetarian, gluten-free; Peanuts')).toBeTruthy();
-    expect(screen.getByText(/We don’t check ingredients/)).toBeTruthy();
+    expect(screen.getByText(/These are only hints/)).toBeTruthy();
 
     rerender(
       <NormSummary
@@ -130,7 +130,7 @@ describe('AgentChat', () => {
       />,
     );
     expect(screen.getByText('none')).toBeTruthy();
-    expect(screen.queryByText(/We don’t check ingredients/)).toBeNull();
+    expect(screen.queryByText(/These are only hints/)).toBeNull();
 
     rerender(<NormSummary {...props} />);
     expect(screen.queryByText('Restrictions')).toBeNull();

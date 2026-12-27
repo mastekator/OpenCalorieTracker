@@ -82,6 +82,19 @@
   overflow-wrap: anywhere;
 }
 
+/* The check above, the list below (OCT-1305). */
+.recipe__ingredients {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+
+/* The weight stays by the name when the row grows a mark. */
+.recipe__ingredients .list-row:has(.may-contain) {
+  align-items: flex-start;
+}
+
 /* «Ingredients · 8» on the left, the recipe's kcal on the right. */
 .recipe__group {
   display: flex;

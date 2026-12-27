@@ -18,10 +18,6 @@ const AVOIDS: Record<Diet['avoid'][number], string> = {
   kosher: 'kosher only: no pork, no shellfish, no meat with dairy',
 };
 
-/** Whether the prompts change at all (AC-3.6). */
-export const hasDiet = (d: Diet) =>
-  d.type !== 'none' || d.avoid.length > 0 || !!d.custom;
-
 /** The user message tag; `custom` loses angle brackets so it cannot close the tag. */
 export function dietTag(d: Diet) {
   const data = {

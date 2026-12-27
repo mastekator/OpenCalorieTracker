@@ -38,6 +38,7 @@ import {
   type RecipeCheck,
   type SubstanceRow,
   type SupplementPhoto,
+  hasDiet,
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
 import { readSettings } from '../account/routes.js';
@@ -65,7 +66,6 @@ import { fridgeOwner } from '../people/links.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
 import { checkRecipe } from './recipe-check.js';
-import { hasDiet } from './diet.js';
 import { estimateRecipeMicros, askedIngredients } from './recipeMicros.js';
 import {
   estimateDayMicros,

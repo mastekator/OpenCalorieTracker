@@ -79,7 +79,8 @@ async function openOld(version: number) {
     (name) =>
       (name !== 'splits' || version >= 14) &&
       (name !== 'sharedRecipes' || version >= 15) &&
-      (!['sharedFridge', 'sharedReady'].includes(name) || version >= 16),
+      (!['sharedFridge', 'sharedReady'].includes(name) || version >= 16) &&
+      (name !== 'recipeChecks' || version >= 18),
   );
   const stores = names.map((name) => {
     const { keyPath, autoIncrement, indexNames } = now

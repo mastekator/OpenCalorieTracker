@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MayContainDisclaimer, MayContainLine } from './MayContainLine';
+import {
+  MayContainDisclaimer,
+  MayContainLine,
+  UnclearLine,
+} from './MayContainLine';
 
 const meta = {
   title: 'UI/MayContainLine',
@@ -36,5 +40,11 @@ export const AllergyRussian: Story = {
 };
 export const AllergyRussianDark: Story = {
   ...AllergyRussian,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** OCT-1305: the same line for an ingredient whose name says too little. */
+export const Unclear: Story = { render: () => <UnclearLine /> };
+export const UnclearRussianDark: Story = {
+  ...Unclear,
   globals: { locale: 'ru', theme: 'dark' },
 };

@@ -1,11 +1,14 @@
 import type { OtherRecipe, ReadyLeft } from '../../data/DataContext';
-import type {
-  Cook,
-  FridgeItem,
-  Meal,
-  MealType,
-  ReadyDish,
-  Recipe,
+import {
+  checkedNames,
+  type Cook,
+  type Diet,
+  type FridgeItem,
+  type Meal,
+  type MealType,
+  type ReadyDish,
+  type Recipe,
+  type RecipeCheck,
 } from '@oct/shared';
 
 const ing = (name: string, grams: number, kcal: number, p = 0, f = 0, c = 0) =>
@@ -340,3 +343,27 @@ export const LONG_OTHERS = [
     LONG_AUTHOR,
   ),
 ];
+
+export const GLUTEN_FREE: Diet = {
+  type: 'none',
+  avoid: ['gluten_free'],
+  custom: null,
+};
+
+/** Checked against `diet`: marks by ingredient name, 'unclear' for a name that says too little. */
+export const checkOf = (
+  recipe: Recipe,
+  marks: Record<string, string[] | 'unclear'> = {},
+  diet = GLUTEN_FREE,
+): RecipeCheck => ({
+  recipeId: recipe.id,
+  diet,
+  items: checkedNames(recipe.ingredients).map((name) => {
+    const m = marks[name];
+    if (!m) return { name };
+    return m === 'unclear'
+      ? { name, unclear: true }
+      : { name, mark: { items: m, allergy: m.includes('gluten') } };
+  }),
+  checkedAt: '2026-11-19T08:00:00.000Z',
+});

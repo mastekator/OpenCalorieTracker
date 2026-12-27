@@ -9,6 +9,7 @@ import {
   type MealIdeasRequest,
   type MealIdeasResponse,
   type Goal,
+  hasDiet,
 } from '@oct/shared';
 import {
   callModel,
@@ -16,7 +17,7 @@ import {
   languageName,
   quickReasoning,
 } from './common.js';
-import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
+import { DIET_PROMPT, dietTag } from './diet.js';
 import { BONE_IN_RULE, BROTH_RULE } from './edible.js';
 
 /** Bump on every prompt change; it is logged with each call. */

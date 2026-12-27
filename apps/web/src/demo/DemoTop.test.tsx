@@ -23,6 +23,9 @@ describe('the demo unavailable sheet (OCT-608)', () => {
       'barcode',
     );
     expect(demoAction('/api/ai/recipes/parse')).toBe('recipe');
+    expect(demoAction('/api/ai/recipes/7/lighter')).toBe('recipe');
+    expect(demoAction('/api/ai/recipes/7/micros')).toBe('recipe');
+    expect(demoAction('/api/ai/recipes/7/check')).toBe('check');
     expect(demoAction('/api/photos/x/recognize?mode=ingredients')).toBe(
       'ingredients',
     );

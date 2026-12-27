@@ -1,4 +1,4 @@
-import { Info, Search } from 'lucide-react';
+import { CircleQuestionMark, Info, Search } from 'lucide-react';
 import { MAY_CONTAIN_KEYS, type MayContain } from '@oct/shared';
 import { useT } from '../../i18n';
 import './MayContainLine.css';
@@ -35,6 +35,17 @@ export function MayContainLine({ mark }: { mark: MayContain }) {
         <b>{list}</b>
         {after}
       </span>
+    </div>
+  );
+}
+
+/** «Unclear from the name»: this ingredient of a checked recipe stayed unchecked (OCT-1305). */
+export function UnclearLine() {
+  const { t } = useT();
+  return (
+    <div className="may-contain">
+      <CircleQuestionMark aria-hidden="true" />
+      <span>{t('recipe.check.unclear')}</span>
     </div>
   );
 }

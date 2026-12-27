@@ -17,6 +17,12 @@
   margin-top: 1px;
 }
 
+/* A long word of the user's own restriction breaks instead of sticking out. */
+.may-contain span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .may-contain b {
   font-weight: 600;
   color: var(--color-text);

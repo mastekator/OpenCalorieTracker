@@ -141,6 +141,10 @@ export const dietSchema = z.object({
     .transform((s) => s || null),
 });
 export type Diet = z.infer<typeof dietSchema>;
+
+/** Whether there is any restriction at all. */
+export const hasDiet = (d: Diet) =>
+  d.type !== 'none' || d.avoid.length > 0 || !!d.custom;
 export const NO_DIET: Diet = { type: 'none', avoid: [], custom: null };
 
 /**
