@@ -3587,7 +3587,17 @@ export const en = {
     group: {
       parts: { one: '{count} part', other: '{count} parts' },
       asks: { one: '{count} question', other: '{count} questions' },
+      asks_more: {
+        one: '{count} more question',
+        other: '{count} more questions',
+      },
       asks_label: 'Show questions about parts: {n}',
+      what: 'What is it?',
+      last_when: 'Like {date}',
+      last_what: '{weight}\u00a0· {kcal}\u00a0kcal',
+      last_label:
+        'Looks like your entry from {date}: {weight}\u00a0· {kcal}\u00a0kcal. Replaces all parts.',
+      last_applied: 'Parts same as {date}',
       collapse: 'Collapse',
       weight: 'Whole dish weight',
       weight_label: 'Whole dish weight: {dish}',

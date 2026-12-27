@@ -62,6 +62,9 @@ import {
   type IllustrationId,
   type MealType,
   type AiQuestion,
+  type WholeQuestion,
+  type PreviousWhole,
+  MEAL_ITEMS_MAX,
   type RecognitionStatus,
   type Units,
   type DishUnit,
@@ -128,6 +131,7 @@ import { BarcodeConsentSheet } from '../../ui/BarcodeConsentSheet/BarcodeConsent
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import type { Pack } from '../../ui/AmountPicker/AmountPicker';
+import { DishGroupHint } from '../../ui/DishGroupHint/DishGroupHint';
 import { DishGroupRow } from '../../ui/DishGroupRow/DishGroupRow';
 import { DishRow } from '../../ui/DishRow/DishRow';
 import { MayContainDisclaimer } from '../../ui/MayContainLine/MayContainLine';
@@ -186,15 +190,19 @@ import { ImageDecodeError, prepareImage } from './prepareImage';
 import { showOffSuggest } from './offSuggest';
 import {
   answer,
+  answerWhole,
   applyAgain,
   applyRefine,
   dishWeight,
   drinkOf,
   forAi,
   itemOf,
+  previousRows,
   previousSchema,
+  previousWholeResponse,
   remembers,
   requestDishes,
+  shownOptions,
   shownQuestion,
   relink,
   toRequest,
@@ -249,6 +257,7 @@ export type RecalcState = {
   draft: Draft;
   dishes?: Recognized[];
   questions?: AiQuestion[];
+  wholeQuestions?: WholeQuestion[];
 };
 
 const photoSchema = z.object({ photoId: z.string() });
@@ -347,6 +356,8 @@ type Props = {
   dishes: Recognized[];
   /** The AI's questions about `dishes` (ADR-0020 §4). */
   questions?: AiQuestion[];
+  /** «What is it?» about dishes with parts, by `partOf.id` (ADR-0084 §4). */
+  wholeQuestions?: WholeQuestion[];
   /** Set: the manual sheet opens at once; other than 'user', a banner says why (5.3). */
   manual?: ManualReason;
   photoId?: string;
@@ -453,6 +464,7 @@ type Props = {
 export function MealEditScreen({
   dishes,
   questions,
+  wholeQuestions,
   manual,
   photoId,
   photoBlob,
@@ -518,9 +530,11 @@ export function MealEditScreen({
     () =>
       draft ??
       (recalc?.dishes
-        ? toRows(recalc.dishes, recalc.questions)
+        ? toRows(recalc.dishes, recalc.questions, recalc.wholeQuestions)
         : (recalc?.draft.rows ??
-          (meal ? meal.items.map(savedRow) : toRows(dishes, questions)))),
+          (meal
+            ? meal.items.map(savedRow)
+            : toRows(dishes, questions, wholeQuestions)))),
   );
   // The AI's dishes replace the entry's: saved with the offer cleared, «Restore my numbers» undoes it.
   const [recalced, setRecalced] = useState(!!recalc?.dishes);
@@ -618,6 +632,16 @@ export function MealEditScreen({
     row?: true;
   } | null>(null);
   const answeredRow = useRef<string | null>(null);
+  // The answer was about the whole dish of that row.
+  const answeredDish = useRef(false);
+  // «Same as last time» for whole dishes by `nameKey`; null: nothing found, none yet: asking.
+  const [wholes, setWholes] = useState<
+    ReadonlyMap<string, PreviousWhole | null>
+  >(new Map());
+  // `lastKey` of the dishes whose strip was used or closed.
+  const [lastDone, setLastDone] = useState<ReadonlySet<string>>(new Set());
+  // Dishes whose parts show their hints: a new name being looked up must not hide them.
+  const partsHinted = useRef(new Map<string, boolean>());
   const lastRefine = useRef<RefineInput>(null);
   const [photoGone, setPhotoGone] = useState(!!meal?.photo && !meal.photo.full);
   const [noVision, setNoVision] = useState(false);
@@ -734,6 +758,61 @@ export function MealEditScreen({
       g.at.map((i) => rows[i]!),
       dishWeights[g.partOf!.id],
     );
+  const wholeNames = new Map(
+    groups.flatMap((g) =>
+      g.partOf ? [[nameKey(g.partOf.name), g.partOf.name] as const] : [],
+    ),
+  );
+  // Like the hints of rows: errors, offline and an older server (404) show nothing.
+  useEffect(() => {
+    const unknown = [...wholeNames].filter(([key]) => !wholes.has(key));
+    if (!unknown.length) return;
+    const ctl = new AbortController();
+    // The API takes 20 names; dishes past that get no hint.
+    const names = unknown.slice(0, 20).map(([, name]) => name);
+    void api('/api/dishes/previous-whole', previousWholeResponse, {
+      method: 'POST',
+      body: { names },
+      signal: ctl.signal,
+    })
+      .catch(() => [])
+      .then((found) => {
+        if (ctl.signal.aborted) return;
+        setWholes((all) => {
+          const next = new Map(all);
+          unknown.forEach(([key], i) => {
+            const prev = found[i];
+            next.set(key, prev && prev.mealId !== mealId ? prev : null);
+          });
+          return next;
+        });
+      });
+    return () => ctl.abort();
+  }, [[...wholeNames.keys()].join('\n')]);
+  const lastKey = (g: Group) => `${g.partOf!.id} ${nameKey(g.partOf!.name)}`;
+  /** The strip «Same as last time» of a dish, by its name as it is now. */
+  const lastOf = (g: Group) => {
+    const prev = g.partOf && wholes.get(nameKey(g.partOf.name));
+    // The whole's weight in a part would count the given food twice (OCT-1356).
+    if (!prev || isPart || lastDone.has(lastKey(g))) return null;
+    if (rows.length - g.at.length + prev.items.length > MEAL_ITEMS_MAX)
+      return null;
+    const grams = prev.items.reduce((s, i) => s + (i.grams ?? 0), 0);
+    const kcal = prev.items.reduce((s, i) => s + i.kcal, 0);
+    const same =
+      Math.round(grams) === Math.round(weightOf(g).now) &&
+      Math.round(kcal) === Math.round(sumDay(g.at.map((i) => items[i]!)).kcal);
+    return same ? null : { prev, grams, kcal };
+  };
+  /** The parts have their own hints only when the dish has none (AC-D.4). */
+  const hintsParts = (g: Group) =>
+    wholes.has(nameKey(g.partOf!.name))
+      ? !lastOf(g)
+      : (partsHinted.current.get(g.partOf!.id) ?? false);
+  useEffect(() => {
+    for (const g of groups)
+      if (g.partOf) partsHinted.current.set(g.partOf.id, hintsParts(g));
+  });
   // An invalid weight blocks «Save»: its dish opens, or the reason would be hidden.
   const invalidIn = (g: Group) => {
     const part = g.at.find((i) => rows[i]!.grams === null);
@@ -860,9 +939,53 @@ export function MealEditScreen({
     setApplied(null);
     setRows(
       next.map((r) =>
-        r.partOf?.id === id ? { ...r, partOf: { ...r.partOf, name } } : r,
+        r.partOf?.id === id
+          ? {
+              ...r,
+              partOf: { ...r.partOf, name },
+              // Named by hand: «What is it?» is answered (E-10.a).
+              whole: name === r.partOf.name ? r.whole : undefined,
+            }
+          : r,
       ),
     );
+  };
+
+  /** Other rows in place of a whole dish; «Undo» puts back this dish only. */
+  const replaceDish = (g: Group, next: Row[], text: string) => {
+    const gone = g.at.map((at) => ({ row: rows[at]!, at }));
+    const { id } = g.partOf!;
+    const weight = dishWeights[id];
+    const key = lastKey(g);
+    focusRow.current = next[0]!.id;
+    setApplied(null);
+    setLastDone((s) => new Set(s).add(key));
+    setRows((rs) =>
+      rs.flatMap((r) =>
+        r.id === gone[0]!.row.id
+          ? next
+          : gone.some(({ row }) => row.id === r.id)
+            ? []
+            : [r],
+      ),
+    );
+    toast({
+      text,
+      ms: 5000,
+      action: {
+        label: t('common.undo'),
+        onClick: () => {
+          focusRow.current = gone[0]!.row.id;
+          setLastDone((s) => new Set([...s].filter((k) => k !== key)));
+          if (weight) setDishWeights((all) => ({ ...all, [id]: weight }));
+          setRows((rs) => {
+            const back = rs.filter((r) => !next.some((n) => n.id === r.id));
+            for (const { row, at } of gone) back.splice(at, 0, row);
+            return back;
+          });
+        },
+      },
+    });
   };
 
   /** Every part becomes a row of its own (AC-C.5); «Undo» puts back only the grouping. */
@@ -1303,13 +1426,54 @@ export function MealEditScreen({
   const answerRow = (row: Row, shown: ShownQuestion, option: number) => {
     refine.remember({ rows, recalced, rescanned });
     answeredRow.current = row.id;
+    answeredDish.current = false;
     const recipe = shown.options[option]!.recipe;
     const next = answer(rows, row.id, shown.at[option]!, recipe);
     setRows(next.rows);
     setApplied({ ...next, answered: true, byRecipe: !!recipe });
   };
-  const other = (row: Row) => {
-    const prefix = `${row.original.name}: `;
+  /** A name renames the dish; a recipe replaces it with one row of its weight (AC-B.8). */
+  const answerDish = (
+    g: Group,
+    shown: Omit<ShownQuestion, 'text'>,
+    option: number,
+  ) => {
+    const { recipe } = shown.options[option]!;
+    if (recipe) {
+      const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
+        recipePortion(recipe, weightOf(g).now);
+      const row: Row = {
+        ...toRow(
+          {
+            name,
+            grams,
+            kcal,
+            proteinG,
+            fatG,
+            carbsG,
+            ...(micros && { micros }),
+          },
+          'recipe',
+        ),
+        recipeId: recipe.id,
+      };
+      return replaceDish(g, [row], t('edit.recipe.applied'));
+    }
+    refine.remember({ rows, recalced, rescanned });
+    answeredRow.current = rows[g.at[0]!]!.id;
+    answeredDish.current = true;
+    const next = answerWhole(rows, g.partOf!.id, shown.at[option]!);
+    setRows(next);
+    setApplied({
+      rows: next,
+      marks: {},
+      removed: [],
+      kcalDelta: 0,
+      answered: true,
+    });
+  };
+  const other = (name: string) => {
+    const prefix = `${name}: `;
     setRefineText((v) => (v.startsWith(prefix) ? v : prefix + v));
     setFocusOn({ selector: '.refine__input' });
   };
@@ -1328,12 +1492,13 @@ export function MealEditScreen({
     if (!before) return;
     const part =
       applied?.answered &&
+      !answeredDish.current &&
       before.rows.find((r) => r.id === answeredRow.current)?.partOf;
     if (part) openDish(part.id);
     // The «Undo» bar goes away: focus lands where the step was taken.
     setFocusOn({
       selector: applied?.answered
-        ? `[data-row="${answeredRow.current}"] [role="radio"][aria-checked="true"]`
+        ? `${answeredDish.current ? `[data-dish~="${answeredRow.current}"] > .dish-row__extra` : `[data-row="${answeredRow.current}"]`} [role="radio"][aria-checked="true"]`
         : '.refine__input',
     });
     setRows(before.rows);
@@ -1726,7 +1891,24 @@ export function MealEditScreen({
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
   const shown = rows.map((r) => shownQuestion(r, recipes));
   const unanswered = (i: number) => !!shown[i] && shown[i].chosen === undefined;
-  const asked = rows.filter((_, i) => unanswered(i)).length;
+  const wholeOf = (g: Group) => {
+    const q = g.partOf && g.at.map((i) => rows[i]!.whole).find(Boolean);
+    return q ? shownOptions(q, recipes) : null;
+  };
+  const wholeAsked = (g: Group) => {
+    const q = wholeOf(g);
+    return !!q && q.chosen === undefined;
+  };
+  const asked =
+    rows.filter((_, i) => unanswered(i)).length +
+    groups.filter(wholeAsked).length;
+  const chips = (options: ShownQuestion['options']) =>
+    options.map((o) => ({
+      label: o.label,
+      ...(o.recipe && {
+        hint: t('recipes.per100', { k: num(per100(o.recipe).kcal) }),
+      }),
+    }));
 
   /** A dish as the sum of its parts; ml count as grams (E-3). */
   const groupDish = ({ partOf, at }: Group) => {
@@ -1831,8 +2013,59 @@ export function MealEditScreen({
   const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
   const pickingRow = rows.find((r) => r.id === picking);
   const pickingDish = groupOf(picking)?.partOf;
+  /** Under a dish with parts, folded or open: its question and «Same as last time». */
+  const dishQuestion = (g: Group) => {
+    const q = wholeOf(g);
+    return (
+      q && (
+        <Question
+          text={t('edit.group.what')}
+          options={chips(q.options)}
+          guess={q.guess}
+          chosen={q.chosen}
+          onChoose={(o) => answerDish(g, q, o)}
+          onOther={() => other(g.partOf!.name)}
+          otherOff={otherOff}
+        />
+      )
+    );
+  };
+  const dishHint = (g: Group) => {
+    const last = lastOf(g);
+    if (!last) return null;
+    const date = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+    })
+      .format(new Date(last.prev.eatenAt))
+      .replace(' ', '\u00a0');
+    return (
+      <DishGroupHint
+        date={date}
+        grams={last.grams}
+        kcal={last.kcal}
+        units={units}
+        onApply={() =>
+          replaceDish(
+            g,
+            previousRows(last.prev, rows[g.at[0]!]!.partOf),
+            t('edit.group.last_applied', { date }),
+          )
+        }
+        onKeep={() => {
+          // The strip unmounts with the focused button, so focus goes back to the dish.
+          document
+            .querySelector<HTMLElement>(
+              `[data-dish~="${rows[g.at[0]!]!.id}"] .dish-group__toggle`,
+            )
+            ?.focus();
+          setLastDone((s) => new Set(s).add(lastKey(g)));
+        }}
+      />
+    );
+  };
   /** An ordinary row or a part: the same row either way (AC-B.3). */
-  const dishRow = (i: number) => {
+  const dishRow = (i: number, hints = true) => {
     const row = rows[i]!;
     const item = items[i]!;
     const share = shareOf(row);
@@ -1902,18 +2135,11 @@ export function MealEditScreen({
           {shown[i] && (
             <Question
               text={shown[i].text}
-              options={shown[i].options.map((o) => ({
-                label: o.label,
-                ...(o.recipe && {
-                  hint: t('recipes.per100', {
-                    k: num(per100(o.recipe).kcal),
-                  }),
-                }),
-              }))}
+              options={chips(shown[i].options)}
               guess={shown[i].guess}
               chosen={shown[i].chosen}
               onChoose={(o) => answerRow(row, shown[i]!, o)}
-              onOther={() => other(row)}
+              onOther={() => other(row.original.name)}
               otherOff={otherOff}
             />
           )}
@@ -1927,6 +2153,7 @@ export function MealEditScreen({
         ) : (
           // The whole's weight in a part would count the given food twice.
           !isPart &&
+          hints &&
           row.previous &&
           !sameAsPrevious(row, row.previous) && (
             <HistoryHint
@@ -2370,6 +2597,9 @@ export function MealEditScreen({
                         dish={groupDish(g)}
                         parts={g.at.length}
                         questions={g.at.filter(unanswered).length}
+                        more={wholeAsked(g)}
+                        question={dishQuestion(g)}
+                        hint={dishHint(g)}
                         mayContain={mayContainOf(g.at)}
                         mark={groupMark(g.at)}
                         units={units}
@@ -2392,7 +2622,7 @@ export function MealEditScreen({
                         onToggle={() => toggleDish(g)}
                         onQuestions={() => showQuestions(g)}
                       >
-                        {g.at.map(dishRow)}
+                        {g.at.map((i) => dishRow(i, hintsParts(g)))}
                       </DishGroupRow>
                     </li>
                   ) : (
@@ -3177,6 +3407,9 @@ export function MealEditRoute() {
         ).then((found) => found.filter((f) => f !== null));
       }}
       questions={state && 'dishes' in state ? state.questions : undefined}
+      wholeQuestions={
+        state && 'dishes' in state ? state.wholeQuestions : undefined
+      }
       manual={state && 'manual' in state ? state.manual : undefined}
       photoBarcode={
         state && 'barcode' in state && state.barcode
@@ -3421,10 +3654,19 @@ export function MealRecalc({ clientId }: { clientId: string }) {
   const to = `/meal/${encodeURIComponent(clientId)}`;
   // Reloaded without the draft, or no photo to read: back to the entry.
   if (!meal?.photo || !state) return <Redirect to={to} replace />;
-  const go = (dishes?: Recognized[], questions?: AiQuestion[]) =>
+  const go = (
+    dishes?: Recognized[],
+    questions?: AiQuestion[],
+    wholeQuestions?: WholeQuestion[],
+  ) =>
     navigate(to, {
       replace: true,
-      state: { draft: state.draft, dishes, questions } satisfies RecalcState,
+      state: {
+        draft: state.draft,
+        dishes,
+        questions,
+        wholeQuestions,
+      } satisfies RecalcState,
     });
   return (
     <RecognitionScreen

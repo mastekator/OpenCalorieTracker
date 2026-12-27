@@ -8,6 +8,8 @@ import {
   swipeOpen,
 } from '../../../.storybook/largeText';
 import { LONG_NAME, LONG_WORD } from '../../features/meals/parts.fixtures';
+import { AiQuestion } from '../AiQuestion/AiQuestion';
+import { DishGroupHint } from '../DishGroupHint/DishGroupHint';
 import { DishRow } from '../DishRow/DishRow';
 import { DishGroupRow } from './DishGroupRow';
 
@@ -186,3 +188,68 @@ export const Swiped: Story = {
   },
 };
 export const SwipedDark: Story = { ...Swiped, globals: dark };
+
+/** «What is it?» about the dish and «Same as last time» under the folded row (OCT-1427). */
+const asked = (
+  text: string,
+  names: string[],
+  recipe: string,
+  date: string,
+) => ({
+  ...full,
+  more: true,
+  question: (
+    <AiQuestion
+      text={text}
+      options={[
+        ...names.map((label) => ({ label })),
+        { label: recipe, hint: '160 kcal/100 g' },
+      ]}
+      guess={0}
+      onChoose={fn()}
+      onOther={fn()}
+    />
+  ),
+  hint: (
+    <DishGroupHint
+      date={date}
+      grams={430}
+      kcal={690}
+      units="metric"
+      onApply={fn()}
+      onKeep={fn()}
+    />
+  ),
+});
+const whatEn = asked(
+  'What is it?',
+  ['Nasi campur', 'Nasi kuning'],
+  'My nasi campur',
+  'Dec\u00a014',
+);
+const whatRu = asked(
+  'Что это?',
+  ['Наси чампур', 'Наси кунинг'],
+  'Мой наси чампур',
+  '14\u00a0дек.',
+);
+export const Whole: Story = { args: whatEn };
+export const WholeDark: Story = { args: whatEn, globals: dark };
+export const WholeRussian: Story = { args: whatRu, globals: ru };
+export const WholeOpen: Story = { args: { ...whatEn, open: true } };
+export const WholeOpenDark: Story = { ...WholeOpen, globals: dark };
+/** 200 %: options of 80 characters and a word of 40 wrap inside their chips. */
+export const WholeLong320LargestText: Story = {
+  args: asked('Что это?', [LONG_NAME, LONG_WORD], LONG_NAME, '14\u00a0дек.'),
+  globals: { viewport: { value: 'phone320' }, ...ru },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    await expect(
+      pastBox(
+        canvasElement,
+        '.dish-group, .dish-row__extra, .ai-question__chip, .dish-group-hint',
+      ),
+    ).toEqual([]);
+  },
+};

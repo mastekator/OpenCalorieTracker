@@ -42,6 +42,7 @@ import {
   per100,
   photoRetentionSchema,
   previousDishesSchema,
+  previousWholeSchema,
   profileRequestSchema,
   readyDishInputSchema,
   readyDishPatchSchema,
@@ -74,6 +75,7 @@ import {
   type MeResponse,
   type PackageRecognition,
   type PreviousDishesResponse,
+  type PreviousWholeResponse,
   type ProfileResponse,
   type ReadyDish,
   type Recipe,
@@ -852,6 +854,32 @@ function previous(
   );
 }
 
+function previousWhole(
+  meals: Stored[],
+  choices: Kv['choices'],
+  body: unknown,
+): PreviousWholeResponse {
+  const since = Date.now() - 90 * DAY_MS;
+  const recent = meals
+    .filter((m) => !m.deleted && Date.parse(m.eatenAt) >= since)
+    .sort((a, b) => b.eatenAt.localeCompare(a.eatenAt) || b.id - a.id);
+  return valid(previousWholeSchema, body).names.map((name) => {
+    for (const m of recent) {
+      const { items } = view(m, choices);
+      const hit = items.find(
+        (i) => i.partOf && nameKey(i.partOf.name) === nameKey(name),
+      )?.partOf;
+      if (hit)
+        return {
+          mealId: m.id,
+          eatenAt: m.eatenAt,
+          items: items.filter((i) => i.partOf?.id === hit.id),
+        };
+    }
+    return null;
+  });
+}
+
 async function route(
   db: ServerDb,
   method: string,
@@ -930,6 +958,12 @@ async function route(
     }
     case 'POST /dishes/previous':
       return previous(await db.getAll('meals'), await get(db, 'choices'), body);
+    case 'POST /dishes/previous-whole':
+      return previousWhole(
+        await db.getAll('meals'),
+        await get(db, 'choices'),
+        body,
+      );
     case 'POST /meals': {
       const input = valid(mealInputSchema, body);
       // A repeat of clientId returns the saved meal, as the server does for the queue.

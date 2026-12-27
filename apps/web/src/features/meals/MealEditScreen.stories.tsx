@@ -17,8 +17,13 @@ import { MEAL_EDIT_PATH } from './RecognitionScreen';
 import {
   BOWL_MEAL,
   BOWL_MEAL_RU,
+  CAMPUR_MEAL,
+  CAMPUR_MEAL_RU,
   LONG_MEAL,
+  LONG_NAME,
+  LONG_WHOLE_MEAL,
   LONG_WORD,
+  lastWhole,
 } from './parts.fixtures';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
@@ -1162,4 +1167,82 @@ export const DishWithPartsUngroupedRussian: Story = {
   ...DishWithPartsUngrouped,
   args: { ...bowl, ...BOWL_MEAL_RU },
   globals: { locale: 'ru' },
+};
+
+/** OCT-1427: the busiest dish — its «What is it?», two more questions, «May contain», last time. */
+const busy = (
+  meal: typeof CAMPUR_MEAL,
+  recipe: string,
+): Pick<Story, 'args' | 'beforeEach'> => ({
+  args: {
+    ...refineReady,
+    ...meal,
+    recipes: [{ ...PILAF, id: 1, name: recipe }],
+  },
+  beforeEach: () => {
+    const real = window.fetch;
+    window.fetch = async (input, init) =>
+      String(input) === '/api/dishes/previous-whole'
+        ? Response.json([lastWhole(meal.dishes, 1.05)])
+        : real(input, init);
+    return () => {
+      window.fetch = real;
+    };
+  },
+});
+const LAST = /^(Looks like|Похоже на запись)/;
+const wholeShown: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findByRole('group', { name: LAST });
+  await canvas.findByRole('button', { name: /2 more questions|Ещё 2 вопроса/ });
+  await expect(
+    canvasElement.querySelectorAll('.dish-group__parts'),
+  ).toHaveLength(0);
+  await expect(pastBox(canvasElement, '.meal-edit__list')).toEqual([]);
+};
+export const DishWhole: Story = {
+  ...busy(CAMPUR_MEAL, 'My nasi campur'),
+  play: wholeShown,
+};
+export const DishWholeDark: Story = { ...DishWhole, globals: dark };
+export const DishWholeDesktop: Story = { ...DishWhole, globals: desktop };
+export const DishWholeRussian: Story = {
+  ...busy(CAMPUR_MEAL_RU, 'Мой наси чампур'),
+  globals: { locale: 'ru' },
+  play: wholeShown,
+};
+export const DishWholeRussianDark: Story = {
+  ...DishWholeRussian,
+  globals: { locale: 'ru', ...dark },
+};
+export const DishWhole320Russian: Story = {
+  ...DishWholeRussian,
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+/** The recipe took the place of the dish: one row of its weight, «Undo» in the toast. */
+export const DishWholeRecipe: Story = {
+  ...DishWhole,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('radio', { name: /My nasi campur/ }),
+    );
+    await screen.findByRole('button', { name: /^(Undo|Вернуть)$/ });
+    await expect(canvasElement.querySelector('.dish-group')).toBeNull();
+  },
+};
+/** Names of 80 characters and a word of 40 as options, at 320 px. */
+export const DishWholeLong320: Story = {
+  ...busy(LONG_WHOLE_MEAL, LONG_NAME),
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('group', { name: LAST });
+    await expect(
+      canvasElement.querySelectorAll('.ai-question [role="radio"]'),
+    ).toHaveLength(3);
+    await expect(pastBox(canvasElement, '.meal-edit__list')).toEqual([]);
+  },
+};
+export const DishWholeLong320RussianLargeText: Story = {
+  ...DishWholeLong320,
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  decorators: [largerText],
 };
