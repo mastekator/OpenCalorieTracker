@@ -2186,7 +2186,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       });
       fireEvent.click(await screen.findByRole('button', { name: /^Withdraw/ }));
       expect(within(dialog()!).getByText('Withdraw the offer?')).toBeTruthy();
-      await press('Keep my part');
+      await press('Keep my share');
       await screen.findByText('Withdrawn');
       expect(posts().at(-1)!.body).toEqual({ restore: false });
       expect((weight() as HTMLInputElement).value).toBe('100');

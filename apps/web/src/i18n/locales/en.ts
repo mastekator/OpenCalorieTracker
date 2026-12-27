@@ -1126,7 +1126,7 @@ export const en = {
     have_code: 'I have a code',
     empty_title: 'Share food with people you know',
     empty_body:
-      'Add someone once. Then split a dish and each of you logs your own part.',
+      'Add someone once. Then split a dish and each of you logs your own share.',
     demo: 'You can’t add people in the demo. On your own server, the people you split dishes and share recipes with appear here.',
     you_share: 'You share: {what}',
     you_share_dishes: 'dishes',
@@ -1175,7 +1175,7 @@ export const en = {
     share_note: 'No notification is sent, so let them know yourself.',
     share_offline: 'You can change access once you’re online.',
     dishes: 'Dishes',
-    dishes_on: 'You can send part of a dish',
+    dishes_on: 'You can send a share of a dish',
     dishes_off: 'You don’t offer parts of dishes',
     recipes: 'Recipes',
     recipes_on: 'All open, future ones too',
@@ -2715,7 +2715,7 @@ export const en = {
     ask: {
       title: 'Withdraw the offer?',
       body: 'What should stay in your diary?',
-      keep: 'Keep my part',
+      keep: 'Keep my share',
       cancel: 'Don’t withdraw',
     },
     recalled: 'Offer withdrawn',
@@ -2729,8 +2729,8 @@ export const en = {
       declined: '{name} · offer declined',
       expired: '{name} · offer expired',
       canceled: '{name} · offer canceled',
-      kept: 'Your part is still in your diary.',
-      kept_kcal: 'Your part is still in your diary: {kcal}.',
+      kept: 'Your share is still in your diary.',
+      kept_kcal: 'Your share is still in your diary: {kcal}.',
       keep: 'Leave as is',
       keep_failed: 'Couldn’t save this. Try again a bit later.',
       title: 'Shared dishes',
@@ -6337,7 +6337,7 @@ export const en = {
     invite_limit:
       'You already have 10 open invitations. Revoke one or wait until it expires',
     already_linked: 'You are already connected with this person',
-    split_too_small: 'This part is too small to split',
+    split_too_small: 'This share is too small',
     split_not_allowed: 'You don’t share dishes with this person',
     split_limit:
       'This person already has 20 of your offers waiting for an answer',

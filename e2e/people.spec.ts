@@ -97,7 +97,7 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
 
   await send();
   await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
-  await anna.getByRole('button', { name: 'Keep my part' }).click();
+  await anna.getByRole('button', { name: 'Keep my share' }).click();
   await expect(anna.getByText('Withdrawn', { exact: true })).toBeVisible();
   await expect(weight).toHaveValue('125');
   await anna.getByRole('button', { name: 'Restore the whole: Boris' }).click();

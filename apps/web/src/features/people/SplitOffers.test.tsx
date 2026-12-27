@@ -622,7 +622,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     await start([split(over)]);
     const text = (await news(title)).textContent;
     expect(text).toMatch(/Whole dinner/);
-    expect(text).toMatch(/Your part is still in your diary: 656\s*kcal\./);
+    expect(text).toMatch(/Your share is still in your diary: 656\s*kcal\./);
     expect(text).not.toMatch(/today/);
   });
 
