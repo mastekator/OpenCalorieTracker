@@ -46,6 +46,7 @@ const asked: {
   drop: string;
   options: string;
 }[] = [];
+const weights: { file: string; rows: number; grams: number }[] = [];
 const fiber: Parameters<typeof fiberSummary>[0] = [];
 const opts: Parameters<typeof testPhotos>[2] = {
   apiKey: settings.apiKey,
@@ -65,7 +66,14 @@ const opts: Parameters<typeof testPhotos>[2] = {
         )
         .join('; '),
     }),
-  onFiber: (file, dishes) => fiber.push({ file, fiber: dishes }),
+  onDishes: (file, dishes) => {
+    fiber.push({ file, fiber: dishes.map((d) => d.fiberG ?? undefined) });
+    weights.push({
+      file,
+      rows: dishes.length,
+      grams: Math.round(dishes.reduce((sum, d) => sum + d.grams, 0)),
+    });
+  },
   onUsage: (u) => {
     tokens.inputTokens += u.inputTokens;
     tokens.outputTokens += u.outputTokens;
@@ -110,16 +118,24 @@ console.log(
 );
 // Not in the report or MODELS.md either; the pass count ignores it (OCT-1225).
 console.log(`\n${fiberSummary(fiber)}`);
+// Rows and total weight per photo: a split or overweighed dish shows here; the pass count ignores it (OCT-1411).
+console.table(weights);
 // AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
 console.table(asked);
 // Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.
 const labels = [];
+const labelTokens = { inputTokens: 0, outputTokens: 0 };
 for (const c of await readPackageLabelCases()) {
   const jpeg = await readFile(new URL(c.photo, TEST_PACKAGE_LABELS_DIR));
   const started = Date.now();
   let row;
   try {
-    const dish = (await readLabel({ model }, jpeg, 'en', null)).dishes[0];
+    const dish = (
+      await readLabel({ model }, jpeg, 'en', null, undefined, (u) => {
+        labelTokens.inputTokens += u.inputTokens;
+        labelTokens.outputTokens += u.outputTokens;
+      })
+    ).dishes[0];
     const m = dish?.micros;
     row = {
       grams: dish?.grams,
@@ -138,7 +154,7 @@ for (const c of await readPackageLabelCases()) {
 }
 console.table(labels);
 console.log(
-  `\nPackage labels: ${labels.filter((r) => r.result === 'ok').length}/${labels.length} ok`,
+  `\nPackage labels: ${labels.filter((r) => r.result === 'ok').length}/${labels.length} ok; tokens (not in the report above): ${labelTokens.inputTokens} in, ${labelTokens.outputTokens} out`,
 );
 if (stopped || run.photos.every((p) => p.result.startsWith('error')))
   fail(

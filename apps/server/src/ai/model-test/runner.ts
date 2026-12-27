@@ -6,6 +6,7 @@ import {
   type AiTestKind,
   type AiTestPhoto,
   type AiTestStopReason,
+  type RecognizedDish,
 } from '@oct/shared';
 import { readBarcodes } from '../../barcodes/read.js';
 import { ApiError } from '../../http/errors.js';
@@ -115,8 +116,8 @@ export async function testPhotos(
       stats: QuestionStats,
       kept: AiQuestion[],
     ) => void;
-    /** Fiber of each dish on a recognized photo; undefined: the model gave none (OCT-1225). */
-    onFiber?: (file: string, fiber: (number | undefined)[]) => void;
+    /** The dishes of a recognized photo, on edible grams like the app shows them. */
+    onDishes?: (file: string, dishes: RecognizedDish[]) => void;
   } = {},
 ): Promise<AiTestStopReason | undefined> {
   const expected = (await readExpected()).photos;
@@ -152,10 +153,7 @@ export async function testPhotos(
         opts.onQuestions?.(exp.file, stats, answer.questions);
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(answer, () => new Map(), 'en');
-        opts.onFiber?.(
-          exp.file,
-          got.dishes.map((d) => d.fiberG ?? undefined),
-        );
+        opts.onDishes?.(exp.file, got.dishes);
         const checked = checkPhoto(exp, got);
         const based = {
           ...got,

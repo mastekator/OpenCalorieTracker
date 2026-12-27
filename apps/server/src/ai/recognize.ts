@@ -249,6 +249,7 @@ export function readLabel(
   locale: string,
   code: string | null,
   signal?: AbortSignal,
+  onUsage?: (usage: TokenUsage) => void,
 ): Promise<PackageRecognition & { questions: AiQuestion[] }> {
   return askVision(
     ai,
@@ -259,6 +260,7 @@ export function readLabel(
       text: code ? `<barcodes>${code}</barcodes>` : undefined,
       schema: labelModelSchema,
       signal,
+      onUsage,
     },
     (output) => ({
       dishes: output.dishes.slice(0, 1).map(({ printed, ...d }) => {
