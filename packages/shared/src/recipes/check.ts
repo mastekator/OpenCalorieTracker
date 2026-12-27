@@ -20,6 +20,8 @@ export interface RecipeCheckItem {
 /** A recipe checked against the user's diet, with the names and the diet it was checked for (ADR-0078 §1). */
 export interface RecipeCheck {
   recipeId: number;
+  /** Whose recipe it is, by the user's own link as in `Person`; absent on their own recipes. */
+  personId?: number;
   diet: Diet;
   items: RecipeCheckItem[];
   checkedAt: string;

@@ -10,7 +10,8 @@ import { readRecipe } from './read.js';
 import { recipeStore } from './routes.js';
 import { findRecipe, toShared } from './shared.js';
 
-const rowId = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : 0);
+export const rowId = (raw: string) =>
+  /^\d{1,15}$/.test(raw) ? Number(raw) : 0;
 
 /** "Save to my recipes": an independent copy the owner is not told about (ADR-0075 §3). */
 export function recipeCopyRoutes(deps: AppDeps) {

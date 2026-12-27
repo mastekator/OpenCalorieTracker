@@ -241,8 +241,18 @@ describe('links', () => {
     expect(anns).toEqual({
       id: expect.any(Number),
       name: 'Bob',
-      shares: { dishes: true, recipes: false, fridge: false },
-      sharesWithMe: { dishes: true, recipes: false, fridge: false },
+      shares: {
+        dishes: true,
+        recipes: false,
+        fridge: false,
+        recipeChecks: null,
+      },
+      sharesWithMe: {
+        dishes: true,
+        recipes: false,
+        fridge: false,
+        recipeChecks: false,
+      },
       lastSharedAt: null,
     });
     expect(bobs).toEqual({ ...anns, id: expect.any(Number), name: 'Ann' });
@@ -282,12 +292,22 @@ describe('links', () => {
     });
     expect(res.body).toEqual({
       ...anns,
-      shares: { dishes: false, recipes: false, fridge: false },
+      shares: {
+        dishes: false,
+        recipes: false,
+        fridge: false,
+        recipeChecks: null,
+      },
     });
     expect((await t.bob.sync(rev)).people).toEqual([
       {
         ...bobs,
-        sharesWithMe: { dishes: false, recipes: false, fridge: false },
+        sharesWithMe: {
+          dishes: false,
+          recipes: false,
+          fridge: false,
+          recipeChecks: false,
+        },
       },
     ]);
     const shares = (a: { id: number }, b: { id: number }) =>
@@ -295,6 +315,76 @@ describe('links', () => {
     expect(shares(t.ann, t.bob)).toBe(false);
     expect(shares(t.bob, t.ann)).toBe(true);
     expect(shares(t.ann, t.eve)).toBe(false);
+  });
+
+  it('lets the owner allow recipe checks once the recipes are open (ADR-0078 §6)', async () => {
+    const t = await setup();
+    const { anns, bobs } = await t.link();
+    const patch = async (body: object) => {
+      const res = await t.ann.call('PATCH', `/people/${anns.id}`, body);
+      const { recipes, recipeChecks } = (await t.ann.sync(0)).people![0]!
+        .shares;
+      const theirs = (await t.bob.sync(0)).people!.find(
+        (p) => p.id === bobs.id,
+      )!.sharesWithMe;
+      expect(theirs).toMatchObject({
+        recipes,
+        recipeChecks: recipeChecks === true,
+      });
+      return [res.status, recipes, recipeChecks];
+    };
+    // Not without the recipes, nor in the request that closes them; nothing of it is applied.
+    for (const recipeChecks of [true, false]) {
+      expect(await patch({ recipeChecks })).toEqual([400, false, null]);
+      expect(
+        await patch({ shareRecipes: false, shareDishes: false, recipeChecks }),
+      ).toEqual([400, false, null]);
+    }
+    expect((await t.ann.sync(0)).people![0]!.shares.dishes).toBe(true);
+
+    // An older app opens the recipes only.
+    expect(await patch({ shareRecipes: true })).toEqual([200, true, null]);
+    const [annRev, bobRev] = [
+      (await t.ann.sync(0)).rev,
+      (await t.bob.sync(0)).rev,
+    ];
+    expect(await patch({ recipeChecks: false })).toEqual([200, true, false]);
+    expect((await t.ann.sync(annRev)).people).toHaveLength(1);
+    // "Not now" is not told to the other side.
+    expect((await t.bob.sync(bobRev)).people).toBeUndefined();
+    expect(await patch({ recipeChecks: true })).toEqual([200, true, true]);
+    const seen = await t.bob.sync(bobRev);
+    expect(seen.people).toHaveLength(1);
+
+    // A repeat tells nothing; an older app's request keeps the answer.
+    expect(await patch({ shareRecipes: true })).toEqual([200, true, true]);
+    expect(await patch({ recipeChecks: true })).toEqual([200, true, true]);
+    expect((await t.bob.sync(seen.rev)).people).toBeUndefined();
+
+    // Allowed ends only with the recipes.
+    expect(await patch({ recipeChecks: false })).toEqual([400, true, true]);
+    expect(
+      await patch({
+        shareRecipes: false,
+        shareDishes: false,
+        recipeChecks: true,
+      }),
+    ).toEqual([400, true, true]);
+    expect((await t.ann.sync(0)).people![0]!.shares.dishes).toBe(true);
+    expect(await patch({ shareRecipes: false })).toEqual([200, false, null]);
+    expect(await patch({ shareRecipes: true, recipeChecks: true })).toEqual([
+      200,
+      true,
+      true,
+    ]);
+    const declined = await t.bob.call('POST', `/people/${bobs.id}/decline`, {
+      kind: 'recipes',
+    });
+    expect(declined.body.sharesWithMe).toMatchObject({
+      recipes: false,
+      recipeChecks: false,
+    });
+    expect(await patch({ shareRecipes: true })).toEqual([200, true, null]);
   });
 
   it('removes a link for both; a new one gets a new id (AC-A.6)', async () => {

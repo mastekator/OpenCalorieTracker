@@ -282,6 +282,11 @@ export function recipeRoutes(deps: AppDeps) {
             id,
           );
           bumpShared(db, userId, id);
+          // Others lose the recipe, so their checks of it go too (ADR-0078 §6).
+          if (hidden)
+            db.prepare(
+              'DELETE FROM recipe_checks WHERE recipe_id = ? AND user_id <> ?',
+            ).run(id, userId);
         })();
         return c.json(readOwnRecipe(db, userId, id));
       },

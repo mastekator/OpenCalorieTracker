@@ -57,12 +57,18 @@ import {
   removePhoto,
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
-import { readOwnRecipe, readRecipe, recipeNames } from '../recipes/read.js';
+import {
+  readOwnRecipe,
+  readRecipe,
+  recipeNames,
+  visibleRecipeId,
+} from '../recipes/read.js';
+import { rowId } from '../recipes/copy.js';
 import { bumpShared } from '../recipes/shared.js';
 import { readRecipeCheck, saveRecipeCheck } from '../recipes/checks.js';
 import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
-import { fridgeOwner } from '../people/links.js';
+import { fridgeOwner, ownerOf } from '../people/links.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
 import { checkRecipe } from './recipe-check.js';
@@ -342,6 +348,48 @@ export function aiRoutes({
           await removePhoto(config.dataDir, user.id, photoId).catch(() => {});
       }
     });
+  };
+
+  /** Checks a recipe against the diet of whoever asks (ADR-0078 §3); `mayCheck` is asked again before saving. */
+  const recipeCheck = async (
+    c: Parameters<typeof userAi>[0],
+    id: number,
+    mayCheck: () => boolean,
+  ) => {
+    const { call } = await userAi(c, db, ai);
+    const user = c.var.user;
+    // No await from here to `once`: the check is asked for exactly what is read here.
+    if (!mayCheck()) throw new ApiError(404, 'not_found');
+    const { ingredients } = readRecipe(db, id);
+    const { diet = NO_DIET } = readProfile(db, user.id);
+    if (!ingredients.length || !hasDiet(diet))
+      throw new ApiError(400, 'validation_failed');
+    const stored = readRecipeCheck(db, user.id, id);
+    if (stored && recipeCheckState(stored, ingredients, diet) === 'fresh')
+      return c.json(stored);
+    const names = checkedNames(ingredients);
+    // By names and diet, not by rev: logging a serving moves the recipe's rev too.
+    const hash = createHash('sha256')
+      .update(JSON.stringify([names.map(nameKey).sort(), diet]))
+      .digest('hex');
+    const result = once<RecipeCheck>(
+      `${user.id}:check:${id}:${hash}`,
+      user.id,
+      // Saved inside the call, so it is saved also after the client is gone.
+      async () => {
+        const items = await checkRecipe(call, names, diet);
+        return db.transaction(() => {
+          if (!mayCheck()) throw new ApiError(404, 'not_found');
+          // The result must not outlive the diet it tells about (ADR-0078 §2).
+          if (!hasDiet(readProfile(db, user.id).diet ?? NO_DIET))
+            throw new ApiError(400, 'validation_failed');
+          return saveRecipeCheck(db, user.id, id, diet, items);
+        })();
+      },
+      running,
+      0,
+    );
+    return c.json(await result);
   };
 
   return new Hono<AuthEnv>()
@@ -730,46 +778,27 @@ export function aiRoutes({
       );
       return c.json(await result);
     })
-    .post('/ai/recipes/:id/check', requireUser, async (c) => {
-      const { call } = await userAi(c, db, ai);
-      const user = c.var.user;
-      const param = c.req.param('id');
-      const id = /^\d+$/.test(param) ? Number(param) : 0;
+    .post('/ai/recipes/:id/check', requireUser, (c) => {
+      const id = rowId(c.req.param('id'));
       const owned = db.prepare(
         'SELECT 1 FROM recipes WHERE id = ? AND user_id = ?',
       );
-      // No await from here to `once`: the check is asked for exactly what is read here.
-      if (!owned.get(id, user.id)) throw new ApiError(404, 'not_found');
-      const { ingredients } = readRecipe(db, id);
-      const { diet = NO_DIET } = readProfile(db, user.id);
-      if (!ingredients.length || !hasDiet(diet))
-        throw new ApiError(400, 'validation_failed');
-      const stored = readRecipeCheck(db, user.id, id);
-      if (stored && recipeCheckState(stored, ingredients, diet) === 'fresh')
-        return c.json(stored);
-      const names = checkedNames(ingredients);
-      // By names and diet, not by rev: logging a serving moves the recipe's rev too.
-      const hash = createHash('sha256')
-        .update(JSON.stringify([names.map(nameKey).sort(), diet]))
-        .digest('hex');
-      const result = once<RecipeCheck>(
-        `${user.id}:check:${id}:${hash}`,
-        user.id,
-        // Saved inside the call, so it is saved also after the client is gone.
-        async () => {
-          const items = await checkRecipe(call, names, diet);
-          return db.transaction(() => {
-            if (!owned.get(id, user.id)) throw new ApiError(404, 'not_found');
-            // The result must not outlive the diet it tells about (ADR-0078 §2).
-            if (!hasDiet(readProfile(db, user.id).diet ?? NO_DIET))
-              throw new ApiError(400, 'validation_failed');
-            return saveRecipeCheck(db, user.id, id, diet, items);
-          })();
-        },
-        running,
-        0,
+      return recipeCheck(c, id, () => !!owned.get(id, c.var.user.id));
+    })
+    .post('/ai/people/:personId/recipes/:recipeId/check', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const id = rowId(c.req.param('recipeId'));
+      const personId = rowId(c.req.param('personId'));
+      const ownerId = db
+        .prepare('SELECT user_id FROM recipes WHERE id = ?')
+        .pluck();
+      return recipeCheck(
+        c,
+        id,
+        () =>
+          ownerId.get(id) === ownerOf(db, userId, personId, 'recipeChecks') &&
+          visibleRecipeId(db, userId, id) !== null,
       );
-      return c.json(await result);
     })
     .post('/ai/recipes/:id/micros', requireUser, async (c) => {
       const { call } = await userAi(c, db, ai);
