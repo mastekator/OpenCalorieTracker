@@ -10,7 +10,6 @@ import {
 import { useLocation, useSearch } from 'wouter';
 import { meResponseSchema, type MeResponse } from '@oct/shared';
 import {
-  api,
   ApiError,
   apiWithin,
   getCopyOwner,
@@ -65,8 +64,10 @@ type Session = {
 export const SIGNED_OUT_KEY = 'oct.signedOut';
 
 // The app's Bearer goes only once the server has ended the session, else the offline retry has none.
-const endSession = () =>
-  api(LOGOUT_PATH, z.unknown(), { method: 'POST' }).then(forgetToken);
+const endSession = (timeoutMs: number, signal?: AbortSignal) =>
+  apiWithin(timeoutMs, LOGOUT_PATH, z.unknown(), signal, 'POST').then(
+    forgetToken,
+  );
 
 const isNetwork = (err: unknown) =>
   err instanceof ApiError && (err.status === 0 || err.status >= 500);
@@ -133,7 +134,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       try {
         if (localStorage.getItem(SIGNED_OUT_KEY)) {
-          await endSession();
+          await endSession(timeoutMs, signal);
           localStorage.removeItem(SIGNED_OUT_KEY);
           if (signal.aborted) return;
         }
@@ -274,7 +275,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(
     async ({ stay = false }: { stay?: boolean } = {}) => {
       try {
-        await endSession();
+        await endSession(SLOW_TIMEOUT_MS);
       } catch (err) {
         if (!isNetwork(err)) throw err;
         localStorage.setItem(SIGNED_OUT_KEY, '1');
@@ -287,7 +288,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   async function cancelSwitch() {
-    await endSession().catch(() => {});
+    await endSession(SLOW_TIMEOUT_MS).catch(() => {});
     setCopyOwner(undefined);
     setSwitching(null);
   }
