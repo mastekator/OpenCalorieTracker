@@ -111,7 +111,8 @@ Meals with their dishes, up to 31 days. Photos are not included.
           "proteinG": 18,
           "fatG": 12,
           "carbsG": 55,
-          "source": "manual"
+          "source": "manual",
+          "partOf": null
         }
       ]
     }
@@ -120,6 +121,8 @@ Meals with their dishes, up to 31 days. Photos are not included.
 ```
 
 `mealType` is one of `breakfast`, `lunch`, `dinner`, `snack`. A dish with `source: "food"` also carries `foodId`, its product in the built-in food database (`usda:<id>`). A dish with `source: "quick"` (only kcal and macros were logged) has no `grams` and no `unit` keys at all, and its `name` may be empty.
+
+`partOf` is the dish a row is a part of, `{ "id", "name" }`, or `null` for a dish of its own. Rows of a meal with the same `id` are parts of one dish, for example the rice and the sauce of a curry; they need not stand together. The `id` is opaque and unique only within the meal.
 
 ### `GET /api/v1/profile`
 
@@ -144,6 +147,7 @@ The profile, the manual norm if set, display units, language and today's norm. N
 
 - `dishes`: 1–50; `name` 1–80 characters, `grams` 0.1–5000, `kcal` 0–10000; `proteinG`, `fatG`, `carbsG` default to 0.
 - A quick dish without an amount: `{ "source": "quick", "kcal": 220, "proteinG": 20 }`. `kcal` is a whole number 1–10000, `name` is optional (up to 60 characters), macros default to 0; any other key, such as `grams`, answers `400`. Any other `source` on a dish is ignored: it is saved as `api`.
+- Dishes cannot be grouped here: `partOf` of a dish is ignored, and a quick dish takes only `null`.
 - `eatenAt` defaults to now and must not be in the future. The diary day and, without `mealType`, the meal type come from the user's time zone.
 - `clientId` (a UUID) makes the call safe to retry: a repeat returns the saved meal with `200` and creates nothing. Without it every call is a new meal.
 - Answers `201` with the meal in the `GET /meals` format.
@@ -275,6 +279,10 @@ standard MCP hints, so the client asks the user before anything that changes or 
   kcal and macros only of what passes into the dish.
 - In `edit_meal`, `dishes` replaces the list: `{index, …changes}` keeps a dish of the meal (grams alone rescale its kcal
   and macros), anything else is a new dish as in `log_meal`.
+- In `log_meal` and `edit_meal` a dish takes `partOf: { id, name }`: two or more rows with the same `id` (any string up to
+  36 characters) become one dish with parts. In `edit_meal`, `null` takes a part out, without `partOf` the row stays where
+  it was, and a new `name` on any part renames the whole dish. A dish left with one part becomes an ordinary one. A
+  dish without grams cannot be a part. Grouping works on any meal, not only on the assistant's own.
 - **Only the assistant's own entries can be deleted**: one it logged that nobody changed in the app since (its own
   edits through MCP keep it its own). Anything else answers `not_own_entry` with the hint «Delete it in the app». The
   same rule applies to removing a dish from a meal. Recipes, the fridge, supplements and reports cannot be deleted

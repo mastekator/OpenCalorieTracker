@@ -68,6 +68,7 @@ Body:
 Each webhook gets its own `id` for the same event. Saving does not wait for the delivery: events go out
 from a queue within a few seconds. Meals added by an import do not send events.
 A dish with `source: "quick"` (only kcal and macros were logged) has no `grams` and no `unit` keys, and its `name` may be empty.
+`partOf` is `{ "id", "name" }` of the dish the item is a part of, or `null`; items with the same `id` are parts of one dish.
 
 ```json
 {
@@ -87,7 +88,8 @@ A dish with `source: "quick"` (only kcal and macros were logged) has no `grams` 
         "proteinG": 30,
         "fatG": 10,
         "carbsG": 50,
-        "source": "manual"
+        "source": "manual",
+        "partOf": null
       }
     ],
     "kcal": 410,

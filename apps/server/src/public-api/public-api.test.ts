@@ -348,7 +348,12 @@ describe('POST /api/v1/meals (ADR-0027 §2)', () => {
       fatG: 0,
       carbsG: 0,
       source: 'quick',
+      partOf: null,
     });
+    // Sent back as GET gave it, a quick dish is still taken.
+    expect((await t.v1(write, '/meals', { dishes: [dishes[1]] })).status).toBe(
+      201,
+    );
     const { meals } = await (
       await t.v1(write, '/meals?from=2026-11-12&to=2026-11-12')
     ).json();
@@ -357,8 +362,42 @@ describe('POST /api/v1/meals (ADR-0027 §2)', () => {
     for (const bad of [
       { ...quick, grams: 100 },
       { source: 'quick', name: 'X' },
+      { ...quick, partOf: { id: 'd1', name: 'Curry' } },
     ])
       expect((await t.v1(write, '/meals', { dishes: [bad] })).status).toBe(400);
+  });
+
+  it('tells the dish of a part and never groups on POST (ADR-0084 §10)', async () => {
+    const t = await setup();
+    const write = await t.token('write');
+    const partOf = { id: 'd1', name: 'Curry' };
+    const list = async () =>
+      (await (await t.v1(write, '/meals?from=2026-11-12&to=2026-11-12')).json())
+        .meals[0].dishes;
+    const res = await t.v1(write, '/meals', {
+      eatenAt: '2026-11-12T09:00:00Z',
+      dishes: ['Rice', 'Sauce', 'Bread'].map((name) => ({
+        ...body.dishes[0],
+        name,
+        partOf,
+      })),
+    });
+    expect(res.status).toBe(201);
+    expect((await list()).map((d: { partOf: unknown }) => d.partOf)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    t.db.exec(
+      `UPDATE meal_items SET part_of_id = 'd1', part_of_name = 'Curry',
+         part_of_key = 'curry', part_of_illustration = 'soup' WHERE position < 2`,
+    );
+    // No picture.
+    expect((await list()).map((d: { partOf: unknown }) => d.partOf)).toEqual([
+      partOf,
+      partOf,
+      null,
+    ]);
   });
 });
 

@@ -381,7 +381,7 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and, with its module on, micros (null — no data; \`estimated\` — from a photo); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut (\`truncated: true\`).`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and, with its module on, micros (null — no data; \`estimated\` — from a photo); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. Rows with the same \`partOf.id\` are parts of one dish. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut (\`truncated: true\`).`,
     args: period,
     annotations: READ,
     run: (userId, { from, to }: { from: string; to: string }, ctx: ToolCtx) => {

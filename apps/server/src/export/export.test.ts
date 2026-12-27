@@ -264,9 +264,9 @@ describe('GET /api/export', () => {
     expect(await unzip(body, '-t')).toContain('No errors detected');
     const csv = await entry(body, 'meals.csv');
     expect(csv).toBe(
-      '\ufeffdate,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo\r\n' +
-        '2026-11-20,11:15,breakfast,"Soup, ""hot""\nbowl",183.4,g,250.37,8.1,4.4,44.12,manual,\r\n' +
-        '2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,manual,\r\n',
+      '\ufeffdate,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo,part_of\r\n' +
+        '2026-11-20,11:15,breakfast,"Soup, ""hot""\nbowl",183.4,g,250.37,8.1,4.4,44.12,manual,,\r\n' +
+        '2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,manual,,\r\n',
     );
     expect(await entry(body, 'weighings.csv')).toBe(
       '\ufeffdate,weight_kg,body_fat_pct\r\n',
@@ -675,7 +675,7 @@ describe('GET /api/export', () => {
         'meals.csv',
       )
     ).toString();
-    expect(csv).toContain(`,photos/${full}.jpg\r\n`);
+    expect(csv).toContain(`,photos/${full}.jpg,\r\n`);
 
     // Counted without photos=1 too, but neither zipped nor linked.
     const plain = await t.download('/export');

@@ -742,6 +742,104 @@ describe('POST /api/imports/:id/commit', () => {
     ]);
   });
 
+  it('keeps dishes with parts through export and import, with new ids (ADR-0084 §10)', async () => {
+    const t = await setup();
+    const row = (name: string, id?: string, illustration?: string) => ({
+      name,
+      grams: 100,
+      kcal: 100,
+      proteinG: 1,
+      fatG: 1,
+      carbsG: 1,
+      source: 'manual',
+      ...(id && { partOf: { id, name: 'Curry', illustration } }),
+    });
+    const m = {
+      ...meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100),
+      items: [
+        row('Rice', 'a', 'soup'),
+        row('Sauce', 'a', 'soup'),
+        row('Bread'),
+        // The same name, another dish.
+        row('Rice', 'b'),
+        row('Sauce', 'b'),
+      ],
+    };
+    expect((await t.call('POST', '/meals', m)).status).toBe(201);
+    const file = await (await t.call('GET', '/export?format=json')).text();
+    const data = JSON.parse(file);
+    const dishes = data.meals[0].dishes;
+    expect(dishes.map((d: { partOf?: object }) => d.partOf)).toEqual([
+      { id: 'a', name: 'Curry', illustration: 'soup' },
+      { id: 'a', name: 'Curry', illustration: 'soup' },
+      undefined,
+      { id: 'b', name: 'Curry' },
+      { id: 'b', name: 'Curry' },
+    ]);
+    const parts = async (body: string) => {
+      const email = `${randomUUID()}@example.com`;
+      const as = await t.addUser(email);
+      const draft = (await (await t.upload('oct', body, as)).json()) as {
+        id: number;
+      };
+      await t.call('POST', `/imports/${draft.id}/commit`, {}, as);
+      return t.db
+        .prepare(
+          `SELECT i.part_of_id AS id, i.part_of_name AS name, i.part_of_key AS key,
+             i.part_of_illustration AS illustration
+           FROM meals m JOIN meal_items i ON i.meal_id = m.id WHERE m.user_id = ? ORDER BY i.position`,
+        )
+        .all(userIdOf(t, email)) as { id: string | null; key: string | null }[];
+    };
+    const none = { id: null, name: null, key: null, illustration: null };
+    const got = await parts(file);
+    const [a, , , b] = got;
+    expect(new Set(['a', 'b', a!.id, b!.id]).size).toBe(4);
+    const curry = { name: 'Curry', key: a!.key };
+    expect(a!.key).toBeTruthy();
+    expect(got).toEqual([
+      { ...curry, id: a!.id, illustration: 'soup' },
+      { ...curry, id: a!.id, illustration: 'soup' },
+      none,
+      { ...curry, id: b!.id, illustration: null },
+      { ...curry, id: b!.id, illustration: null },
+    ]);
+
+    // An unknown picture goes alone; a broken mark or a part that became quick leaves one part: an ordinary row.
+    dishes[0].partOf.illustration = dishes[1].partOf.illustration = 'nope';
+    dishes[4].grams = 0;
+    const edited = await parts(JSON.stringify(data));
+    expect(edited.map((r) => r.id !== null)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(edited[0]).toMatchObject({ name: 'Curry', illustration: null });
+    dishes[0].partOf = 'broken';
+    expect(await parts(JSON.stringify(data))).toEqual(dishes.map(() => none));
+  });
+
+  it('writes the name of the dish as the last CSV column (ADR-0084 §10)', async () => {
+    const t = await setup();
+    const m = meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100);
+    m.items = m.items.map((i) => ({
+      ...i,
+      partOf: { id: 'a', name: 'Set, big' },
+    }));
+    await t.call('POST', '/meals', m);
+    const zipPath = join(t.dataDir, 'export.zip');
+    await writeFile(
+      zipPath,
+      Buffer.from(
+        await (await t.call('GET', '/export?format=csv')).arrayBuffer(),
+      ),
+    );
+    const csv = String(await readZipEntry(zipPath, (n) => n === 'meals.csv'));
+    expect(csv.split('\r\n')[1]).toMatch(/,ai,,"Set, big"$/);
+  });
+
   it('restores a quick dish as quick through JSON and CSV export (ADR-0044 §1)', async () => {
     const t = await setup();
     const m = meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100);
@@ -791,8 +889,10 @@ describe('POST /api/imports/:id/commit', () => {
     for (const [source, file] of [
       ['oct', json],
       ['csv', csv],
+      // A file from before `part_of`.
+      ['csv', csv.replace(/,(part_of)?(?=\r\n)/g, '')],
     ] as const) {
-      const email = `${source}@example.com`;
+      const email = `${randomUUID()}@example.com`;
       const as = await t.addUser(email);
       const draft = (await (await t.upload(source, file, as)).json()) as {
         id: number;
