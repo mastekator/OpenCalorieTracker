@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { IllustrationId } from './illustrations/dictionary.js';
 import type { Micros } from './micros/micros.js';
-import { mealInputSchema, type Meal, type MealType } from './meals.js';
+import {
+  mealInputSchema,
+  partOfSchema,
+  type Meal,
+  type MealType,
+} from './meals.js';
 import type { DishUnit } from './units.js';
 
 /** Most parts a dish is split into (AC-B.2). */
@@ -18,8 +23,14 @@ export const splitInputSchema = z
     mealClientId: z.uuid(),
     /** `editRev` of the meal the user sees; any other version is a conflict. */
     baseRev: z.number().int().nonnegative(),
-    /** Position of the only dish to split; omitted = the whole meal. */
-    dish: z.number().int().nonnegative().optional(),
+    /** The only dish to split: the position of a row, or all parts of a dish (ADR-0084 §8);
+     * omitted = the whole meal. */
+    dish: z
+      .union([
+        z.number().int().nonnegative(),
+        z.object({ partOfId: partOfSchema.shape.id }),
+      ])
+      .optional(),
     parts: z.number().int().min(2).max(SPLIT_PARTS_MAX),
     mine: z.number().int().min(1),
     withPhoto: z.boolean(),
@@ -82,6 +93,8 @@ export interface OfferItem {
   illustration: IllustrationId | 'quick';
   /** Estimated from a photo. */
   estimated: boolean;
+  /** The dish this row is a part of, with the picture the sender saw; absent — a dish of its own. */
+  partOf?: { id: string; name: string; illustration: IllustrationId };
 }
 
 /** A waiting offer as its recipient sees it (ADR-0073 §4). */

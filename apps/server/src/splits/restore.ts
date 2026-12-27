@@ -14,6 +14,9 @@ const gramsOf = (i: MealItemInput) => (i.source === 'quick' ? 0 : i.grams);
 const readyOf = (i: MealItemInput) =>
   i.source === 'quick' ? undefined : i.readyDishId;
 
+const dishIdOf = (i: MealItemInput) =>
+  i.source === 'quick' ? undefined : i.partOf?.id;
+
 const microsOf = (i: MealItemInput) =>
   i.source === 'quick' ? undefined : i.micros;
 
@@ -23,28 +26,36 @@ const withGiven = (i: MealItemInput, g: number): MealItemInput =>
     : { ...i, givenG: g > 0 ? round1(g) || undefined : undefined };
 
 /**
- * `givenG` belongs to all splits of the dish, a deleted recipe is not an edit of it, and micros are
- * filled in without the user (the day's estimate, the food database).
+ * `givenG` belongs to all splits of the dish, a deleted recipe is not an edit of it, micros are
+ * filled in without the user (the day's estimate, the food database), and taking the dish apart or
+ * renaming it does not change its parts (ADR-0084 §8).
  */
+const ignored = {
+  givenG: undefined,
+  recipeId: undefined,
+  micros: undefined,
+  partOf: undefined,
+};
 const same = (a: MealItemInput, b: MealItemInput) =>
-  isDeepStrictEqual(
-    { ...a, givenG: undefined, recipeId: undefined, micros: undefined },
-    { ...b, givenG: undefined, recipeId: undefined, micros: undefined },
-  );
+  isDeepStrictEqual({ ...a, ...ignored }, { ...b, ...ignored });
 
 const sameMicros = (a: MealItemInput, b: MealItemInput) =>
   isDeepStrictEqual(microsOf(a) ?? undefined, microsOf(b) ?? undefined);
 
-/** The whole dish; micros that `now` got since the split are kept, at the whole's weight. */
+/** The whole row in the dish it is in now; micros that `now` got since are kept, at the whole's weight. */
 const wholeOf = ({ before, mine }: SplitDish, now: MealItemInput) =>
-  before.source === 'quick' || !microsOf(now) || sameMicros(now, mine)
+  before.source === 'quick' || now.source === 'quick'
     ? before
     : {
         ...before,
-        micros: scaleMicros(
-          microsOf(now),
-          (v) => (v * before.grams) / gramsOf(mine),
-        ),
+        partOf: now.partOf,
+        ...(now.micros &&
+          !sameMicros(now, mine) && {
+            micros: scaleMicros(
+              now.micros,
+              (v) => (v * before.grams) / gramsOf(mine),
+            ),
+          }),
       };
 
 /**
@@ -59,14 +70,35 @@ export function restoreDishes(
   const items = [...current];
   // Identical dishes are matched once each.
   const matched = new Set<number>();
+  /**
+   * Free rows that pass `test`: of the same dish, then of none, then of another one. Another dish
+   * may have an equal part, so it counts only once the split dish is no longer in the meal.
+   */
+  const find = (
+    mine: MealItemInput,
+    test: (item: MealItemInput) => boolean,
+  ) => {
+    const id = dishIdOf(mine);
+    const kept = id !== undefined && current.some((i) => dishIdOf(i) === id);
+    const rank = (n: number) => {
+      const own = dishIdOf(items[n]!);
+      return own === id ? 0 : own === undefined ? 1 : 2;
+    };
+    return items
+      .flatMap((item, n) => (!matched.has(n) && test(item) ? [n] : []))
+      .filter((n) => !kept || rank(n) < 2)
+      .sort((a, b) => rank(a) - rank(b));
+  };
   const changed = split.filter((d) => {
-    const at = items.flatMap((item, i) =>
-      !matched.has(i) && same(item, d.mine) ? [i] : [],
-    );
+    const at = find(d.mine, (item) => same(item, d.mine));
     const enough = at.filter((n) => givenOf(items[n]!) >= gramsOf(d.given));
     const from = enough.length ? enough : at;
-    const i = from.find((n) => sameMicros(items[n]!, d.mine)) ?? from[0];
-    if (i === undefined) return true;
+    if (!from.length) return true;
+    const dish = dishIdOf(items[from[0]!]!);
+    const i =
+      from.find(
+        (n) => dishIdOf(items[n]!) === dish && sameMicros(items[n]!, d.mine),
+      ) ?? from[0]!;
     matched.add(i);
     items[i] = withGiven(
       wholeOf(d, items[i]!),
@@ -76,16 +108,16 @@ export function restoreDishes(
   });
   for (const { mine, given } of changed) {
     // The edited dish this part was taken from: by its ready dish, else by name.
-    const i = items.findIndex(
-      (item, n) =>
-        !matched.has(n) &&
+    const [i] = find(
+      mine,
+      (item) =>
         givenOf(item) > 0 &&
         givenOf(item) >= gramsOf(given) &&
         readyOf(item) === readyOf(mine) &&
         (readyOf(mine) !== undefined ||
           nameKey(item.name) === nameKey(mine.name)),
     );
-    if (i >= 0)
+    if (i !== undefined)
       items[i] = withGiven(items[i]!, givenOf(items[i]!) - gramsOf(given));
     items.push(given);
   }
