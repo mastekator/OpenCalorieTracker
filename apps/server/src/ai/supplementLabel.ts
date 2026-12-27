@@ -18,7 +18,7 @@ import { askVision } from './recognize.js';
 export const SUPPLEMENT_LABEL_PROMPT_VERSION = 2;
 
 // Wide on purpose: one bad field is dropped by `sanitizeLabel`, not turned into an error (ADR-0025 §5).
-const labelModelSchema = z.object({
+export const labelModelSchema = z.object({
   result: z.enum(['label', 'guess', 'not_found']),
   name: z.string().nullable(),
   doseAmount: z.number().nullable(),

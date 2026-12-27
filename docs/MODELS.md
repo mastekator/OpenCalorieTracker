@@ -9,7 +9,13 @@ pnpm install
 AI_PROVIDER=google AI_MODEL=gemini-3.8-flash AI_API_KEY=... pnpm --filter @oct/server check-model
 ```
 
-The `Live contract` workflow makes one real call per AI operation on pushes to `release/**` branches and when started by hand (Actions → Live contract → Run workflow); it runs once the owner adds a Gemini key as the repository secret `GEMINI_API_KEY` (Settings → Secrets and variables → Actions) and, optionally, the variable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). Started by hand with `script` set to `check-model`, it runs the whole test set instead; with `check-interview`, thirteen goal chat dialogs of made-up people. The result is in the run summary.
+The `Live contract` workflow makes one real call per AI operation on pushes to `release/**` branches, always on Gemini, and when started by hand (Actions → Live contract → Run workflow). It needs a provider key as a repository secret (Settings → Secrets and variables → Actions); without it the run ends with a message and makes no calls. The result is in the run summary.
+
+- `provider`: `google` (default) uses the secret `GEMINI_API_KEY` and, optionally, the variable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). `anthropic` uses the secret `ANTHROPIC_API_KEY`; its calls are paid, so it only runs by hand.
+- `anthropic_model`: `claude-sonnet-5-6` (default) or `claude-haiku-5-5`.
+- `script`: `check-model` runs the whole test set instead, `check-interview` thirteen goal chat dialogs of made-up people.
+
+`check-model` prints the model and the tokens of the photos, to work out the price per photo; the tokens of the package labels it reads afterwards are on a separate line.
 
 Both print the same ready row: provider, model, passed photos, date (UTC) and notes with the average time per photo, the app version, the prompt version and the test set version. It has no key or address. Copy the row and send a pull request that adds it to this table:
 
