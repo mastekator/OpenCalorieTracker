@@ -22,6 +22,21 @@ type Story = StoryObj<typeof meta>;
 const ru = { date: '14\u00a0дек.' };
 
 export const Default: Story = {};
+/** The card clips what sticks out, so the ring of both buttons is drawn inside. */
+export const KeyboardFocus: Story = {
+  play: async ({ canvas, userEvent }) => {
+    for (const button of await canvas.findAllByRole('button')) {
+      await userEvent.tab();
+      await expect(button).toHaveFocus();
+      const { outlineStyle, outlineWidth, outlineOffset } =
+        getComputedStyle(button);
+      await expect(outlineStyle).toBe('solid');
+      await expect(parseFloat(outlineOffset)).toBeLessThanOrEqual(
+        -parseFloat(outlineWidth),
+      );
+    }
+  },
+};
 export const Dark: Story = { globals: { theme: 'dark' } };
 export const Russian: Story = { args: ru, globals: { locale: 'ru' } };
 

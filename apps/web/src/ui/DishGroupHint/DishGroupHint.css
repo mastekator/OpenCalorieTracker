@@ -52,3 +52,8 @@
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
+
+/* Inside: the card clips a ring drawn past the edge of the strip. */
+.dish-group-hint :focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
