@@ -106,9 +106,9 @@ type Props = {
   amountTitle?: string;
   /** The edible block's label, «Goes into the recipe» in a recipe. */
   edibleTitle?: string;
-  /** «Remove from list» in a review list; «Delete» by default. */
+  /** «Remove from list» in a review list, «Delete part»; «Delete» by default. */
   deleteLabel?: string;
-  /** «Ingredient» in a recipe; «Dish» by default. */
+  /** «Ingredient» in a recipe, «Part of a dish»; «Dish» by default. */
   title?: string;
   /** Set: «Find in database» by the name replaces the dish, the weight stays (OCT-587 4.1). */
   find?: ReplaceSearch;

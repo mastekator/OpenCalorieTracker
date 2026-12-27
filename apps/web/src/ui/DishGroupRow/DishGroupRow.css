@@ -1,8 +1,3 @@
-.dish-group {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-}
-
 /* Illustration, name, kcal, facts. The whole block toggles: the button inside stretches over it. */
 .dish-group__top {
   position: relative;
@@ -113,6 +108,49 @@
   vertical-align: -0.25em;
 }
 
+.dish-group .dish-row__illo--button {
+  z-index: 1; /* above the stretched toggle */
+}
+
+.dish-group__weight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.dish-group__label {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Desktop: the trash button beside the pencil of the open dish; the top block keeps its width. */
+@media (min-width: 1024px) {
+  .dish-group-swipe {
+    position: relative;
+  }
+
+  /* Two classes on the wrapper: must beat «.dish-row-swipe .dish-row» in any bundle order. */
+  .dish-row-swipe.dish-group-swipe .dish-group {
+    padding-inline-end: var(--space-4);
+  }
+
+  .dish-group-swipe .dish-row__weight {
+    padding-inline-end: calc(var(--tap-min) + var(--space-1));
+  }
+
+  .dish-group-swipe .dish-row__delete {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline-end: var(--space-4);
+    margin: 0;
+  }
+
+  .dish-group-swipe:not(.dish-group-swipe--open) .dish-row__delete {
+    display: none;
+  }
+}
+
 /* The tray: parts lie on a tinted ground, so the next dish on white is clearly not one of them. */
 .dish-group__parts {
   margin: 0;
@@ -135,10 +173,10 @@
   background: var(--color-surface-2);
 }
 
-/* What is tinted on white turns white on the tint. */
+/* What is tinted on white turns white on the tint; «:where» lets the hover of a chip win. */
 .dish-group__parts .stepper__button,
 .dish-group__parts .badge--neutral,
-.dish-group__parts .ai-question__chip[aria-checked='false'] {
+.dish-group__parts .ai-question__chip:where([aria-checked='false']) {
   background: var(--color-surface);
 }
 

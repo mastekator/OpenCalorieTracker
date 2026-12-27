@@ -12,6 +12,7 @@ import type { DishItemInput, Meal, MealInput } from '@oct/shared';
 import { isDirty } from '../../app/dirty';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
+import { illustrationLabel } from '../../ui/DishIllustration/DishIllustration';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
 import { BOWL_MEAL } from './parts.fixtures';
@@ -297,5 +298,160 @@ describe('a dish with parts (OCT-1423)', () => {
     expect(names()).toHaveLength(6);
     expect(document.querySelector('.dish-group')).toBeNull();
     expect(isDirty()).toBe(false);
+  });
+});
+
+describe('the «Dish» sheet and the weight of the whole (OCT-1424)', () => {
+  const dishWeight = () =>
+    screen.getByRole('textbox', {
+      name: 'Whole dish weight: Rice with chicken and fried egg',
+    }) as HTMLInputElement;
+  const type = (el: HTMLElement, value: string) =>
+    fireEvent.change(el, { target: { value } });
+  const sheet = () => within(screen.getByRole('dialog'));
+  const openSheet = () => {
+    fireEvent.click(toggle());
+    click('Edit Rice with chicken and fried egg');
+  };
+  const undo = async () =>
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  const existing = { meal: meal(), dishes: [], questions: [] };
+
+  it('a weight in the row changes the parts; typed back, nothing is to save', async () => {
+    await setup(existing);
+    fireEvent.click(toggle());
+    type(dishWeight(), '800');
+    expect(plain(toggle().getAttribute('aria-label'))).toMatch(
+      /800 g, 1,?362 kcal/,
+    );
+    expect(isDirty()).toBe(true);
+    type(dishWeight(), '400');
+    expect(isDirty()).toBe(false);
+  });
+
+  it('an empty weight blocks «Save» and keeps the dish open, the parts as they were', async () => {
+    await setup({ questions: [] });
+    fireEvent.click(toggle());
+    type(dishWeight(), '');
+    expect(
+      (screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    click('Collapse');
+    await waitFor(() => expect(document.activeElement).toBe(dishWeight()));
+    // An edit of a part gives the dish its weight again.
+    type(screen.getAllByRole('textbox', { name: /^Weight/ })[0]!, '80');
+    expect(dishWeight().value).toBe('300');
+  });
+
+  it('the sheet changes the name and the weight, the parts keep their names', async () => {
+    const { saved } = await setup();
+    openSheet();
+    type(sheet().getByRole('textbox', { name: 'Name' }), ' Rice bowl ');
+    type(sheet().getByRole('textbox', { name: /^Whole dish/ }), '200');
+    sheet().getByText(/^341/);
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+    const items = await saved();
+    expect(items.map((i) => i.name)).toEqual(
+      BOWL_MEAL.dishes.map((d) => d.name),
+    );
+    expect(items.map((i) => i.grams)).toEqual([90, 50, 15, 27.5, 7.5, 10]);
+    expect(items.map((i) => i.partOf)).toEqual(
+      Array(6).fill({ ...PART_OF, name: 'Rice bowl' }),
+    );
+  });
+
+  it('an empty name is asked for; closing drops the draft', async () => {
+    await setup(existing);
+    openSheet();
+    const name = sheet().getByRole('textbox', { name: 'Name' });
+    type(name, ' ');
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+    sheet().getByText('Enter a name');
+    expect(document.activeElement).toBe(name);
+    fireEvent.click(sheet().getByRole('button', { name: 'Close' }));
+    expect(isDirty()).toBe(false);
+  });
+
+  it('the picture is the dish’s own and is remembered for its name', async () => {
+    const onChoice = vi.fn();
+    const { saved } = await setup({ onChoice });
+    fireEvent.click(toggle());
+    fireEvent.click(
+      document.querySelector('.dish-group .dish-row__illo--button')!,
+    );
+    fireEvent.click(
+      sheet().getByRole('radio', { name: illustrationLabel('soup', 'en') }),
+    );
+    expect(onChoice).toHaveBeenCalledWith(PART_OF.name, 'soup');
+    const items = await saved();
+    expect(items.map((i) => i.partOf)).toEqual(
+      Array(6).fill({ ...PART_OF, illustration: 'soup' }),
+    );
+    expect(items.some((i) => i.illustration)).toBe(false);
+  });
+
+  it('«Split into separate dishes»; «Undo» groups again and keeps what was edited since', async () => {
+    const { saved } = await setup({ questions: [] });
+    openSheet();
+    click(/^Split into separate dishes/);
+    expect(document.querySelector('.dish-group')).toBeNull();
+    expect(names()).toHaveLength(6);
+    await waitFor(() =>
+      expect(document.activeElement!.getAttribute('aria-label')).toBe(
+        'Edit Steamed rice',
+      ),
+    );
+    type(screen.getByRole('textbox', { name: /Steamed rice/ }), '90');
+    await undo();
+    const items = await saved();
+    expect(items[0]!.grams).toBe(90);
+    expect(items.map((i) => i.partOf)).toEqual(Array(6).fill(PART_OF));
+  });
+
+  it('a deleted dish goes with its parts, the row between them stays; «Undo» puts each in place', async () => {
+    const [rice, chicken] = BOWL_MEAL.dishes;
+    const tea = { ...rice!, name: 'Tea', partOf: undefined };
+    const { saved } = await setup({
+      dishes: [rice!, tea, chicken!],
+      questions: [],
+    });
+    click(`Delete ${PART_OF.name}`);
+    await screen.findByText(`${PART_OF.name} deleted`);
+    expect(names()).toEqual(['Tea']);
+    await undo();
+    expect((await saved()).map((i) => i.name)).toEqual([
+      'Steamed rice',
+      'Tea',
+      'Crispy fried chicken pieces',
+    ]);
+  });
+
+  it('the sheet of a part says so; the last but one deleted leaves a row, «Undo» the dish', async () => {
+    await setup({ dishes: BOWL_MEAL.dishes.slice(0, 2), questions: [] });
+    fireEvent.click(toggle());
+    click('Edit Steamed rice');
+    sheet().getByRole('heading', { name: 'Part of a dish' });
+    fireEvent.click(sheet().getByRole('button', { name: 'Delete part' }));
+    await screen.findByText('One part left, now it is a separate row');
+    click(/^Edit Crispy/);
+    sheet().getByRole('heading', { name: 'Dish' });
+    fireEvent.click(sheet().getByRole('button', { name: 'Close' }));
+    await undo();
+    expect(toggle().getAttribute('aria-label')).toMatch(/2 parts/);
+  });
+
+  it('a part put back takes the name the dish got meanwhile', async () => {
+    const { saved } = await setup({ questions: [] });
+    fireEvent.click(toggle());
+    click('Delete Steamed rice');
+    await screen.findByText('Steamed rice deleted');
+    click('Edit Rice with chicken and fried egg');
+    type(sheet().getByRole('textbox', { name: 'Name' }), 'Rice bowl');
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+    await undo();
+    expect((await saved()).map((i) => i.partOf?.name)).toEqual(
+      Array(6).fill('Rice bowl'),
+    );
   });
 });

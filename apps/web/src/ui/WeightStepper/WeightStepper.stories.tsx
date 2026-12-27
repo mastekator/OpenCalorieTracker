@@ -8,10 +8,12 @@ function Demo({
   grams,
   units,
   unit,
+  limits,
 }: {
   grams: number | null;
   units: Units;
   unit?: DishUnit;
+  limits?: { min: number; max: number };
 }) {
   const { t } = useT();
   const [value, setValue] = useState(grams);
@@ -21,6 +23,7 @@ function Demo({
         grams={value}
         units={units}
         unit={unit}
+        limits={limits}
         label={t(unit === 'ml' ? 'edit.weight.label_ml' : 'edit.weight.label', {
           dish: unit === 'ml' ? 'Orange juice' : 'Buckwheat',
         })}
@@ -78,4 +81,12 @@ export const FluidOuncesDark: Story = {
 };
 export const MillilitresInvalid: Story = {
   args: { grams: null, unit: 'ml' },
+};
+/** A dish with parts: the error names its own limit. */
+export const Limits: Story = {
+  args: { grams: 12000, limits: { min: 1, max: 9090 } },
+};
+export const LimitsRussianDark: Story = {
+  ...Limits,
+  globals: { locale: 'ru', theme: 'dark' },
 };

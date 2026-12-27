@@ -117,7 +117,8 @@ import {
 } from '../../data/outbox';
 import { withSplit } from '../../data/splits';
 import { useT } from '../../i18n';
-import { useWeight } from '../../ui/weightUnits';
+import { useWeight, weightIn } from '../../ui/weightUnits';
+import { DishGroupSheet } from '../../ui/DishGroupSheet/DishGroupSheet';
 import { useBarVariant } from '../../app/connection';
 import { useSession } from '../../app/SessionContext';
 import { useDirty } from '../../app/dirty';
@@ -187,6 +188,7 @@ import {
   answer,
   applyAgain,
   applyRefine,
+  dishWeight,
   drinkOf,
   forAi,
   itemOf,
@@ -202,8 +204,10 @@ import {
   aiPackAmount,
   aiPackProduct,
   unlink,
+  weighDish,
   withFixed,
   type Applied,
+  type DishWeight,
   type OwnDrink,
   type PhotoDrink,
   type Recognized,
@@ -598,6 +602,10 @@ export function MealEditScreen({
   const [unsent, setUnsent] = useState(false);
   // Dishes shown with their parts, by `partOf.id`: folded at first, not an edit (AC-B.1).
   const [openDishes, setOpenDishes] = useState<ReadonlySet<string>>(new Set());
+  // Weights set for whole dishes, by `partOf.id`: going back brings the same numbers (AC-C.1).
+  const [dishWeights, setDishWeights] = useState<Record<string, DishWeight>>(
+    {},
+  );
   // The last step's marks, «Removed» and kcal shift; gone with the next edit (OCT-234 C.2).
   // `answered`: the step was an answer chip, not a request (OCT-234 H.2).
   const [applied, setApplied] = useState<
@@ -719,8 +727,21 @@ export function MealEditScreen({
   );
   type Group = (typeof groups)[number];
   const openDish = (id: string) => setOpenDishes((s) => new Set(s).add(id));
+  const groupOf = (id: string | null) =>
+    id ? groups.find((g) => g.partOf?.id === id) : undefined;
+  const weightOf = (g: Group) =>
+    dishWeight(
+      g.at.map((i) => rows[i]!),
+      dishWeights[g.partOf!.id],
+    );
   // An invalid weight blocks «Save»: its dish opens, or the reason would be hidden.
-  const invalidIn = (g: Group) => g.at.find((i) => rows[i]!.grams === null);
+  const invalidIn = (g: Group) => {
+    const part = g.at.find((i) => rows[i]!.grams === null);
+    if (part !== undefined) return `[data-row="${rows[part]!.id}"]`;
+    return g.partOf && weightOf(g).grams === null
+      ? `[data-dish~="${rows[g.at[0]!]!.id}"] .dish-group`
+      : undefined;
+  };
   const stuck = groups.find(
     (g) =>
       g.partOf && !openDishes.has(g.partOf.id) && invalidIn(g) !== undefined,
@@ -729,6 +750,7 @@ export function MealEditScreen({
   const valid =
     rows.length > 0 &&
     rows.every((r) => r.grams !== null || !forAi(r)) &&
+    groups.every((g) => !g.partOf || weightOf(g).grams !== null) &&
     (!meal || !!when);
   // What a saved meal compares against: the screen is dirty once any of it differs (AC-2.10).
   const itemsKey = JSON.stringify(items);
@@ -804,32 +826,101 @@ export function MealEditScreen({
               shown: grams ?? r.shown,
               amount: amount ?? { mode: 'weight', value: grams ?? r.shown },
               fixed: withFixed(r.fixed, 'grams'),
+              byDish: undefined,
             }
           : r,
       ),
     );
   };
 
+  const weigh = (id: string, grams: number | null) =>
+    weighDish(rows, id, grams, dishWeights[id], (a, b) => {
+      const { us, show } = weightIn(units);
+      return us ? show(a) === show(b) : Math.round(a) === Math.round(b);
+    });
+  /** The weight of a whole dish; returns the rows for what else changes with it. */
+  const setDishGrams = (id: string, grams: number | null) => {
+    const next = weigh(id, grams);
+    setApplied(null);
+    setRows(next.rows);
+    setDishWeights((all) => ({ ...all, [id]: next.set }));
+    return next.rows;
+  };
+
+  /** «Done» in the sheet of a dish with parts: the parts take its name, not their own (AC-C.3). */
+  const applyDishSheet = (g: Group, name: string, grams: number) => {
+    const { id } = g.partOf!;
+    setEditing(null);
+    const next = weightOf(g).grams === grams ? rows : setDishGrams(id, grams);
+    setApplied(null);
+    setRows(
+      next.map((r) =>
+        r.partOf?.id === id ? { ...r, partOf: { ...r.partOf, name } } : r,
+      ),
+    );
+  };
+
+  /** Every part becomes a row of its own (AC-C.5); «Undo» puts back only the grouping. */
+  const ungroup = (g: Group, grams: number) => {
+    const ids = g.at.map((i) => rows[i]!.id);
+    const { partOf } = rows[g.at[0]!]!;
+    setEditing(null);
+    const next =
+      weightOf(g).grams === grams ? rows : setDishGrams(partOf!.id, grams);
+    const group = (rs: Row[], to: Row['partOf']) =>
+      rs.map((r) => (ids.includes(r.id) ? { ...r, partOf: to } : r));
+    focusRow.current = ids[0]!;
+    setApplied(null);
+    setRows(group(next, undefined));
+    toast({
+      text: t('edit.group.ungrouped'),
+      ms: 5000,
+      action: {
+        label: t('common.undo'),
+        onClick: () => {
+          focusRow.current = ids[0]!;
+          setRows((rs) => group(rs, partOf));
+        },
+      },
+    });
+  };
+
   // Removed and put back in place by «Undo» (4.5); after leaving the screen «Undo» does nothing.
-  const remove = (id: string) => {
-    const index = rows.findIndex((r) => r.id === id);
-    const row = rows[index];
-    if (!row) return;
+  // `dish`: the name of a dish removed with all its parts.
+  const remove = (ids: string[], dish?: string) => {
+    const gone = rows.flatMap((row, at) =>
+      ids.includes(row.id) ? [{ row, at }] : [],
+    );
+    if (!gone.length) return;
+    const { row, at: index } = gone[0]!;
+    const from = groups.find((g) => g.at.includes(index))!;
     // Next row on screen, else the previous one; with none left the empty state takes focus.
     const order = groups.flatMap((g) => g.at);
     const at = order.indexOf(index);
-    focusRow.current = rows[order[at + 1] ?? order[at - 1] ?? -1]?.id ?? null;
+    focusRow.current =
+      rows[order[at + gone.length] ?? order[at - 1] ?? -1]?.id ?? null;
     setApplied(null);
-    setRows((rs) => rs.filter((r) => r.id !== id));
+    setRows((rs) => rs.filter((r) => !ids.includes(r.id)));
     toast({
-      text: t('edit.deleted', { dish: row.original.name }),
+      text:
+        !dish && from.partOf && from.at.length === 2
+          ? t('edit.group.single')
+          : t('edit.deleted', { dish: dish ?? row.original.name }),
       ms: 5000,
       action: {
         label: t('common.undo'),
         onClick: () => {
           focusRow.current = row.id;
-          if (row.partOf) openDish(row.partOf.id);
-          setRows((rs) => [...rs.slice(0, index), row, ...rs.slice(index)]);
+          if (row.partOf && !dish) openDish(row.partOf.id);
+          setRows((rs) => {
+            const next = [...rs];
+            // The dish may have a new name or picture by now: its first part speaks for it.
+            const { partOf } =
+              rs.find((r) => r.partOf && r.partOf.id === row.partOf?.id) ?? row;
+            for (const { row, at } of gone)
+              next.splice(at, 0, { ...row, partOf });
+            return next;
+          });
         },
       },
     });
@@ -936,6 +1027,7 @@ export function MealEditScreen({
               ...(renamed && { edible: undefined }),
               grams,
               shown: grams,
+              ...(grams !== r.grams && { byDish: undefined }),
               amount,
               // Another product after «Replace»: what was typed was about the old one.
               pack: replaced?.dish ? pack : { ...r.pack, ...pack },
@@ -983,6 +1075,17 @@ export function MealEditScreen({
       ),
     );
     onChoice?.(row.original.name, illustration);
+  };
+  const pickDishIllustration = (
+    { id, name }: { id: string; name: string },
+    illustration: IllustrationId | null,
+  ) => {
+    setPicking(null);
+    const partOf = { id, name, ...(illustration && { illustration }) };
+    setRows((rs) =>
+      rs.map((r) => (r.partOf?.id === id ? { ...r, partOf } : r)),
+    );
+    onChoice?.(name, illustration);
   };
 
   // `product` is read back from the products on this device (shareOf).
@@ -1520,6 +1623,10 @@ export function MealEditScreen({
         });
   const busy = status === 'saving' || share.busy;
   const editingRow = rows.find((r) => r.id === editing);
+  const editingDish = groupOf(editing);
+  const editingPart = groups.some(
+    (g) => g.partOf && g.at.some((i) => rows[i] === editingRow),
+  );
   const offer = !!meal?.recalcOffer && !!onRecalc && !recalced;
   // A photo the server keeps: a slot photo too (AC-4.1); a queued one is not there yet.
   const serverPhoto =
@@ -1643,7 +1750,7 @@ export function MealEditScreen({
     const invalid = invalidIn(g);
     if (invalid !== undefined)
       return setFocusOn({
-        selector: `[data-row="${rows[invalid]!.id}"] [aria-invalid="true"]`,
+        selector: `${invalid} [aria-invalid="true"]`,
       });
     setOpenDishes((s) => new Set([...s].filter((o) => o !== id)));
   };
@@ -1707,6 +1814,7 @@ export function MealEditScreen({
   );
   const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
   const pickingRow = rows.find((r) => r.id === picking);
+  const pickingDish = groupOf(picking)?.partOf;
   /** An ordinary row or a part: the same row either way (AC-B.3). */
   const dishRow = (i: number) => {
     const row = rows[i]!;
@@ -1740,7 +1848,7 @@ export function MealEditScreen({
             }
           }
           onEdit={() => setEditing(row.id)}
-          onDelete={() => remove(row.id)}
+          onDelete={() => remove([row.id])}
           onIllustration={() => {
             setPhotoError(false);
             setPicking(row.id);
@@ -2249,6 +2357,21 @@ export function MealEditScreen({
                         mayContain={mayContainOf(g.at)}
                         mark={groupMark(g.at)}
                         units={units}
+                        weight={weightOf(g)}
+                        onGramsChange={(grams) =>
+                          setDishGrams(g.partOf!.id, grams)
+                        }
+                        onEdit={() => setEditing(g.partOf!.id)}
+                        onDelete={() =>
+                          remove(
+                            g.at.map((i) => rows[i]!.id),
+                            g.partOf!.name,
+                          )
+                        }
+                        onIllustration={() => {
+                          setPhotoError(false);
+                          setPicking(g.partOf!.id);
+                        }}
                         open={openDishes.has(g.partOf.id)}
                         onToggle={() => toggleDish(g)}
                         onQuestions={() => showQuestions(g)}
@@ -2575,17 +2698,28 @@ export function MealEditScreen({
           onClose={() => setToDrink(null)}
         />
       )}
-      {pickingRow && (
+      {(pickingRow || pickingDish) && (
         <IllustrationPicker
           open
-          name={pickingRow.original.name}
-          current={illustrationOf(pickingRow)}
-          manual={
-            !!pickingRow.original.illustration ||
-            !!choices?.[nameKey(pickingRow.original.name)]
-          }
-          onPick={(id) => pickIllustration(pickingRow, id)}
-          onReset={() => pickIllustration(pickingRow, null)}
+          {...(pickingRow
+            ? {
+                name: pickingRow.original.name,
+                current: illustrationOf(pickingRow),
+                manual:
+                  !!pickingRow.original.illustration ||
+                  !!choices?.[nameKey(pickingRow.original.name)],
+                onPick: (id) => pickIllustration(pickingRow, id),
+                onReset: () => pickIllustration(pickingRow, null),
+              }
+            : {
+                name: pickingDish!.name,
+                current: pickingDish!.illustration,
+                manual:
+                  pickingDish!.illustrationManual ||
+                  !!choices?.[nameKey(pickingDish!.name)],
+                onPick: (id) => pickDishIllustration(pickingDish!, id),
+                onReset: () => pickDishIllustration(pickingDish!, null),
+              })}
           onClose={() => {
             setPicking(null);
             photoRow.current = null;
@@ -2667,6 +2801,31 @@ export function MealEditScreen({
           onClose={() => setPortion(null)}
         />
       )}
+      {editingDish && (
+        <DishGroupSheet
+          name={editingDish.partOf!.name}
+          grams={weightOf(editingDish).grams ?? weightOf(editingDish).now}
+          limits={weightOf(editingDish).limits}
+          units={units}
+          numbersAt={(grams) =>
+            sumDay(
+              weigh(editingDish.partOf!.id, grams)
+                .rows.filter((r) => r.partOf?.id === editingDish.partOf!.id)
+                .map(itemOf),
+            )
+          }
+          onDone={(name, grams) => applyDishSheet(editingDish, name, grams)}
+          onUngroup={(grams) => ungroup(editingDish, grams)}
+          onDelete={() => {
+            setEditing(null);
+            remove(
+              editingDish.at.map((i) => rows[i]!.id),
+              editingDish.partOf!.name,
+            );
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {editingRow?.source === 'quick' && (
         <QuickKcalSheet
           initial={itemOf(editingRow) as QuickItemInput}
@@ -2691,13 +2850,17 @@ export function MealEditScreen({
           splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
-            remove(editingRow.id);
+            remove([editingRow.id]);
           }}
           onClose={() => setEditing(null)}
         />
       )}
       {editingRow && editingRow.source !== 'quick' && (
         <DishSheet
+          {...(editingPart && {
+            title: t('edit.group.part_title'),
+            deleteLabel: t('edit.group.part_delete'),
+          })}
           original={editingRow.original}
           grams={editingRow.grams ?? editingRow.shown}
           units={units}
@@ -2771,7 +2934,7 @@ export function MealEditScreen({
           splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
-            remove(editingRow.id);
+            remove([editingRow.id]);
           }}
           onClose={() => setEditing(null)}
         />

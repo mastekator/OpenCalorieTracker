@@ -784,6 +784,59 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     expect(readyLeftG(dish, stored.items)).toBe(700);
   });
 
+  it('a dish weighed and renamed offline waits in the queue with its parts (OCT-1424)', async () => {
+    const base = onYesterday();
+    const partOf = {
+      id: 'bowl',
+      name: 'Bowl',
+      illustration: 'grains' as const,
+      illustrationManual: false,
+    };
+    const meal = saved({
+      ...base,
+      items: ['Buckwheat', 'Chicken'].map((name) => ({
+        ...base.items[0]!,
+        name,
+        partOf,
+      })),
+    });
+    setup(meal);
+    const online = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const res = await online(url, init);
+      if (init?.method === 'PATCH') throw new TypeError('offline');
+      return res;
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Bowl/ }));
+    fireEvent.click(button('Edit Bowl'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Lunch bowl' },
+    });
+    fireEvent.change(
+      within(screen.getByRole('dialog')).getByRole('textbox', {
+        name: /^Whole dish weight/,
+      }),
+      { target: { value: '300' } },
+    );
+    fireEvent.click(button('Done'));
+    await act(async () => fireEvent.click(button('Save')));
+    await waitFor(() =>
+      expect(sent).toMatchObject([{ method: 'PATCH', url: '/api/meals/5' }]),
+    );
+    const parts = ['Buckwheat', 'Chicken'].map((name) => ({
+      name,
+      grams: 150,
+      partOf: { id: 'bowl', name: 'Lunch bowl' },
+    }));
+    expect((sent[0]!.body as MealPatch).items).toMatchObject(parts);
+    const db = await openUserDb(9);
+    const stored = (await db.get('meals', meal.clientId))!;
+    const [op] = await db.getAll('outbox');
+    db.close();
+    expect(stored.items).toMatchObject(parts);
+    expect(op).toMatchObject({ kind: 'patchMeal', body: { items: parts } });
+  });
+
   it('a refused photo has its own text', async () => {
     const meal = onYesterday();
     await refused(meal, {
