@@ -82,7 +82,13 @@ export const Fallback: Story = {
 /** The setting is off: one tap asks. */
 export const Ask: Story = {
   args: {
-    state: { kind: 'ask', withWeight: true, withActivity: false, onAsk: noop },
+    state: {
+      kind: 'ask',
+      withProfile: true,
+      withWeight: true,
+      withActivity: false,
+      onAsk: noop,
+    },
   },
 };
 export const AskDark: Story = { ...Ask, globals: dark };
@@ -90,20 +96,52 @@ export const AskRussian: Story = { ...Ask, globals: ru };
 /** «Use my profile» is off in the report settings: no weight is sent. */
 export const AskNoWeight: Story = {
   args: {
-    state: { kind: 'ask', withWeight: false, withActivity: false, onAsk: noop },
+    state: {
+      kind: 'ask',
+      withProfile: false,
+      withWeight: false,
+      withActivity: false,
+      onAsk: noop,
+    },
   },
 };
+/** The profile goes, but the week has no weight change to send (OCT-1408). */
+export const AskProfile: Story = {
+  args: {
+    state: {
+      kind: 'ask',
+      withProfile: true,
+      withWeight: false,
+      withActivity: false,
+      onAsk: noop,
+    },
+  },
+};
+export const AskProfileDark: Story = { ...AskProfile, globals: dark };
+export const AskProfileRussian: Story = { ...AskProfile, globals: ru };
 /** Active calories are allowed: the line names them (OCT-1341). */
 export const AskActivity: Story = {
   args: {
-    state: { kind: 'ask', withWeight: true, withActivity: true, onAsk: noop },
+    state: {
+      kind: 'ask',
+      withProfile: true,
+      withWeight: true,
+      withActivity: true,
+      onAsk: noop,
+    },
   },
 };
 export const AskActivityDark: Story = { ...AskActivity, globals: dark };
 export const AskActivityRussian: Story = { ...AskActivity, globals: ru };
 export const AskNoWeightActivity: Story = {
   args: {
-    state: { kind: 'ask', withWeight: false, withActivity: true, onAsk: noop },
+    state: {
+      kind: 'ask',
+      withProfile: false,
+      withWeight: false,
+      withActivity: true,
+      onAsk: noop,
+    },
   },
 };
 export const AskNoWeightActivityRussian: Story = {

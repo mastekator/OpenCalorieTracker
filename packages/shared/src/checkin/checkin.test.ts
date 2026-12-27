@@ -123,6 +123,85 @@ describe('weekCheckin', () => {
     expect(c.pace.toGoalKg).toBeCloseTo(80 - e.trendKg, 10);
   });
 
+  describe('the start of the week (OCT-1408)', () => {
+    /** Old weighings every other day up to `gap` days before Monday, then the week's own. */
+    const week = (gap: number, ...own: [date: string, kg: number][]) => [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        date: addDays(MONDAY, -gap - 2 * (4 - i)),
+        weightKg: 75,
+      })),
+      ...own.map(([date, weightKg]) => ({ date, weightKg })),
+    ];
+    const TUESDAY = addDays(MONDAY, 1);
+
+    it('a gap of half a year: counted from the first weighing inside', () => {
+      const w = week(
+        180,
+        [TUESDAY, 78],
+        [addDays(MONDAY, 3), 77],
+        [SUNDAY, 75.5],
+      );
+      const { weight } = run({ weighings: w });
+      const trend = weightTrend(w)!;
+      expect(weight).toEqual({
+        status: 'ok',
+        startKg: trend[5],
+        endKg: trend.at(-1),
+        changeKg: trend.at(-1)! - trend[5]!,
+        startedOn: TUESDAY,
+        count: 3,
+      });
+    });
+
+    it('a weighing 7 days before Monday is the start, 8 days is not', () => {
+      const own: [string, number][] = [
+        [TUESDAY, 78],
+        [SUNDAY, 77],
+      ];
+      const near = run({ weighings: week(7, ...own) }).weight;
+      expect(near).toMatchObject({ status: 'ok', startKg: 75, count: 2 });
+      expect(near).not.toHaveProperty('startedOn');
+      expect(run({ weighings: week(8, ...own) }).weight).toMatchObject({
+        status: 'ok',
+        startedOn: TUESDAY,
+      });
+    });
+
+    it('one weighing in the week needs a recent one before it: no change, not 0.0', () => {
+      const own: [string, number] = [SUNDAY, 78];
+      expect(run({ weighings: week(8, own) }).weight).toEqual({
+        status: 'insufficient',
+        count: 1,
+      });
+      expect(run({ weighings: week(7, own) }).weight).toMatchObject({
+        status: 'ok',
+        count: 1,
+      });
+    });
+
+    it('weekly weighings: a change on any day but Monday, the start itself', () => {
+      const weekly = (day: string) =>
+        Array.from({ length: 9 }, (_, i) => ({
+          date: addDays(day, 7 * (i - 8)),
+          weightKg: 80 - 0.5 * i,
+        }));
+      const c = run({ weighings: weekly(TUESDAY) }).weight;
+      if (c.status !== 'ok') throw new Error('weight');
+      expect(c.changeKg).toBeLessThan(0);
+      expect(run({ weighings: weekly(MONDAY) }).weight).toEqual({
+        status: 'insufficient',
+        count: 1,
+      });
+    });
+
+    it('only recent weighings before Monday: no change and none in the week', () => {
+      expect(run({ weighings: week(3) }).weight).toEqual({
+        status: 'insufficient',
+        count: 0,
+      });
+    });
+  });
+
   it('AC-2.5: the pace without meals; the expenditure is short of data', () => {
     const c = run({ days: days(0, 0) });
     expect(c.pace.status).toBe('ok');
