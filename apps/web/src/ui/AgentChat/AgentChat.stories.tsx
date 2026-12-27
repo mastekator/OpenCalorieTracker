@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fireEvent, waitFor } from 'storybook/test';
 import {
   largerText,
+  largestText,
   largeText,
   pastBox,
   pastWindow,
   wrapped,
 } from '../../../.storybook/largeText';
-import { Pencil } from 'lucide-react';
+import { Hash, Pencil } from 'lucide-react';
 import {
   calculateNorm,
   DIET_TYPES,
@@ -50,6 +51,8 @@ type Props = {
   custom?: string;
   /** Grams of protein in the summary instead of the calculated ones. */
   proteinG?: number;
+  /** The button back to the number field, left of the composer. */
+  mode?: boolean;
 };
 
 const noop = () => {};
@@ -138,6 +141,7 @@ function Chat({
   applying = false,
   custom,
   proteinG,
+  mode,
 }: Props) {
   const { t, locale } = useT();
   const s = SAMPLE[locale === 'ru' ? 'ru' : 'en'];
@@ -286,6 +290,11 @@ function Chat({
             onSend={() => setValue('')}
             disabledText={
               state === 'minor' ? t('chat.minor_disabled') : undefined
+            }
+            mode={
+              mode
+                ? { label: t('chat.dock.to_number'), icon: Hash, onClick: noop }
+                : undefined
             }
           />
         )
@@ -474,4 +483,104 @@ export const SummaryLongGrams320LargeTextRussian: Story = {
 export const SummaryLongGrams320LargeTextDark: Story = {
   ...SummaryLongGrams320LargeText,
   globals: { ...SummaryLongGrams320.globals, ...dark },
+};
+
+const composerField = () =>
+  waitFor(() => {
+    const field = document.querySelector<HTMLTextAreaElement>(
+      '.chat-composer__field',
+    );
+    expect(field).toBeTruthy();
+    return field!;
+  });
+/** The empty field is one line high and its hint is not cut below. */
+const expectOneLine = async (field: HTMLElement) => {
+  const css = getComputedStyle(field);
+  const line =
+    parseFloat(css.lineHeight) +
+    parseFloat(css.paddingTop) +
+    parseFloat(css.paddingBottom) +
+    2;
+  await expect(field.offsetHeight).toBeLessThanOrEqual(
+    Math.ceil(Math.max(line, parseFloat(css.minHeight))),
+  );
+  await expect(field.scrollHeight).toBeLessThanOrEqual(field.clientHeight);
+};
+
+/** OCT-1255: the hint of the empty field keeps to one line and ends with an ellipsis. */
+export const Hint320: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  play: async () => {
+    await expectOneLine(await composerField());
+    await expect(pastWindow(document.body, '.chat-composer *')).toEqual([]);
+  },
+};
+export const Hint320Dark: Story = {
+  ...Hint320,
+  globals: { ...Hint320.globals, ...dark },
+};
+export const Hint320Russian: Story = {
+  ...Hint320,
+  globals: { ...Hint320.globals, locale: 'ru' },
+};
+export const Hint320LargeText: Story = {
+  ...Hint320,
+  decorators: [largerText],
+};
+export const Hint320LargeTextRussianDark: Story = {
+  ...Hint320LargeText,
+  globals: { ...Hint320.globals, ...dark, locale: 'ru' },
+};
+export const Hint320LargestText: Story = {
+  ...Hint320,
+  decorators: [largestText],
+};
+export const Hint320LargestTextRussian: Story = {
+  ...Hint320LargestText,
+  globals: { ...Hint320.globals, locale: 'ru' },
+};
+/** Beside the button back to the number field there is less room. */
+export const HintWithMode320LargeTextRussian: Story = {
+  ...Hint320LargeText,
+  args: { mode: true },
+  globals: { ...Hint320.globals, locale: 'ru' },
+};
+/** The hint of the disabled field too. */
+export const HintDisabled320LargeTextRussian: Story = {
+  ...Hint320LargeText,
+  args: { state: 'minor' },
+  globals: { ...Hint320.globals, locale: 'ru' },
+};
+
+const LONG_ANSWER = `I sit in the office most of the day,\nwalk home and go to the gym four times a week\n${'Supercalifragilisticexpialidocious'.padEnd(40, 'y')}\nand on weekends I ride a bike with the kids`;
+/** A long answer wraps and grows the field to its limit, then scrolls inside; cleared, it is one line again. */
+export const LongAnswer320: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  play: async () => {
+    const field = await composerField();
+    const type = (value: string) =>
+      fireEvent.change(field, { target: { value } });
+    await type(LONG_ANSWER);
+    await type('');
+    await expectOneLine(field);
+    await type(LONG_ANSWER);
+    await expect(field.offsetHeight).toBe(
+      parseFloat(getComputedStyle(field).maxHeight),
+    );
+    await expect(field.scrollHeight).toBeGreaterThan(field.clientHeight);
+    await expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth);
+    await expect(pastWindow(document.body, '.chat-composer *')).toEqual([]);
+  },
+};
+export const LongAnswer320Dark: Story = {
+  ...LongAnswer320,
+  globals: { ...LongAnswer320.globals, ...dark },
+};
+export const LongAnswer320LargeText: Story = {
+  ...LongAnswer320,
+  decorators: [largerText],
+};
+export const LongAnswerWithMode320: Story = {
+  ...LongAnswer320,
+  args: { mode: true },
 };
