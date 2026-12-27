@@ -62,6 +62,10 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
     ].map((name) => [`screens-weight-weighinsheet--${name}`, RULER]),
   ),
   'diary-mealrow--swipe-open': SWIPED_ROW,
+  'ui-dishgrouprow--swiped': {
+    ...SWIPED_ROW,
+    selector: '.dish-row-swipe--shifted',
+  },
   ...Object.fromEntries(
     [
       'features-diary-readyblock--swipe-open',

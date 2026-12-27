@@ -1,7 +1,7 @@
 import { useEffect, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Meal } from '@oct/shared';
-import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, screen, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
   largerText,
@@ -1116,4 +1116,50 @@ export const DishWithPartsLong320Russian: Story = {
 export const DishWithPartsLong320LargeText: Story = {
   ...DishWithPartsLong320,
   decorators: [largerText],
+};
+
+/** The pencil of the open dish: name, weight of the whole, take apart, delete (OCT-1424). */
+export const DishWithPartsSheet: Story = {
+  args: bowl,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /6 parts|6 частей/ }),
+    );
+    await userEvent.click(
+      canvasElement.querySelector('.dish-group .dish-row__edit')!,
+    );
+    await canvas.findByRole('dialog');
+  },
+};
+export const DishWithPartsSheetRussianDark: Story = {
+  ...DishWithPartsSheet,
+  args: { ...bowl, ...BOWL_MEAL_RU },
+  globals: { locale: 'ru', theme: 'dark' },
+};
+export const DishWithPartsSheetDesktop: Story = {
+  ...DishWithPartsSheet,
+  globals: desktop,
+};
+
+/** Taken apart, with «Undo». */
+export const DishWithPartsUngrouped: Story = {
+  args: bowl,
+  play: async (ctx) => {
+    await DishWithPartsSheet.play!(ctx);
+    await ctx.userEvent.click(
+      ctx.canvas.getByRole('button', {
+        name: /^(Split into separate|Разобрать на отдельные)/,
+      }),
+    );
+    // The toast is outside the story's root.
+    await screen.findByText(/^(Dish separated|Блюдо разобрано)$/);
+    await expect(
+      ctx.canvasElement.querySelectorAll('.dish-row__edit'),
+    ).toHaveLength(6);
+  },
+};
+export const DishWithPartsUngroupedRussian: Story = {
+  ...DishWithPartsUngrouped,
+  args: { ...bowl, ...BOWL_MEAL_RU },
+  globals: { locale: 'ru' },
 };

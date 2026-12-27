@@ -263,7 +263,9 @@
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
-    width: var(--swipe-action-width);
+    /* Grows with large text: the swipe opens it by its real width (OCT-1399). */
+    min-width: var(--swipe-action-width);
+    padding: 0 var(--space-2);
     background: var(--color-danger);
     color: var(--color-on-danger);
     font-size: var(--text-footnote-size);

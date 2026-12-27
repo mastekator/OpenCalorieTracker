@@ -16,6 +16,7 @@ async function setup(
   grams: number | null,
   units: Units = 'metric',
   unit?: DishUnit,
+  limits?: { min: number; max: number },
 ) {
   const onChange = vi.fn();
   function Host() {
@@ -25,6 +26,7 @@ async function setup(
         grams={g}
         units={units}
         unit={unit}
+        limits={limits}
         label="Weight of Rice"
         onChange={(next) => {
           onChange(next);
@@ -148,5 +150,25 @@ describe('WeightStepper', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(onChange).toHaveBeenLastCalledWith(190);
+  });
+
+  it('a dish with parts has its own limits, named in the error', async () => {
+    const limits = { min: 1, max: 9090 };
+    const { onChange, input } = await setup(400, 'metric', undefined, limits);
+    fireEvent.change(input, { target: { value: '9090' } });
+    expect(onChange).toHaveBeenLastCalledWith(9090);
+    fireEvent.change(input, { target: { value: '9091' } });
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    screen.getByText('Weight from 1 to 9090 g');
+  });
+
+  it('…and in ounces too', async () => {
+    const limits = { min: 1, max: 9090 };
+    const { onChange, input } = await setup(400, 'us', undefined, limits);
+    fireEvent.change(input, { target: { value: '320.6' } });
+    expect(onChange).toHaveBeenLastCalledWith(9088.9);
+    fireEvent.change(input, { target: { value: '320.7' } });
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    screen.getByText('Weight from 0.1 to 320.6 oz');
   });
 });

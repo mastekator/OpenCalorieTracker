@@ -12,6 +12,7 @@ import {
   round1,
   scaleMicros,
   scaleItem,
+  scaleDish,
   sumDay,
   unitSchema,
   uuid,
@@ -122,6 +123,8 @@ export type Row = {
   alcohol?: true;
   /** The dish it is a part of (ADR-0084 §1); the picture only when picked by hand. */
   partOf?: DishItemInput['partOf'];
+  /** The weight came from the weight of the whole dish: an answer about this part's weight replaces it (E-5). */
+  byDish?: true;
   /** The row before «Find in database» replaced it: «Undo» puts it back until the meal is saved. */
   before?: Row;
 };
@@ -294,7 +297,13 @@ export function setEdible(
     ...(whole && pct === undefined && { whole }),
   };
   const g = edibleGrams(edible.grossG, edibleShare(edible));
-  return { ...row, edible, grams: inRange(g) ? g : null, shown: g };
+  return {
+    ...row,
+    edible,
+    grams: inRange(g) ? g : null,
+    shown: g,
+    byDish: undefined,
+  };
 }
 
 /** Grams set by hand: no longer the share of the gross weight. */
@@ -305,6 +314,114 @@ export const unlink = (row: Row): Row =>
 
 /** «Restore»: the grams of the share again. */
 export const relink = (row: Row) => setEdible(row);
+
+/** A dish's own weight as last set, and the parts from before that (ADR-0084 §5). */
+export type DishWeight = {
+  base: Row[];
+  /** As typed; null: no such weight, the parts stayed as they were. */
+  grams: number | null;
+  /** The parts it left (`partsKey`): once any of them changes, they are the new base. */
+  key: string;
+};
+
+/** What an edit of a part changes; a new name or picture is not one. */
+const partsKey = (parts: Row[]) =>
+  JSON.stringify(
+    parts.map((r) => [
+      r.id,
+      r.grams,
+      r.shown,
+      !!r.byDish,
+      r.original.barcode,
+      r.amount?.mode === 'weight' ? null : r.amount,
+    ]),
+  );
+
+const gramsOf = (parts: Row[]) =>
+  round1(parts.reduce((s, r) => s + r.shown, 0));
+
+/** The weight of a dish as its field shows it, and what the parts allow: each 0.1–5000 g. */
+export function dishWeight(parts: Row[], set?: DishWeight) {
+  const live = set?.key === partsKey(parts) ? set : undefined;
+  const base = live?.base ?? parts;
+  const total = gramsOf(base);
+  return {
+    base,
+    /** Before the weight was touched. */
+    total,
+    grams: live ? live.grams : total,
+    /** What the parts add up to, whatever the field holds. */
+    now: gramsOf(parts),
+    limits: {
+      min: Math.ceil(base.length / 10),
+      max: Math.floor(
+        (total * DISH_GRAMS.max) / Math.max(...base.map((r) => r.shown)),
+      ),
+    },
+  };
+}
+
+/** `row` at the weight its dish gives it; at its own one, everything about the weight is as it was. */
+const atWeight = (row: Row, was: Row, grams: number): Row =>
+  grams === was.shown
+    ? {
+        ...row,
+        grams,
+        shown: grams,
+        amount: was.amount,
+        byDish: was.byDish,
+        edible: row.edible && {
+          ...row.edible,
+          unlinked: was.edible?.unlinked,
+        },
+        fixed: was.fixed.includes('grams')
+          ? row.fixed
+          : row.fixed.filter((f) => f !== 'grams'),
+      }
+    : {
+        ...unlink(row),
+        grams,
+        shown: grams,
+        amount: { mode: 'weight', value: grams },
+        byDish: true,
+        fixed: withFixed(row.fixed, 'grams'),
+      };
+
+/**
+ * The dish `id` at a new weight: its parts change in proportion, always from the parts before the
+ * weight was touched. `same`: both read the same in the field, so 212 brings 212.4 g back.
+ */
+export function weighDish(
+  rows: Row[],
+  id: string,
+  grams: number | null,
+  set: DishWeight | undefined,
+  same: (a: number, b: number) => boolean,
+): { rows: Row[]; set: DishWeight } {
+  const parts = rows.filter((r) => r.partOf?.id === id);
+  const { base, total } = dishWeight(parts, set);
+  const weights = base.map((r) => ({
+    grams: r.shown,
+    // Only the weights are shared here: `itemOf` counts the numbers from `original`.
+    kcal: 0,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+  }));
+  const scaled =
+    grams === null
+      ? null
+      : same(grams, total)
+        ? weights
+        : scaleDish(weights, grams);
+  const next = scaled
+    ? parts.map((r, i) => atWeight(r, base[i]!, scaled[i]!.grams))
+    : parts;
+  return {
+    rows: rows.map((r) => next[parts.indexOf(r)] ?? r),
+    set: { base, grams: scaled && grams, key: partsKey(next) },
+  };
+}
 
 /** `fixed` plus `field`, once. */
 export const withFixed = (fixed: FixedField[], field: FixedField) =>
@@ -521,7 +638,8 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
 
 /**
  * A tapped option: the dish takes its name and numbers, locally, and is the user's now
- * (ADR-0020 §4). A weight set by hand stays and the option's numbers follow it.
+ * (ADR-0020 §4). A weight set by hand stays and the option's numbers follow it; one that came
+ * from the whole dish gives way when the options are about the weight (E-5).
  * A recipe option (`recipeId`, ADR-0035 §6) makes the dish a portion of `recipe` at the
  * row's weight; the option's own numbers are unused.
  */
@@ -576,7 +694,13 @@ export function answer(
     }
     const { name, grams, kcal, proteinG, fatG, carbsG } = o;
     // Moved off the dish's own weight: the user's, not the AI's (the guess's grams may differ).
-    const keep = row.grams !== null && row.shown !== round1(row.original.grams);
+    const aboutWeight =
+      new Set(q.options.filter((x) => !x.recipeId).map((x) => round1(x.grams)))
+        .size > 1;
+    const keep =
+      row.grams !== null &&
+      row.shown !== round1(row.original.grams) &&
+      !(row.byDish && aboutWeight);
     // «How much is edible?»: the option's share of the gross weight, the user's choice (ADR-0039 §5).
     const e = o.edible;
     const g = e
@@ -619,6 +743,7 @@ export function answer(
           : undefined,
       grams: (keep && !e) || inRange(g) ? g : null,
       shown: g,
+      byDish: keep && !e ? row.byDish : undefined,
       fixed: ALL,
     };
   });

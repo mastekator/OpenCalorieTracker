@@ -20,6 +20,8 @@ type Props = {
   unit?: DishUnit;
   /** Accessible name of the field, e.g. «Weight of Buckwheat». */
   label: string;
+  /** A dish with parts: the grams they can add up to, in place of 1–5000 (ADR-0084 §5). */
+  limits?: { min: number; max: number };
   /** Grams on every valid change, null when the field becomes empty or out of range (AC-3.4). */
   onChange: (grams: number | null) => void;
 };
@@ -30,12 +32,20 @@ export function WeightStepper({
   units,
   unit = 'g',
   label,
+  limits,
   onChange,
 }: Props) {
   const { t, locale } = useT();
   const errorId = useId();
-  const range = dishWeightRange(units, unit);
   const w = useWeight(units, unit);
+  const usual = dishWeightRange(units, unit);
+  const range = limits
+    ? {
+        ...usual,
+        min: Math.max(usual.min, w.show(limits.min)),
+        max: w.show(limits.max),
+      }
+    : usual;
   const us = units === 'us';
   const show = (value: number) =>
     us
@@ -61,7 +71,13 @@ export function WeightStepper({
   const inRange = (v: number | null): v is number =>
     v !== null && v >= range.min && v <= range.max;
   // 176.4 oz is 5000.9 g: cap so the stored weight stays within 1–5000 g (ml alike).
-  const toGrams = (v: number) => (us ? Math.min(w.toG(v), DISH_GRAMS.max) : v);
+  const toGrams = (v: number) =>
+    us
+      ? Math.max(
+          limits?.min ?? 0,
+          Math.min(w.toG(v), limits?.max ?? DISH_GRAMS.max),
+        )
+      : v;
 
   // Last value sent up: a different `grams` prop is an outside change (undo, history) to show.
   const sent = useRef(grams);
@@ -156,15 +172,20 @@ export function WeightStepper({
       {!valid && (
         <p id={errorId} className="stepper__error">
           <CircleAlert aria-hidden="true" />
-          {t(
-            w.ml
-              ? us
-                ? 'edit.weight.err_fl_oz'
-                : 'edit.weight.err_ml'
-              : us
-                ? 'edit.weight.err_oz'
-                : 'edit.weight.err_g',
-          )}
+          {limits
+            ? t('edit.weight.err_range', {
+                min: show(range.min),
+                max: `${show(range.max)}\u00a0${w.u}`,
+              })
+            : t(
+                w.ml
+                  ? us
+                    ? 'edit.weight.err_fl_oz'
+                    : 'edit.weight.err_ml'
+                  : us
+                    ? 'edit.weight.err_oz'
+                    : 'edit.weight.err_g',
+              )}
         </p>
       )}
     </div>

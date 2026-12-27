@@ -12,6 +12,7 @@ import {
   answer,
   applyAgain,
   applyRefine,
+  dishWeight,
   drinkOf,
   fixedOf,
   itemOf,
@@ -25,6 +26,8 @@ import {
   toRow,
   toRows,
   unlink,
+  weighDish,
+  type DishWeight,
   type Row,
 } from './refine';
 
@@ -1137,5 +1140,142 @@ describe('a part of a dish (ADR-0084)', () => {
       ai('Tea', 200, 2),
     ]).rows;
     expect(next.map((r) => r.partOf)).toEqual([partOf, partOf, undefined]);
+  });
+});
+
+describe('the weight of a dish with parts (ADR-0084 §5)', () => {
+  const partOf = { id: 'bowl', name: 'Bowl' };
+  const question = (second: number) => ({
+    dish: 0,
+    text: 'How much rice?',
+    guess: 0,
+    options: [
+      { label: 'Some', ...dish('Rice', 180, 234) },
+      { label: 'Other', ...dish('Brown rice', second, 260) },
+    ],
+  });
+  const bowl = (second = 250) =>
+    toRows(
+      [
+        { ...dish('Rice', 180, 234), confidence: 0.6, partOf },
+        { ...dish('Tea', 200, 2) },
+        {
+          ...dish('Chicken', 32.4, 90),
+          micros: { fiberG: 3, photo: {} },
+          confidence: 0.9,
+          partOf,
+        },
+      ],
+      [question(second)],
+    );
+  const same = (a: number, b: number) => Math.round(a) === Math.round(b);
+  const weigh = (rows: Row[], grams: number | null, set?: DishWeight) =>
+    weighDish(rows, 'bowl', grams, set, same);
+  const grams = (rows: Row[]) => rows.map((r) => r.grams);
+
+  it('is shared by the parts with their numbers and micros; other rows stay', () => {
+    const rows = bowl();
+    const { rows: next } = weigh(rows, 424.8);
+    expect(grams(next)).toEqual([360, 200, 64.8]);
+    expect(next[1]).toBe(rows[1]);
+    expect(dishOf(next[0]!).kcal).toBeCloseTo(468);
+    expect(dishOf(next[2]!).micros!.fiberG).toBeCloseTo(6);
+    expect(dishOf(next[0]!).confidence).toBeUndefined();
+  });
+
+  it('typed back, by way of others, brings the very same rows', () => {
+    const rows = bowl();
+    let step = weigh(rows, 2);
+    for (const g of [21, 7, 999, null, 212])
+      step = weigh(step.rows, g, step.set);
+    expect(step.set.grams).toBe(212);
+    expect(step.rows.map(itemOf)).toEqual(rows.map(itemOf));
+  });
+
+  it('back at the old weight a new name, picture and drink mark stay', () => {
+    const step = weigh(bowl(), 400);
+    const edited = step.rows.map((r, i) =>
+      i
+        ? r
+        : {
+            ...r,
+            drink: true,
+            original: {
+              ...r.original,
+              name: 'Wild rice',
+              illustration: 'soup' as const,
+            },
+          },
+    );
+    const back = weigh(edited, 212, step.set).rows[0]!;
+    expect(back).toMatchObject({ grams: 180, fixed: [], drink: true });
+    expect(back.original).toMatchObject({
+      name: 'Wild rice',
+      illustration: 'soup',
+    });
+  });
+
+  it('takes a product out of packages and a share off its gross weight; both return', () => {
+    const rows = bowl().map((r, i): Row => {
+      if (i === 0) return { ...r, amount: { mode: 'pack', value: 1 } };
+      if (i === 1) return r;
+      return {
+        ...r,
+        edible: { grossG: 54, pct: 60, source: 'ref', key: 'chicken' },
+      };
+    });
+    const step = weigh(rows, 424.8);
+    expect(step.rows[0]!.amount).toEqual({ mode: 'weight', value: 360 });
+    expect(step.rows[2]!.edible!.unlinked).toBe(true);
+    const back = weigh(step.rows, 212, step.set).rows;
+    expect(back[0]!.amount).toEqual({ mode: 'pack', value: 1 });
+    expect(back[2]!.edible!.unlinked).toBeUndefined();
+    expect(grams(back)).toEqual(grams(rows));
+  });
+
+  it('an edited part starts anew: the next weight is shared from it', () => {
+    const step = weigh(bowl(), 400);
+    const edited = step.rows.map((r, i) =>
+      i ? r : { ...r, grams: 61, shown: 61, byDish: undefined },
+    );
+    const chicken = edited[2]!.shown;
+    const next = weigh(edited, 2 * (61 + chicken), step.set).rows;
+    expect(next[0]!.shown).toBeCloseTo(122);
+    expect(next[2]!.shown).toBeCloseTo(2 * chicken);
+  });
+
+  it('an empty part weighs its last valid weight and is valid again', () => {
+    const rows = bowl().map((r, i) => (i ? r : { ...r, grams: null }));
+    expect(grams(weigh(rows, 212).rows)).toEqual([180, 200, 32.4]);
+  });
+
+  it('a weight the parts cannot have leaves them as they are', () => {
+    const rows = bowl();
+    const { limits } = dishWeight([rows[0]!, rows[2]!]);
+    expect(limits).toEqual({ min: 1, max: 5900 });
+    expect(weigh(rows, 5900).set.grams).toBe(5900);
+    const over = weigh(rows, 5901);
+    expect(over.set.grams).toBeNull();
+    expect(over.rows).toEqual(rows);
+  });
+
+  it('an answer about the weight replaces the one from the dish, in that part only (E-5)', () => {
+    const { rows } = weigh(bowl(), 424.8);
+    const next = answer(rows, rows[0]!.id, 1).rows;
+    expect(grams(next)).toEqual([250, 200, 64.8]);
+    // Weighed again, then answered again.
+    const again = weigh(next, 100).rows;
+    expect(answer(again, again[0]!.id, 0).rows[0]!.shown).toBe(180);
+  });
+
+  it('an answer not about the weight keeps it, and so does a weight typed in the part', () => {
+    const { rows } = weigh(bowl(180), 424.8);
+    const other = answer(rows, rows[0]!.id, 1).rows[0]!;
+    expect(other.shown).toBe(360);
+    expect(itemOf(other).kcal).toBe(520);
+    const typed = weigh(bowl(), 424.8).rows.map((r, i) =>
+      i ? r : { ...r, grams: 90, shown: 90, byDish: undefined },
+    );
+    expect(answer(typed, typed[0]!.id, 1).rows[0]!.shown).toBe(90);
   });
 });
