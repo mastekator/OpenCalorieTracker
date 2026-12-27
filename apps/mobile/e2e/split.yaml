@@ -8,7 +8,7 @@ androidWebViewHierarchy: devtools
     file: scripts/split.js
     env:
       STEP: people
-- stopApp
+- runFlow: common/before-clear.yaml
 - launchApp:
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.
