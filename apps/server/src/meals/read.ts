@@ -34,6 +34,10 @@ export interface MealRow {
   split: number;
 }
 
+/** A dish before the picture of its whole is known. */
+type StoredItem = Omit<MealItem, 'partOf'> &
+  Pick<Parameters<typeof resolveParts>[0][number], 'partOf'>;
+
 /** Meals matching `where` (over `meals m`) in `order`: one query for meals, one for their dishes. */
 export function selectMeals(
   db: Database,
@@ -44,7 +48,7 @@ export function selectMeals(
   const rows = db
     .prepare(`SELECT * FROM meals m WHERE ${where} ORDER BY ${order}`)
     .all(...params) as MealRow[];
-  const items = new Map<number, Parameters<typeof resolveParts>[0][number][]>();
+  const items = new Map<number, StoredItem[]>();
   for (const {
     mealId,
     manual,

@@ -2,8 +2,11 @@ import { existsSync } from 'node:fs';
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
+  isIllustrationId,
   nameKey,
+  normalizeParts,
   offerAcceptSchema,
+  resolveParts,
   type MealItemInput,
   type MealType,
   type Micros,
@@ -46,17 +49,29 @@ const senderChoice = (db: Database, r: OfferRow, name: string) =>
     .pluck()
     .get(r.from_user, nameKey(name)) as string | null | undefined;
 
-/** The given part of each dish; the whole and the sender's share stay in the snapshot. */
+/**
+ * The given part of each dish; the whole and the sender's share stay in the snapshot. One part of a
+ * dish goes over as an ordinary row; the snapshot keeps its mark for "get the whole back".
+ */
 const givenOf = (r: OfferRow) =>
-  (JSON.parse(r.items!) as SplitDish[]).map((d) => d.given);
+  normalizeParts((JSON.parse(r.items!) as SplitDish[]).map((d) => d.given));
 
 /** Without the ingredients of a dish estimated from a photo: only the mark goes over. */
 const offeredMicros = (m: Micros | null | undefined): Micros | null =>
   m ? { ...m, ...(m.photo && { photo: {} }) } : null;
 
+/** The sender's picture for a dish with parts: chosen for it, else for its name; or undefined. */
+const pickedForWhole = (
+  db: Database,
+  r: OfferRow,
+  whole: { name: string; illustration?: string },
+) =>
+  [whole.illustration, senderChoice(db, r, whole.name)].find(isIllustrationId);
+
 /** An explicit list: the recipient learns nothing else of the sender's meal (AC-H.1). */
-const toItem = (db: Database, r: OfferRow, i: MealItemInput): OfferItem => {
+const toItem = (db: Database, r: OfferRow, i: MealItemInput) => {
   const d = i.source === 'quick' ? undefined : i;
+  const picked = d?.partOf && pickedForWhole(db, r, d.partOf);
   return {
     name: i.name,
     grams: d?.grams ?? null,
@@ -71,10 +86,27 @@ const toItem = (db: Database, r: OfferRow, i: MealItemInput): OfferItem => {
           d.illustration ?? senderChoice(db, r, i.name) ?? null,
           i.name,
         )
-      : 'quick',
+      : ('quick' as const),
     estimated: i.source === 'ai',
+    partOf: d?.partOf
+      ? { id: d.partOf.id, name: d.partOf.name, illustration: picked }
+      : null,
   };
 };
+
+const toItems = (db: Database, r: OfferRow): OfferItem[] =>
+  resolveParts(givenOf(r).map((i) => toItem(db, r, i))).map(
+    ({ partOf, ...i }) => ({
+      ...i,
+      ...(partOf && {
+        partOf: {
+          id: partOf.id,
+          name: partOf.name,
+          illustration: partOf.illustration,
+        },
+      }),
+    }),
+  );
 
 /** The dish as the recipient's own: the same list, a source without links to the sender's data. */
 const toInput = (
@@ -86,6 +118,7 @@ const toInput = (
   // Only a picture the sender chose; an automatic one stays automatic.
   const chosen = i.illustration ?? senderChoice(db, r, i.name);
   const micros = offeredMicros(i.micros);
+  const picked = i.partOf && pickedForWhole(db, r, i.partOf);
   return {
     name: i.name,
     grams: i.grams,
@@ -97,6 +130,13 @@ const toInput = (
     source: i.source === 'ai' ? 'ai' : 'manual',
     ...(micros && { micros }),
     ...(chosen && { illustration: resolveIllustration(chosen, i.name) }),
+    ...(i.partOf && {
+      partOf: {
+        id: i.partOf.id,
+        name: i.partOf.name,
+        ...(picked && { illustration: picked }),
+      },
+    }),
   };
 };
 
@@ -121,7 +161,7 @@ export const readOffers = (
     prevDay: !!r.prev_day,
     photo: r.photo_id ? { id: r.photo_id, full: !!r.photo_full } : null,
     expiresAt: new Date(r.expires_at).toISOString(),
-    items: givenOf(r).map((i) => toItem(db, r, i)),
+    items: toItems(db, r),
   }));
 
 /** The recipient's side of an offer (ADR-0073 §4): session only, absent from API v1 and MCP. */

@@ -60,7 +60,8 @@ export const dishNames = (items: readonly (Row & { name: string })[]) =>
   groupDishes(items).map((g) => g.partOf?.name ?? g.items[0]!.name);
 
 /** A row before its dish's picture is known: `illustration` picked by hand, `remembered` for the name. */
-type UnresolvedItem = Omit<MealItem, 'partOf'> & {
+type UnresolvedItem = Pick<MealItem, 'illustration' | 'kcal'> & {
+  source?: string;
   partOf?:
     | (PartOf & {
         illustration?: IllustrationId | null;
@@ -73,11 +74,12 @@ type UnresolvedItem = Omit<MealItem, 'partOf'> & {
  * Rows as the API returns them (ADR-0084 §1). The picture of a dish: picked by hand → remembered
  * for its name → matched by name → that of the part with the most kcal, the first on a tie.
  */
-export function resolveParts(items: readonly UnresolvedItem[]): MealItem[] {
-  const out = [...items] as MealItem[];
+export function resolveParts<T extends UnresolvedItem>(items: readonly T[]) {
+  type Resolved = Omit<T, 'partOf'> & Pick<MealItem, 'partOf'>;
+  const out = [...items] as Resolved[];
   for (const { partOf, items: parts, at } of groupDishes(items)) {
     if (!partOf) {
-      out[at[0]!] = parts[0] as MealItem;
+      out[at[0]!] = parts[0] as Resolved;
       continue;
     }
     const { id, name, illustration, remembered } = partOf;
