@@ -154,6 +154,26 @@ describe('activity cases (check-report --activity)', async () => {
     }
   });
 
+  it('word the step of the check-in to the person as "you" (OCT-1380)', () => {
+    const { activity, ...input } = all
+      .filter((a) => a.kind !== 'report')
+      .map((a) => checkinCaseInput(a.case))
+      .find((i) => i.activity)!;
+    for (const step of [
+      { kind: 'day', weekday: 3, kcal: 250 },
+      { kind: 'any' },
+      { kind: 'food' },
+    ] as const) {
+      const system = checkinPrompt({
+        ...input,
+        activity: { ...activity!, step },
+      });
+      const move = system.split('\n').find((l) => l.startsWith('- "move"'))!;
+      expect(move).toMatch(/suits you|your own meals/);
+      expect(move).not.toMatch(/suits them|\btheir\b/);
+    }
+  });
+
   it('are scored: `move` exactly when a step was sent', async () => {
     for (const a of all) {
       if (a.kind === 'report') continue;

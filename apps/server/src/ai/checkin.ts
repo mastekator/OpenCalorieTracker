@@ -15,7 +15,7 @@ import {
 import { ACTIVITY_STEPS, ACTIVITY_TONE } from './report.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const CHECKIN_PROMPT_VERSION = 4;
+export const CHECKIN_PROMPT_VERSION = 5;
 export const CHECKIN_TIMEOUT_MS = 60_000;
 
 /** Only when activity goes to the model (ADR-0079 §6): movement is advised in `move` alone. */

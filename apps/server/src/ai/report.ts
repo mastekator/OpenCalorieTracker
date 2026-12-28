@@ -27,7 +27,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 7;
+export const REPORT_PROMPT_VERSION = 8;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -234,9 +234,9 @@ export function reviewInput(
 export type ReviewInput = ReturnType<typeof reviewInput>;
 
 export const ACTIVITY_STEPS: Record<ActivityStep['kind'], string> = {
-  day: 'on the weekday in "activity.step" ("weekday": 1 = Monday, 7 = Sunday), their quietest day, about "kcal" kcal, add a 20–30 minute walk or any movement that suits them. Take the day and the number only from there',
-  any: 'pick two days this week and add a 20–30 minute walk or any movement that suits them',
-  food: 'add food to one of their own meals. Never suggest moving more or less',
+  day: 'on the weekday in "activity.step" ("weekday": 1 = Monday, 7 = Sunday), your quietest day, about "kcal" kcal, add a 20–30 minute walk or any movement that suits you. Take the day and the number only from there',
+  any: 'pick two days this week and add a 20–30 minute walk or any movement that suits you',
+  food: 'add food to one of your own meals. Never suggest moving more or less',
 };
 /** The last rules about activity in every prompt (AC-3.5–3.7). */
 export const ACTIVITY_TONE = `- Word it neutrally: "less movement than usual", never "you move too little", "lazy" or "bad". No intensity, heart rate, kinds of workouts, longer times or general targets for active kcal.
@@ -248,7 +248,7 @@ const activityPrompt = (step: ActivityStep | null) => `
 - Level "usual" is not a cause of anything: with it, movement is only one more way to help.
 - ${
   step
-    ? `The only step about it: ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" when the first reason in "weightBlock" is about activity, else as the "step" of the item about activity. No other step mentions movement.`
+    ? `The only step about it, written to the person as "you", never "them": ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" when the first reason in "weightBlock" is about activity, else as the "step" of the item about activity. No other step mentions movement.`
     : 'There is no step about it: never suggest moving more or less, in any item or step. An item about activity has "step" null; in "improve", where a step is required, write "-". When the first reason in "weightBlock" is about activity, the "step" of "weight" is null.'
 }
 ${ACTIVITY_TONE}`;
@@ -265,7 +265,11 @@ export function reportPrompt(
 The code already found what matters: "findings" (each with "id", "kind" good / improve / gap, and ready numbers in "values") and "weightBlock" (the verdict on weight and the likely reasons, each with "id" and "likelihood"). "takeaway" is the id of the main finding, or "weight" for the weight block.
 "days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals, kcal of drinks]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. The kcal of drinks are already in the day's kcal but in no meal; what was drunk is unknown, so never name or guess it. "weighings" are [date, kg] or [date, kg, body fat % or null].
 Answer:
-- "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.
+- "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.${
+    withWeight
+      ? ' The weight, its pace and the numbers are facts: state them plainly. Any cause it names for them, activity or anything else, is a hypothesis, also when the weight goes to plan: "may have slowed", "likely because", never a plain "because of" or "due to".'
+      : ''
+  }
 - "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".
 - "ref" is {"finding": "<id>"} for a finding. At most 2 items in the whole answer may be your own observation instead: {"days": [dates], "dishes": [names]} with dates and dish names exactly as in "days".
 - "text": one or two sentences that word the finding. Totals, averages and shares come only from "findings": copy their numbers, never compute new ones. You may cite a day, a meal time or a dish from "days".
