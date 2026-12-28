@@ -19,9 +19,11 @@ import {
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import { setDeviceAi } from '../../data/deviceAi';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { AiConsentProvider } from '../ai/AiConsent';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { ExplainNote, useCheckinExplain } from './CheckinExplain';
 import {
   CHECKIN_ENERGY,
@@ -67,6 +69,15 @@ let gets = 0;
 let answer: () => Response;
 let polled: () => Response;
 let consents: unknown;
+/** GET /api/ai/status; null: the request fails, so only the stored answer counts. */
+let serverAi: AiStatus | null;
+/** GET /api/ai/consents answers after this. */
+let consentsReady: Promise<unknown>;
+const calls = (path: string) =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => url === path && init?.method !== 'POST')
+    .length;
 /** GET /api/ai/consents with `consent: true`: the server AI with no consent yet. */
 const NO_CONSENT = {
   consents: [],
@@ -99,15 +110,19 @@ beforeEach(() => {
   answer = () => Response.json(row(), { status: 202 });
   polled = () => Response.json(row());
   consents = { consents: [], server: null };
+  serverAi = null;
+  consentsReady = Promise.resolve();
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/sync')) return Response.json(SYNC);
-      if (url === '/api/ai/consents')
-        return init?.method === 'POST'
-          ? new Response(null, { status: 204 })
-          : Response.json(consents);
+      if (url === '/api/ai/consents') {
+        if (init?.method === 'POST') return new Response(null, { status: 204 });
+        await consentsReady;
+        return Response.json(consents);
+      }
+      if (url === '/api/ai/status' && serverAi) return Response.json(serverAi);
       if (url === '/api/checkin/explanation' && init?.method === 'POST') {
         posts.push(JSON.parse(init.body as string) as CheckinExplainRequest);
         return answer();
@@ -166,12 +181,7 @@ const mount = async ({
       >
         <DataProvider user={USER}>
           <AiConsentProvider>
-            <CheckinExplain
-              c={week}
-              today={CHECKIN_TODAY}
-              normKcal={2400}
-              online={online}
-            />
+            <CheckinExplain c={week} today={CHECKIN_TODAY} normKcal={2400} />
           </AiConsentProvider>
         </DataProvider>
       </SessionContext>
@@ -179,9 +189,9 @@ const mount = async ({
   );
 };
 function CheckinExplain(
-  p: Omit<Parameters<typeof useCheckinExplain>[0], 'sex'>,
+  p: Omit<Parameters<typeof useCheckinExplain>[0], 'sex' | 'online'>,
 ) {
-  const state = useCheckinExplain({ ...p, sex: 'male' });
+  const state = useCheckinExplain({ ...p, sex: 'male', online: useOnline() });
   return state && <ExplainNote state={state} />;
 }
 const block = () => screen.queryByRole('region', { name: 'AI explanation' });
@@ -738,6 +748,124 @@ describe('CheckinExplain (OCT-1128)', () => {
       ).toBeTruthy();
       expect(screen.queryByText('Couldn’t get an explanation')).toBeNull();
       expect(posts).toHaveLength(1);
+    });
+  });
+
+  describe('a new device: no stored status or consents (OCT-1470)', () => {
+    const GRANTED = {
+      ...NO_CONSENT,
+      consents: [{ providerKey: 'google', grantedAt: 1, activity: true }],
+    };
+    const NEW = { ai: null };
+    const button = () =>
+      screen.findByRole('button', { name: 'Explain in words' });
+    /** Holds GET /api/ai/consents until called. */
+    const hold = () => {
+      let go = () => {};
+      consentsReady = new Promise<void>((resolve) => (go = resolve));
+      return () => act(async () => go());
+    };
+    beforeEach(() => {
+      serverAi = AI;
+    });
+
+    it('consent given, its answer comes after the status: nothing flashes, one request', async () => {
+      consents = GRANTED;
+      const go = hold();
+      await mount(NEW);
+      await waitFor(() => expect(calls('/api/ai/consents')).toBe(2));
+      await settle();
+      expect(block()).toBeNull();
+      expect(posts).toHaveLength(0);
+      await go();
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+      await settle();
+      expect(posts).toHaveLength(1);
+    });
+
+    it('no consent: the button, no request and no sheet', async () => {
+      consents = NO_CONSENT;
+      answer = denied;
+      const go = hold();
+      await mount(NEW);
+      await waitFor(() => expect(calls('/api/ai/consents')).toBe(2));
+      await settle();
+      expect(posts).toHaveLength(0);
+      await go();
+      expect(await button()).toBeTruthy();
+      await settle();
+      expect(posts).toHaveLength(0);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('this week’s text is shown before the consents come', async () => {
+      hold();
+      await mount({ ...NEW, kept: row() });
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+    });
+
+    it('the consents did not load: the button names the activity; back online they load', async () => {
+      consents = null; // unreadable, the request rejects
+      const week = {
+        ...c,
+        activity: {
+          level: 'usual',
+          days: 7,
+          of: 7,
+          averageKcal: 300,
+          usualKcal: 300,
+          usualDays: 28,
+          profileKcal: null,
+          step: null,
+        } as WeekCheckin['activity'],
+      };
+      await mount({ ...NEW, week });
+      expect(await button()).toBeTruthy();
+      expect(block()!.textContent).toContain('active calories');
+      await settle();
+      expect(posts).toHaveLength(0);
+
+      consents = GRANTED;
+      const line = vi.spyOn(navigator, 'onLine', 'get');
+      line.mockReturnValue(false);
+      await act(async () => void window.dispatchEvent(new Event('offline')));
+      line.mockReturnValue(true);
+      await act(async () => void window.dispatchEvent(new Event('online')));
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+      expect(posts).toHaveLength(1);
+    });
+
+    it('a copy of the consents is there: they are not asked for again', async () => {
+      consents = GRANTED;
+      localStorage.setItem(
+        `oct.aiConsents.${USER.id}`,
+        JSON.stringify(GRANTED),
+      );
+      await mount(NEW);
+      await screen.findByText(TEXT.happened);
+      expect(calls('/api/ai/consents')).toBe(1); // AiConsentProvider's own
+    });
+
+    it('AI not set up on the server: no block, the consents are not asked for', async () => {
+      serverAi = { ...AI, recognition: 'not_configured' };
+      await mount(NEW);
+      await waitFor(() => expect(calls('/api/ai/status')).toBe(1));
+      await settle();
+      expect(block()).toBeNull();
+      expect(calls('/api/ai/consents')).toBe(1); // AiConsentProvider's own
+    });
+
+    it('AI off on this device or no network: the status is not asked for', async () => {
+      setDeviceAi(USER.id, false);
+      await mount(NEW);
+      await settle();
+      expect(block()).toBeNull();
+      setDeviceAi(USER.id, true);
+      cleanup();
+      await mount({ ...NEW, online: false });
+      await settle();
+      expect(block()).toBeNull();
+      expect(calls('/api/ai/status')).toBe(0);
     });
   });
 
