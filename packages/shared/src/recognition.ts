@@ -205,14 +205,16 @@ const looseString = z.preprocess(
 const confusedWith = looseString;
 
 /**
- * Recognition only (ADR-0084 §3): dishes of several foods on one plate, listed before the foods. No `null`
- * here, Claude's schema has no room for it; garbage reads as no plates and never fails the answer.
+ * Dishes of several foods on one plate, listed before the foods (ADR-0084 §3). No `null` here,
+ * Claude's schema has no room for it; garbage reads as no plates and never fails the answer.
  */
-const plates = z.preprocess(
-  // Spread, so an entry that is not an object keeps its index as a plate without a name.
-  (v) => (Array.isArray(v) ? v.map((p) => ({ ...p })) : []),
-  z.array(z.object({ name: looseString, confusedWith })),
-);
+const platesOf = <T extends z.ZodType>(plate: T) =>
+  z.preprocess(
+    // Spread, so an entry that is not an object keeps its index as a plate without a name.
+    (v) => (Array.isArray(v) ? v.map((p) => ({ ...p })) : []),
+    z.array(plate),
+  );
+const modelPlate = z.object({ name: looseString, confusedWith });
 /** An index in `plates`; -1: not about a plate. */
 const plate = z.preprocess(
   (v) => (typeof v === 'number' && Number.isInteger(v) ? v : -1),
@@ -289,18 +291,33 @@ const modelQuestions = z.preprocess(
   z.array(modelQuestionSchema),
 );
 
+const plateQuestions = z.preprocess(
+  (v) => v ?? [],
+  z.array(modelQuestionSchema.extend({ plate })),
+);
+
 /** What the model returns in refine (ADR-0020 §3): `ref` is the id of the input dish, null for a new one. */
 export const refineModelSchema = z.object({
+  plates: platesOf(
+    modelPlate.extend({
+      /** The weight of the whole dish when the user named it, else 0 (ADR-0084 §6). */
+      grams: z.preprocess(
+        (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0),
+        z.number(),
+      ),
+    }),
+  ),
   dishes: z
     .array(
       z.object({
         ...modelDish,
         ref: orNull(z.string()),
         named: orNull(z.boolean()),
+        plate,
       }),
     )
     .refine(lengthIn(0, 20)),
-  questions: modelQuestions,
+  questions: plateQuestions,
 });
 
 /** A dish as the model returns it in recognition and label reading (ADR-0034 §2, ADR-0036 §1). */
@@ -327,12 +344,9 @@ export type PackageModelDish = Omit<
 
 /** What the model returns in recognition. */
 export const packageModelSchema = z.object({
-  plates,
+  plates: platesOf(modelPlate),
   dishes: z.array(photoModelDishSchema).refine(lengthIn(0, 20)),
-  questions: z.preprocess(
-    (v) => v ?? [],
-    z.array(modelQuestionSchema.extend({ plate })),
-  ),
+  questions: plateQuestions,
 });
 export type PackageModelRecognition = z.infer<typeof packageModelSchema>;
 
@@ -378,14 +392,7 @@ export const packageModelDietSchema = packageModelSchema.extend({
 /** `refineModelSchema` with `mayContain` on each dish. */
 export const refineModelDietSchema = refineModelSchema.extend({
   dishes: z
-    .array(
-      z.object({
-        ...modelDish,
-        ref: orNull(z.string()),
-        named: orNull(z.boolean()),
-        ...mayContainField,
-      }),
-    )
+    .array(refineModelSchema.shape.dishes.element.extend(mayContainField))
     .refine(lengthIn(0, 20)),
 });
 

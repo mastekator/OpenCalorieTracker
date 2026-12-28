@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { refineDishInSchema, refineModeSchema } from '@oct/shared';
+import { refineDishInSchema, refineModeSchema, round1 } from '@oct/shared';
 import type { Refined } from '../refine.js';
 import { readExpected, totalKcal } from './compare.js';
 
@@ -46,6 +46,18 @@ export const refineCaseSchema = z
       absent: z.array(pattern).optional(),
       kept: z.array(z.string()).optional(),
       question: pattern.optional(),
+      /** Dishes with parts: exactly these input rows, the total of all parts (ADR-0084 §6). */
+      plates: z
+        .array(
+          z.object({
+            name: pattern,
+            refs: z.array(z.string()).min(2),
+            grams: range.optional(),
+          }),
+        )
+        .optional(),
+      /** Input rows that are no part of a dish. */
+      alone: z.array(z.string()).optional(),
       /** No «What is it?» question: the user already named the dish (ADR-0062 §5). */
       noWhat: z.literal(true).optional(),
     }),
@@ -106,6 +118,22 @@ export function checkCase(c: RefineCase, got: Refined): string | null {
     )
       return `${id} not kept`;
   }
+  for (const p of expect.plates ?? []) {
+    const id = got.dishes.find((d) => d.ref === p.refs[0])?.partOf?.id;
+    const parts = got.dishes.filter((d) => id && d.partOf?.id === id);
+    const refs = parts.flatMap((d) => d.ref ?? []).sort();
+    if (
+      refs.join() !== [...p.refs].sort().join() ||
+      !re(p.name).test(parts[0]!.partOf!.name)
+    )
+      return `not one dish: /${p.name}/`;
+    if (!within(round1(parts.reduce((s, d) => s + d.grams, 0)), p.grams))
+      return `/${p.name}/ total out of range`;
+  }
+  for (const id of expect.alone ?? []) {
+    const now = got.dishes.find((d) => d.ref === id);
+    if (!now || now.partOf) return `${id} not on its own`;
+  }
   if (
     expect.question &&
     !got.questions.some((q) =>
@@ -113,7 +141,11 @@ export function checkCase(c: RefineCase, got: Refined): string | null {
     )
   )
     return 'question';
-  if (expect.noWhat && got.questions.some((q) => q.what)) return 'what';
+  if (
+    expect.noWhat &&
+    (got.wholeQuestions?.length || got.questions.some((q) => q.what))
+  )
+    return 'what';
   return null;
 }
 
@@ -131,6 +163,11 @@ export function expectedCaseText({ expect: e }: RefineCase) {
     ),
     ...(e.absent ?? []).map((a) => `-${a}`),
     ...(e.kept ?? []).map((id) => `kept ${id}`),
+    ...(e.plates ?? []).map(
+      (p) =>
+        `${p.name} = ${p.refs.join('+')}${p.grams ? ` ${p.grams.join('-')} g` : ''}`,
+    ),
+    ...(e.alone ?? []).map((id) => `${id} alone`),
     ...(e.question ? [`?${e.question}`] : []),
     ...(e.noWhat ? ['no «What is it?»'] : []),
   ].join('; ');
@@ -143,7 +180,7 @@ export function checkRefined(c: RefineCase, got: Refined) {
       got.dishes
         .map(
           (d) =>
-            `${d.name} ${Math.round(d.grams)} g${d.ref ? ` (${d.ref})` : ''}`,
+            `${d.name} ${Math.round(d.grams)} g${d.ref ? ` (${d.ref})` : ''}${d.partOf ? ` [${d.partOf.name}]` : ''}`,
         )
         .join(', ') || '(none)',
     kcal: totalKcal(got),

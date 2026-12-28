@@ -7,7 +7,11 @@ import {
   refineModelDietSchema,
   refineModelSchema,
 } from './recognition.js';
-import { questionMatters, refineResponseSchema } from './refine.js';
+import {
+  questionMatters,
+  refineDishInSchema,
+  refineResponseSchema,
+} from './refine.js';
 
 describe('confidenceLevel', () => {
   it.each([
@@ -67,5 +71,22 @@ describe('micros of a photo answer (ADR-0074 §3)', () => {
       expect(
         JSON.stringify(z.toJSONSchema(schema, { io: 'input' })),
       ).not.toMatch(/micros|potassium|vitC/);
+  });
+
+  it('ADR-0084 §6: a server from before `partOf` drops it from the refine request', () => {
+    const row = {
+      id: 'd1',
+      name: 'Rice',
+      grams: 150,
+      kcal: 195,
+      proteinG: 4,
+      fatG: 0.5,
+      carbsG: 42,
+      fixed: [],
+    };
+    const partOf = { id: 'a', name: 'Bowl', fixed: true };
+    const older = refineDishInSchema.omit({ partOf: true });
+    expect(refineDishInSchema.parse({ ...row, partOf }).partOf).toEqual(partOf);
+    expect(older.parse({ ...row, partOf })).toEqual(row);
   });
 });
