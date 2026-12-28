@@ -9,7 +9,7 @@
   vertical-align: bottom;
 }
 
-/* Leaves room for a word beside the name, so the title takes two lines at most. */
+/* Leaves room for a word beside the name, so the title takes two lines; at 200 % a short name still stays whole. */
 .sheet__title > .short-name {
-  max-width: calc(100% - 4em);
+  max-width: max(100% - 4em, 3.25em);
 }

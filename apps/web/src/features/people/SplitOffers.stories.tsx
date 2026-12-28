@@ -469,9 +469,9 @@ export const LongDetailsLargeText: Story = {
   play: fitsDetails,
 };
 
-/** A long name is cut in the title: two lines at most, the rest of the phrase whole, the full name read aloud (OCT-1357). */
+/** A long name is cut in the title: two lines at most (three at 200 %), the rest of the phrase whole, the full name read aloud (OCT-1357). */
 const shortTitle =
-  (name: string, cut = true): Play =>
+  (name: string, cut: boolean, lines: number): Play =>
   async (context) => {
     await openDetails(context);
     const { canvasElement, globals } = context;
@@ -482,7 +482,7 @@ const shortTitle =
     const title = root.querySelector('.sheet__title')!;
     const line = parseFloat(getComputedStyle(title).lineHeight);
     await expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(
-      line * 2 + 1,
+      line * lines + 1,
     );
     const short = title.querySelector('.short-name')!;
     await expect(short.scrollWidth > short.clientWidth).toBe(cut);
@@ -497,7 +497,11 @@ const titled = (
   beforeEach: serve({ offers: [offer(1, { fromName })] }),
   globals: { ...phone320, ...globals },
   decorators: [decorator],
-  play: shortTitle(fromName, fromName !== 'Anna'),
+  play: shortTitle(
+    fromName,
+    fromName.length > 4,
+    decorator === largestText ? 3 : 2,
+  ),
 });
 export const TitleLargeText = titled(NAME_60, largeText);
 export const TitleLargeTextRussianDark = titled(NAME_60, largeText, {
@@ -511,6 +515,9 @@ export const TitleLargestTextRussian = titled(NAME_60, largestText, {
 });
 /** A short name stays whole. */
 export const TitleShort = titled('Anna', largeText);
+export const TitleShortLargestText = titled('Анна', largestText, {
+  locale: 'ru',
+});
 
 export const NewsLong320: Story = {
   ...Long320,
