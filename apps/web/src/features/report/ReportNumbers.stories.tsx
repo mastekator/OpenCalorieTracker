@@ -16,6 +16,7 @@ import {
   weightMonth,
   WEIGHT_GAP,
 } from './fixtures';
+import { expectRowsReadable } from './compareCheck';
 import { WeightPeriodCard } from './WeightPeriodCard';
 import { ReportNumbers } from './ReportNumbers';
 
@@ -210,7 +211,7 @@ export const ActivityFewRussian: Story = {
   ...ActivityFew,
   globals: { ...w320, locale: 'ru' },
 };
-/** Five-digit numbers, 320 px, text at 150 %. */
+/** Five-digit numbers at every text size: a number goes under its label, nothing overlaps (OCT-1471). */
 export const ActivityHuge: Story = {
   ...active('profile_low'),
   args: {
@@ -225,7 +226,15 @@ export const ActivityHuge: Story = {
     weight: null,
   },
   beforeEach: OpenLargeText.beforeEach,
-  globals: { ...w320, locale: 'ru' },
+  play: async (context) => {
+    await openActivity(context);
+    await expectRowsReadable(context.canvasElement);
+  },
+  globals: w320,
+};
+export const ActivityHugeDark: Story = {
+  ...ActivityHuge,
+  globals: { ...w320, ...dark, locale: 'ru' },
 };
 /** Folded rows with a five-digit number: whole at every text size up to 200 %. */
 export const RowsLargeText: Story = {

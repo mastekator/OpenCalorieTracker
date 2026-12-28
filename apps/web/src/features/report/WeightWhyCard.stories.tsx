@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { fn, within } from 'storybook/test';
 import {
   activeMonth,
   activityReason,
@@ -8,6 +8,7 @@ import {
   REVIEW_V2,
   WEIGHT_GAP,
 } from './fixtures';
+import { expectRowsReadable } from './compareCheck';
 import { WeightWhyCard } from './WeightWhyCard';
 
 const meta = {
@@ -32,6 +33,15 @@ const dark = { theme: 'dark' };
 const ru = { locale: 'ru' };
 const w320 = { viewport: { value: 'phone320' } };
 
+const HUGE = {
+  ...BY_WEIGHT.slower,
+  weight: {
+    ...BY_WEIGHT.slower.weight!,
+    change: -100.2,
+    diary: { expectedKg: -100.3, missedKcalPerDay: null },
+  },
+};
+
 /** Slower than the plan, templates. */
 export const Slower: Story = { args: { data: BY_WEIGHT.slower } };
 export const SlowerDark: Story = { ...Slower, globals: dark };
@@ -44,6 +54,22 @@ export const WithAi: Story = {
 export const WithAiDark: Story = { ...WithAi, globals: dark };
 export const WithAiRussian: Story = { ...WithAi, globals: ru };
 export const WithAiNarrow: Story = { ...WithAi, globals: w320 };
+/** Three-digit weights at every text size: a number goes under its label, words stay whole (OCT-1471). */
+export const LargeText: Story = {
+  args: { data: HUGE },
+  beforeEach: () => () =>
+    document.documentElement.style.removeProperty('font-size'),
+  play: async ({ canvasElement }) => {
+    // The dictionary loads first.
+    await within(canvasElement).findByRole('heading', { level: 2 });
+    await expectRowsReadable(canvasElement);
+  },
+  globals: w320,
+};
+export const LargeTextDark: Story = {
+  ...LargeText,
+  globals: { ...w320, ...dark, ...ru },
+};
 /** On plan: what helped. */
 export const OnPlan: Story = { args: { data: BY_WEIGHT.onPlan } };
 export const OnPlanDark: Story = { ...OnPlan, globals: dark };
