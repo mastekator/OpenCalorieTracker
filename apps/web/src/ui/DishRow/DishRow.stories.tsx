@@ -7,8 +7,11 @@ import {
 import { expect, fn, waitFor } from 'storybook/test';
 import {
   brokenNumbers,
+  brokenWords,
   largestText,
+  overlapping,
   pastBox,
+  textRect,
 } from '../../../.storybook/largeText';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
@@ -658,4 +661,93 @@ export const FiveDigits320LargestText: Story = {
 export const FiveDigits320LargestTextRussian: Story = {
   ...FiveDigits320LargestText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1437: «−», «+» and the pencil never overlap and stay in the row; the share's text stays whole in its box. */
+const weightRowFits = async (root: HTMLElement) => {
+  await waitFor(() =>
+    expect(root.querySelector('.dish-row__edit')).not.toBeNull(),
+  );
+  await expect(overlapping(root, '.stepper__button, .dish-row__edit')).toEqual(
+    [],
+  );
+  await expect(pastBox(root, '.dish-row')).toEqual([]);
+  const share = root.querySelector('.dish-row__share');
+  if (!share) return;
+  const box = share.getBoundingClientRect();
+  const text = textRect(share);
+  await expect(text.top).toBeGreaterThanOrEqual(box.top);
+  await expect(text.bottom).toBeLessThanOrEqual(box.bottom);
+  await expect(brokenWords(share)).toEqual([]);
+};
+const ru320 = { viewport: { value: 'phone320' }, locale: 'ru' };
+
+/** 200 % text: no room beside the stepper, the pencil takes the next line. */
+export const Weight320LargestText: Story = {
+  parameters: { layout: 'padded' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) => weightRowFits(canvasElement),
+};
+export const Weight320LargestTextRussian: Story = {
+  ...Weight320LargestText,
+  globals: ru320,
+};
+export const Share320LargestText: Story = {
+  ...Weight320LargestText,
+  args: SharePack.args,
+};
+export const Share320LargestTextRussian: Story = {
+  ...Share320LargestText,
+  globals: ru320,
+};
+/** The longest share: its box takes a line above the buttons. */
+export const ShareServings320LargestText: Story = {
+  ...Weight320LargestText,
+  args: {
+    dish: { ...cookieDish, ...scaleItem(cookieDish, 45) },
+    share: { product: cookies, amount: { mode: 'serving', value: 1.5 } },
+  },
+};
+export const ShareServings320LargestTextRussian: Story = {
+  ...ShareServings320LargestText,
+  globals: ru320,
+};
+
+/** Normal text in the narrowest row, 248 px inside: the pencil stays beside the stepper. */
+const oneLine = (args: Story['args']): Story => ({
+  args,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 280 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await weightRowFits(canvasElement);
+    const top = (selector: string) =>
+      canvasElement.querySelector(selector)!.getBoundingClientRect().top;
+    // Two lines in the share's box centre the buttons a little lower than the pencil.
+    await expect(
+      Math.abs(top('.dish-row__edit') - top('.stepper__button')),
+    ).toBeLessThan(22);
+  },
+});
+export const Weight320: Story = oneLine({});
+/** The share's text takes two lines instead. */
+export const Share320: Story = oneLine(SharePack.args);
+export const Share320Russian: Story = { ...Share320, globals: ru320 };
+export const Share320Dark: Story = {
+  ...Share320,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+export const RenamedLongWord320: Story = oneLine({
+  mark: { kind: 'changed', name: WORD_40, grams: 150 },
+});
+export const Edible320: Story = oneLine(EdibleRef.args);
+export const EdibleManual320Russian: Story = {
+  ...oneLine(EdibleManualRussian.args),
+  globals: ru320,
 };

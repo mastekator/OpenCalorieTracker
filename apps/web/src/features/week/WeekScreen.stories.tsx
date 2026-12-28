@@ -2,7 +2,13 @@ import type { ReactNode } from 'react';
 import { useLayoutEffect } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type DayTotals, type Macros } from '@oct/shared';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import {
+  brokenNumbers,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { RUNNING } from '../streaks/fixtures';
@@ -243,4 +249,35 @@ export const StyleSheetLargeText: Story = {
   ...StyleSheet,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
   decorators: [(Story) => <LargeText>{Story()}</LargeText>],
+};
+
+/** OCT-1437: 200 % text, five digits: «kcal» goes under the whole number, the page never scrolls sideways. */
+export const Month320LargestText: Story = {
+  ...Month,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByText(/^(kcal|ккал)$/);
+    const big = canvasElement.querySelector('.wcard__big')!;
+    await expect(big.textContent).toMatch(/^\d\d\D\d{3}\D+$/);
+    await expect(brokenNumbers(big)).toEqual([]);
+    await expect(pastBox(canvasElement, '.wcard:has(.wcard__big)')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.wcard__big')).toEqual([]);
+  },
+};
+export const Month320LargestTextRussian: Story = {
+  ...Month320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** The same over the budget. */
+export const MonthOver320LargestText: Story = {
+  ...Month320LargestText,
+  args: {
+    ...Month.args,
+    days: period('2026-11-01', Array<number>(30).fill(2900)),
+  },
+};
+export const MonthOver320LargestTextRussian: Story = {
+  ...MonthOver320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

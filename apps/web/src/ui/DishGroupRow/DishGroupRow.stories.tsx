@@ -5,6 +5,7 @@ import {
   brokenNumbers,
   largerText,
   largestText,
+  overlapping,
   pastBox,
   swipeOpen,
 } from '../../../.storybook/largeText';
@@ -268,5 +269,23 @@ export const FiveDigits320LargestText: Story = {
 };
 export const FiveDigits320LargestTextRussian: Story = {
   ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, ...ru },
+};
+
+/** OCT-1437: 200 % text, the open dish: «−», «+» and the pencil never overlap, in the parts too. */
+export const Pencil320LargestText: Story = {
+  args: { open: true },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: /2 (parts|части)/ });
+    await expect(
+      overlapping(canvasElement, '.stepper__button, .dish-row__edit'),
+    ).toEqual([]);
+    await expect(pastBox(canvasElement, '.dish-row__weight')).toEqual([]);
+  },
+};
+export const Pencil320LargestTextRussian: Story = {
+  ...Pencil320LargestText,
   globals: { viewport: { value: 'phone320' }, ...ru },
 };
