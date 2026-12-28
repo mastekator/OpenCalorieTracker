@@ -20,6 +20,7 @@ const meta = {
     },
     currentKcal: 1800,
     burnKcal: 2050,
+    burnDays: 42,
     online: true,
     onApply: () => {},
     onLater: () => {},

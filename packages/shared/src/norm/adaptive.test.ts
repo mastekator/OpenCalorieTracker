@@ -40,15 +40,15 @@ const ok = (e: Expenditure) => {
 
 describe('actualExpenditure', () => {
   it('AC-1.1: 2000 kcal a day and a −0.6 kg trend → 2220', () => {
-    // A long steady loss so the trend has the same slope as the weight.
+    // 0.6 kg over 21 days is 0.2 kg a week.
     const e = ok(
       actualExpenditure(meals(2000), weighings(120, -0.6 / 21), today),
     );
-    expect(e.trendChangeKg).toBeCloseTo(-0.6, 2);
+    expect(e.kgPerWeek).toBeCloseTo(-0.2, 10);
     expect(e.kcal).toBe(2220);
-    expect(e.mealDays).toBe(21);
-    expect(e.trendKg).toBeCloseTo(80 - (0.6 / 21) * 119, 0);
-    expect(e.from).toBe(addDays(today, -21));
+    // 21 days with meals are 80 % of 26.
+    expect([e.mealDays, e.days]).toEqual([21, 26]);
+    expect(e.from).toBe(addDays(today, -26));
     expect(e.to).toBe(addDays(today, -1));
   });
 
@@ -64,7 +64,7 @@ describe('actualExpenditure', () => {
       ...meals(2000).map((d, i) => (i < 3 ? { ...d, meals: 0, kcal: 0 } : d)),
       { ...meals(9000, 1)[0]!, date: today }, // today is outside the window
     ];
-    expect(ok(actualExpenditure(days, weighings(30), today)).kcal).toBe(2000);
+    expect(ok(actualExpenditure(days, weighings(21), today)).kcal).toBe(2000);
   });
 
   it('sorts weighings and ignores today', () => {
@@ -95,8 +95,7 @@ describe('actualExpenditure', () => {
   });
 
   it('insufficient: fewer than 4 weighings in the window', () => {
-    const w = weighings(30).filter((p) => p.date < addDays(today, -21));
-    w.push(...weighings(21).filter((_, i) => i === 0 || i === 15 || i === 20));
+    const w = weighings(21).filter((_, i) => i === 0 || i === 15 || i === 20);
     const e = actualExpenditure(meals(2000), w, today);
     expect(e).toMatchObject({
       status: 'insufficient',
@@ -146,10 +145,12 @@ describe('actualExpenditure', () => {
     expect(actualExpenditure(meals(900), weighings(30), today)).toEqual({
       status: 'implausible',
       kcal: 900,
+      days: 26,
     });
     expect(actualExpenditure(meals(5100), weighings(30), today)).toEqual({
       status: 'implausible',
       kcal: 5100,
+      days: 26,
     });
     expect(actualExpenditure(meals(1000), weighings(30), today).status).toBe(
       'ok',
@@ -172,8 +173,8 @@ const exp = (kcal: number): Expenditure => ({
   kcal,
   avgKcal: kcal,
   mealDays: 21,
-  trendChangeKg: 0,
-  trendKg: 80,
+  kgPerWeek: 0,
+  days: 21,
   from: addDays(today, -21),
   to: addDays(today, -1),
 });
@@ -182,13 +183,14 @@ describe('weightWindow', () => {
   const at = (...back: number[]): Weighing[] =>
     back.map((n) => ({ date: addDays(today, -n), weightKg: 80 }));
 
-  it('a weighing on the first day of the window counts; the day before does not', () => {
-    expect(weightWindow(at(21, 15, 8, 1), today).status).toBe('ok');
-    expect(weightWindow(at(22, 15, 8, 1), today)).toMatchObject({
+  it('counts the weighings of the 21 days when no longer window fits', () => {
+    expect(weightWindow(at(21, 15, 8, 1), today)).toMatchObject({ days: 21 });
+    // 42 to 22 days: the last weighing is too old; 21 days: only three are left.
+    expect(weightWindow(at(40, 33, 30, 21, 18, 15), today)).toMatchObject({
       status: 'insufficient',
       weighings: 3,
       weighingsNeeded: 1,
-      tooClose: false,
+      tooClose: true,
     });
   });
 
@@ -203,63 +205,146 @@ describe('weightWindow', () => {
     });
   });
 
-  describe('after a long gap (OCT-1408)', () => {
-    /** 75 kg `old` days ago, then 78.0 → 77.25 every 3 days up to yesterday. */
-    const gap = (old: number): Weighing[] => [
-      { date: addDays(today, -old), weightKg: 75 },
+  it('trendKg is the smoothed trend of the whole history', () => {
+    const w = weighings(60, -0.05);
+    expect(weightWindow(w, today)).toMatchObject({
+      trendKg: weightTrend(w)!.at(-1),
+    });
+  });
+});
+
+describe('the window: the longest of 42 to 21 days that fits (ADR-0087 §1)', () => {
+  /** Length of the expenditure's window; null: not enough data. */
+  const length = (days: DayTotals[], w: Weighing[]) => {
+    const e = actualExpenditure(days, w, today);
+    return e.status === 'insufficient' ? null : e.days;
+  };
+  /** Weighings the given days ago. */
+  const at = (...back: number[]): Weighing[] =>
+    back.map((n) => ({ date: addDays(today, -n), weightKg: 80 }));
+
+  it.each([
+    [21, 21],
+    [22, 22],
+    [35, 35],
+    [41, 41],
+    [42, 42],
+    [90, 42],
+  ])('%i days of history: %i', (history, days) => {
+    const e = ok(
+      actualExpenditure(meals(2000, history), weighings(history), today),
+    );
+    expect(e).toMatchObject({
+      days,
+      mealDays: days,
+      from: addDays(today, -days),
+      to: addDays(today, -1),
+    });
+  });
+
+  it('80 % of the days have meals: 17 of 21, not 16', () => {
+    expect(length(meals(2000, 17), weighings(21))).toBe(21);
+    expect(length(meals(2000, 16), weighings(21))).toBeNull();
+  });
+
+  it('80 % of the days have meals: 34 of 42; 33 are enough for 41', () => {
+    expect(length(meals(2000, 34), weighings(60))).toBe(42);
+    expect(length(meals(2000, 33), weighings(60))).toBe(41);
+  });
+
+  it('starts no earlier than the first weighing', () => {
+    expect(length(meals(2000, 42), weighings(30))).toBe(30);
+  });
+
+  it('4 weighings, the first and the last half of the window apart', () => {
+    const food = meals(2000, 42);
+    expect(length(food, at(42, 30, 20, 10))).toBe(42);
+    expect(length(food, at(60, 30, 20, 10))).toBeNull();
+    // 20 days apart are half of 40.
+    expect(length(food, at(60, 21, 14, 7, 1))).toBe(40);
+  });
+
+  it('a weighing 14 days ago is recent enough for a long window, 15 is not', () => {
+    const food = meals(2000, 42);
+    const until = (n: number) =>
+      weighings(60).filter((w) => w.date <= addDays(today, -n));
+    expect(length(food, until(14))).toBe(42);
+    expect(length(food, until(15))).toBeNull();
+    expect(weightWindow(until(14), today)).toMatchObject({ days: 42 });
+    expect(weightWindow(until(15), today).status).toBe('insufficient');
+    // Weekly, the last one missed.
+    expect(length(food, at(49, 42, 35, 28, 21, 14))).toBe(42);
+  });
+
+  it('without food the weight alone picks the window', () => {
+    expect(weightWindow(weighings(60), today)).toMatchObject({ days: 42 });
+    expect(weightWindow(weighings(30), today)).toMatchObject({ days: 30 });
+    expect(weightWindow(weighings(60), today, 25)).toMatchObject({
+      days: 25,
+      from: addDays(today, -25),
+    });
+  });
+});
+
+describe('the pace: the median slope (ADR-0087 §2)', () => {
+  const pace = (w: Weighing[]) => {
+    const r = weightWindow(w, today);
+    if (r.status !== 'ok') throw new Error('window');
+    return r.kgPerWeek;
+  };
+  /** +1.5 kg `ago` days ago, back to the line a week later. */
+  const spike = (w: Weighing[], ago: number) =>
+    w.map((p, i) => {
+      const since = i - (w.length - ago);
+      return since >= 0 && since < 7
+        ? { ...p, weightKg: p.weightKg + 1.5 * (1 - since / 7) }
+        : p;
+    });
+
+  it.each([7, 10, 14, 20])(
+    'a spike of 1.5 kg %i days ago that went back: the pace of the plan',
+    (ago) => {
+      const w = spike(weighings(60, -0.4 / 7), ago);
+      expect(pace(w)).toBeCloseTo(-0.4, 10);
+      // The same after 9 days without a weighing.
+      const gap = w.filter((_, i) => {
+        const before = w.length - ago - i;
+        return before < 1 || before > 9;
+      });
+      expect(gap).toHaveLength(51);
+      expect(pace(gap)).toBeCloseTo(-0.4, 10);
+      const e = ok(actualExpenditure(meals(2000, 42), gap, today));
+      expect(e.kgPerWeek).toBe(pace(gap));
+      expect(e.kcal).toBe(2440);
+    },
+  );
+
+  it.each([
+    ['a plateau', 0],
+    ['a fast loss', -1.5],
+    ['a slow gain', 0.1],
+    ['a loss by plan', -0.4],
+  ])('%s, daily with noise and weekly', (_, perWeek) => {
+    const noise = [0.4, -0.3, 0.1, -0.45, 0.25, 0, -0.1, 0.3, -0.2];
+    const line = weighings(60, perWeek / 7);
+    const noisy = line.map((p, i) => ({
+      ...p,
+      weightKg: p.weightKg + noise[i % noise.length]!,
+    }));
+    expect(Math.abs(pace(noisy) - perWeek)).toBeLessThan(0.05);
+    expect(pace(line.filter((_, i) => i % 7 === 0))).toBeCloseTo(perWeek, 10);
+  });
+
+  it('one old weighing does not decide the pace after a long gap (OCT-1408)', () => {
+    // 75 kg half a year ago, then 78.0 → 77.25 every 3 days up to yesterday.
+    const w = [
+      { date: addDays(today, -180), weightKg: 75 },
       ...Array.from({ length: 6 }, (_, i) => ({
         date: addDays(today, 3 * i - 16),
         weightKg: 78 - 0.15 * i,
       })),
     ];
-    const change = (w: Weighing[]) => {
-      const r = weightWindow(w, today);
-      if (r.status !== 'ok') throw new Error('window');
-      return r.trendChangeKg;
-    };
-
-    it('half a year: the pace and the expenditure count from inside the window', () => {
-      const w = gap(180);
-      const trend = weightTrend(w)!;
-      expect(change(w)).toBeCloseTo(
-        ((trend.at(-1)! - trend[1]!) / 15) * 21,
-        10,
-      );
-      expect(change(w)).toBeLessThan(-0.4);
-      const e = ok(actualExpenditure(meals(2000), w, today));
-      expect(e.trendChangeKg).toBe(change(w));
-      expect(e.kcal).toBeGreaterThan(2100);
-    });
-
-    it('a weighing 7 days before the window is the start, 8 days is not', () => {
-      for (const [old, start] of [
-        [28, 0],
-        [29, 1],
-      ] as const) {
-        const w = gap(old);
-        const trend = weightTrend(w)!;
-        const days = start ? 15 : old - 1;
-        expect(change(w)).toBeCloseTo(
-          ((trend.at(-1)! - trend[start]!) / days) * 21,
-          10,
-        );
-      }
-    });
-
-    it('weekly weighings count from the last one before the window', () => {
-      const w = Array.from({ length: 10 }, (_, i) => ({
-        date: addDays(today, 7 * i - 65),
-        weightKg: 80 - 0.5 * i,
-      }));
-      const trend = weightTrend(w)!;
-      // 2, 9, 16 and 23 days ago: three in the window are not enough.
-      expect(weightWindow(w, today).status).toBe('insufficient');
-      const daily = [...w, { date: addDays(today, -1), weightKg: 75.5 }];
-      expect(change(daily)).toBeCloseTo(
-        ((weightTrend(daily)!.at(-1)! - trend[6]!) / 22) * 21,
-        10,
-      );
-    });
+    expect(pace(w)).toBeCloseTo(-0.35, 10);
   });
 });
 
@@ -328,7 +413,12 @@ describe('suggestNorm', () => {
       suggestNorm(exp(2400), { ...profile, activity: null }, null, today),
     ).toBeNull();
     expect(
-      suggestNorm({ status: 'implausible', kcal: 900 }, profile, null, today),
+      suggestNorm(
+        { status: 'implausible', kcal: 900, days: 21 },
+        profile,
+        null,
+        today,
+      ),
     ).toBeNull();
   });
 

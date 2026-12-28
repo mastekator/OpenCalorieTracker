@@ -159,6 +159,33 @@ const postSetup = async (model: AiModel | null = mockModel(TEXT)) => {
   return { ...t, call, addMeal, userId, post, row, settled, code };
 };
 
+describe('serverCheckin', () => {
+  it('reads the food and drinks of the longest window (ADR-0087 §1)', async () => {
+    const t = await postSetup(null);
+    const weigh = t.db.prepare(
+      'INSERT INTO weighings (user_id, date, weight_kg, rev, updated_at) VALUES (?, ?, 80, 1, 0)',
+    );
+    t.db.exec('DELETE FROM meals');
+    for (let ago = 1; ago <= 42; ago++) {
+      weigh.run(t.userId, addDays(TODAY, -ago));
+      await t.addMeal(addDays(TODAY, -ago));
+    }
+    // 4,200 kcal over 42 days are 100 a day on top of the 500 of the meals.
+    t.db
+      .prepare(
+        `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, rev)
+         VALUES (?, 'd1', ?, 0, 'juice', 'drinks', 200, 1, 4200, 0, 0, 0, 1)`,
+      )
+      .run(t.userId, addDays(TODAY, -40));
+    const { checkin } = serverCheckin(t.db, t.userId, TODAY);
+    expect(checkin!.expenditure).toEqual({
+      status: 'implausible',
+      kcal: 600,
+      days: 42,
+    });
+  });
+});
+
 describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
   it('answers 202 pending, writes the text and the answering model; repeats cost nothing', async () => {
     const model = mockModel(TEXT);

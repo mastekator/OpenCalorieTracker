@@ -212,7 +212,8 @@
   background: var(--color-surface);
   list-style: none;
 }
-/* The number takes its own line when it does not fit next to the label (OCT-1340). */
+/* The number takes its own line when it does not fit next to the label (OCT-1340);
+   words wrap in it only when that line is too short as well. */
 .burn-how__calc li {
   display: flex;
   flex-wrap: wrap;
@@ -232,7 +233,6 @@
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .burn-how__calc small {
   flex: 0 0 100%;

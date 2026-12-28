@@ -1,5 +1,6 @@
 import {
   daysBetween,
+  kgToLb,
   round1,
   weightFromKg,
   type Units,
@@ -37,6 +38,11 @@ export function useWeightFormat(units: Units) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
+  // A pace and a plan read «−0.25»: two decimals, unlike a weighing.
+  const n2f = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  });
   const n1 = (v: number) => n1f.format(v);
   const pct01f = new Intl.NumberFormat(locale, {
     style: 'percent',
@@ -54,9 +60,18 @@ export function useWeightFormat(units: Units) {
     const d = round1(v);
     return `${d > 0 ? '+' : d < 0 ? MINUS : ''}${n1(Math.abs(d))}`;
   };
+  /** kg → the user's units with two decimals, signed. */
+  const n2 = (kg: number) => {
+    // weightFromKg keeps one decimal only.
+    const v = Math.round((units === 'us' ? kgToLb(kg) : kg) * 100) / 100;
+    return `${v > 0 ? '+' : v < 0 ? MINUS : ''}${n2f.format(Math.abs(v))}`;
+  };
   return {
     unit,
     n1,
+    n2,
+    /** The same without the sign. */
+    abs2: (kg: number) => n2(Math.abs(kg)).replace('+', ''),
     shown,
     signed,
     short,

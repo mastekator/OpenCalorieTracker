@@ -15,8 +15,8 @@ const meta = {
   ],
   args: {
     today: BURN_TODAY,
-    // 2,000 kcal a day and a −0.6 kg trend over 3 weeks → ≈ 2,220.
-    days: burnDays(2000),
+    // 2,000 kcal a day and −0.2 kg a week over 42 days → ≈ 2,220.
+    days: burnDays(2000, 42),
     weighings: burnWeighings(120, -0.6 / 21, 1, 85),
     normKcal: 1800,
     units: 'metric',
@@ -48,6 +48,7 @@ export const WithOffer: Story = {
         }}
         currentKcal={1800}
         burnKcal={2220}
+        burnDays={42}
         online
         onApply={() => {}}
         onLater={() => {}}
@@ -86,11 +87,14 @@ export const WeighInsTooCloseDark: Story = {
 };
 /** E-9: under 1,000 kcal: little logged food while the weight goes up. */
 export const UnusualLow: Story = {
-  args: { days: burnDays(900), weighings: burnWeighings(120, 1 / 21, 1, 80) },
+  args: {
+    days: burnDays(900, 42),
+    weighings: burnWeighings(120, 1 / 21, 1, 80),
+  },
 };
 export const UnusualLowDark: Story = { ...UnusualLow, globals: dark };
 /** Over 5,000 kcal. */
-export const UnusualHigh: Story = { args: { days: burnDays(5100) } };
+export const UnusualHigh: Story = { args: { days: burnDays(5100, 42) } };
 export const UnusualHighDark: Story = { ...UnusualHigh, globals: dark };
 /** E-10: offline, computed from the local copy. */
 export const Offline: Story = { args: { online: false } };
@@ -108,6 +112,18 @@ export const HowItWorks: Story = { play: openHow };
 export const HowItWorksDark: Story = { play: openHow, globals: dark };
 export const HowItWorksRussian: Story = {
   play: openHow,
+  globals: { locale: 'ru' },
+};
+/** 23 days while the weight goes up: the window is not whole weeks. */
+export const HowItWorks23Days: Story = {
+  args: {
+    days: burnDays(2459, 23),
+    weighings: burnWeighings(23, 0.09 / 7, 1, 70),
+  },
+  play: openHow,
+};
+export const HowItWorks23DaysRussian: Story = {
+  ...HowItWorks23Days,
   globals: { locale: 'ru' },
 };
 export const HowItWorksPounds: Story = { args: { units: 'us' }, play: openHow };

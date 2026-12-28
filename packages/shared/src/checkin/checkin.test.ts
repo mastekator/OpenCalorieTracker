@@ -105,9 +105,14 @@ describe('weekCheckin', () => {
     const e = ok(actualExpenditure(d, w, today));
     expect(c.expenditure).toEqual(e);
     if (c.pace.status !== 'ok') throw new Error('pace');
-    expect(c.pace.kgPerWeek).toBeCloseTo(e.trendChangeKg / 3, 10);
+    expect(c.pace).toMatchObject({
+      kgPerWeek: e.kgPerWeek,
+      days: e.days,
+      from: e.from,
+      to: e.to,
+    });
 
-    // The report over the same 21 days compares the same pace with the same plan.
+    // The report goes by the smoothed trend: about the same pace, the same plan and verdict.
     const plan = reportPlan(LOSE, today);
     const report = weightOf(
       w,
@@ -117,10 +122,29 @@ describe('weekCheckin', () => {
       NORM,
       plan,
     )!;
-    expect(c.pace.kgPerWeek).toBeCloseTo(report.perWeek!, 10);
+    expect(c.pace.kgPerWeek).toBeCloseTo(report.perWeek!, 1);
     expect(c.pace.verdict).toBe(report.verdict);
     expect(c.pace.planKgPerWeek).toBe(report.planKgPerWeek);
-    expect(c.pace.toGoalKg).toBeCloseTo(80 - e.trendKg, 10);
+    expect(c.pace.toGoalKg).toBeCloseTo(80 - weightTrend(w)!.at(-1)!, 10);
+  });
+
+  it('the pace takes the window of the expenditure, which food may shorten (ADR-0087 §1)', () => {
+    const w = weighings(60, -0.05);
+    const food = Array.from({ length: 25 }, (_, i) => ({
+      ...days(2000)[0]!,
+      date: addDays(today, i - 25),
+    }));
+    const c = run({ days: food, weighings: w });
+    // 25 days with meals are 80 % of 31; the weight alone would take 42.
+    expect(c.expenditure).toMatchObject({ status: 'ok', days: 31 });
+    expect(c.pace).toMatchObject({ days: 31, from: addDays(today, -31) });
+    const odd = run({ days: food.map((d) => ({ ...d, kcal: 300 })) });
+    expect(odd.expenditure).toMatchObject({ status: 'implausible', days: 31 });
+    expect(odd.pace).toMatchObject({ days: 31 });
+    // Without food the pace is still there.
+    const none = run({ days: days(0, 0), weighings: w });
+    expect(none.expenditure.status).toBe('insufficient');
+    expect(none.pace).toMatchObject({ status: 'ok', days: 42 });
   });
 
   describe('the start of the week (OCT-1408)', () => {
@@ -466,7 +490,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
   const ON_PLAN = weighings(60, -0.07);
   const level = (o: Parameters<typeof run>[0]) => run(o).activity;
 
-  it('is activityOf for the past week with the 21-day pace', () => {
+  it('is activityOf for the past week with the pace of the window', () => {
     const c = run({ energy: LEVELS.dropped });
     if (c.pace.status !== 'ok') throw new Error('pace');
     expect(c.activity).toEqual(
@@ -520,7 +544,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
       });
       const c = run({ energy: e, weighings: w });
       expect(c.activity?.level).toBe(name);
-      // The step may differ: a week alone has no pace for the report, the check-in takes 21 days.
+      // The step may differ: a week alone has no pace for the report, the check-in takes 21 days or more.
       expect({ ...c.activity, step: null }).toEqual({
         ...report.activity,
         step: null,
