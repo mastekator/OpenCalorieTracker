@@ -90,6 +90,18 @@ describe('checkCase', () => {
     expect(checkCase(noWhat, good)).toBeNull();
   });
 
+  it('counts a question about a whole dish', () => {
+    const salad = { ...c, expect: { question: 'salad' } };
+    const partOf = { id: 'x', name: 'Tuna salad' };
+    const got = {
+      dishes: [{ ...dish('Tuna', 90, 100), partOf }],
+      questions: [],
+    };
+    expect(checkCase(salad, got)).toBe('question');
+    const wholeQuestions = [{ partOfId: 'x', guess: 0, options: [] }];
+    expect(checkCase(salad, { ...got, wholeQuestions })).toBeNull();
+  });
+
   it('checks dishes with parts: the rows, the name, the total and who stays apart', () => {
     const plates = {
       ...c,

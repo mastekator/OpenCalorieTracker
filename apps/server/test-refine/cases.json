@@ -133,7 +133,7 @@
           "kcal": [200, 600]
         }
       ],
-      "question": "cheesecake"
+      "noWhat": true
     }
   },
   {
@@ -147,7 +147,7 @@
           "name": "coffee|latte"
         }
       ],
-      "question": "coffee|latte"
+      "noWhat": true
     }
   },
   {
@@ -161,7 +161,7 @@
           "name": "chicken|cutlet"
         }
       ],
-      "question": "chicken|cutlet"
+      "noWhat": true
     }
   },
   {

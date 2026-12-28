@@ -2,6 +2,7 @@ import { generateText, Output, type UserContent } from 'ai';
 import {
   AI_ATTEMPT_TIMEOUT_MS,
   NO_DIET,
+  nameKey,
   normalizeParts,
   round1,
   scaleDish,
@@ -336,7 +337,12 @@ export async function refineMeal(
           locale,
           stats,
           isFixed,
-          (id) => named.has(id),
+          // The model may ask even about a dish the note just named.
+          (id) =>
+            named.has(id) ||
+            nameKey(input.text).includes(
+              nameKey(output.plates[grouped.ids.indexOf(id)]!.name),
+            ),
         ),
       };
     },

@@ -643,6 +643,19 @@ describe('dishes with parts (ADR-0084 §6)', () => {
     expect(logs().at(-1)).toContain('drop=plate_named:1');
   });
 
+  it('does not ask «What is it?» about a dish the note names (ADR-0062 §5)', async () => {
+    const answer = {
+      plates: [plate({ confusedWith: 'Batagor' })],
+      dishes: names.map((_, i) => out(i, 0)),
+      questions: [whatIsIt()],
+    };
+    const got = await run(answer, { text: 'one dish,  siomay Bandung, 470 g' });
+    expect(got.wholeQuestions).toBeUndefined();
+    expect(got.dishes[0]!.partOf?.name).toBe('Siomay bandung');
+    const other = await run(answer, { text: 'all of this is one dish' });
+    expect(other.wholeQuestions).toHaveLength(1);
+  });
+
   it('a named weight drops the questions about its parts, the one about the dish stays', async () => {
     const answer = (grams: number) => ({
       plates: [plate({ grams })],

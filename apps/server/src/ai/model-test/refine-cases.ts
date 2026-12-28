@@ -96,6 +96,15 @@ const re = (s: string) => new RegExp(s, 'i');
 const within = (n: number, r?: [number, number]) =>
   !r || (n >= r[0] && n <= r[1]);
 
+/** Names of the dishes asked about, whole dishes with parts included. */
+const askedNames = (got: Refined) => [
+  ...(got.wholeQuestions ?? []).map(
+    (q) =>
+      got.dishes.find((d) => d.partOf?.id === q.partOfId)?.partOf?.name ?? '',
+  ),
+  ...got.questions.map((q) => got.dishes[q.dish]?.name ?? ''),
+];
+
 /** Why the answer misses the case, or null when it matches. */
 export function checkCase(c: RefineCase, got: Refined): string | null {
   const { expect } = c;
@@ -136,9 +145,7 @@ export function checkCase(c: RefineCase, got: Refined): string | null {
   }
   if (
     expect.question &&
-    !got.questions.some((q) =>
-      re(expect.question!).test(got.dishes[q.dish]?.name ?? ''),
-    )
+    !askedNames(got).some((name) => re(expect.question!).test(name))
   )
     return 'question';
   if (
@@ -184,7 +191,7 @@ export function checkRefined(c: RefineCase, got: Refined) {
         )
         .join(', ') || '(none)',
     kcal: totalKcal(got),
-    asked: got.questions.map((q) => got.dishes[q.dish]?.name).join(', '),
+    asked: askedNames(got).join(', '),
     result: checkCase(c, got) ?? 'ok',
   };
 }
