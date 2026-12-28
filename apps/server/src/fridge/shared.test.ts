@@ -18,6 +18,7 @@ import {
 import { createSession } from '../auth/session.js';
 import { mockModel } from '../test/ai.js';
 import { testApp } from '../test/app.js';
+import { COLS, DISH_COLS } from './columns.js';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -1508,6 +1509,30 @@ describe('moving one’s own fridge to a shared one', () => {
     expect(sent.recipes!.map((r) => r.id)).toEqual([t.recipeId]);
   });
 
+  it('loses no column of an item', async () => {
+    const t = await setup();
+    const { id } = await t.add(
+      t.bob,
+      milk({
+        unit: 'pcs',
+        pieceG: 55,
+        per100: { kcal: 60, proteinG: 3, fatG: 2, carbsG: 5 },
+        source: 'food',
+        foodId: 'usda:171265',
+        barcode: '4006381333931',
+      }),
+    );
+    const row = (where: string, param: number) =>
+      t.db
+        .prepare(`SELECT ${COLS} FROM fridge_items WHERE ${where}`)
+        .get(param) as Record<string, unknown>;
+    const was = row('id = ?', id);
+    // A new column must get a value above, or the comparison below proves nothing for it.
+    expect(Object.keys(was).filter((c) => was[c] === null)).toEqual([]);
+    expect(await move(t, randomUUID())).toEqual(answer(1, 0));
+    expect(row('user_id = ?', t.ann.id)).toEqual(was);
+  });
+
   it('keeps the order items were added in', async () => {
     const t = await setup();
     const late = await t.add(t.bob, milk({ name: 'Late' }));
@@ -1747,3 +1772,27 @@ describe('moving one’s own fridge to a shared one', () => {
     ]).toEqual(before);
   });
 });
+
+/** A new column goes to the shared list, or here if a copy must not take it as it is. */
+it.each([
+  [
+    'fridge_items',
+    COLS,
+    'id, user_id, added_by, created_at, deleted_at, rev, fridge_rev',
+  ],
+  [
+    'ready_dishes',
+    DISH_COLS,
+    'id, user_id, added_by, recipe_id, initial_g, adjust_g, discarded_at, rev',
+  ],
+])(
+  'every column of %s is copied or left out on purpose',
+  (table, cols, out) => {
+    const { db } = testApp();
+    const all = db
+      .prepare('SELECT name FROM pragma_table_info(?)')
+      .pluck()
+      .all(table);
+    expect(all.sort()).toEqual(`${cols}, ${out}`.split(', ').sort());
+  },
+);

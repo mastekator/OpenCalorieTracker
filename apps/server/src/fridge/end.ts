@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import type { FridgeEnded } from '@oct/shared';
 import type { SplitDish } from '../splits/restore.js';
 import { bumpFridge, bumpPeople, bumpRev } from '../sync/rev.js';
+import { COLS, DISH_COLS } from './columns.js';
 
 /** Copies what the viewer added and is still there to their own fridge; old id → new id. */
 function copyItems(db: Database, ownerId: number, viewerId: number) {
@@ -12,13 +13,11 @@ function copyItems(db: Database, ownerId: number, viewerId: number) {
     )
     .pluck()
     .all(ownerId, viewerId) as number[];
-  const COLS =
-    'name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, food_id, barcode, created_at';
   // No limit here: a full fridge must not lose what they had (AC-C.26).
   const copy = db
     .prepare(
-      `INSERT INTO fridge_items (user_id, added_by, ${COLS}, rev, fridge_rev)
-       SELECT ?, ?, ${COLS}, ?, ? FROM fridge_items WHERE id = ? RETURNING id`,
+      `INSERT INTO fridge_items (user_id, added_by, ${COLS}, created_at, rev, fridge_rev)
+       SELECT ?, ?, ${COLS}, created_at, ?, ? FROM fridge_items WHERE id = ? RETURNING id`,
     )
     .pluck();
   return new Map(
@@ -42,13 +41,11 @@ function copyDishes(db: Database, ownerId: number, viewerId: number) {
        WHERE leftG > 0 ORDER BY id`,
     )
     .all(ownerId, viewerId) as { id: number; leftG: number }[];
-  const COLS =
-    'name, kcal_100, protein_100, fat_100, carbs_100, micros_100, serving_g, cooked_at';
   // Only their own recipe: in one's own fridge the app opens this id among one's own (ADR-0082).
   const copy = db.prepare(
-    `INSERT INTO ready_dishes (user_id, added_by, recipe_id, ${COLS}, initial_g, rev)
+    `INSERT INTO ready_dishes (user_id, added_by, recipe_id, ${DISH_COLS}, initial_g, rev)
      SELECT @viewerId, @viewerId,
-       (SELECT id FROM recipes WHERE id = d.recipe_id AND user_id = @viewerId), ${COLS}, @leftG, @rev
+       (SELECT id FROM recipes WHERE id = d.recipe_id AND user_id = @viewerId), ${DISH_COLS}, @leftG, @rev
      FROM ready_dishes d WHERE d.id = @id`,
   );
   for (const d of dishes)
