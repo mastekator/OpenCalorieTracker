@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type DayTotals } from '@oct/shared';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
+import {
+  largerText,
+  largestText,
+  largeText,
+  pastBox,
+  textRect,
+} from '../../../.storybook/largeText';
 import { KcalChart } from './KcalChart';
 
 const day = (date: string, kcal: number): DayTotals => ({
@@ -301,3 +308,64 @@ export const LinesDesktop: Story = {
   ...Lines,
   globals: { viewport: { value: 'desktop' } },
 };
+
+/** OCT-1438: large text: the month's labels keep 4 px apart and stay in the card. */
+const labelsFit: Story['play'] = async ({ canvasElement }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelector('.kchart__axis')).not.toBeNull(),
+  );
+  const labels = [...canvasElement.querySelectorAll('.kchart__label')]
+    .filter((l) => l.textContent && getComputedStyle(l).visibility !== 'hidden')
+    .map((l) => ({ day: l.textContent, ...textRect(l) }));
+  await expect(labels.length).toBeGreaterThan(3);
+  await expect(
+    labels.flatMap((l, i) => {
+      const next = labels[i + 1];
+      return next && next.left - l.right < 4
+        ? [`${l.day} / ${next.day} ${(next.left - l.right).toFixed(1)}px`]
+        : [];
+    }),
+  ).toEqual([]);
+  // The story's own frame stands for the card.
+  await expect(pastBox(canvasElement, ':scope > div:has(> .kchart)')).toEqual(
+    [],
+  );
+};
+const monthAt = (
+  today: string,
+  text: typeof largestText,
+  from = '2026-11-01',
+  days = 30,
+): Story => ({
+  args: {
+    days: period(from, Array<number>(days).fill(1900)),
+    today,
+    mode: 'month',
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [text],
+  play: labelsFit,
+});
+export const Month320LargestText: Story = monthAt('2026-11-12', largestText);
+export const Month320LargestTextRussian: Story = {
+  ...Month320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** 4 days from today. */
+export const MonthNear320LargestText: Story = monthAt(
+  '2026-11-14',
+  largestText,
+);
+export const Month320LargerText: Story = monthAt('2026-11-12', largerText);
+export const Month320LargeText: Story = monthAt('2026-11-12', largeText);
+export const MonthEnd320LargestText: Story = monthAt(
+  '2026-12-31',
+  largestText,
+  '2026-12-01',
+  31,
+);
+/** The last label of a month that is over. */
+export const MonthOver320LargestText: Story = monthAt(
+  '2027-01-05',
+  largestText,
+);

@@ -8,6 +8,9 @@ import { expect, fn, waitFor } from 'storybook/test';
 import {
   brokenNumbers,
   brokenWords,
+  cutValues,
+  largerText,
+  largeText,
   largestText,
   overlapping,
   pastBox,
@@ -750,4 +753,51 @@ export const Edible320: Story = oneLine(EdibleRef.args);
 export const EdibleManual320Russian: Story = {
   ...oneLine(EdibleManualRussian.args),
   globals: ru320,
+};
+
+/** OCT-1438: 200 % text: the grams field shows four digits and the unit whole, above the buttons. */
+export const FourDigits320LargestText: Story = {
+  ...Weight320LargestText,
+  args: { dish: { ...rice, source: 'manual', grams: 5000 } },
+  play: async ({ canvasElement }) => {
+    await weightRowFits(canvasElement);
+    await expect(cutValues(canvasElement, '.stepper__input')).toEqual([]);
+    await expect(pastBox(canvasElement, '.stepper__box')).toEqual([]);
+  },
+};
+export const FourDigits320LargestTextRussian: Story = {
+  ...FourDigits320LargestText,
+  globals: ru320,
+};
+export const FourDigits320LargerText: Story = {
+  ...FourDigits320LargestText,
+  decorators: [largerText],
+};
+export const FourDigits320LargeText: Story = {
+  ...FourDigits320LargestText,
+  decorators: [largeText],
+};
+/** The longest unit. */
+export const FluidOunces320LargestText: Story = {
+  ...FourDigits320LargestText,
+  args: { dish: { ...juice, source: 'manual', grams: 5000 }, units: 'us' },
+};
+export const FluidOunces320LargeText: Story = {
+  ...FluidOunces320LargestText,
+  decorators: [largeText],
+};
+/** Normal text: the field keeps its width between the buttons. */
+export const FourDigits320: Story = {
+  ...oneLine({ dish: { ...rice, source: 'manual', grams: 5000 } }),
+  play: async ({ canvasElement }) => {
+    await weightRowFits(canvasElement);
+    const box = canvasElement
+      .querySelector('.stepper__box')!
+      .getBoundingClientRect();
+    const less = canvasElement
+      .querySelector('.stepper__button')!
+      .getBoundingClientRect();
+    await expect(Math.round(box.width)).toBe(96);
+    await expect(box.left).toBeGreaterThan(less.right);
+  },
 };
