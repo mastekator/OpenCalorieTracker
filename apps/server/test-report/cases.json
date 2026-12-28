@@ -5361,7 +5361,43 @@
           ]
         }
       ],
-      "drinks": [],
+      "drinks": [
+        {
+          "date": "2026-11-02",
+          "kcal": 180,
+          "proteinG": 9,
+          "fatG": 9,
+          "carbsG": 16
+        },
+        {
+          "date": "2026-11-04",
+          "kcal": 180,
+          "proteinG": 9,
+          "fatG": 9,
+          "carbsG": 16
+        },
+        {
+          "date": "2026-11-05",
+          "kcal": 320,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 80
+        },
+        {
+          "date": "2026-11-09",
+          "kcal": 180,
+          "proteinG": 9,
+          "fatG": 9,
+          "carbsG": 16
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 230,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 57
+        }
+      ],
       "weighings": [
         {
           "date": "2026-10-25",
