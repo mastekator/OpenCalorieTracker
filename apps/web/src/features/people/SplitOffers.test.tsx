@@ -456,6 +456,27 @@ it('offline: seen with the illustration, no answering, and why', async () => {
   expect(card().textContent).toMatch(/reply once you’re online/);
 });
 
+it('the photo opens whole; one sent as a preview is shown as it is', async () => {
+  const shown = () =>
+    [...document.querySelectorAll('.viewer img')].map((i) =>
+      i.getAttribute('src'),
+    );
+  const preview = '/api/photos/p1?size=preview&offer=1';
+  for (const [full, src] of [
+    [true, '/api/photos/p1?size=full'],
+    [false, preview],
+  ] as const) {
+    await show([offer(1, { photo: { id: 'p1', full } })]);
+    expect(shown()).toEqual([]);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open photo full screen' }),
+    );
+    expect(shown()).toEqual([preview, src]);
+    expect(screen.queryByRole('note')).toBeNull();
+    cleanup();
+  }
+});
+
 const title = () => screen.getByRole('heading', { level: 1 });
 const recalled = () => closed('recalled');
 
