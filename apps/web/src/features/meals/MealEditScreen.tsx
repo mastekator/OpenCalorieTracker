@@ -193,6 +193,7 @@ import {
   answerWhole,
   applyAgain,
   applyRefine,
+  dishFields,
   dishWeight,
   drinkOf,
   forAi,
@@ -1059,11 +1060,10 @@ export function MealEditScreen({
           if (row.partOf && !dish) openDish(row.partOf.id);
           setRows((rs) => {
             const next = [...rs];
-            // The dish may have a new name or picture by now: its first part speaks for it.
-            const { partOf } =
-              rs.find((r) => r.partOf && r.partOf.id === row.partOf?.id) ?? row;
+            // The dish may have a new name or picture by now; with no part left the rows keep theirs.
+            const dish = dishFields(rs, row.partOf?.id);
             for (const { row, at } of gone)
-              next.splice(at, 0, { ...row, partOf });
+              next.splice(at, 0, dish.partOf ? { ...row, ...dish } : row);
             return next;
           });
         },
@@ -1111,7 +1111,7 @@ export function MealEditScreen({
                 id,
                 recipeId: swap.recipeId,
                 foodId: swap.foodId,
-                partOf: r.partOf,
+                ...dishFields(rs, r.partOf?.id),
                 byHand: grams !== r.grams || r.byHand,
                 before: r.before ?? r,
               }
@@ -3228,7 +3228,7 @@ export function MealEditScreen({
                 setRows((rs) =>
                   rs.map((r) =>
                     r.id === editingRow.id
-                      ? { ...before!, partOf: r.partOf }
+                      ? { ...before!, ...dishFields(rs, r.partOf?.id) }
                       : r,
                   ),
                 );
