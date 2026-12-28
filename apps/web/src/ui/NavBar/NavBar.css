@@ -34,6 +34,11 @@
   min-height: var(--navbar-height);
 }
 
+/* No title shown: «Back» takes the free room (OCT-1358). */
+.navbar__bar--untitled {
+  grid-template-columns: minmax(var(--tap-min), 1fr) auto;
+}
+
 .navbar__start {
   container-type: inline-size;
 }
@@ -45,6 +50,10 @@
   justify-content: flex-end;
 }
 
+.navbar__bar--untitled .navbar__end {
+  grid-column: 2;
+}
+
 .navbar__title {
   font-size: var(--text-headline-size);
   line-height: var(--text-headline-lh);
@@ -53,16 +62,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.navbar__title--hidden {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .navbar__title {
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
 }
 
 .navbar__large-title {

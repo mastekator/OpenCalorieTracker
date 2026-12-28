@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ListOrdered, Settings2, UserPlus, X } from 'lucide-react';
+import { expect } from 'storybook/test';
+import { largestText, pastWindow } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { atPath } from '../navStory';
 import { Segment } from '../Segment/Segment';
@@ -201,4 +203,73 @@ export const AsideDesktop: Story = {
 export const Desktop: Story = {
   ...Root,
   globals: { viewport: { value: 'desktop' } },
+};
+
+/** Whether «Back» is cut, down to the chevron too, once the bar is drawn. */
+const backCut = async (canvas: {
+  findByRole: (role: 'link') => Promise<HTMLElement>;
+}) => {
+  const label = (await canvas.findByRole('link')).querySelector('span')!;
+  return !label.clientWidth || label.scrollWidth > label.clientWidth;
+};
+const phone320 = { viewport: { value: 'phone320' } };
+/** OCT-1358: no title shown, 200 % text: «Back» takes the free room beside the action. */
+export const TitleHidden320LargestText: Story = {
+  render: () => (
+    <Localised
+      make={(t) => ({
+        title: t('screens.invite'),
+        titleHidden: true,
+        back: { href: '/settings', label: t('nav.settings') },
+        action: {
+          icon: UserPlus,
+          label: t('screens.invite'),
+          onClick: () => {},
+        },
+      })}
+    />
+  ),
+  globals: phone320,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await backCut(canvas)).toBe(false);
+    await expect(pastWindow(canvasElement, '.navbar *')).toEqual([]);
+  },
+};
+export const TitleHidden320LargestTextRussian: Story = {
+  ...TitleHidden320LargestText,
+  globals: { ...phone320, locale: 'ru' },
+};
+/** A 40-character word is cut, the action stays in the window. */
+export const TitleHiddenLongWord320LargestText: Story = {
+  args: {
+    title: 'Recipe',
+    titleHidden: true,
+    back: { href: '/', label: 'Superlongunbreakablehomemadegranolawordss' },
+    action: { icon: UserPlus, label: 'Invite', onClick: () => {} },
+  },
+  globals: phone320,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await backCut(canvas)).toBe(true);
+    // Cut with an ellipsis, not down to the chevron.
+    await expect(
+      canvasElement.querySelector('.navbar__back span')!.clientWidth,
+    ).toBeGreaterThan(0);
+    await expect(pastWindow(canvasElement, '.navbar *')).toEqual([]);
+  },
+};
+/** With the title shown a narrow place leaves only the chevron, as before. */
+export const Titled320LargestText: Story = {
+  args: {
+    ...TitleHiddenLongWord320LargestText.args,
+    title: 'Buckwheat with mushrooms',
+    titleHidden: false,
+  },
+  globals: phone320,
+  decorators: [largestText],
+  play: async ({ canvas }) => {
+    const label = (await canvas.findByRole('link')).querySelector('span')!;
+    await expect(getComputedStyle(label).display).toBe('none');
+  },
 };

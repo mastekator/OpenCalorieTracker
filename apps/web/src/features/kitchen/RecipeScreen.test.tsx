@@ -256,11 +256,11 @@ describe('RecipeView', () => {
     );
     await view().result;
     const title = screen.getByRole('heading', { level: 1 });
-    expect(title.className).toContain('navbar__title--hidden');
+    expect(title.className).toContain('sr-only');
     act(() => fire(-40));
-    expect(title.className).not.toContain('navbar__title--hidden');
+    expect(title.className).not.toContain('sr-only');
     act(() => fire(20));
-    expect(title.className).toContain('navbar__title--hidden');
+    expect(title.className).toContain('sr-only');
     vi.unstubAllGlobals();
   });
 

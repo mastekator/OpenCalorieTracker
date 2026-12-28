@@ -66,8 +66,7 @@ export const Scrolled: Story = {
     // Retried: the page may still be growing (the photo) when the play starts.
     await waitFor(() => {
       canvasElement.ownerDocument.defaultView?.scrollTo(0, 600);
-      const title = canvasElement.querySelector('.navbar__title');
-      if (title?.classList.contains('navbar__title--hidden'))
+      if (!canvasElement.querySelector('.navbar__title'))
         throw new Error('title still hidden');
     });
   },

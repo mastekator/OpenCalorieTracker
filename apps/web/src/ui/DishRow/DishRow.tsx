@@ -35,6 +35,7 @@ import {
 import { usePressRepeat } from '../usePressRepeat';
 import { useSwipeDelete } from '../useSwipeDelete';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
+import { breakBeforeUnit } from './kcalText';
 import './DishRow.css';
 
 export type DishRowDish = Nutrients & {
@@ -198,7 +199,7 @@ export function DishRow({
               {name}
             </button>
             <span className="dish-row__kcal tabular-nums">
-              {t('meal.kcal', { n: num(dish.kcal) })}
+              {breakBeforeUnit(t('meal.kcal', { n: num(dish.kcal) }))}
             </span>
           </div>
           {mayContain && <MayContainLine mark={mayContain} />}

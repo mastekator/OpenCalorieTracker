@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { remainingOf, type Macros } from '@oct/shared';
 import { useLayoutEffect, type ReactNode } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
+import { largestText, largeText, pastBox } from '../../../.storybook/largeText';
 import { atPath } from '../../ui/navStory';
 import { FULL_DAY } from '../micros/fixtures';
 import { MicrosLine } from '../micros/MicrosLine';
@@ -152,4 +153,49 @@ export const LongValuesOver: Story = {
 export const LongValuesOverRuDark: Story = {
   ...LongValuesOver,
   globals: { ...LongValues.globals, locale: 'ru', theme: 'dark' },
+};
+
+/** OCT-1358: five digits stay inside the card at 320 px with large text. */
+const fits: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findByText(/^12[,\s]690$/);
+  await expect(pastBox(canvasElement, '.remaining')).toEqual([]);
+};
+const FIVE = day(
+  { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
+  { kcal: 12690, proteinG: 120, fatG: 70, carbsG: 240 },
+);
+export const FiveDigits320: Story = {
+  args: FIVE,
+  globals: { viewport: { value: 'phone320' } },
+  // The usual text size keeps the usual number.
+  play: async (context) => {
+    await fits(context);
+    const number = context.canvasElement.querySelector('.remaining__number')!;
+    await expect(getComputedStyle(number).fontSize).toBe('56px');
+  },
+};
+export const FiveDigits320LargeText: Story = {
+  args: FIVE,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: fits,
+};
+export const FiveDigits320LargeTextRussian: Story = {
+  ...FiveDigits320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const FiveDigits320LargestText: Story = {
+  ...FiveDigits320LargeText,
+  decorators: [largestText],
+};
+export const FiveDigits320LargestTextRussian: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const FiveDigitsNoNorm320LargestText: Story = {
+  ...FiveDigits320LargestText,
+  args: {
+    ...day({ kcal: 12690, proteinG: 68, fatG: 52, carbsG: 141 }, null),
+    weekRemainingKcal: undefined,
+  },
 };

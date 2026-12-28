@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   brokenWords,
+  largestText,
   pastWindow,
   largerText,
 } from '../../../.storybook/largeText';
@@ -299,5 +300,45 @@ export const Normal320LargeText: Story = {
 };
 export const Normal320LargeTextRussian: Story = {
   ...Normal320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1358: 200 % text, five digits: the page never scrolls sideways. */
+const BIG_NORM = { ...NORM, kcal: 13930 };
+const firstWeight = (
+  <WeightCard
+    today="2026-11-14"
+    units="metric"
+    weighings={[]}
+    profile={EMPTY_PROFILE}
+    online
+    onAdd={() => {}}
+    onOpen={() => {}}
+    onSetGoal={() => {}}
+    onRetry={() => {}}
+  />
+);
+export const FiveDigits320LargestText: Story = {
+  args: { norm: BIG_NORM },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.remaining')).not.toBeNull(),
+    );
+    await expect(pastWindow(canvasElement, '.screen *')).toEqual([]);
+  },
+};
+export const FiveDigits320LargestTextRussian: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** No norm, no weighings: the invite strip and «Log your weight». */
+export const FirstDays320LargestText: Story = {
+  ...FiveDigits320LargestText,
+  args: { norm: null, weight: firstWeight },
+};
+export const FirstDays320LargestTextRussian: Story = {
+  ...FirstDays320LargestText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

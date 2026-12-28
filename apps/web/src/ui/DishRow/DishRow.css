@@ -85,9 +85,10 @@
   cursor: pointer;
 }
 
+/* Wider than the row with large text: the unit goes under the number (OCT-1358). */
 .dish-row__kcal {
   flex: none;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .dish-row__meta {

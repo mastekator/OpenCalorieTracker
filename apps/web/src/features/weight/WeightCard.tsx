@@ -135,7 +135,7 @@ export function WeightCard({
           <span className="weight-card__invite-icon">
             <Weight aria-hidden="true" />
           </span>
-          <div>
+          <div className="weight-card__invite-text">
             <p className="weight-card__invite-title">
               {t('weight_card.empty_title')}
             </p>
