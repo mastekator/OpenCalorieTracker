@@ -114,6 +114,40 @@ export const bannerIcon = (root: HTMLElement) =>
     ? 'above'
     : 'beside';
 
+/** The burned line of `root`: its source ends the line or starts one under the values, and it is centred between the edges a person sees (OCT-1371). */
+export const checkBurnedLine = async (
+  root: HTMLElement,
+  source: 'beside' | 'below' | 'either' = 'either',
+) => {
+  const line = root.querySelector<HTMLElement>('.burned-line')!;
+  const box = (selector: string) =>
+    line.querySelector(selector)!.getBoundingClientRect();
+  const text = box('.burned-line__text');
+  const small = box('small');
+  const below = small.top >= box('.burned-line__values').bottom - 0.5;
+  if (source !== 'either')
+    await expect(below ? 'below' : 'beside').toBe(source);
+  if (below) await expect(small.left).toBeCloseTo(text.left, 0);
+  else await expect(small.right).toBeCloseTo(text.right, 0);
+
+  let next = line.nextElementSibling;
+  if (next?.tagName === 'DIALOG') next = next.nextElementSibling;
+  const row = line.getBoundingClientRect();
+  const bottom = next
+    ? next.getBoundingClientRect().top
+    : line.parentElement!.getBoundingClientRect().bottom;
+  // No gap to the next line or the card's edge.
+  await expect(row.bottom).toBeCloseTo(bottom, 0);
+  const middle = (row.top + line.clientTop + bottom) / 2;
+  for (const { top, height } of [
+    text,
+    ...[...line.querySelectorAll(':scope > svg')].map((icon) =>
+      icon.getBoundingClientRect(),
+    ),
+  ])
+    await expect(Math.abs(top + height / 2 - middle)).toBeLessThanOrEqual(1);
+};
+
 /** Texts of the `selector` matches that take more than one line, e.g. grams torn from their unit (OCT-1295). */
 export const wrapped = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)]
