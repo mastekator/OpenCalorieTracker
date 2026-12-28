@@ -4,6 +4,7 @@ import type { Split } from '@oct/shared';
 import {
   brokenWords,
   largerText,
+  largestText,
   pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
@@ -104,5 +105,19 @@ export const Long320LargeText: Story = {
 };
 export const Long320LargeTextRussian: Story = {
   ...Long320LargeText,
+  globals: { ...phone320, locale: 'ru' },
+};
+/** 200 %: a 40-character name stays inside the card (OCT-1357). */
+export const Long320LargestText: Story = {
+  ...Long320LargeText,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findAllByRole('button');
+    await expect(pastWindow(canvasElement, '.list *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+  },
+};
+export const Long320LargestTextRussian: Story = {
+  ...Long320LargestText,
   globals: { ...phone320, locale: 'ru' },
 };

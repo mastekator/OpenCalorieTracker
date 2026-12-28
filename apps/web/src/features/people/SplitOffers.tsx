@@ -38,6 +38,7 @@ import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PhotoViewer } from '../../ui/PhotoViewer/PhotoViewer';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { ShortName } from '../../ui/ShortName/ShortName';
 import { statusOf } from '../../ui/SplitList/SplitList';
 import { useToast } from '../../ui/Toast/Toast';
 import { restore } from '../../ui/useModalDialog';
@@ -751,7 +752,7 @@ function OfferSheet({
     <Sheet
       open
       onClose={onClose}
-      title={t('split_offer.from', { name: offer.fromName })}
+      title={<ShortName text={t('split_offer.from')} name={offer.fromName} />}
       footer={<Acts {...acts} />}
     >
       <div className="split-offers">

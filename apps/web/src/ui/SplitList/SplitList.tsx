@@ -82,7 +82,7 @@ export function SplitList({
             >
               <PersonMark name={name} />
               <div className="split-list__main">
-                <p>{name}</p>
+                <p className="split-list__name">{name}</p>
                 <p className="split-list__note">
                   {s.dishName === null
                     ? t(`split.whole.${mealType}`)
