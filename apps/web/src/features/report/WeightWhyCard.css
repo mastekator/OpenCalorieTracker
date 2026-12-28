@@ -61,6 +61,11 @@
   min-width: 0;
 }
 
+/* «предварительно» at 200 % is wider than the title at 320 px. */
+.weight-why--none .weight-why__reason-title {
+  hyphens: auto;
+}
+
 /* The plain button's text lines up with the title. */
 .weight-why--none .button {
   margin-inline-start: calc(-1 * var(--space-4));
