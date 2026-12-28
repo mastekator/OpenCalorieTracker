@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { MealType } from '../meals.js';
 import type { Profile } from '../norm/schemas.js';
-import {
-  roundMissedKcal,
-  sharesOf,
-  type Finding,
-} from './findings.js';
+import { roundMissedKcal, sharesOf, type Finding } from './findings.js';
 import {
   buildReport,
   withoutFalsePace,

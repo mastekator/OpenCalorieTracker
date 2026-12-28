@@ -5,11 +5,7 @@ import { bmrOf } from '../norm/calculate.js';
 import { ACTIVITY_FACTORS, type Activity, type Sex } from '../norm/schemas.js';
 import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
-import type {
-  ReportDataBase,
-  ReportMeal,
-  ReportMealTimes,
-} from './report.js';
+import type { ReportDataBase, ReportMeal, ReportMealTimes } from './report.js';
 import type { ReviewRef } from './review.js';
 import type { ReportPlan, ReportWeight } from './weight.js';
 

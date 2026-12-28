@@ -60,10 +60,7 @@ describe('exportDoc (ADR-0059 §6)', () => {
       doc(data, null).flatMap((b) =>
         b.type === 'table' && b.id === 'meals' ? b.rows : [],
       );
-    expect(rows(DRINKS).at(-1)).toEqual([
-      'Drinks',
-      '90\u00a0kcal\u00a0· 4%',
-    ]);
+    expect(rows(DRINKS).at(-1)).toEqual(['Drinks', '90\u00a0kcal\u00a0· 4%']);
     expect(rows(WEEK).map(([label]) => label)).not.toContain('Drinks');
     // The shared numbers are the report's own average, with the drinks.
     const takeaway = doc(DRINKS, null).find((b) => b.type === 'takeaway');
