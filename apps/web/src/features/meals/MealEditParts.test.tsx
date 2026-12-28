@@ -599,6 +599,140 @@ describe('the whole dish: «What is it?» and «Same as last time» (OCT-1427)',
     expect(facts('Rice plate')).toContain('5 parts, 2 questions');
   });
 
+  describe('the question and the name belong to the dish, not to its part (OCT-1464)', () => {
+    const foods = async () => ({
+      foods: [
+        {
+          id: 'usda:1',
+          name: 'Buckwheat, boiled',
+          kcal100: 110,
+          protein100: 4,
+          fat100: 1,
+          carbs100: 21,
+          per: 'g' as const,
+          portions: [],
+          last: null,
+        },
+      ],
+      more: false,
+    });
+    const sheet = () => within(screen.getByRole('dialog'));
+    const inSheet = (name: string) =>
+      fireEvent.click(sheet().getByRole('button', { name }));
+    const replace = async (part: string) => {
+      click(`Edit ${part}`);
+      inSheet('Find in database');
+      type(screen.getByRole('searchbox'), 'buckw');
+      fireEvent.click(
+        await within(
+          screen.getByRole('dialog', { name: 'Replace the dish' }),
+        ).findByRole('button', { name: /Buckwheat, boiled/ }),
+      );
+      inSheet('Done');
+    };
+    const rename = (from: string, to: string) => {
+      click(`Edit ${from}`);
+      type(sheet().getByRole('textbox', { name: 'Name' }), to);
+      inSheet('Done');
+    };
+    const noQuestion = () =>
+      expect(
+        screen.queryByRole('radiogroup', { name: /What is it\?/ }),
+      ).toBeNull();
+    const dishes = async (saved: () => Promise<DishItemInput[]>) =>
+      (await saved()).map((i) => i.partOf);
+    const all = (name: string) => Array(5).fill({ id: 'campur', name });
+
+    it.each(['Steamed rice', 'Tempeh with peanuts'])(
+      '%s replaced from the database: an answer names every part',
+      async (part) => {
+        const { saved } = await setup({ ...CAMPUR_MEAL, foods });
+        fireEvent.click(dish());
+        await replace(part);
+        fireEvent.click(
+          within(what()).getByRole('radio', { name: 'Nasi kuning' }),
+        );
+        expect(dish('Nasi kuning')).toBeTruthy();
+        expect(await dishes(saved)).toEqual(all('Nasi kuning'));
+      },
+    );
+
+    it('replaced, the dish renamed, the part put back: no question, the name stays', async () => {
+      const { saved } = await setup({ ...CAMPUR_MEAL, foods });
+      fireEvent.click(dish());
+      await replace('Steamed rice');
+      rename(NAME, 'Rice plate');
+      click('Edit Buckwheat, boiled');
+      inSheet('Undo');
+      expect(names()[0]).toBe('Steamed rice');
+      noQuestion();
+      expect(await dishes(saved)).toEqual(all('Rice plate'));
+    });
+
+    it('replaced, the dish split, the part put back: it stays a row of its own', async () => {
+      const { saved } = await setup({ ...CAMPUR_MEAL, foods });
+      fireEvent.click(dish());
+      await replace('Steamed rice');
+      click(`Edit ${NAME}`);
+      fireEvent.click(
+        sheet().getByRole('button', { name: /^Split into separate dishes/ }),
+      );
+      click('Edit Buckwheat, boiled');
+      inSheet('Undo');
+      expect(document.querySelector('.dish-group')).toBeNull();
+      noQuestion();
+      expect(await dishes(saved)).toEqual(Array(5).fill(undefined));
+    });
+
+    it('a part deleted, the dish renamed, «Undo»: no question, the name stays', async () => {
+      const { saved } = await setup(CAMPUR_MEAL);
+      fireEvent.click(dish());
+      click('Delete Steamed rice');
+      await screen.findByText('Steamed rice deleted');
+      rename(NAME, 'Rice plate');
+      await undo();
+      expect(names()[0]).toBe('Steamed rice');
+      noQuestion();
+      expect(await dishes(saved)).toEqual(all('Rice plate'));
+    });
+
+    it('the whole dish deleted, «Undo»: its name and question are back', async () => {
+      const { saved } = await setup(CAMPUR_MEAL);
+      click(`Delete ${NAME}`);
+      await undo();
+      fireEvent.click(
+        within(what()).getByRole('radio', { name: 'Nasi kuning' }),
+      );
+      expect(await dishes(saved)).toEqual(all('Nasi kuning'));
+    });
+
+    it('renamed, then every part replaced: «Refine» still sends the name as the user’s', async () => {
+      await setup({
+        ...none,
+        dishes: CAMPUR_MEAL.dishes.slice(0, 2),
+        foods,
+      });
+      fireEvent.click(dish());
+      rename(NAME, 'Rice plate');
+      await replace('Steamed rice');
+      await replace('Chicken in sauce');
+      type(
+        screen.getByRole('textbox', { name: 'What should I fix?' }),
+        'less oil',
+      );
+      click('Refine');
+      const sent = () =>
+        vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/ai/refine');
+      await waitFor(() => expect(sent()).toBeTruthy());
+      const body = JSON.parse(String(sent()![1]!.body)) as {
+        dishes: { partOf?: unknown }[];
+      };
+      expect(body.dishes.map((d) => d.partOf)).toEqual(
+        Array(2).fill({ id: 'campur', name: 'Rice plate', fixed: true }),
+      );
+    });
+  });
+
   it('«Same as last time» replaces every part, the dish keeps its id; no hints at the parts', async () => {
     const asked = serve(() => last);
     const { saved } = await setup(none);

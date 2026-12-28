@@ -482,6 +482,22 @@ const valuesOf = (row: Row) => {
 const dishNamed = (rows: Row[], id: string) =>
   rows.some((r) => r.partOf?.id === id && r.dishNamed);
 
+/**
+ * What belongs to the dish `id` and is copied on its parts, as `rows` have it now: a row put into
+ * the dish takes all of it together. Not a dish of theirs: all empty.
+ */
+export const dishFields = (
+  rows: Row[],
+  id?: string,
+): Pick<Row, 'partOf' | 'dishNamed' | 'whole'> => {
+  const parts = id ? rows.filter((r) => r.partOf?.id === id) : [];
+  return {
+    partOf: parts[0]?.partOf,
+    dishNamed: parts.some((r) => r.dishNamed) || undefined,
+    whole: parts.find((r) => r.whole)?.whole,
+  };
+};
+
 /** The list for POST /api/ai/refine: ids `d1…dN` live only for this request (ADR-0020 §3). */
 export const toRequest = (rows: Row[]): RefineDishIn[] =>
   normalizeParts(rows)
@@ -794,18 +810,21 @@ export const toRows = (
   );
 
 /** An answer about a whole dish: only its name changes, the parts stay (AC-B.8). */
-export const answerWhole = (rows: Row[], id: string, option: number): Row[] =>
-  rows.map((r) => {
-    const o = r.whole?.options[option];
-    return r.partOf?.id === id && o
+export const answerWhole = (rows: Row[], id: string, option: number): Row[] => {
+  const { whole } = dishFields(rows, id);
+  const o = whole?.options[option];
+  if (!o) return rows;
+  return rows.map((r) =>
+    r.partOf?.id === id
       ? {
           ...r,
           partOf: { ...r.partOf, name: o.name },
           dishNamed: true,
-          whole: { ...r.whole!, chosen: option },
+          whole: { ...whole, chosen: option },
         }
-      : r;
-  });
+      : r,
+  );
+};
 
 /** The parts of an earlier dish as new rows of the dish `partOf` (ADR-0084 §7). */
 export const previousRows = (prev: PreviousWhole, partOf: Row['partOf']) =>
