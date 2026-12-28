@@ -20,6 +20,10 @@ test('the demo works offline from its own origin', async ({
   await page.getByRole('button', { name: 'Add food' }).last().click();
   await page.getByRole('button', { name: /Lunch plate/ }).click();
   await page.waitForURL(/meal\/new\/edit/);
+  // One plate is one dish: its parts are inside (OCT-1430).
+  await page
+    .getByRole('button', { name: /^Crepes with salmon and salad, / })
+    .click();
   await page
     .getByRole('textbox', { name: 'Weight of Green salad' })
     .fill('200');
@@ -57,6 +61,39 @@ test('the demo works offline from its own origin', async ({
         new URL(url).pathname.includes('/api/')),
   );
   expect(foreign).toEqual([]);
+});
+
+// ADR-0084: the parts follow the weight of the dish by the rules of packages/shared.
+test('a dish with parts in the demo is opened and weighed as a whole (OCT-1430)', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const dish = 'Chicken with rice and salad';
+  const open = async () => {
+    await page
+      .getByRole('button', { name: new RegExp(dish) })
+      .first()
+      .click();
+    await page.getByRole('button', { name: new RegExp(`^${dish}, `) }).click();
+  };
+  const whole = page.getByRole('textbox', {
+    name: `Whole dish weight: ${dish}`,
+  });
+  await open();
+  await expect(whole).toHaveValue('450');
+  await whole.fill('900');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/meal/'));
+  await open();
+  await expect(whole).toHaveValue('900');
+  for (const [part, grams] of [
+    ['Chicken breast', '300'],
+    ['Rice', '400'],
+    ['Green salad', '200'],
+  ])
+    await expect(
+      page.getByRole('textbox', { name: `Weight of ${part}` }),
+    ).toHaveValue(grams!);
 });
 
 // OCT-673: in the site's phone frame the app fits under the demo bar, bottom buttons included.

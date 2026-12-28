@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Food on one plate is one dish with parts: a photo gives one row with its name, weight and calories, and a tap opens the parts. Change the weight of the whole dish or of one part, rename it, delete it or split it into separate dishes; it works offline too. Questions, «May contain» and «as last time» work for the whole dish, and Today, reports and meal ideas name the dish instead of its parts. Meals already saved stay as they are
+- «Refine» and «Recognize again» understand a dish with parts: «it is one dish, 470 g in total» puts rows together, «the egg is separate» takes one out
+- «Split» works for a whole dish with parts or for one part: the other person gets the dish with its parts, and «Restore the whole» brings it back
+- Export and import keep a dish with parts: `partOf` in JSON and a new last column `part_of` in CSV. A CSV import leaves the parts as separate rows, a JSON import puts the dish back together
+- API, webhooks and the assistant (MCP): a meal item has `partOf` with the id and the name of its dish, and the assistant can log a dish with parts, put one together or take it apart
 - With a gluten restriction, pizza, pasta, bread, pastry and noodles always get «May contain: gluten», even when the AI misses it, unless the name says the dish is gluten-free. A restriction in your own words, such as «no gluten» or «celiac disease», works like «Gluten-free». Meals already saved stay as they are: recognize them again to get the mark
 - Period report: calories and macros of drinks count in the average, the day marks and everything built on them, as on the Week screen, and «By meal» has a row for drinks. A saved report with such drinks in its period is marked «Diary changed»; create it again to get the new numbers. Days without meals say «no food entries» instead of «no data»
 - Profile: with «Set my own goal» on, the goal card names the field that is wrong — protein, fat or carbs, not always kcal

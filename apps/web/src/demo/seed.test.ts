@@ -4,6 +4,7 @@ import {
   dayMicros,
   fridgeItemInputSchema,
   MICRO_KEYS,
+  type MealItemInput,
   type Micros,
   microOverGrams,
   per100,
@@ -68,6 +69,22 @@ describe('seed', () => {
   it('names dishes in the locale', () => {
     expect(meals[0]!.items[0]!.name).toBe('Scrambled eggs');
     expect(seed(today, 'ru', 0).meals[0]!.items[0]!.name).toBe('Яичница');
+  });
+
+  it('today’s lunch is one dish with three parts, its id is its own in each meal (OCT-1430)', () => {
+    const dish = (i: MealItemInput) => ('partOf' in i ? i.partOf : undefined);
+    const bowls = meals.filter((m) => m.items.some(dish));
+    const lunch = bowls.at(-1)!;
+    expect([lunch.localDate, lunch.mealType]).toEqual([today, 'lunch']);
+    expect(lunch.items.map((i) => dish(i)?.name)).toEqual(
+      Array(3).fill('Chicken with rice and salad'),
+    );
+    const ids = bowls.map((m) => new Set(m.items.map((i) => dish(i)?.id)));
+    expect(ids.every((s) => s.size === 1)).toBe(true);
+    expect(new Set(ids.flatMap((s) => [...s])).size).toBe(bowls.length);
+    expect(dish(seed(today, 'ru', 0).meals.at(-1)!.items[0]!)?.name).toBe(
+      'Курица с рисом и салатом',
+    );
   });
 
   it('gives every dish and fridge item all micros within the per-100 caps (OCT-880)', () => {
