@@ -28,6 +28,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* 320 px with large text: a long word breaks instead of running under the chevron (OCT-1466). */
+  overflow-wrap: anywhere;
+}
+
+.micros-line__title {
+  hyphens: auto;
 }
 
 .micros-line__sub {
