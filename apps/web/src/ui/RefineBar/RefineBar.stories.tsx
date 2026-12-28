@@ -227,6 +227,10 @@ const fits: Story['play'] = async ({ canvasElement }) => {
   const right = Math.max(box.right, textRect(text!, '.refine__query').right);
   expect(b.left >= right - 0.5 || b.top >= box.bottom - 0.5).toBe(true);
   expect(b.height).toBeGreaterThanOrEqual(44);
+  // Neither the text nor the button touches the strip's edge.
+  const edge = strip.getBoundingClientRect();
+  expect(box.top - edge.top).toBeGreaterThanOrEqual(3.5);
+  expect(edge.bottom - b.bottom).toBeGreaterThanOrEqual(3.5);
   button.scrollIntoView({ block: 'center' });
   const at = button.getBoundingClientRect();
   expect(
