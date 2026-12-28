@@ -157,3 +157,20 @@ export const swipeOpen = async (row: HTMLElement, action: string) => {
   await expect(width).toBeLessThan(row.offsetWidth * 0.6);
   return width;
 };
+
+/** Pairs of `selector` matches whose boxes overlap: a tap there may hit the wrong one (OCT-1437). */
+export const overlapping = (root: HTMLElement, selector: string) => {
+  const boxes = [...root.querySelectorAll(selector)].map((el) => ({
+    name: el.getAttribute('aria-label') ?? el.className,
+    r: el.getBoundingClientRect(),
+  }));
+  return boxes.flatMap((a, i) =>
+    boxes.slice(i + 1).flatMap((b) => {
+      const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      return x > 0.5 && y > 0.5
+        ? [`${a.name} / ${b.name} ${Math.round(x)}px`]
+        : [];
+    }),
+  );
+};

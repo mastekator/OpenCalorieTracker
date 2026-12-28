@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { pastWindow, largerText } from '../../../.storybook/largeText';
+import {
+  pastBox,
+  pastWindow,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
@@ -125,5 +130,21 @@ export const Screen320LargeText: Story = {
 };
 export const Screen320LargeTextRussian: Story = {
   ...Screen320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1437: 200 % text: «of 29» goes under the number when it does not fit. */
+export const Total320LargestText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.wcard__big')).not.toBeNull(),
+    );
+    await expect(pastBox(canvasElement, '.wcard')).toEqual([]);
+  },
+};
+export const Total320LargestTextRussian: Story = {
+  ...Total320LargestText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
