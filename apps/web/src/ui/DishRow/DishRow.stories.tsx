@@ -5,6 +5,11 @@ import {
   type ReactNode,
 } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
+import {
+  brokenNumbers,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   amountGrams,
@@ -634,4 +639,23 @@ export const MayContainAllergyRussian: Story = {
 export const MayContainAllergyRussianDark: Story = {
   ...MayContainAllergyRussian,
   globals: { locale: 'ru', theme: 'dark' },
+};
+
+/** OCT-1358: 320 px, 200 % text, five digits of kcal: the unit goes under the whole number. */
+export const FiveDigits320LargestText: Story = {
+  args: {
+    dish: { ...rice, kcal: 12690, source: 'ai', illustration: 'grains' },
+  },
+  parameters: { layout: 'padded' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    const kcal = await canvas.findByText(/^12[,\s]690\s(kcal|ккал)$/);
+    await expect(pastBox(canvasElement, '.dish-row__head')).toEqual([]);
+    await expect(brokenNumbers(kcal)).toEqual([]);
+  },
+};
+export const FiveDigits320LargestTextRussian: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
