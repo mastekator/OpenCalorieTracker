@@ -4981,9 +4981,9 @@ export const en = {
       days_unit: 'd',
       bar: '{x} of {y} kcal eaten',
       foot: {
-        one: 'Target {norm} × {count} day. Days with no data aren’t averaged.',
+        one: 'Target {norm} × {count} day. Days with no food entries aren’t averaged.',
         other:
-          'Target {norm} × {count} days. Days with no data aren’t averaged.',
+          'Target {norm} × {count} days. Days with no food entries aren’t averaged.',
       },
     },
     norm_changed: 'Compared with your current target',
