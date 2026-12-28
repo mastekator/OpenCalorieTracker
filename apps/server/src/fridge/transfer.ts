@@ -14,8 +14,9 @@ import { validate } from '../http/validate.js';
 import { fridgeOwner, personQuery } from '../people/links.js';
 import { readyRows } from '../recipes/ready.js';
 import { bumpFridge, bumpRev } from '../sync/rev.js';
+import { COLS, DISH_COLS } from './columns.js';
 import { relinkRecipes } from './end.js';
-import { COLS, fridgeStore, toItem, type FridgeRow } from './routes.js';
+import { fridgeStore, toItem, type FridgeRow } from './routes.js';
 
 /** Kept in `client_ops`: whose fridge it went to, one's own ids and the new ones in the same order. */
 type Transfer = {
@@ -70,12 +71,10 @@ export function fridgeTransferRoutes({ db }: AppDeps) {
       userId,
       now - READY_SHARED_MS,
     );
-    const DISH_COLS =
-      'recipe_id, name, kcal_100, protein_100, fat_100, carbs_100, micros_100, serving_g, cooked_at';
     const copy = db
       .prepare(
-        `INSERT INTO ready_dishes (user_id, added_by, ${DISH_COLS}, initial_g, rev)
-         SELECT ?, ?, ${DISH_COLS}, ?, ? FROM ready_dishes WHERE id = ? RETURNING id`,
+        `INSERT INTO ready_dishes (user_id, added_by, recipe_id, ${DISH_COLS}, initial_g, rev)
+         SELECT ?, ?, recipe_id, ${DISH_COLS}, ?, ? FROM ready_dishes WHERE id = ? RETURNING id`,
       )
       .pluck();
     const discard = db.prepare(
