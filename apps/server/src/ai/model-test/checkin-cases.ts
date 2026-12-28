@@ -13,6 +13,7 @@ import {
   type CheckinInput,
   type CheckinText,
   type EnergyDay,
+  type ReportInput,
   type ReportMeal,
   type Weighing,
 } from '@oct/shared';
@@ -49,6 +50,7 @@ const checkinCaseSchema = z.object({
   // shortcut: meals and weighings are not validated; weekCheckin reads them as they are.
   weighings: z.custom<Weighing[]>(Array.isArray),
   meals: z.custom<ReportMeal[]>(Array.isArray),
+  drinks: z.custom<ReportInput['drinks']>(Array.isArray).optional(),
 });
 export type CheckinCase = z.infer<typeof checkinCaseSchema> & {
   /** Only in the activity cases: it goes to the model as if allowed. */
@@ -72,6 +74,7 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
       c.meals,
       addDays(c.today, -EXPENDITURE_RULES.loadDays),
       c.today,
+      c.drinks,
     ),
     weighings: c.weighings,
     energy: c.energy ?? [],

@@ -15,7 +15,7 @@ import {
 import { ACTIVITY_STEPS, ACTIVITY_TONE } from './report.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const CHECKIN_PROMPT_VERSION = 3;
+export const CHECKIN_PROMPT_VERSION = 4;
 export const CHECKIN_TIMEOUT_MS = 60_000;
 
 /** Only when activity goes to the model (ADR-0079 §6): movement is advised in `move` alone. */
@@ -60,7 +60,7 @@ export function checkinPrompt({
   waitReason,
 }: Pick<CheckinInput, 'locale' | 'activity' | 'conclusion' | 'waitReason'>) {
   return `You explain in plain words the weekly check-in a calorie tracking app showed a person for the past week. The data is in <checkin_data> in the user message.
-"days" are [date, weekday, kcal or null for a day without meals]; "norm" and "average" are daily kcal and macros; "mealKcal" is the average kcal of each meal type; "dishes" are [name, times eaten, kcal per serving]; "expenditure" is the actual daily expenditure from intake and weight; "conclusion" is what the app concluded: "norm_fits", "suggestion" (with "suggestedKcal"), "goal_reached", "insufficient" or "wait"; "weight", when not null, is the trend change over the week, the actual and planned pace in kg a week, the pace verdict and the kg to the goal.
+"days" are [date, weekday, kcal or null for a day without meals]; "norm" and "average" are daily kcal and macros; "mealKcal" is the average kcal of each meal type; "drinksKcal", when present, is the average kcal of drinks a day: they are already in "days" and "average" but in no meal type, and what was drunk is unknown, so never name or guess it; "dishes" are [name, times eaten, kcal per serving]; "expenditure" is the actual daily expenditure from intake and weight; "conclusion" is what the app concluded: "norm_fits", "suggestion" (with "suggestedKcal"), "goal_reached", "insufficient" or "wait"; "weight", when not null, is the trend change over the week, the actual and planned pace in kg a week, the pace verdict and the kg to the goal.
 Answer:
 - "happened": one or two sentences, at most 300 characters, on what happened this week and why the app concluded what it did.
 - "toTry": one or two concrete steps, at most 250 characters, built on the person's own days, meals and dishes.

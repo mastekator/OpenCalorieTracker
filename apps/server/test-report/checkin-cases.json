@@ -1896,6 +1896,29 @@
         ]
       }
     ],
+    "drinks": [
+      {
+        "date": "2026-12-08",
+        "kcal": 150,
+        "proteinG": 8,
+        "fatG": 8,
+        "carbsG": 11
+      },
+      {
+        "date": "2026-12-10",
+        "kcal": 150,
+        "proteinG": 8,
+        "fatG": 8,
+        "carbsG": 11
+      },
+      {
+        "date": "2026-12-12",
+        "kcal": 150,
+        "proteinG": 8,
+        "fatG": 8,
+        "carbsG": 11
+      }
+    ],
     "today": "2026-12-16"
   },
   {

@@ -431,6 +431,24 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
     expect(prompt).not.toMatch(/Tofu|Egg\\/);
   });
 
+  it('tells the AI the kcal of drinks, never what or when (OCT-1447)', async () => {
+    const model = mockModel(TEXT);
+    const t = await postSetup(model);
+    t.db
+      .prepare(
+        `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, rev)
+         VALUES (?, 'd1', ?, ?, 'juice', 'drinks', 777, 1, 300, 0, 0, 0, 1)`,
+      )
+      .run(t.userId, WEEK, Date.parse(`${WEEK}T09:41:00.000Z`));
+    await t.post();
+    await t.settled();
+    const { content } = model.doGenerateCalls[0]!.prompt.at(-1)!;
+    const data = JSON.stringify(content);
+    // 300 kcal over the three days with meals.
+    expect(data).toContain('\\"drinksKcal\\":100');
+    expect(data).not.toMatch(/juice|777|09:41|taken/);
+  });
+
   it('sends no photo, name, email, birth date or meal time; cuts < > from dish names', async () => {
     const model = mockModel(TEXT);
     const t = await postSetup(model);

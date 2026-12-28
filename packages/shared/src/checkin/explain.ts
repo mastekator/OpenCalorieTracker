@@ -162,6 +162,14 @@ export function checkinInput(
   const kind = c.conclusion?.kind ?? null;
   const food = kind === 'insufficient';
   const { weight, pace, expenditure } = c;
+  const { byType } = mealTimesOf(week);
+  // Drinks are in the average but in no meal (ADR-0086); both are per day with meals.
+  const drinksKcal = r0(
+    Object.values(byType).reduce<number>(
+      (left, v) => left - (v ?? 0),
+      c.week.average?.kcal ?? 0,
+    ),
+  );
   return {
     week: { from: c.from, to: c.to },
     locale,
@@ -175,11 +183,9 @@ export function checkinInput(
     average: macros(c.week.average),
     daysWithMeals: c.week.daysWithMeals,
     mealKcal: Object.fromEntries(
-      Object.entries(mealTimesOf(week).byType).map(([k, v]) => [
-        k,
-        v === null ? null : r0(v),
-      ]),
+      Object.entries(byType).map(([k, v]) => [k, v === null ? null : r0(v)]),
     ),
+    ...(drinksKcal > 0 && { drinksKcal }),
     dishes: dishesOf(week).frequent.map((d) => [
       d.name,
       d.times,
