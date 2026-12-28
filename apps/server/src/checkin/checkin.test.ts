@@ -530,6 +530,61 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
       expect(off.fingerprint).not.toBe(on.fingerprint);
     });
 
+    it('a refresh keeps what describes the old text until the new one comes (OCT-1469)', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const t = await start(
+        mockModel(MOVE, apiError(503), apiError(503), TEXT),
+      );
+      t.allow(1);
+      const about = ({
+        text,
+        fingerprint,
+        locale,
+        useProfile,
+        useActivity,
+      }: CheckinExplanation) => ({
+        text,
+        fingerprint,
+        locale,
+        useProfile,
+        useActivity,
+      });
+      const old = about(await t.ask());
+      expect(old).toMatchObject({
+        text: MOVE,
+        locale: 'en',
+        useProfile: true,
+        useActivity: true,
+      });
+
+      t.allow(0);
+      t.db.prepare('UPDATE meal_items SET kcal = 1500').run();
+      const changed = { refresh: true, locale: 'ru', useProfile: false };
+      for (const calls of [2, 3]) {
+        const pending = (await (
+          await t.post(changed)
+        ).json()) as CheckinExplanation;
+        expect(pending.status).toBe('pending');
+        expect(about(pending)).toEqual(old);
+        const failed = await t.settled();
+        expect(failed).toMatchObject({ status: 'failed', calls });
+        expect(about(failed)).toEqual(old);
+      }
+
+      t.db.prepare('UPDATE checkin_explanations SET calls = 0').run();
+      const fresh = await t.ask(changed);
+      const { checkin } = serverCheckin(t.db, t.userId, TODAY);
+      expect(fresh.status).toBe('ready');
+      expect(about(fresh)).toEqual({
+        text: TEXT,
+        fingerprint: checkinFingerprint(checkin!),
+        locale: 'ru',
+        useProfile: false,
+        useActivity: false,
+      });
+      vi.restoreAllMocks();
+    });
+
     it.each([
       ['no answer', null, {}],
       ['a refusal', 0, {}],
@@ -617,6 +672,30 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
         usualDays: 28,
       });
     });
+  });
+
+  it.each([
+    ['the same week without a text', WEEK, null],
+    ['a new week', '2020-01-06', JSON.stringify(TEXT)],
+  ])('%s: the pending row describes the request', async (_, week, text) => {
+    const t = await postSetup();
+    t.db
+      .prepare(
+        `INSERT INTO checkin_explanations (user_id, week, status, text, fingerprint, locale, use_profile, use_activity, calls, created_at, updated_at, rev)
+         VALUES (?, ?, 'failed', ?, 'fp', 'ru', 0, 1, 1, 0, 0, 0)`,
+      )
+      .run(t.userId, week, text);
+    const { checkin } = serverCheckin(t.db, t.userId, TODAY);
+    expect(await (await t.post({ refresh: true })).json()).toMatchObject({
+      week: WEEK,
+      status: 'pending',
+      text: null,
+      fingerprint: checkinFingerprint(checkin!),
+      locale: 'en',
+      useProfile: true,
+      useActivity: false,
+    });
+    await t.settled();
   });
 
   it('fails pending rows at startup', async () => {

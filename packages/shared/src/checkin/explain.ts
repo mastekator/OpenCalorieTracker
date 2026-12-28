@@ -58,7 +58,11 @@ export interface CheckinExplanation {
   status: 'pending' | 'ready' | 'failed';
   error: ErrorCode | null;
   text: CheckinText | null;
-  /** `checkinFingerprint` at request time; another one now means the week's data changed. */
+  /**
+   * `checkinFingerprint` of the data behind `text`; another one now means the week's data changed.
+   * This, `locale`, `useProfile` and `useActivity` describe the stored text, also while a refresh
+   * is pending or after it failed; without a text, the current request.
+   */
   fingerprint: string;
   locale: Locale;
   useProfile: boolean;
