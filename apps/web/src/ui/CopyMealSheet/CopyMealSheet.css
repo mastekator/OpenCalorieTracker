@@ -1,5 +1,6 @@
 .copy-meal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -10,8 +11,9 @@
 /* What is copied: type · date, the dishes, kcal (OCT-592 4.2). */
 .copy-meal__what {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -20,7 +22,8 @@
 }
 
 .copy-meal__meal {
-  flex: 1;
+  /* Room for «воскресенье,»: with less, large text puts the kcal on its own line. */
+  flex: 1 1 6.5em;
   min-width: 0;
   display: grid;
   gap: var(--space-1);
