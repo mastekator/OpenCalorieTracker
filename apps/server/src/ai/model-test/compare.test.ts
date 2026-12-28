@@ -495,9 +495,9 @@ describe('expected.json', () => {
     expect(expectedFileSchema.safeParse([eggs]).success).toBe(false);
   });
 
-  it('is set 9 and every photo is next to the server package', async () => {
+  it('is set 10 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(9);
+    expect(set).toBe(10);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),

@@ -296,7 +296,11 @@ export async function refineMeal(
       });
       const used = new Set<string>();
       const rows = output.dishes.map(({ mayContain: raw, ...d }) => {
-        const mayContain = sanitizeMayContain(raw, diet);
+        const mayContain = sanitizeMayContain(raw, diet, {
+          name: d.name,
+          food: d.food,
+          whole: output.plates[d.plate]?.name,
+        });
         const dish = {
           ...sanitizeDish(d),
           ...edibleHints(d),
