@@ -55,7 +55,7 @@ let periodDrinks: (Macros & { date: string })[] | undefined = [];
 let energy: { date: string; activeKcal: number; final: boolean }[] = [];
 let aiStatus: { recognition: string } | undefined;
 let sessionUser: { id: number } | null = null;
-let weighings: { date: string; weightKg: number }[] = [];
+let weighings: { date: string; weightKg: number; bodyFatPct?: number }[] = [];
 const PROFILE = {
   profile: {
     sex: 'female',
@@ -848,6 +848,47 @@ describe('draft by the account settings (OCT-953)', () => {
     expect(
       screen.queryByText('Weight is turned off in report settings.'),
     ).toBeNull();
+  });
+});
+
+describe('body composition in a draft (OCT-1376)', () => {
+  const FAT_DOWN = /body fat fell by/;
+  const BODY = /body fat fell by|Fat mass|Lean mass|Body composition/;
+  const draft = () => renderAt('/report?from=2026-10-19&to=2026-11-15');
+  beforeEach(() => {
+    // The weight stands while the fat goes down: the body gives the main finding.
+    weighings = Array.from({ length: 18 }, (_, i) => ({
+      date: addDays('2026-10-13', i * 2),
+      weightKg: 70,
+      bodyFatPct: 30 - i * 0.2,
+    }));
+    periodMeals = Array.from({ length: 28 }, (_, i) =>
+      meal(addDays('2026-10-19', i)),
+    );
+  });
+
+  it('on: the card has it and the summary speaks of it', async () => {
+    settings = { reportBody: true };
+    await draft();
+    expect((await screen.findAllByText(FAT_DOWN)).length).toBeGreaterThan(0);
+    expect(screen.getByText('Fat mass')).toBeTruthy();
+  });
+
+  it('off: neither is there, the weight stays', async () => {
+    settings = { reportBody: false };
+    await draft();
+    expect(await screen.findByRole('region', { name: 'Weight' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(BODY);
+  });
+
+  it('weight off: no body composition either', async () => {
+    settings = { reportWeight: false, reportBody: true };
+    await draft();
+    expect(
+      await screen.findByText('Weight is turned off in report settings.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(BODY);
   });
 });
 
