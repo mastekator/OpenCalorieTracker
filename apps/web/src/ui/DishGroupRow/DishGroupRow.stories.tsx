@@ -3,6 +3,7 @@ import { expect, fn } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   brokenNumbers,
+  cutValues,
   largerText,
   largestText,
   overlapping,
@@ -287,5 +288,21 @@ export const Pencil320LargestText: Story = {
 };
 export const Pencil320LargestTextRussian: Story = {
   ...Pencil320LargestText,
+  globals: { viewport: { value: 'phone320' }, ...ru },
+};
+
+/** OCT-1438: 200 % text: the weight field shows four digits and the unit whole. */
+export const FourDigits320LargestText: Story = {
+  ...Pencil320LargestText,
+  args: { open: true, weight: { grams: 5000, limits: { min: 1, max: 9090 } } },
+  play: async (context) => {
+    await Pencil320LargestText.play!(context);
+    const root = context.canvasElement;
+    await expect(cutValues(root, '.stepper__input')).toEqual([]);
+    await expect(pastBox(root, '.stepper__box')).toEqual([]);
+  },
+};
+export const FourDigits320LargestTextRussian: Story = {
+  ...FourDigits320LargestText,
   globals: { viewport: { value: 'phone320' }, ...ru },
 };

@@ -21,10 +21,10 @@ const today = '2026-03-04';
 const MONDAY = '2026-02-23';
 const SUNDAY = '2026-03-01';
 
-/** Every day from 21 days before today to today, as `periodDays` builds them. */
+/** Every day from 28 days before today to today, as `periodDays` builds them. */
 const days = (kcal: number, meals = 2, on = today): DayTotals[] =>
-  Array.from({ length: 22 }, (_, i) => ({
-    date: addDays(on, i - 21),
+  Array.from({ length: 29 }, (_, i) => ({
+    date: addDays(on, i - 28),
     meals,
     kcal: meals ? kcal : 0,
     proteinG: 0,
@@ -105,9 +105,14 @@ describe('weekCheckin', () => {
     const e = ok(actualExpenditure(d, w, today));
     expect(c.expenditure).toEqual(e);
     if (c.pace.status !== 'ok') throw new Error('pace');
-    expect(c.pace.kgPerWeek).toBeCloseTo(e.trendChangeKg / 3, 10);
+    expect(c.pace).toMatchObject({
+      kgPerWeek: e.kgPerWeek,
+      days: e.days,
+      from: e.from,
+      to: e.to,
+    });
 
-    // The report over the same 21 days compares the same pace with the same plan.
+    // The report goes by the smoothed trend: about the same pace, the same plan and verdict.
     const plan = reportPlan(LOSE, today);
     const report = weightOf(
       w,
@@ -117,10 +122,29 @@ describe('weekCheckin', () => {
       NORM,
       plan,
     )!;
-    expect(c.pace.kgPerWeek).toBeCloseTo(report.perWeek!, 10);
+    expect(c.pace.kgPerWeek).toBeCloseTo(report.perWeek!, 1);
     expect(c.pace.verdict).toBe(report.verdict);
     expect(c.pace.planKgPerWeek).toBe(report.planKgPerWeek);
-    expect(c.pace.toGoalKg).toBeCloseTo(80 - e.trendKg, 10);
+    expect(c.pace.toGoalKg).toBeCloseTo(80 - weightTrend(w)!.at(-1)!, 10);
+  });
+
+  it('the pace takes the window of the expenditure, which food may shorten (ADR-0087 §1)', () => {
+    const w = weighings(60, -0.05);
+    const food = Array.from({ length: 25 }, (_, i) => ({
+      ...days(2000)[0]!,
+      date: addDays(today, i - 25),
+    }));
+    const c = run({ days: food, weighings: w });
+    // 25 days with meals are 80 % of 31; the weight alone would take 42.
+    expect(c.expenditure).toMatchObject({ status: 'ok', days: 31 });
+    expect(c.pace).toMatchObject({ days: 31, from: addDays(today, -31) });
+    const odd = run({ days: food.map((d) => ({ ...d, kcal: 300 })) });
+    expect(odd.expenditure).toMatchObject({ status: 'implausible', days: 31 });
+    expect(odd.pace).toMatchObject({ days: 31 });
+    // Without food the pace is still there.
+    const none = run({ days: days(0, 0), weighings: w });
+    expect(none.expenditure.status).toBe('insufficient');
+    expect(none.pace).toMatchObject({ status: 'ok', days: 42 });
   });
 
   describe('the start of the week (OCT-1408)', () => {
@@ -301,6 +325,20 @@ describe('weekCheckin', () => {
     });
   });
 
+  it('takes «wait» from normAdvice, after «Goal reached» (ADR-0087 §3)', () => {
+    const o = { days: days(2600), weighings: weighings(60) };
+    const c = run(o);
+    expect(c.conclusion).toEqual({
+      kind: 'wait',
+      reason: 'not_tried',
+      avgKcal: 2600,
+    });
+    expect(c.card).toEqual({ show: true, state: 'wait' });
+    expect(
+      run({ ...o, profile: { ...LOSE, targetWeightKg: 91 } }).conclusion?.kind,
+    ).toBe('goal_reached');
+  });
+
   it('an answered suggestion stays a suggestion; the switch does not answer it', () => {
     const snoozed = { ...SETTINGS, normSnoozedUntil: addDays(today, 5) };
     expect(run({ settings: snoozed }).conclusion).toMatchObject({
@@ -466,7 +504,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
   const ON_PLAN = weighings(60, -0.07);
   const level = (o: Parameters<typeof run>[0]) => run(o).activity;
 
-  it('is activityOf for the past week with the 21-day pace', () => {
+  it('is activityOf for the past week with the pace of the window', () => {
     const c = run({ energy: LEVELS.dropped });
     if (c.pace.status !== 'ok') throw new Error('pace');
     expect(c.activity).toEqual(
@@ -511,6 +549,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
         to: SUNDAY,
         today,
         meals,
+        drinks: [],
         weighings: w,
         norm: NORM,
         plan: reportPlan(LOSE, today),
@@ -519,7 +558,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
       });
       const c = run({ energy: e, weighings: w });
       expect(c.activity?.level).toBe(name);
-      // The step may differ: a week alone has no pace for the report, the check-in takes 21 days.
+      // The step may differ: a week alone has no pace for the report, the check-in takes 21 days or more.
       expect({ ...c.activity, step: null }).toEqual({
         ...report.activity,
         step: null,

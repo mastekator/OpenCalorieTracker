@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReportData, Weighing } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { fatMonth, lose, OCTOBER, weightMonth } from './fixtures';
+import { fatMonth, lose, OCTOBER, WEIGHT_GAP, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 afterEach(cleanup);
@@ -11,7 +11,11 @@ afterEach(cleanup);
 const card = async (
   data: ReportData,
   weighings: readonly Weighing[],
-  props: { onOpenWeight?: () => void; onSetGoal?: () => void } = {},
+  props: {
+    onOpenWeight?: () => void;
+    onSetGoal?: () => void;
+    today?: string;
+  } = {},
 ) => {
   await renderLoaded(
     <I18nProvider>
@@ -19,6 +23,7 @@ const card = async (
         data={data}
         weighings={weighings}
         units="metric"
+        today={props.today ?? '2026-10-31'}
         onOpenWeight={props.onOpenWeight ?? vi.fn()}
         onSetGoal={props.onSetGoal ?? vi.fn()}
       />
@@ -92,34 +97,67 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(screen.getByText('By trend')).toBeTruthy();
   });
 
-  it('few: lists the weigh-ins and offers to log one', async () => {
+  it('few: lists the weigh-ins, says what is missing and offers to log one', async () => {
     const onOpenWeight = vi.fn();
-    const weighings = [
-      { date: '2026-10-03', weightKg: 81.2 },
-      { date: '2026-10-24', weightKg: 80.6 },
-    ];
-    const data = { ...OCTOBER, weight: weightMonth(0, null).data.weight! };
-    await card(
-      { ...data, weight: { ...data.weight!, few: true, count: 2 } },
-      weighings,
-      {
-        onOpenWeight,
-      },
-    );
+    const { data, weighings } = WEIGHT_GAP.underThree;
+    await card(data, weighings, { onOpenWeight, today: data.to });
     expect(
-      screen.getByText(/^2 weigh-ins: 81\.2\skg Oct\s3 and 80\.6\skg Oct\s24$/),
+      screen.getByText(/^82\.1\skg Nov\s3 and 81\.3\skg Nov\s8$/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('2 weigh-ins this period. The trend needs at least 3.'),
     ).toBeTruthy();
     expect(screen.queryByText('By trend')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
     expect(onOpenWeight).toHaveBeenCalled();
   });
 
+  it('a short span: names its dates', async () => {
+    const { data, weighings } = WEIGHT_GAP.shortSpan;
+    await card(data, weighings);
+    expect(
+      screen.getByText(
+        /^3 weigh-ins from November 4 to November 8\. The first/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('preliminary: the chart and the marked change, no pace, plan, verdict or invite (ADR-0085)', async () => {
+    const { data, weighings } = WEIGHT_GAP.preliminary;
+    const el = await card(
+      { ...data, weight: { ...data.weight!, goal: null } },
+      weighings,
+      { today: data.to },
+    );
+    expect(
+      screen.getByRole('img', { name: /Weight chart: 6 weigh-ins/ }),
+    ).toBeTruthy();
+    expect(screen.getByText('By trend')).toBeTruthy();
+    expect(screen.getByText('preliminary')).toBeTruthy();
+    expect(
+      screen.getByText(/^6 weigh-ins from November 3 to November 8\. Judging/),
+    ).toBeTruthy();
+    expect(el.querySelector('.wchart__plan')).toBeNull();
+    expect(el.textContent).not.toMatch(/a week|plan|By calories/);
+    expect(screen.queryByRole('button', { name: 'Set goal' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log weight' })).toBeTruthy();
+  });
+
   it('no weigh-ins: says so and offers to log one', async () => {
     await card(OCTOBER, []);
     expect(OCTOBER.weight).toBeNull();
-    expect(screen.getByText(/No weigh-ins in this period/)).toBeTruthy();
+    expect(screen.getByText('No weigh-ins in this period')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Log weight' })).toBeTruthy();
   });
+
+  it.each(['none', 'underThree', 'shortSpan', 'preliminary'] as const)(
+    'a period that is over, %s: no «Log weight»',
+    async (key) => {
+      const { data, weighings } = WEIGHT_GAP[key];
+      await card(data, weighings, { today: '2026-11-09' });
+      expect(screen.queryByRole('button', { name: 'Log weight' })).toBeNull();
+    },
+  );
 
   it('an old snapshot without the new fields: verdict, no tiles', async () => {
     const { data, weighings } = weightMonth(-0.4, lose(0.4));

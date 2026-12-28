@@ -621,8 +621,8 @@ describe('ProfileForm', () => {
     kcal: 2840,
     avgKcal: 2600,
     mealDays: 19,
-    trendChangeKg: -0.4,
-    trendKg: 79.5,
+    kgPerWeek: -0.13,
+    days: 21,
     from: '2025-12-11',
     to: '2025-12-31',
   };
@@ -989,8 +989,8 @@ describe('ProfileForm', () => {
       kcal: 2800,
       avgKcal: 2700,
       mealDays: 20,
-      trendChangeKg: 0.3,
-      trendKg: 80,
+      kgPerWeek: 0.1,
+      days: 21,
       from: '2025-12-11',
       to: today,
     };
@@ -1060,7 +1060,7 @@ describe('ProfileForm', () => {
 
       setup(base, {
         manual: adaptive,
-        expenditure: { status: 'implausible', kcal: 900 },
+        expenditure: { status: 'implausible', kcal: 900, days: 21 },
       });
       await gain();
       expect(ask()).toBeNull();
@@ -1075,7 +1075,7 @@ describe('ProfileForm', () => {
 
     describe('only the body fat goal changed (OCT-1329)', () => {
       const FAT = 'Target body fat';
-      const burn: Expenditure = { ...expenditure, kcal: 2700, trendKg: 82 };
+      const burn: Expenditure = { ...expenditure, kcal: 2700 };
       const lose: Profile = {
         ...base,
         weightKg: 82,

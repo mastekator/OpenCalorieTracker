@@ -1,17 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { fatMonth, lose, OCTOBER, weightMonth } from './fixtures';
+import { fatMonth, lose, WEIGHT_GAP, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 const month = (...args: Parameters<typeof weightMonth>) => {
   const { data, weighings } = weightMonth(...args);
   return { data, weighings };
 };
-const FEW = [
-  { date: '2026-10-03', weightKg: 81.2 },
-  { date: '2026-10-24', weightKg: 80.6 },
-];
-const fewData = month(0, lose(0.4)).data;
 
 const meta = {
   title: 'Report/WeightPeriodCard',
@@ -24,6 +19,7 @@ const meta = {
   args: {
     ...month(-0.2, lose(0.4), true),
     units: 'metric',
+    today: '2026-11-08',
     onOpenWeight: fn(),
     onSetGoal: fn(),
   },
@@ -70,19 +66,53 @@ export const SteadyRussian: Story = { ...Steady, globals: ru };
 export const NoGoal: Story = { args: month(-0.2, null) };
 export const NoGoalDark: Story = { ...NoGoal, globals: dark };
 export const NoGoalRussian: Story = { ...NoGoal, globals: ru };
-/** 2W: fewer than 3 weigh-ins. */
-export const Few: Story = {
-  args: {
-    data: { ...fewData, weight: { ...fewData.weight!, few: true, count: 2 } },
-    weighings: FEW,
-  },
+/** Six weigh-ins over 5 days: the change only, marked as preliminary (ADR-0085). */
+export const Preliminary: Story = { args: WEIGHT_GAP.preliminary };
+export const PreliminaryDark: Story = { ...Preliminary, globals: dark };
+export const PreliminaryRussian: Story = { ...Preliminary, globals: ru };
+export const PreliminaryNarrow: Story = { ...Preliminary, globals: w320 };
+export const PreliminaryNarrowRussian: Story = {
+  ...Preliminary,
+  globals: { ...w320, ...ru },
 };
-export const FewDark: Story = { ...Few, globals: dark };
-export const FewRussian: Story = { ...Few, globals: ru };
-/** 2W: no weigh-ins in the period. */
-export const None: Story = { args: { data: OCTOBER, weighings: [] } };
-export const NoneDark: Story = { ...None, globals: dark };
-export const NoneRussian: Story = { ...None, globals: ru };
+/** No weigh-ins in a running period. */
+export const NoWeighings: Story = { args: WEIGHT_GAP.none };
+export const NoWeighingsDark: Story = { ...NoWeighings, globals: dark };
+export const NoWeighingsRussian: Story = { ...NoWeighings, globals: ru };
+export const NoWeighingsNarrow: Story = { ...NoWeighings, globals: w320 };
+export const NoWeighingsNarrowRussian: Story = {
+  ...NoWeighings,
+  globals: { ...w320, ...ru },
+};
+/** Fewer than 3 weigh-ins. */
+export const UnderThree: Story = { args: WEIGHT_GAP.underThree };
+export const UnderThreeDark: Story = { ...UnderThree, globals: dark };
+export const UnderThreeRussian: Story = { ...UnderThree, globals: ru };
+export const UnderThreeNarrow: Story = { ...UnderThree, globals: w320 };
+export const UnderThreeNarrowRussian: Story = {
+  ...UnderThree,
+  globals: { ...w320, ...ru },
+};
+/** Enough weigh-ins, too close together. */
+export const ShortSpan: Story = { args: WEIGHT_GAP.shortSpan };
+export const ShortSpanDark: Story = { ...ShortSpan, globals: dark };
+export const ShortSpanRussian: Story = { ...ShortSpan, globals: ru };
+export const ShortSpanNarrow: Story = { ...ShortSpan, globals: w320 };
+export const ShortSpanNarrowRussian: Story = {
+  ...ShortSpan,
+  globals: { ...w320, ...ru },
+};
+/** The period is over: nothing to log. */
+export const Ended: Story = {
+  args: { ...WEIGHT_GAP.shortSpan, today: '2026-11-09' },
+};
+export const EndedDark: Story = { ...Ended, globals: dark };
+export const EndedRussian: Story = { ...Ended, globals: ru };
+export const EndedNarrow: Story = { ...Ended, globals: w320 };
+export const EndedNarrowRussian: Story = {
+  ...Ended,
+  globals: { ...w320, ...ru },
+};
 
 /** OCT-1102: the weight stands, the fat went down: «Body composition» after the tiles. */
 export const Body: Story = { args: fatMonth(0, lose(0.4), -0.15) };

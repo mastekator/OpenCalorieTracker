@@ -318,6 +318,7 @@
 }
 
 .kchart__axis {
+  container: kchart-axis / inline-size;
   color: var(--color-text-secondary);
   font-size: var(--text-caption-size);
   font-weight: var(--text-caption-weight);
@@ -343,6 +344,17 @@
 @container (max-width: 2.4em) {
   .kchart__label em {
     display: none;
+  }
+}
+/* Month, large text: labels 3 days apart (31 columns, 2 digits, a 4px gap) no longer fit.
+   Those near today give way, the rest stand centred under their bars (OCT-1438). */
+@container kchart-axis (max-width: calc(12.4em + 42px)) {
+  .kchart--month .kchart__label {
+    display: flex;
+    justify-content: center;
+  }
+  .kchart--month .kchart__label--near {
+    visibility: hidden;
   }
 }
 .kchart__label--today,

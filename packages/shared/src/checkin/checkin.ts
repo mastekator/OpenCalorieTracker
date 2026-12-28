@@ -3,11 +3,11 @@ import { addDays, ageYears, weekOf } from '../dates.js';
 import { summarize, type DayTotals, type Summary } from '../diary/summarize.js';
 import {
   actualExpenditure,
-  MIN_OFFER_DIFF,
+  normAdvice,
   offerVisible,
-  suggestNorm,
   weightWindow,
   type Expenditure,
+  type NormAdvice,
   type NormSuggestion,
   type WeightWindow,
 } from '../norm/adaptive.js';
@@ -51,16 +51,13 @@ export type CheckinWeight =
   | { status: 'insufficient'; count: number };
 
 export type CheckinPace =
-  | {
-      status: 'ok';
-      /** Trend change over the 21-day window ÷ 3, with its sign. */
-      kgPerWeek: number;
+  | (Extract<WeightWindow, { status: 'ok' }> & {
       /** Planned kg a week with its sign; null without a goal or its pace (E-2.1). */
       planKgPerWeek: number | null;
       verdict: WeightVerdict | null;
-      /** Target − the last trend value; null without a target. */
+      /** Target − `trendKg`; null without a target. */
       toGoalKg: number | null;
-    }
+    })
   | Extract<WeightWindow, { status: 'insufficient' }>;
 
 export type CheckinConclusion =
@@ -68,8 +65,7 @@ export type CheckinConclusion =
   | { kind: 'goal_reached'; targetKg: number; trendKg: number }
   /** `answered`: «Not now» or a recent «Apply» holds it back; the screen hides the buttons. */
   | { kind: 'suggestion'; suggestion: NormSuggestion; answered: boolean }
-  | { kind: 'norm_fits' }
-  | { kind: 'insufficient' };
+  | Exclude<NormAdvice, { kind: 'suggestion' }>;
 
 export interface WeekCheckin {
   /** The past Monday–Sunday week. */
@@ -117,7 +113,7 @@ export function goalProgress(
 
 /**
  * The weekly check-in (ADR-0057 §1–§2) from the same functions as the week, weight and report
- * screens. `days`: every day from 21 days before `today` (as `periodDays` builds them, drinks
+ * screens. `days`: every day from `EXPENDITURE_RULES.loadDays` before `today` (as `periodDays` builds them, drinks
  * as kcal); `weighings`: the whole history; `energy`: the week and the 28 days before it. Null for an under-18 user (E-7).
  */
 export function weekCheckin({
@@ -165,14 +161,19 @@ export function weekCheckin({
 
   const plan = profile && reportPlan(profile, today);
   const targetKg = plan?.targetKg ?? null;
-  const window = weightWindow(weighings, today);
+  const expenditure = actualExpenditure(days, weighings, today);
+  // The expenditure's own window, so both rows say the same; without one the weight alone picks.
+  const window = weightWindow(
+    weighings,
+    today,
+    expenditure.status === 'insufficient' ? undefined : expenditure.days,
+  );
   let pace: CheckinPace = window as CheckinPace;
   if (window.status === 'ok') {
-    const kgPerWeek = window.trendChangeKg / 3;
+    const { kgPerWeek } = window;
     const k = plan?.kgPerWeek ?? null;
     pace = {
-      status: 'ok',
-      kgPerWeek,
+      ...window,
       planKgPerWeek:
         k === null
           ? null
@@ -205,7 +206,6 @@ export function weekCheckin({
           : null,
     });
 
-  const expenditure = actualExpenditure(days, weighings, today);
   let conclusion: CheckinConclusion | null = null;
   const goal = profile && goalProgress(profile, weighings, today);
   if (
@@ -219,24 +219,31 @@ export function weekCheckin({
       trendKg: goal.trendKg,
     };
   else if (profile && norm) {
-    const s = suggestNorm(expenditure, profile, norm.kcal, today);
-    if (!s) conclusion = { kind: 'insufficient' };
-    else if (Math.abs(s.kcal - norm.kcal) < MIN_OFFER_DIFF)
-      conclusion = { kind: 'norm_fits' };
-    else {
-      // The switch only hides the card; the screen opened from «Weight» still shows the offer.
-      const open = offerVisible(
-        s,
-        norm.kcal,
-        {
-          enabled: true,
-          snoozedUntil: settings.normSnoozedUntil,
-          adaptiveAt: settings.adaptiveAt,
-        },
-        today,
-      );
-      conclusion = { kind: 'suggestion', suggestion: s, answered: !open };
-    }
+    const advice = normAdvice({
+      days,
+      weighings,
+      expenditure,
+      profile,
+      currentKcal: norm.kcal,
+      today,
+    });
+    conclusion =
+      advice.kind === 'suggestion'
+        ? {
+            ...advice,
+            // The switch only hides the card; the screen opened from «Weight» still shows the offer.
+            answered: !offerVisible(
+              advice.suggestion,
+              norm.kcal,
+              {
+                enabled: true,
+                snoozedUntil: settings.normSnoozedUntil,
+                adaptiveAt: settings.adaptiveAt,
+              },
+              today,
+            ),
+          }
+        : advice;
   }
 
   const empty = !count && weekDays.every((d) => d.meals === 0 && d.kcal === 0);

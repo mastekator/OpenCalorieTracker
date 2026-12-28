@@ -1,4 +1,4 @@
-// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model. `--activity`: only the six activity cases (ADR-0079 §6).
+// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model. `--activity`: only the six activity cases (ADR-0079 §6). `--checkin=a,b`: only these check-in weeks.
 import { readActivityCases } from '../src/ai/model-test/activity-cases.js';
 import {
   CHECKIN_ROW,
@@ -23,6 +23,14 @@ const { model, settings } = await modelFromEnv('check-report');
 const verbose = process.argv.includes('--text');
 
 const activityOnly = process.argv.includes('--activity');
+const weeks = process.argv
+  .find((a) => a.startsWith('--checkin='))
+  ?.slice('--checkin='.length)
+  .split(',');
+const allWeeks = await readCheckinCases();
+const unknown = weeks?.filter((w) => !allWeeks.some((c) => c.name === w));
+if (unknown?.length)
+  fail('check-report', `no check-in week named ${unknown.join(', ')}.`);
 
 const report = (c: ReportCase) => ({
   name: c.name,
@@ -32,14 +40,13 @@ const checkin = (c: CheckinCase) => ({
   name: CHECKIN_ROW + c.name,
   run: () => testCheckinCase(model, c),
 });
-const runs = activityOnly
-  ? (await readActivityCases()).map((a) =>
-      a.kind === 'report' ? report(a.case) : checkin(a.case),
-    )
-  : [
-      ...(await readReportCases()).map(report),
-      ...(await readCheckinCases()).map(checkin),
-    ];
+const runs = weeks
+  ? allWeeks.filter((c) => weeks.includes(c.name)).map(checkin)
+  : activityOnly
+    ? (await readActivityCases()).map((a) =>
+        a.kind === 'report' ? report(a.case) : checkin(a.case),
+      )
+    : [...(await readReportCases()).map(report), ...allWeeks.map(checkin)];
 const startedAt = Date.now();
 const rows = [];
 let errors = 0;
@@ -77,7 +84,7 @@ if (stopped) {
   process.exit(1);
 }
 // A row of docs/MODELS.md is about the whole set.
-if (!activityOnly)
+if (!activityOnly && !weeks)
   console.log(
     modelsMdRow({
       provider: settings.provider,

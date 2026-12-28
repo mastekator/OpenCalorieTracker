@@ -13,7 +13,7 @@ declare function brokenWords(node: Node): string[];
 const day = (ago: number) =>
   new Date(Date.now() - ago * DAY_MS).toLocaleDateString('sv');
 
-/** A user of its own: three weeks of food and weigh-ins make the suggestion. */
+/** A user of its own: 30 days of food and weigh-ins make the suggestion, 21 days of food only «wait». */
 async function seed(
   page: Page,
   name: string,
@@ -23,6 +23,7 @@ async function seed(
   noWeighDays = 0,
   /** The norm came from an accepted suggestion, not typed by hand (AC-9.26). */
   adaptive = false,
+  mealDays = 30,
 ) {
   // Through the API: an open admin app queues its own writes, and a switch of user before they
   // are sent brings up «Sign in with another account?» (OCT-1247).
@@ -73,7 +74,7 @@ async function seed(
       });
       expect(w.ok()).toBe(true);
     }
-    if (ago > 21) continue;
+    if (ago > mealDays) continue;
     const meal = await page.request.post('/api/meals', {
       data: {
         clientId: randomUUID(),
@@ -139,6 +140,33 @@ test('Today card opens the check-in, then is gone until next Monday (OCT-905)', 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.remaining')).toBeVisible();
   await expect(card).toHaveCount(0);
+});
+
+test('One week is not enough for a lower target: Today, the check-in and Weight say the same (OCT-1445)', async ({
+  page,
+  browserName,
+}) => {
+  await seed(page, `checkin-wait-${browserName}`, 80, 'en', 0, false, 21);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const title = 'Keeping your target for now';
+  const reason = 'one week isn’t enough to tell';
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Weekly check-in' });
+  await expect(card).toContainText(title);
+  expect(await fits()).toBe(true);
+  await card.getByRole('button', { name: 'Open' }).click();
+  const conclusion = page.getByRole('region', { name: 'Conclusion' });
+  for (const path of ['/weight/checkin', '/weight']) {
+    await page.goto(path);
+    await expect(conclusion).toContainText(title);
+    await expect(conclusion).toContainText(reason);
+    await expect(conclusion.getByRole('button')).toHaveCount(0);
+    expect(await fits()).toBe(true);
+  }
 });
 
 test('Goal reached: switch to maintenance, then undo (OCT-906)', async ({

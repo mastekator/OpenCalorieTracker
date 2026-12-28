@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { MealType } from '../meals.js';
 import type { Profile } from '../norm/schemas.js';
-import {
-  mealShares,
-  roundMissedKcal,
-  sharesOf,
-  type Finding,
-} from './findings.js';
+import { roundMissedKcal, sharesOf, type Finding } from './findings.js';
 import {
   buildReport,
   withoutFalsePace,
@@ -48,6 +43,7 @@ const report = (input: Partial<ReportInput>) =>
     to: '2026-11-08',
     today: '2026-11-08',
     meals: [],
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: null,
@@ -122,17 +118,36 @@ describe('findings: macros in grams', () => {
 
 describe('findings: meals', () => {
   it('shares add up to 100, the remainder to the largest (AC-1.7)', () => {
-    const shares = mealShares([
-      meal(FROM, 100, { type: 'breakfast' }),
-      meal(FROM, 100, { type: 'lunch' }),
-      meal(FROM, 101, { type: 'dinner' }),
-    ])!;
-    expect(shares).toEqual({ breakfast: 33, lunch: 33, dinner: 34, snack: 0 });
-    expect(mealShares([])).toBeNull();
-    // The same from the snapshot's averages, with a type never logged.
-    expect(
-      sharesOf({ breakfast: 50, lunch: 50, dinner: 50.5, snack: null }),
-    ).toEqual(shares);
+    const byType = { breakfast: 100, lunch: 100, dinner: 101, snack: null };
+    // A snapshot made before ADR-0086 has no `drinks`.
+    expect(sharesOf({ byType })).toEqual({
+      breakfast: 33,
+      lunch: 33,
+      dinner: 34,
+      snack: 0,
+      drinks: 0,
+    });
+    expect(sharesOf({ byType, drinks: 99 })).toEqual({
+      breakfast: 25,
+      lunch: 25,
+      dinner: 25,
+      snack: 0,
+      drinks: 25,
+    });
+    expect(sharesOf(report({}).mealTimes)).toBeNull();
+  });
+
+  it('takes the share of a meal from the kcal with drinks (ADR-0086)', () => {
+    const lunch = (kcal: number) =>
+      report({
+        meals: [
+          meal(FROM, 500, { type: 'lunch' }),
+          meal(FROM, 500, { type: 'dinner' }),
+        ],
+        drinks: [{ date: FROM, kcal, proteinG: 0, fatG: 0, carbsG: 0 }],
+      }).findings.find((f) => f.id === 'meal.lunch.share');
+    expect(lunch(0)?.values.share).toBe(50);
+    expect(lunch(250)).toBeUndefined();
   });
 
   it('flags a meal type at 45 % of the kcal or more, with the peak hour', () => {
@@ -265,6 +280,7 @@ function control(
     to: '2026-12-09',
     today: '2026-12-09',
     meals,
+    drinks: [],
     weighings,
     norm: { kcal: 2000, proteinG: 124, fatG: 67, carbsG: 250 },
     plan: { goal: 'lose', kgPerWeek: 0.5 },
@@ -475,6 +491,7 @@ describe('weight block', () => {
         to: '2026-12-09',
         today: '2026-12-09',
         meals: [],
+        drinks: [],
         weighings: [0, 7, 14, 21].map((d) => ({
           date: addDays('2026-11-17', d),
           weightKg: 80,
@@ -649,6 +666,38 @@ describe('unknown pace of the plan (OCT-971)', () => {
     expect(why({ person, profile: false })).toMatchObject({ why: 'minor' });
     expect(why({ person: { ...person, age: 18 } })).toMatchObject({
       why: 'no_pace',
+    });
+  });
+
+  it('a preliminary change: no weight verdict or finding, no block under 18 (ADR-0085)', () => {
+    const of = (more: Partial<ReportInput>) =>
+      report({
+        meals: days([2600, 2600, 2600, 2600, 2600, 2600, 2600]),
+        weighings: [1, 2, 3, 4, 5, 6].map((d) => ({
+          date: addDays(FROM, d),
+          weightKg: 80 - d / 5,
+        })),
+        plan: { goal: 'lose', kgPerWeek: 0.4 },
+        ...more,
+      });
+    const r = of({});
+    expect(r.weight).toMatchObject({ preliminary: true, few: true });
+    expect(r.weightBlock).toEqual({ verdict: 'none', why: 'few' });
+    expect(r.findings.filter((f) => f.topic === 'weight')).toEqual([]);
+    expect(r.takeaway).toBe('days.above');
+    const person = {
+      sex: null,
+      age: 17,
+      heightCm: null,
+      weightKg: null,
+      activity: null,
+    };
+    expect(of({ person }).weightBlock).toMatchObject({ why: 'minor' });
+    expect(of({ person, plan: null }).weightBlock).toMatchObject({
+      why: 'minor',
+    });
+    expect(of({ person, weighings: [] }).weightBlock).toMatchObject({
+      why: 'few',
     });
   });
 

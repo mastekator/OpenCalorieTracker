@@ -29,7 +29,7 @@ import { SEP } from '../../i18n/translate';
 type Props = {
   /** Local today, `YYYY-MM-DD`. */
   today: string;
-  /** Day totals covering at least the window (the 21 days before today). */
+  /** Day totals for `EXPENDITURE_RULES.loadDays` before today. */
   days: readonly DayTotals[];
   weighings: readonly Weighing[];
   /** Daily kcal norm; null: no norm yet. */
@@ -149,7 +149,7 @@ export function BurnCard({
       <p className="burn__odd">
         <TriangleAlert aria-hidden="true" />
         <span>
-          {t('adaptive.odd')}
+          {t('adaptive.odd', { count: e.days })}
           <span className="burn__sub">
             {low
               ? t('adaptive.odd_low', { n: num(plausible.min) })
@@ -168,7 +168,8 @@ export function BurnCard({
             ≈{NB}
             {num(e.kcal)}
           </b>
-          {t('adaptive.value', { days: WINDOW })}
+          <wbr />
+          {t('adaptive.value', { count: e.days })}
         </p>
         {normKcal === null ? (
           <div className="burn__set">
@@ -287,19 +288,14 @@ export function HowItWorksSheet({
       kcal(ate),
       t('adaptive.how_ate_sub', {
         k: e.mealDays,
-        of: WINDOW,
+        count: e.days,
         range: range(e.from, e.to),
       }),
     ],
     [
-      t('adaptive.how_trend'),
-      `${f.signed(f.shown(e.trendChangeKg))}${NB}${f.unit}`,
-      t('adaptive.how_trend_sub', {
-        days: WINDOW,
-        a: f.n1(f.shown(e.trendKg - e.trendChangeKg)),
-        b: f.n1(f.shown(e.trendKg)),
-        unit: f.unit,
-      }),
+      t('adaptive.how_pace'),
+      t('checkin.per_week', { v: `${f.n2(e.kgPerWeek)}${NB}${f.unit}` }),
+      t('adaptive.how_pace_sub', { count: e.days }),
     ],
     [
       t(d >= 0 ? 'adaptive.how_deficit' : 'adaptive.how_surplus'),
@@ -310,9 +306,8 @@ export function HowItWorksSheet({
           ? 'adaptive.how_energy_sub_lb'
           : 'adaptive.how_energy_sub',
         {
-          n: f.n1(f.shown(Math.abs(e.trendChangeKg))),
+          n: f.abs2(e.kgPerWeek),
           per: num(units === 'us' ? KCAL_PER_LB : KCAL_PER_KG),
-          days: WINDOW,
         },
       ),
     ],
@@ -342,6 +337,7 @@ export function HowItWorksSheet({
         {[
           t('adaptive.how_note'),
           t('adaptive.how_window'),
+          t('adaptive.how_lower'),
           t('adaptive.disclaimer'),
         ].map((note) => (
           <p key={note} className="burn-how__note">

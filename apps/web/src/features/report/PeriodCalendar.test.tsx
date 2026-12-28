@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { draftOf } from './fixtures';
+import { draftOf, DRINKS } from './fixtures';
 import { PeriodCalendar } from './PeriodCalendar';
 
 afterEach(cleanup);
@@ -48,10 +48,21 @@ describe('PeriodCalendar', () => {
       'Mon, November 2: on target, 2,100 kcal',
       'Tue, November 3: above target, 2,900 kcal',
       'Wed, November 4: below target, 1,500 kcal',
-      'Thu, November 5: no data',
+      'Thu, November 5: no food entries',
     ]);
     // Days after the period's `to` are drawn, but not buttons.
     expect(screen.getByText('8').tagName).toBe('SPAN');
+  });
+
+  it('a day with drinks only: its kcal and «no food entries» (ADR-0086)', async () => {
+    await show(2100, DRINKS.days);
+    const day = screen.getByRole('button', {
+      name: /^Wed, November 4: no food entries, 210\skcal$/,
+    });
+    fireEvent.click(day);
+    const tip = screen.getByRole('tooltip').textContent;
+    expect(tip).toMatch(/210\skcal/);
+    expect(tip).toContain('no food entries');
   });
 
   it('shows the day tip on the first tap and opens the day on the second', async () => {
@@ -86,7 +97,7 @@ describe('PeriodCalendar', () => {
     expect(labels).toEqual([
       'Mon, November 2: has entries, 2,100 kcal',
       'Tue, November 3: has entries, 2,900 kcal',
-      'Wed, November 4: no data',
+      'Wed, November 4: no food entries',
     ]);
     expect(screen.queryByText('above target')).toBeNull();
     expect(screen.getByText('has entries')).toBeTruthy();

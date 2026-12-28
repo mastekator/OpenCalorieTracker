@@ -6,6 +6,7 @@ import {
   BY_WEIGHT,
   LONG_DISH,
   REVIEW_V2,
+  WEIGHT_GAP,
 } from './fixtures';
 import { WeightWhyCard } from './WeightWhyCard';
 
@@ -17,6 +18,7 @@ const meta = {
     data: BY_WEIGHT.slower,
     text: null,
     units: 'metric',
+    today: '2026-11-08',
     onEnableWeight: fn(),
     onOpenWeight: fn(),
     onSetGoal: fn(),
@@ -78,11 +80,55 @@ export const OnAgainNarrow: Story = { ...OnAgain, globals: w320 };
 export const OnAgainDisabled: Story = {
   args: { ...OnAgain.args, regenerateDisabled: true },
 };
-/** Too few weigh-ins. */
-export const Few: Story = { args: { data: BY_WEIGHT.few } };
-export const FewDark: Story = { ...Few, globals: dark };
-export const FewRussian: Story = { ...Few, globals: ru };
-export const FewNarrow: Story = { ...Few, globals: w320 };
+/** Six weigh-ins over 5 days: the change only, marked as preliminary (ADR-0085). */
+export const Preliminary: Story = {
+  args: { data: WEIGHT_GAP.preliminary.data },
+};
+export const PreliminaryDark: Story = { ...Preliminary, globals: dark };
+export const PreliminaryRussian: Story = { ...Preliminary, globals: ru };
+export const PreliminaryNarrow: Story = { ...Preliminary, globals: w320 };
+export const PreliminaryNarrowRussian: Story = {
+  ...Preliminary,
+  globals: { ...w320, ...ru },
+};
+/** No weigh-ins in a running period. */
+export const NoWeighings: Story = { args: { data: WEIGHT_GAP.none.data } };
+export const NoWeighingsDark: Story = { ...NoWeighings, globals: dark };
+export const NoWeighingsRussian: Story = { ...NoWeighings, globals: ru };
+export const NoWeighingsNarrow: Story = { ...NoWeighings, globals: w320 };
+export const NoWeighingsNarrowRussian: Story = {
+  ...NoWeighings,
+  globals: { ...w320, ...ru },
+};
+/** Fewer than 3 weigh-ins. */
+export const UnderThree: Story = { args: { data: WEIGHT_GAP.underThree.data } };
+export const UnderThreeDark: Story = { ...UnderThree, globals: dark };
+export const UnderThreeRussian: Story = { ...UnderThree, globals: ru };
+export const UnderThreeNarrow: Story = { ...UnderThree, globals: w320 };
+export const UnderThreeNarrowRussian: Story = {
+  ...UnderThree,
+  globals: { ...w320, ...ru },
+};
+/** Enough weigh-ins, too close together. */
+export const ShortSpan: Story = { args: { data: WEIGHT_GAP.shortSpan.data } };
+export const ShortSpanDark: Story = { ...ShortSpan, globals: dark };
+export const ShortSpanRussian: Story = { ...ShortSpan, globals: ru };
+export const ShortSpanNarrow: Story = { ...ShortSpan, globals: w320 };
+export const ShortSpanNarrowRussian: Story = {
+  ...ShortSpan,
+  globals: { ...w320, ...ru },
+};
+/** The period is over: nothing to log. */
+export const Ended: Story = {
+  args: { data: WEIGHT_GAP.shortSpan.data, today: '2026-11-09' },
+};
+export const EndedDark: Story = { ...Ended, globals: dark };
+export const EndedRussian: Story = { ...Ended, globals: ru };
+export const EndedNarrow: Story = { ...Ended, globals: w320 };
+export const EndedNarrowRussian: Story = {
+  ...Ended,
+  globals: { ...w320, ...ru },
+};
 /** No goal to compare with. */
 export const NoGoal: Story = { args: { data: BY_WEIGHT.noGoal } };
 export const NoGoalDark: Story = { ...NoGoal, globals: dark };

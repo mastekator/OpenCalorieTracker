@@ -5,12 +5,7 @@ import {
   type AccountSettingsPatch,
   type Drink,
 } from '@oct/shared';
-import {
-  saveDrink,
-  useCustomDrinks,
-  useDb,
-  useSettings,
-} from '../../data/DataContext';
+import { useDb, useSettings } from '../../data/DataContext';
 import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
@@ -18,9 +13,9 @@ import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Switch } from '../../ui/Switch/Switch';
-import { useUndoDelete } from '../diary/undoDelete';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { useDeleteDrink } from '../water/useDeleteDrink';
+import { useOwnDrinks } from '../water/useOwnDrinks';
 import './settings.css';
 import { SEP } from '../../i18n/translate';
 
@@ -34,11 +29,9 @@ export function DrinksScreen() {
   const db = useDb();
   const online = useOnline();
   const settings = useSettings();
-  const { hidden: deleting } = useUndoDelete();
   const deleteOwn = useDeleteDrink();
-  const own = useCustomDrinks()
-    ?.filter((d) => !deleting.has(`custom:${d.id}`))
-    .sort((a, b) => a.id - b.id);
+  const drinks = useOwnDrinks();
+  const own = drinks.own?.sort((a, b) => a.id - b.id);
   // undefined: closed; null: a new drink.
   const [open, setOpen] = useState<Drink | null | undefined>();
   const addRow = useRef<HTMLDivElement>(null);
@@ -128,8 +121,9 @@ export function DrinksScreen() {
         <CustomDrinkSheet
           drink={open ?? undefined}
           online={online}
+          own={own}
           onSave={async (input) => {
-            await saveDrink(db, input, open?.id);
+            await drinks.save(input, open ?? undefined);
             setOpen(undefined);
           }}
           onDelete={open ? () => remove(open) : undefined}

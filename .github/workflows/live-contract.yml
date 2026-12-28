@@ -19,6 +19,10 @@ on:
             check-refine,
           ]
         default: live-contract
+      checkin_weeks:
+        description: 'check-report only: names from test-report/checkin-cases.json, comma-separated, run instead of the activity cases'
+        type: string
+        default: ''
       provider:
         description: google uses the GEMINI_API_KEY secret, anthropic uses ANTHROPIC_API_KEY (paid)
         type: choice
@@ -77,6 +81,6 @@ jobs:
         env:
           SCRIPT: ${{ inputs.script || 'live-contract' }}
           # The answers are read by eye; the cases hold made-up data only.
-          ARGS: ${{ inputs.script == 'check-ideas' && '--text' || inputs.script == 'check-report' && '--activity --text' || '' }}
+          ARGS: ${{ inputs.script == 'check-ideas' && '--text' || inputs.script == 'check-report' && (inputs.checkin_weeks && format('--text --checkin={0}', inputs.checkin_weeks) || '--activity --text') || '' }}
           AI_MODEL: ${{ inputs.provider == 'anthropic' && inputs.anthropic_model || vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           AI_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || inputs.provider != 'anthropic' && secrets.GEMINI_API_KEY || '' }}

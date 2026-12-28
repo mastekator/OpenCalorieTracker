@@ -10,6 +10,7 @@ import {
   addDays,
   nextCheckinDay,
   type AccountSettings,
+  type DayTotals,
   type MeResponse,
   type ProfileRequest,
   type ProfileResponse,
@@ -40,15 +41,16 @@ const profile = (manual: ProfileResponse['manual']): ProfileResponse => ({
   manual,
   rev: 3,
 });
-// 21 days of 2000 kcal at a steady weight: ≈ 2000 burnt, 2500 → 2250 (the step limit).
-const days = Array.from({ length: 21 }, (_, i) => ({
-  date: addDays(today, i - 21),
-  meals: 2,
-  kcal: 2000,
-  proteinG: 0,
-  fatG: 0,
-  carbsG: 0,
-}));
+// 42 days of 2000 kcal at a steady weight: ≈ 2000 burnt, 2500 → 2250 (the step limit).
+const daysOf = (n: number, kcal = 2000) =>
+  Array.from({ length: n }, (_, i) => ({
+    date: addDays(today, i - n),
+    meals: 2,
+    kcal,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+  }));
 
 let rev = 3;
 let puts: ProfileRequest[] = [];
@@ -56,13 +58,27 @@ let puts: ProfileRequest[] = [];
 async function show(
   manual: ProfileResponse['manual'] = MANUAL,
   settings: Partial<AccountSettings> = {},
+  {
+    days = daysOf(42),
+    goal = {},
+    bump = () => 0,
+  }: {
+    days?: DayTotals[];
+    goal?: Partial<ProfileResponse['profile']>;
+    /** Kg on top of the steady 80, `ago` days before today. */
+    bump?: (ago: number) => number;
+  } = {},
 ) {
   const db = await openUserDb(USER.id);
-  await db.put('kv', profile(manual), 'profile');
+  const p = profile(manual);
+  await db.put('kv', { ...p, profile: { ...p.profile, ...goal } }, 'profile');
   await db.put('kv', 3, 'rev');
   await db.put('kv', { locale: 'en', ...settings } as never, 'settings');
   for (let i = 1; i <= 30; i++)
-    await db.put('weighings', { date: addDays(today, -i), weightKg: 80 });
+    await db.put('weighings', {
+      date: addDays(today, -i),
+      weightKg: 80 + bump(i),
+    });
   db.close();
   render(
     <I18nProvider>
@@ -153,6 +169,80 @@ describe('NormOffer (ADR-0045 §3)', () => {
     });
     db.close();
     expect(puts).toEqual([]);
+  });
+
+  describe('«Keeping your target for now» (ADR-0087 §4)', () => {
+    const wait = () => screen.queryByRole('region', { name: 'Conclusion' });
+    const over = { days: daysOf(42, 2700) };
+    const gone = async () => {
+      // Long enough for the local copy to load (the same wait shows it when on).
+      await new Promise((r) => setTimeout(r, 50));
+      expect(wait()).toBeNull();
+      expect(offer()).toBeNull();
+    };
+    /** Losing: 2700 eaten and burnt, so the formula asks for less than 2500. */
+    const lose = { goal: 'lose', targetWeightKg: 70 } as const;
+
+    it('says why, without a new number or buttons; «Keep as is» does not hide it', async () => {
+      await show(
+        MANUAL,
+        { normSnoozedUntil: addDays(today, 5) },
+        { ...over, goal: lose },
+      );
+      const text = (await screen.findByRole('region', { name: 'Conclusion' }))
+        .textContent;
+      expect(text).toContain('Keeping your target for now');
+      expect(text).toContain(
+        'You averaged 2,700 kcal a day over 3 weeks, with a target of 2,500.',
+      );
+      expect(offer()).toBeNull();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('a spike holds a higher target too', async () => {
+      await show(
+        { ...MANUAL, kcal: 1700 },
+        {},
+        {
+          bump: (ago) => (ago > 7 && ago <= 12 ? 2 : 0),
+        },
+      );
+      expect(
+        (await screen.findByRole('region', { name: 'Conclusion' })).textContent,
+      ).toContain('Your weight recently went up and is coming back');
+    });
+
+    it('is hidden with suggestions off and for 7 days after «Apply»', async () => {
+      await show(
+        MANUAL,
+        { normSuggestEnabled: false },
+        { ...over, goal: lose },
+      );
+      await gone();
+      cleanup();
+      await show(
+        { ...MANUAL, adaptiveAt: addDays(today, -6) },
+        {},
+        { ...over, goal: lose },
+      );
+      await gone();
+      cleanup();
+      await show(
+        { ...MANUAL, adaptiveAt: addDays(today, -7) },
+        {},
+        { ...over, goal: lose },
+      );
+      await waitFor(() => expect(wait()).toBeTruthy());
+    });
+
+    it('is hidden while «Goal reached» waits for an answer', async () => {
+      const reached = { ...over, goal: { ...lose, targetWeightKg: 80 } };
+      await show(MANUAL, {}, reached);
+      await gone();
+      cleanup();
+      await show(MANUAL, { goalKeptAtKg: 80 }, reached);
+      await waitFor(() => expect(wait()).toBeTruthy());
+    });
   });
 
   it('is hidden with suggestions turned off', async () => {

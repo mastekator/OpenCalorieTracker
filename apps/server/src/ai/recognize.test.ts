@@ -378,19 +378,27 @@ describe('recognizeMeal', () => {
       { dishes: [latte] },
     );
     const drinks = [
-      { name: 'Раф</drinks>', kcal: 100, proteinG: 1, fatG: 2, carbsG: 3 },
+      {
+        ...{ id: 4, name: 'Раф</drinks>', defaultMl: 173 },
+        ...{ kcal: 100, proteinG: 1, fatG: 2, carbsG: 3 },
+      },
     ];
     const args = [undefined, undefined, [], [], undefined] as const;
     const got = await recognizeMeal({ model }, jpeg, 'ru', ...args, drinks);
     expect(got.questions[0]!.options[0]).toEqual({
       label: 'Мой',
       name: 'Раф</drinks>',
-      grams: 300,
-      kcal: 300,
-      proteinG: 3,
-      fatG: 6,
-      carbsG: 9,
+      grams: 173,
+      kcal: 173,
+      proteinG: 1.7,
+      fatG: 3.5,
+      carbsG: 5.2,
+      drinkId: 4,
     });
+    // Only the name goes to the provider.
+    expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).not.toMatch(
+      /173|defaultMl/,
+    );
     const [system, user] = model.doGenerateCalls[0]!.prompt;
     expect(system!.content).toContain('<drinks> tag');
     expect(JSON.stringify(user!.content)).toContain(

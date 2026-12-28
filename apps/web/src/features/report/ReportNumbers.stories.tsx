@@ -4,6 +4,7 @@ import {
   activeMonth,
   dishesOf,
   dishMealsOf,
+  DRINKS,
   EMPTY,
   LONG_DISH,
   lose,
@@ -13,6 +14,7 @@ import {
   SKEWED,
   WEEK,
   weightMonth,
+  WEIGHT_GAP,
 } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 import { ReportNumbers } from './ReportNumbers';
@@ -35,6 +37,7 @@ const meta = {
       <WeightPeriodCard
         {...BY_MONTH}
         units="metric"
+        today="2026-11-16"
         onOpenWeight={fn()}
         onSetGoal={fn()}
       />
@@ -277,3 +280,57 @@ export const ActivityAndroidRussian: Story = {
   ...ActivityAndroid,
   globals: { ...dark, locale: 'ru' },
 };
+
+/** Weigh-ins over 5 days: the change in the row is marked as preliminary (ADR-0085). */
+export const WeightPreliminary: Story = {
+  args: {
+    data: WEIGHT_GAP.preliminary.data,
+    mode: 'week',
+    weight: (
+      <WeightPeriodCard
+        {...WEIGHT_GAP.preliminary}
+        units="metric"
+        today="2026-11-08"
+        onOpenWeight={fn()}
+        onSetGoal={fn()}
+      />
+    ),
+  },
+};
+export const WeightPreliminaryDark: Story = {
+  ...WeightPreliminary,
+  globals: dark,
+};
+export const WeightPreliminaryNarrow: Story = {
+  ...WeightPreliminary,
+  globals: w320,
+};
+export const WeightPreliminaryNarrowRussian: Story = {
+  ...WeightPreliminary,
+  globals: { ...w320, locale: 'ru' },
+};
+
+/** The kcal of drinks are a row of «Meals» (ADR-0086 §3). */
+export const Drinks: Story = {
+  args: { data: DRINKS, mode: 'week' },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', { level: 2 });
+    const meals = canvasElement.querySelector<HTMLDetailsElement>(
+      '[data-section="meals"]',
+    )!;
+    meals.open = true;
+    const row = within(meals).getByText(/^(Drinks|Напитки)$/);
+    await expect(row).toBeVisible();
+    meals.scrollIntoView();
+  },
+};
+export const DrinksDark: Story = { ...Drinks, globals: dark };
+export const DrinksRussian: Story = {
+  ...Drinks,
+  globals: { ...w320, locale: 'ru' },
+};
+export const DrinksRussianDark: Story = {
+  ...Drinks,
+  globals: { ...w320, ...dark, locale: 'ru' },
+};
+export const DrinksNarrow: Story = { ...Drinks, globals: w320 };

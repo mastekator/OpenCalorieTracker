@@ -20,6 +20,7 @@ import {
   checkinDays,
   checkinEnergy,
   checkinOf,
+  checkinWaits,
   checkinWeighings,
   EXPLAIN_LONG,
   explainMove,
@@ -62,7 +63,6 @@ const meta = {
   args: {
     c: checkinOf(),
     today: CHECKIN_TODAY,
-    weighings: checkinWeighings(60),
     normKcal: CHECKIN_NORM.kcal,
     adaptiveAt: null,
     snoozedUntil: null,
@@ -109,6 +109,25 @@ export const Fits: Story = {
 };
 export const FitsDark: Story = { ...Fits, globals: dark };
 export const FitsRussian: Story = { ...Fits, globals: ru };
+/** The target stays for now, one story per reason (OCT-1443). */
+export const WaitSpikeUp: Story = { args: { c: checkinWaits('spike_up') } };
+export const WaitSpikeUpDark: Story = { ...WaitSpikeUp, globals: dark };
+export const WaitSpikeUpRussian: Story = { ...WaitSpikeUp, globals: ru };
+export const WaitSpikeDown: Story = { args: { c: checkinWaits('spike_down') } };
+export const WaitSpikeDownRussian: Story = { ...WaitSpikeDown, globals: ru };
+export const WaitNotTried: Story = { args: { c: checkinWaits('not_tried') } };
+export const WaitNotTriedRussian: Story = { ...WaitNotTried, globals: ru };
+export const WaitNotTriedRussianDark: Story = {
+  ...WaitNotTried,
+  globals: { ...dark, ...ru },
+};
+export const WaitNotRepeated: Story = {
+  args: { c: checkinWaits('not_repeated') },
+};
+export const WaitNotRepeatedRussian: Story = {
+  ...WaitNotRepeated,
+  globals: ru,
+};
 /** After «Keep as is»: until next Monday. */
 export const Kept: Story = {
   args: {
@@ -145,7 +164,6 @@ const threeAt75 = checkinWeighings(3).map((w) => ({ ...w, weightKg: 75 }));
 export const GoalReachedNoPace: Story = {
   args: {
     c: checkinOf({ weighings: threeAt75 }),
-    weighings: threeAt75,
     maintenance: { kcal: 2700, burn: false },
   },
 };
@@ -208,7 +226,6 @@ export const NotEnoughData: Story = {
       days: checkinDays(2000, 3),
       weighings: checkinWeighings(6, -0.05, 3),
     }),
-    weighings: checkinWeighings(6, -0.05, 3),
   },
 };
 export const NotEnoughDataDark: Story = { ...NotEnoughData, globals: dark };
@@ -220,7 +237,6 @@ export const NotEnoughDataRussian: Story = {
 export const WeightFew: Story = {
   args: {
     c: checkinOf({ weighings: checkinAfterGap('2026-11-22') }),
-    weighings: checkinAfterGap('2026-11-22'),
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
@@ -279,7 +295,6 @@ export const Extreme320: Story = {
       days: checkinDays(12345),
       weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
     }),
-    weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
     normKcal: 10000,
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
@@ -356,7 +371,6 @@ const active = (
       typeof energy === 'string'
         ? CHECKIN_ENERGY[energy]
         : checkinEnergy(energy, 23456),
-    weighings: checkinWeighings(60, -0.01),
     ...o,
   }),
 });
@@ -435,7 +449,6 @@ export const ActivityNoBaselineRussianDark: Story = {
 export const ActivityGain: Story = {
   args: active('above', {
     profile: { ...CHECKIN_PROFILE, goal: 'gain', targetWeightKg: 100 },
-    weighings: checkinWeighings(60, 0.005),
   }),
 };
 export const ActivityGainDark: Story = { ...ActivityGain, globals: dark };
@@ -553,6 +566,20 @@ export const ActivityHow320LargestTextRussianDark: Story = {
   ...ActivityHow320LargestTextRussian,
   globals: { ...ru, ...dark, ...phone320 },
 };
+/** The longest reason at 320 px and the largest text: nothing is cut. */
+export const Wait320LargestTextRussian: Story = {
+  args: { c: checkinWaits('not_tried', 12345), normKcal: 11111 },
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/За 3 недели|over 3 weeks/);
+    await expect(pastBox(canvasElement, '.offer')).toEqual([]);
+  },
+};
+export const Wait320LargestText: Story = {
+  ...Wait320LargestTextRussian,
+  globals: phone320,
+};
 /** The same sheet of the expenditure row (`BurnCard`). */
 export const BurnHow320LargestTextRussian: Story = {
   decorators: [largestText],
@@ -561,6 +588,18 @@ export const BurnHow320LargestTextRussian: Story = {
     fireEvent.click(
       await within(canvasElement).findByRole('button', {
         name: /^(Actual expenditure|Фактический расход)/,
+      }),
+    );
+  }),
+};
+/** The same sheet of the pace row. */
+export const PaceHow320LargestTextRussian: Story = {
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: /^(Pace to goal|Темп к цели)/,
       }),
     );
   }),

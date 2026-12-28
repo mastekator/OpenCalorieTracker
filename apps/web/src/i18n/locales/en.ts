@@ -1658,7 +1658,10 @@ export const en = {
   },
   adaptive: {
     title: 'Actual expenditure',
-    value: 'kcal a day\u00a0· last {days} days',
+    value: {
+      one: 'kcal a day\u00a0· last\u00a0{count}\u00a0day',
+      other: 'kcal a day\u00a0· last\u00a0{count}\u00a0days',
+    },
     bar_burn: 'Burned',
     bar_target: 'Target',
     bars_sr: 'Burned {burn} kcal, target {target} kcal',
@@ -1687,31 +1690,46 @@ export const en = {
     few_food_ok: 'Food entries — {k} of {of} days',
     few_date: 'Estimate available on {date}',
     few_date_sub: 'Needs 2 weeks since your first weigh-in',
-    odd: 'The data looks unusual — check your entries and weigh-ins for the last 3 weeks.',
+    odd: {
+      one: 'The data looks unusual\u00a0— check your entries and weigh-ins for the last {count} day.',
+      other:
+        'The data looks unusual\u00a0— check your entries and weigh-ins for the last {count} days.',
+    },
     odd_low:
       'The estimate came out under {n} kcal, which is very unlikely. Usually some food wasn’t logged or a weigh-in has a typo.',
     odd_high:
       'The estimate came out over {n} kcal, which is very unlikely. Check your weigh-ins for a typo.',
     how: 'How it works',
     how_ate: 'You ate on average',
-    how_ate_sub: '{k} of {of} days with food entries, {range}',
-    how_trend: 'Weight trend',
-    how_trend_sub: 'over {days} days: {a} → {b} {unit}',
+    how_ate_sub: {
+      one: '{k} of {count} day with food entries, {range}',
+      other: '{k} of {count} days with food entries, {range}',
+    },
+    how_pace: 'Weight pace',
+    how_pace_sub: {
+      one: 'over {count} day, from every weigh-in',
+      other: 'over {count} days, from every weigh-in',
+    },
     how_deficit: '≈ daily deficit',
     how_surplus: '≈ daily surplus',
-    how_energy_sub: '{n} kg × {per} kcal ÷ {days} days',
-    how_energy_sub_lb: '{n} lb × {per} kcal ÷ {days} days',
+    how_energy_sub: '{n} kg × {per} kcal ÷ 7 days',
+    how_energy_sub_lb: '{n} lb × {per} kcal ÷ 7 days',
     how_burn: 'Expenditure',
     how_burn_sub: '{ate} {sign} {d} — what you burn a day',
     how_note:
       'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.',
     how_window:
-      'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.',
+      'We take 21 to 42 days up to yesterday: the more you’ve logged, the longer the period and the better the estimate. Days without entries are left out of the average.',
+    how_lower:
+      'Your target changes only when you tap Apply. We suggest a lower target only when the result repeats two weeks in a row and you ate close to your target.',
     kcal: '{n} kcal',
     offer_label: 'Suggested target change',
     offer_aria: 'New target {new} instead of {old} kcal',
-    offer:
-      'From your weight and food log over 3 weeks, you burn ≈\u00a0{kcal} kcal a day.',
+    offer: {
+      one: 'From your weight and food log over {count} day, you burn ≈\u00a0{kcal} kcal a day.',
+      other:
+        'From your weight and food log over {count} days, you burn ≈\u00a0{kcal} kcal a day.',
+    },
     step: 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.',
     floor:
       'This is the app’s lower limit: we never suggest less than {floor}\u00a0kcal.',
@@ -1773,6 +1791,7 @@ export const en = {
     card_offer: 'A target suggestion is ready',
     card_goal: 'Goal reached',
     card_few: 'Not enough data for a conclusion',
+    card_wait: 'Keeping your target for now',
     card_open: 'Open',
     card_dismiss: 'Dismiss weekly check-in',
     card_dismissed: 'The check-in stays on the Weight screen',
@@ -1837,18 +1856,33 @@ export const en = {
     weight_log: 'Log weight',
     pace: 'Pace to goal',
     per_week: '{v} a week',
-    pace_plan: 'Plan {v} a week',
-    pace_left: '{v} to goal',
-    pace_reached: 'Goal weight {v} reached',
-    pace_no_goal: 'No goal set',
+    pace_plan: 'plan {v} a week',
+    pace_left: '{v}\u00a0to\u00a0goal',
+    pace_reached: 'goal weight {v} reached',
+    pace_no_goal: 'no goal set',
     pace_set_goal: 'Set a goal',
-    pace_maintain: 'Goal: maintain weight',
+    pace_maintain: 'goal: maintain weight',
     burn_value: '≈ {kcal} kcal a day',
-    burn_window: 'last {days} days',
+    burn_window: {
+      one: 'last\u00a0{count}\u00a0day',
+      other: 'last\u00a0{count}\u00a0days',
+    },
     odd: 'The data looks unusual',
-    odd_sub: 'Check your entries and weigh-ins for the last 3 weeks',
+    odd_sub: {
+      one: 'Check your entries and weigh-ins for the last {count} day',
+      other: 'Check your entries and weigh-ins for the last {count} days',
+    },
     verdict: 'Conclusion',
     fits: 'Your target fits',
+    wait: 'Keeping your target for now',
+    wait_spike_up:
+      'Your weight recently went up and is coming back, probably water. We’ll wait a week and check again.',
+    wait_spike_down:
+      'Your weight recently dipped and is coming back, probably water. We’ll wait a week and check again.',
+    wait_not_tried:
+      'You averaged {avg} kcal a day over 3 weeks, with a target of {target}. Try keeping to {target} first: that will show whether it fits.',
+    wait_not_repeated:
+      'You may be burning less than we estimated, but one week isn’t enough to tell. We’ll check again in the next check-in.',
     fits_deficit:
       'You burn ≈ {kcal} kcal and your target is {target} kcal: that’s your planned deficit. No change needed.',
     fits_surplus:
@@ -1877,8 +1911,11 @@ export const en = {
     few: 'Not enough data yet to judge your target',
     few_body: 'It needs your actual expenditure. Still needed:',
     no_verdict: 'No conclusion on your target',
-    no_verdict_body:
-      'The data looks unusual. Check your entries and weigh-ins for the last 3 weeks.',
+    no_verdict_body: {
+      one: 'The data looks unusual. Check your entries and weigh-ins for the last {count} day.',
+      other:
+        'The data looks unusual. Check your entries and weigh-ins for the last {count} days.',
+    },
     no_target: 'No target set',
     no_target_body: 'Set a target and we’ll compare it with your expenditure.',
     set_target: 'Set a target',
@@ -1900,15 +1937,18 @@ export const en = {
     },
     how_weight_note:
       'The trend is the smoothed weight line from the chart. It removes day-to-day swings, so it differs from the number on the scale.',
-    how_trend21: 'Weight trend over 21 days',
     how_pace: 'Pace',
-    how_pace_sub: '{v} ÷ 3 weeks',
+    how_pace_sub: {
+      one: '{range}, {count} day',
+      other: '{range}, {count} days',
+    },
     how_plan: 'Plan from Profile',
+    how_plan_maintain: 'Goal: maintain weight',
     how_plan_sub: '“On plan” means within ±25%: {a} to {b}',
     how_to_goal: 'To goal',
     how_to_goal_sub: 'trend {w} − goal weight {g}',
     how_pace_note:
-      'Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.',
+      'The pace uses every weigh-in in this period, not just the first and the last. So a few days of extra water barely change it, and it may differ from the trend line on the chart.',
   },
   weight_screen: {
     import: 'Import weigh-ins from CSV',
@@ -4478,6 +4518,7 @@ export const en = {
     edit: 'Drink',
     name: 'Name',
     name_err: 'Enter a name',
+    name_taken: 'You already have a drink with this name',
     per100: 'Per 100\u00a0ml',
     kcal: 'Calories',
     protein: 'Protein',
@@ -4871,17 +4912,34 @@ export const en = {
       fast_gain_text:
         'Fast gain adds more fat than muscle. Discuss the plan with a professional.',
       fast_percent: 'This is more than 1% of body weight a week.',
-      no_data:
-        'Without weigh-ins there is no way to tell why the weight moved or stalled',
+      off_title: 'Weight isn’t included in this report',
+      preliminary_title: 'Weight by trend: {change}, preliminary',
+      preliminary: {
+        one: '{count} weigh-in from {from} to {to}. Judging the pace takes at least 6 days between the first and the last: over a shorter time water moves the weight a lot.',
+        other:
+          '{count} weigh-ins from {from} to {to}. Judging the pace takes at least 6 days between the first and the last: over a shorter time water moves the weight a lot.',
+      },
+      none_title: 'No weigh-ins in this period',
+      none: 'Without them there is no way to tell why the weight moved or stalled.',
+      little_title: 'Not enough data for a weight trend',
+      little_title_past: 'There wasn’t enough data for a weight trend',
+      logged: {
+        one: '{count} weigh-in this period.',
+        other: '{count} weigh-ins this period.',
+      },
+      under_three: {
+        one: '{count} weigh-in this period. The trend needs at least 3.',
+        other: '{count} weigh-ins this period. The trend needs at least 3.',
+      },
+      short_span: {
+        one: '{count} weigh-in from {from} to {to}. The first and the last need to be at least 6 days apart.',
+        other:
+          '{count} weigh-ins from {from} to {to}. The first and the last need to be at least 6 days apart.',
+      },
       off: 'Weight is turned off in report settings.',
       off_saved: 'This report was made without weight.',
       on_again:
         'Weight is on. It will appear once the report is created again.',
-      few: {
-        one: '{count} weigh-in this period. The trend needs at least 3, with 7 days between the first and the last.',
-        other:
-          '{count} weigh-ins this period. The trend needs at least 3, with 7 days between the first and the last.',
-      },
       no_goal: 'Set a goal to compare your weight with the plan',
       set_goal: 'Set a goal',
       no_pace: 'Fill in your profile to compare your weight with the plan',
@@ -4909,7 +4967,7 @@ export const en = {
       in: 'on target',
       above: 'above target',
       below: 'below target',
-      none: 'no data',
+      none: 'no food entries',
       plain: 'has entries',
       future: 'not yet',
     },
@@ -4917,7 +4975,7 @@ export const en = {
       in: 'on target ±10%',
       above: 'above target',
       below: 'below target',
-      none: 'no data',
+      none: 'no food entries',
       plain: 'has entries',
     },
     day: {
@@ -4946,7 +5004,7 @@ export const en = {
           other: '{count} days in a row below target: {range}',
         },
       },
-      none: 'No data: {dates}',
+      none: 'No food entries: {dates}',
     },
     kcal: {
       title: 'Calories',
@@ -4964,9 +5022,9 @@ export const en = {
       days_unit: 'd',
       bar: '{x} of {y} kcal eaten',
       foot: {
-        one: 'Target {norm} × {count} day. Days with no data aren’t averaged.',
+        one: 'Target {norm} × {count} day. Days with no food entries aren’t averaged.',
         other:
-          'Target {norm} × {count} days. Days with no data aren’t averaged.',
+          'Target {norm} × {count} days. Days with no food entries aren’t averaged.',
       },
     },
     norm_changed: 'Compared with your current target',
@@ -5061,13 +5119,8 @@ export const en = {
           'By the trend of {count} weigh-ins with body fat. Home scales estimate body fat roughly — a guide, not a measurement.',
       },
       add: 'Log weight',
-      few: {
-        one: '{count} weigh-in: {list}',
-        other: '{count} weigh-ins: {list}',
-      },
-      few_note:
-        'Trend and verdict need 3 weigh-ins at least 7 days apart, first to last.',
-      none: 'No weigh-ins in this period, so there’s no telling whether the plan works.',
+      preliminary: '{change}, preliminary',
+      preliminary_sub: 'preliminary',
     },
     meals: {
       title: 'By meal',
@@ -5189,7 +5242,7 @@ export const en = {
       send_failed: 'Couldn’t send the file. Try again.',
       title_line: 'Period report: {period}',
       days_line:
-        'On target {in}\u00a0d\u00a0· above {above}\u00a0· below {below}\u00a0· no data {none}',
+        'On target {in}\u00a0d\u00a0· above {above}\u00a0· below {below}\u00a0· no food entries {none}',
       good: 'What went well',
       improve: 'What to improve',
       gap: 'Gaps in the diary',
@@ -6483,6 +6536,7 @@ export const en = {
     export_too_large:
       'The export is over 4 GB. Choose a shorter period or leave out photos',
     photo_in_use: 'This photo is already attached to another meal',
+    drink_name_taken: 'You already have a drink with this name',
     already_copied: 'You already have a copy of this recipe',
     recipe_changed: 'The recipe changed on another device',
     cook_undo_expired: 'Cooking can only be undone within 7 days',

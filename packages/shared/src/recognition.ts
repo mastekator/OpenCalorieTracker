@@ -95,6 +95,8 @@ export const aiQuestionSchema = z.object({
   guess: z.number(),
   /** «What is it?»: options are different dishes, asked without the kcal threshold (ADR-0062 §1). */
   what: z.boolean().nullable().optional(),
+  /** From the server: «Is this your drink?», made by the app and not the model (ADR-0062 §3). */
+  app: z.literal(true).optional(),
   options: z.array(
     z.object({
       label: z.string(),
@@ -112,6 +114,8 @@ export const aiQuestionSchema = z.object({
       recipeId: z.number().optional(),
       /** From the model: the name of one of the user's drinks this option is (ADR-0062 §3); never sent to the client. */
       ownDrink: z.string().nullable().optional(),
+      /** From the server: the id of the user's own drink this option is (ADR-0062 §3). */
+      drinkId: z.number().optional(),
       /** From the server: the share this option of «How much is edible?» applies. */
       edible: edibleSchema.optional(),
     }),

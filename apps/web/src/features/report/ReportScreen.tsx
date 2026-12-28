@@ -35,6 +35,7 @@ import {
   useDb,
   useEnergyDays,
   useNorm,
+  useDrinkEntries,
   usePeriod,
   useProfile,
   useSettings,
@@ -388,6 +389,7 @@ function Draft({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const meals = useWholePeriod(from, to);
+  const drinks = useDrinkEntries(from, to);
   const weighings = useWeighings();
   const profile = useProfile();
   const units = useUnits();
@@ -399,7 +401,14 @@ function Draft({
   const energy = useEnergyDays(addDays(from, -ACTIVITY_BASELINE_DAYS), to);
   const norm = useNorm(today);
   const data = useMemo(() => {
-    if (!meals || !weighings || !energy || !profile || norm === undefined)
+    if (
+      !meals ||
+      !drinks ||
+      !weighings ||
+      !energy ||
+      !profile ||
+      norm === undefined
+    )
       return undefined;
     const p = profile.profile;
     // The same input as the server's snapshot (reports/routes.ts reportInput).
@@ -408,6 +417,7 @@ function Draft({
       to,
       today,
       meals,
+      drinks,
       weighings: withWeight ? weighings : [],
       norm: norm && {
         kcal: norm.kcal,
@@ -439,6 +449,7 @@ function Draft({
     to,
     today,
     meals,
+    drinks,
     weighings,
     energy,
     profile,
@@ -501,6 +512,7 @@ function Draft({
             data={data}
             text={null}
             units={units}
+            today={today}
             onEnableWeight={() =>
               navigate(reportSettingsFrom(reportPath(from, to)))
             }
@@ -516,6 +528,7 @@ function Draft({
             data={data}
             weighings={weighings}
             units={units}
+            today={today}
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate(GOAL_PATH)}
           />
@@ -924,6 +937,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             text={textV2(report, card)}
             units={units}
+            today={today}
             onEnableWeight={() =>
               navigate(
                 reportSettingsFrom(
@@ -952,6 +966,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             weighings={weighings}
             units={units}
+            today={today}
             text={text?.weight}
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate(GOAL_PATH)}

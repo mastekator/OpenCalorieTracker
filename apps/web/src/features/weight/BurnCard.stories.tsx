@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
+import { largestText, pastBox } from '../../../.storybook/largeText';
 import { addDays } from '@oct/shared';
 import { BurnCard } from './BurnCard';
+import { NormWait } from './NormWait';
 import { OfferCard } from './OfferCard';
 import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
 
@@ -15,8 +17,8 @@ const meta = {
   ],
   args: {
     today: BURN_TODAY,
-    // 2,000 kcal a day and a −0.6 kg trend over 3 weeks → ≈ 2,220.
-    days: burnDays(2000),
+    // 2,000 kcal a day and −0.2 kg a week over 42 days → ≈ 2,220.
+    days: burnDays(2000, 42),
     weighings: burnWeighings(120, -0.6 / 21, 1, 85),
     normKcal: 1800,
     units: 'metric',
@@ -48,6 +50,7 @@ export const WithOffer: Story = {
         }}
         currentKcal={1800}
         burnKcal={2220}
+        burnDays={42}
         online
         onApply={() => {}}
         onLater={() => {}}
@@ -59,6 +62,53 @@ export const WithOfferDark: Story = { ...WithOffer, globals: dark };
 export const WithOfferRussian: Story = {
   ...WithOffer,
   globals: { locale: 'ru' },
+};
+/** The target stays for now (ADR-0087 §4): the reason, no new number, no buttons. */
+export const Waiting: Story = {
+  args: {
+    normKcal: 1850,
+    offer: (
+      <NormWait
+        wait={{ kind: 'wait', reason: 'not_tried', avgKcal: 2000 }}
+        currentKcal={1850}
+      />
+    ),
+    checkinHref: '/weight/checkin',
+  },
+};
+export const WaitingDark: Story = { ...Waiting, globals: dark };
+export const WaitingRussian: Story = {
+  ...Waiting,
+  globals: { locale: 'ru' },
+};
+export const WaitingRussianDark: Story = {
+  ...Waiting,
+  globals: { ...dark, locale: 'ru' },
+};
+export const WaitingSpike: Story = {
+  args: {
+    ...Waiting.args,
+    offer: (
+      <NormWait
+        wait={{ kind: 'wait', reason: 'spike_up', avgKcal: 2000 }}
+        currentKcal={1850}
+      />
+    ),
+  },
+};
+/** The longest reason at 320 px and the largest text: nothing is cut. */
+export const Waiting320LargestTextRussian: Story = {
+  ...Waiting,
+  decorators: [largestText],
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/За 3 недели|over 3 weeks/);
+    await expect(pastBox(canvasElement, '.offer')).toEqual([]);
+    const right = (selector: string) =>
+      canvasElement.querySelector(selector)!.getBoundingClientRect().right;
+    await expect(right('.offer')).toBeLessThanOrEqual(right('.burn'));
+    await expect(right('.burn__v b')).toBeLessThanOrEqual(right('.burn'));
+  },
 };
 export const Matches: Story = { args: { normKcal: 2200 } };
 export const MatchesDark: Story = { ...Matches, globals: dark };
@@ -86,11 +136,14 @@ export const WeighInsTooCloseDark: Story = {
 };
 /** E-9: under 1,000 kcal: little logged food while the weight goes up. */
 export const UnusualLow: Story = {
-  args: { days: burnDays(900), weighings: burnWeighings(120, 1 / 21, 1, 80) },
+  args: {
+    days: burnDays(900, 42),
+    weighings: burnWeighings(120, 1 / 21, 1, 80),
+  },
 };
 export const UnusualLowDark: Story = { ...UnusualLow, globals: dark };
 /** Over 5,000 kcal. */
-export const UnusualHigh: Story = { args: { days: burnDays(5100) } };
+export const UnusualHigh: Story = { args: { days: burnDays(5100, 42) } };
 export const UnusualHighDark: Story = { ...UnusualHigh, globals: dark };
 /** E-10: offline, computed from the local copy. */
 export const Offline: Story = { args: { online: false } };
@@ -108,6 +161,18 @@ export const HowItWorks: Story = { play: openHow };
 export const HowItWorksDark: Story = { play: openHow, globals: dark };
 export const HowItWorksRussian: Story = {
   play: openHow,
+  globals: { locale: 'ru' },
+};
+/** 23 days while the weight goes up: the window is not whole weeks. */
+export const HowItWorks23Days: Story = {
+  args: {
+    days: burnDays(2459, 23),
+    weighings: burnWeighings(23, 0.09 / 7, 1, 70),
+  },
+  play: openHow,
+};
+export const HowItWorks23DaysRussian: Story = {
+  ...HowItWorks23Days,
   globals: { locale: 'ru' },
 };
 export const HowItWorksPounds: Story = { args: { units: 'us' }, play: openHow };

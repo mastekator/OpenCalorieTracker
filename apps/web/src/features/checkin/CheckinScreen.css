@@ -64,7 +64,8 @@
   margin: 0;
   font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
 }
-.checkin .offer .checkin__t svg {
+.checkin .offer .checkin__t svg,
+.burn .offer .checkin__t svg {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
   margin-top: 1px;

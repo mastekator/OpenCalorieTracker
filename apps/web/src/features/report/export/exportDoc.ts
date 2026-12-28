@@ -263,6 +263,11 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
           t('report.share.trend'),
           `${f.weight(w.startKg)} → ${f.weight(w.endKg)}`,
         ],
+      !!w.preliminary &&
+        w.change !== null && [
+          t('report.weight.by_trend'),
+          t('report.weight.preliminary', { change: f.signed(w.change) }),
+        ],
       !!w.diary && [t('report.share.expected'), f.signed(w.diary.expectedKg)],
       !!w.count && [t('report.share.weighings'), num(w.count)],
       // Body composition (ADR-0065 §5); an impersonal share has no weightBlock.body.
@@ -328,24 +333,26 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
     ]),
   );
   if (average) {
-    const shares = sharesOf(mealTimes.byType);
+    const shares = sharesOf(mealTimes);
+    const row = (label: string, k: number, p = 0): [string, string] => [
+      label,
+      `${num(k)}${NB}${t('report.meals.share', { p: num(p) })}`,
+    ];
     const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
     table(
       'meals',
       t('report.meals.title'),
-      MEAL_TYPES.flatMap((type) => {
-        const k = mealTimes.byType[type];
-        return k === null
-          ? []
-          : [
-              [
-                t(`meal.type.${type}`),
-                `${num(k)}${NB}${t('report.meals.share', {
-                  p: num(shares?.[type] ?? 0),
-                })}`,
-              ] as [string, string],
-            ];
-      }),
+      [
+        ...MEAL_TYPES.flatMap((type) => {
+          const k = mealTimes.byType[type];
+          return k === null
+            ? []
+            : [row(t(`meal.type.${type}`), k, shares?.[type])];
+        }),
+        ...(mealTimes.drinks
+          ? [row(t('drink_list.title'), mealTimes.drinks, shares?.drinks)]
+          : []),
+      ],
       [
         mealTimes.peakHour !== null &&
           t('report.meals.peak', {

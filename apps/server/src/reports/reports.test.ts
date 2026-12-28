@@ -337,6 +337,75 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
   });
 
+  it('counts drinks with the water module off and on; only drinks with kcal turn the report stale (ADR-0086)', async () => {
+    const t = await setup();
+    const log = async (kcal: number, ml: number, date = TODAY) => {
+      const { id } = (await (
+        await t.call('POST', '/drinks', {
+          name: `Drink ${kcal} ${ml}`,
+          illustration: 'coffee',
+          kcal,
+          proteinG: 0,
+          fatG: 0,
+          carbsG: kcal / 4,
+          countsWater: false,
+        })
+      ).json()) as { id: number };
+      const clientId = randomUUID();
+      const res = await t.call('POST', '/drink-entries', {
+        clientId,
+        date,
+        takenAt: `${date}T09:00:00.000Z`,
+        drinkKey: `custom:${id}`,
+        ml,
+      });
+      expect(res.status).toBe(201);
+      return clientId;
+    };
+    const eaten = addDays(TODAY, -4);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const { drinks: none } = reportInput(t.db, 1, FROM, TODAY, TODAY).input;
+    expect(none).toEqual([]);
+
+    // Water and a drink outside the period change nothing.
+    await log(0, 300);
+    await log(50, 200, addDays(TODAY, -10));
+    expect((await t.read(id)).stale).toBe(false);
+
+    const entry = await log(60, 250, eaten);
+    expect((await t.read(id)).stale).toBe(true);
+    const regenerate = async () => {
+      const path = `/reports/${id}/regenerate`;
+      expect((await t.call('POST', path, { today: TODAY })).status).toBe(202);
+      await t.flush();
+      const report = await t.read(id);
+      expect(report.stale).toBe(false);
+      return report.data;
+    };
+    const day = (data: ReportResponse['data']) =>
+      data.days.find((d) => d.date === eaten)!.kcal;
+    let data = await regenerate();
+    expect(day(data)).toBe(650);
+    expect(data.mealTimes.drinks).toBe(50);
+    expect(data.summary.average!.kcal).toBe(550);
+
+    const path = `/drink-entries/${entry}`;
+    expect((await t.call('PATCH', path, { ml: 500 })).status).toBe(200);
+    expect((await t.read(id)).stale).toBe(true);
+    data = await regenerate();
+    expect(day(data)).toBe(800);
+
+    // The module was off so far; on, nothing changes.
+    t.db.prepare('UPDATE users SET water_enabled = 1').run();
+    expect((await t.read(id)).stale).toBe(false);
+    expect(day(await regenerate())).toBe(800);
+
+    expect((await t.call('DELETE', path)).status).toBe(204);
+    expect((await t.read(id)).stale).toBe(true);
+    expect(day(await regenerate())).toBe(500);
+  });
+
   it('counts a dish with parts once, for the AI too; taking it apart turns the report stale (ADR-0084 §9)', async () => {
     const t = await setup();
     const part = (name: string, kcal: number) => ({

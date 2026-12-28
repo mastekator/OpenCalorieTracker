@@ -174,6 +174,7 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
             ],
           ],
         ],
+        0,
       ]
     `);
     expect(on.profile).toEqual({ age: 34, sex: 'female', heightCm: 168 });
@@ -187,6 +188,50 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
     expect(off.weighings).toBeNull();
     expect(off.weightBlock).toBeNull();
     expect(off.goal).toBe('lose');
+  });
+
+  it('sends the kcal of drinks as one number of the day, without names and times (ADR-0086)', () => {
+    const c = byName('week-no-profile');
+    expect(inputOf(c).days.map((d) => [d[0], d[8]])).toEqual([
+      ['2026-11-02', 150],
+      ['2026-11-03', 150],
+      ['2026-11-04', 0],
+      ['2026-11-05', 210],
+      ['2026-11-06', 0],
+      ['2026-11-07', 280],
+      ['2026-11-08', 0],
+    ]);
+    const named = {
+      ...c,
+      input: {
+        ...c.input,
+        drinks: c.input.drinks.map((d) => ({
+          ...d,
+          name: 'Secret latte',
+          takenAt: `${d.date}T06:41:00.000Z`,
+        })),
+      },
+    };
+    expect(inputOf(named)).toEqual(inputOf(c));
+  });
+
+  it('a preliminary weight change: no verdict and no change for the model (ADR-0085)', () => {
+    const { to } = c.input;
+    const of = {
+      ...c,
+      input: {
+        ...c.input,
+        weighings: [5, 4, 3, 2, 1, 0].map((d) => ({
+          date: addDays(to, -d),
+          weightKg: 80 + d / 10,
+        })),
+      },
+    };
+    expect(caseData(of).weight).toMatchObject({ preliminary: true });
+    const input = inputOf(of);
+    expect(input.weightBlock).toEqual({ verdict: 'none' });
+    expect(input.takeaway).not.toBe('weight');
+    expect(JSON.stringify(input)).not.toContain('preliminary');
   });
 
   it('never sends the body fat goal (ADR-0070)', () => {
@@ -275,6 +320,7 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
       to: addDays(from, 91),
       today: addDays(from, 91),
       meals,
+      drinks: [],
       weighings: [],
       norm: { kcal: 2000, proteinG: 120, fatG: 70, carbsG: 250 },
       plan: null,
@@ -493,7 +539,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=6 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=7 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },

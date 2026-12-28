@@ -62,6 +62,7 @@ export const draftOf = (
     today = '2026-11-16',
     ratios = RATIOS as readonly number[],
     weighings = [] as readonly Weighing[],
+    drinks = [] as ReportInput['drinks'],
     plan = null as ReportPlan | null,
     weight = true,
     person = null as ReportPerson | null,
@@ -83,6 +84,7 @@ export const draftOf = (
             ]),
           ),
     ),
+    drinks,
     weighings,
     norm,
     plan,
@@ -97,6 +99,28 @@ export const draftOf = (
 export const WEEK = draftOf(
   '2026-11-02',
   [2050, 1890, 2600, 2200, 1720, 2900, 2400],
+);
+
+/** The same week with a latte on three days, one more day over the target, and only juice on a Wednesday (ADR-0086). */
+export const DRINKS = draftOf(
+  '2026-11-02',
+  [2050, 1890, null, 2200, 1720, 2900, 2400],
+  {
+    drinks: (
+      [
+        ['02', 180],
+        ['04', 210],
+        ['05', 180],
+        ['07', 180],
+      ] as const
+    ).map(([d, kcal]) => ({
+      date: `2026-11-${d}`,
+      kcal,
+      proteinG: 9,
+      fatG: 6,
+      carbsG: 22,
+    })),
+  },
 );
 
 /** October 2026: 28 days with entries, 3 without (OCT-153 2.1). */
@@ -272,6 +296,7 @@ export const dishesOf = (meals: readonly ReportMeal[]) =>
     to: '2026-10-31',
     today: '2026-11-16',
     meals,
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: null,
@@ -315,6 +340,41 @@ export const BY_WEIGHT = {
   few: draftOf('2026-10-01', KCALS, { plan: lose(0.4), person: PERSON }),
   off: draftOf('2026-10-01', KCALS, { weight: false }),
 } satisfies Record<string, ReportDataV2>;
+
+const weekWeight = (
+  weights: readonly (readonly [string, number])[],
+  plan = lose(0.4) as ReportPlan | null,
+) => {
+  const weighings = weights.map(([date, weightKg]) => ({ date, weightKg }));
+  const kcals = [2050, 1890, 2600, 2200, 1720, 2900, 2400];
+  return {
+    data: draftOf('2026-11-02', kcals, { weighings, plan, person: PERSON }),
+    weighings,
+  };
+};
+/** The week of 2–8 November without a weight verdict (ADR-0085). */
+export const WEIGHT_GAP = {
+  /** Every day but Monday, the one before too old to start from. */
+  preliminary: weekWeight([
+    ['2026-10-25', 82.6],
+    ['2026-11-03', 82.1],
+    ['2026-11-04', 81.9],
+    ['2026-11-05', 82],
+    ['2026-11-06', 81.6],
+    ['2026-11-07', 81.5],
+    ['2026-11-08', 81.3],
+  ]),
+  none: weekWeight([]),
+  underThree: weekWeight([
+    ['2026-11-03', 82.1],
+    ['2026-11-08', 81.3],
+  ]),
+  shortSpan: weekWeight([
+    ['2026-11-04', 81.9],
+    ['2026-11-06', 81.6],
+    ['2026-11-08', 81.3],
+  ]),
+};
 
 /** Kcal a day before October and in it, and how many days of it are counted. */
 const MOVED: Record<ActivityStatus, [number | null, number, number]> = {

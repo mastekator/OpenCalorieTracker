@@ -559,7 +559,46 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     });
   });
 
-  it('get_reports names a dish with parts, not its parts (ADR-0084 §9)', async () => {
+  it('get_reports marks a preliminary weight change (ADR-0085)', async () => {
+    const t = await setup();
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    const { input } = reportInput(
+      t.db,
+      userId,
+      '2026-03-01',
+      '2026-03-07',
+      '2026-03-07',
+    );
+    const data = buildReport({
+      ...input,
+      weight: true,
+      weighings: [2, 3, 4, 5, 6, 7].map((d) => ({
+        date: `2026-03-0${d}`,
+        weightKg: 80 - d / 10,
+      })),
+    });
+    const id = Number(
+      t.db
+        .prepare(
+          "INSERT INTO reports (user_id, from_date, to_date, use_profile, status, data, text, locale, input_hash, created_at, updated_at) VALUES (?, '2026-03-01', '2026-03-07', 0, 'ready', ?, '{\"v\":2}', 'en', '', 1, 1)",
+        )
+        .run(userId, JSON.stringify(data)).lastInsertRowid,
+    );
+    const report = (await tool(t, 'get_reports', { id })).structuredContent;
+    expect(report.data.weight).toMatchObject({
+      preliminary: true,
+      few: true,
+      change: expect.any(Number),
+      perWeek: null,
+      verdict: null,
+      span: { from: '2026-03-02', to: '2026-03-07', count: 6 },
+    });
+  });
+
+  it('get_reports names a dish with parts, not its parts (ADR-0084 §9), and counts drinks', async () => {
     const t = await setup();
     const part = (name: string) => ({
       name,
@@ -580,6 +619,15 @@ describe('MCP read tools (ADR-0062 §2)', () => {
       items: [part('Tofu'), part('Egg')],
     });
     expect(res.status).toBe(201);
+    // Its days have the drinks, as `get_days` (ADR-0086 §8).
+    const drink = await t.call('POST', '/api/drink-entries', {
+      clientId: randomUUID(),
+      date: '2026-03-02',
+      takenAt: '2026-03-02T09:00:00.000Z',
+      ml: 200,
+      drinkKey: 'milk',
+    });
+    expect(drink.status).toBe(201);
     const { userId } = t.db
       .prepare('SELECT user_id AS userId FROM meals')
       .get() as { userId: number };
@@ -601,6 +649,8 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     expect(report.data.dishes.frequent).toMatchObject([
       { name: 'Siomay', times: 1, totalKcal: 400 },
     ]);
+    expect(report.data.days[1]).toMatchObject({ kcal: 504, meals: 1 });
+    expect(report.data.mealTimes.drinks).toBe(104);
   });
 
   it('get_reports gives activity only with the diet switch (ADR-0079)', async () => {
@@ -1251,6 +1301,33 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     expect(t.count('drink_entries WHERE deleted = 0')).toBe(1);
     const used = await t.res('log_weight', { key: 'drink-0001', weight: 70 });
     expect(used.content[0].text).toContain('at key');
+  });
+
+  it('shows an entry of an own drink with the numbers it was logged with (ADR-0062 §3a)', async () => {
+    const t = await writer();
+    const per100 = { kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 };
+    const look = { illustration: 'coffee', countsWater: true };
+    const made = await t.call('POST', '/api/drinks', {
+      ...{ name: 'Magic coffee', defaultMl: 160 },
+      ...per100,
+      ...look,
+    });
+    const { id } = (await made.json()) as { id: number };
+    const logged = await t.call('POST', '/api/drink-entries', {
+      clientId: crypto.randomUUID(),
+      ...{ date: serverToday(), takenAt: new Date().toISOString() },
+      ...{ ml: 160, drinkKey: `custom:${id}` },
+      snapshot: {
+        ...{ name: 'Magic coffee', kcal: 77, proteinG: 4 },
+        ...{ fatG: 4, carbsG: 6 },
+        ...look,
+      },
+    });
+    expect(logged.status).toBe(201);
+    const day = await t.tool('get_day', { date: serverToday() });
+    expect(day.water.drinks).toMatchObject([
+      { name: 'Magic coffee', volume: 160, kcal: 77 },
+    ]);
   });
 
   it('marks only own supplements, once per key', async () => {

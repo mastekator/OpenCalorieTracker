@@ -12,7 +12,7 @@ import {
   mealTimesOf,
   type ReportMeal,
 } from '../report/report.js';
-import type { WeekCheckin } from './checkin.js';
+import type { CheckinConclusion, WeekCheckin } from './checkin.js';
 
 /** Provider calls for one week's explanation (ADR-0058 §5). */
 export const CHECKIN_EXPLAIN_WEEK_LIMIT = 3;
@@ -75,6 +75,8 @@ export interface CheckinExplanation {
 
 const r0 = Math.round;
 const r1 = (v: number) => Math.round(v * 10) / 10;
+/** A pace: two decimals, as the screen shows it. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
 const macros = (m: Macros | null) =>
   m && {
     kcal: r0(m.kcal),
@@ -116,6 +118,20 @@ export const checkinActivity = (
     lowIntake: isLowIntake(c.week.average, profile?.sex ?? null),
     withWeight: checkinSendsWeight(c, useProfile),
   });
+
+/**
+ * Why the norm waits (ADR-0087 §4). `not_tried` is about food and always goes; the other reasons
+ * come from the weight and go only with it, else null for all three, so null tells nothing.
+ */
+const waitForAi = (
+  c: WeekCheckin,
+  { reason, avgKcal }: Extract<CheckinConclusion, { kind: 'wait' }>,
+  useProfile: boolean,
+) => ({
+  waitReason:
+    reason === 'not_tried' || checkinSendsWeight(c, useProfile) ? reason : null,
+  ...(reason === 'not_tried' && { threeWeekAverageKcal: avgKcal }),
+});
 
 /**
  * What the provider gets for the week's explanation (ADR-0058 §3). Never photos, name, email,
@@ -174,15 +190,17 @@ export function checkinInput(
     conclusion: kind,
     suggestedKcal:
       c.conclusion?.kind === 'suggestion' ? c.conclusion.suggestion.kcal : null,
+    ...(c.conclusion?.kind === 'wait' &&
+      waitForAi(c, c.conclusion, useProfile)),
     weight:
       checkinSendsWeight(c, useProfile) &&
       weight.status === 'ok' &&
       pace.status === 'ok'
         ? {
             changeKg: r1(weight.changeKg),
-            kgPerWeek: r1(pace.kgPerWeek),
+            kgPerWeek: r2(pace.kgPerWeek),
             planKgPerWeek:
-              pace.planKgPerWeek === null ? null : r1(pace.planKgPerWeek),
+              pace.planKgPerWeek === null ? null : r2(pace.planKgPerWeek),
             verdict: pace.verdict,
             toGoalKg: pace.toGoalKg === null ? null : r1(pace.toGoalKg),
           }
@@ -203,7 +221,7 @@ export type CheckinInput = ReturnType<typeof checkinInput>;
 
 /**
  * "The week's data changed" (ADR-0058 §4): FNV-1a of the week's rounded kcal, its weighings and
- * the conclusion's kind. Not the expenditure, today's pace or the suggested number: they move daily.
+ * the conclusion's kind, with the reason of `wait`. Not the expenditure, today's pace or the suggested number: they move daily.
  * With `useActivity`, when the model got it, also the activity level as it is now (ADR-0079 §7).
  */
 export function checkinFingerprint(
@@ -213,7 +231,9 @@ export function checkinFingerprint(
   const s = [
     c.days.map((d) => `${d.date}:${d.meals ? r0(d.kcal) : '-'}`).join(','),
     c.weighings.map((w) => `${w.date}:${r1(w.weightKg)}`).join(','),
-    c.conclusion?.kind ?? 'none',
+    c.conclusion?.kind === 'wait'
+      ? `wait:${c.conclusion.reason}`
+      : (c.conclusion?.kind ?? 'none'),
     ...(useActivity ? [c.activity?.level ?? 'none'] : []),
   ].join('|');
   let h = 0x811c9dc5;

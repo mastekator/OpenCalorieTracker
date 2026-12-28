@@ -1,6 +1,12 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
+import {
+  cutValues,
+  largestText,
+  overlapping,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { EdibleBlock, EdibleSource } from './EdibleBlock';
 
 const original = {
@@ -107,4 +113,24 @@ export const PctErrorRussian: Story = {
   ...PctError,
   args: { name: 'Саподилла' },
   globals: { locale: 'ru' },
+};
+
+/** OCT-1438: 200 % text: the weight is whole, nothing runs past the block. */
+export const Block320LargestText: Story = {
+  parameters: { layout: 'padded' },
+  args: {
+    edible: { grossG: 5000, pct: 80, source: 'ref', key: 'sapodilla' },
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('textbox');
+    await expect(cutValues(canvasElement, '.stepper__input')).toEqual([]);
+    await expect(overlapping(canvasElement, '.stepper__button')).toEqual([]);
+    await expect(pastBox(canvasElement, '.edible')).toEqual([]);
+  },
+};
+export const Block320LargestTextRussian: Story = {
+  ...Block320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

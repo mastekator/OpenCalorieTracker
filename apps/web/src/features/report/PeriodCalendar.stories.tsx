@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import '../week/WeekCards.css';
-import { draftOf, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
+import { draftOf, DRINKS, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
 import { PeriodCalendar } from './PeriodCalendar';
 import { SeriesList } from './SeriesList';
 
@@ -64,7 +64,7 @@ const CUSTOM = draftOf('2026-10-20', [
 /** 1.2: a week. */
 export const Week: Story = {};
 export const WeekDark: Story = { globals: dark };
-/** 2.1: a month with series and days with no data. */
+/** 2.1: a month with series and days with no food entries. */
 export const Month: Story = {
   args: { days: OCTOBER.days, end: '2026-10-31', series: OCTOBER },
 };
@@ -80,7 +80,7 @@ export const ThisWeek: Story = {
   args: { days: THIS_WEEK.days, end: '2026-11-22', series: THIS_WEEK },
 };
 export const ThisWeekDark: Story = { ...ThisWeek, globals: dark };
-/** 2.7: no norm — «has entries» and «no data» only (E-2.1). */
+/** 2.7: no norm — «has entries» and «no food entries» only (E-2.1). */
 export const NoNorm: Story = {
   args: { days: NO_NORM.days, end: '2026-10-31', norm: null, series: NO_NORM },
 };
@@ -94,6 +94,22 @@ export const DayTip: Story = {
   },
 };
 export const DayTipDark: Story = { ...DayTip, globals: dark };
+
+/** A day with drinks only: kcal without a mark against the target (ADR-0086). */
+export const DrinksOnlyDay: Story = {
+  args: { days: DRINKS.days, series: DRINKS },
+  play: async ({ canvasElement }) => {
+    const days = await within(canvasElement).findAllByRole('button');
+    await userEvent.click(days[2]!);
+    await expect(within(canvasElement).getByRole('tooltip')).toHaveTextContent(
+      /210/,
+    );
+  },
+};
+export const DrinksOnlyDayRussian: Story = {
+  ...DrinksOnlyDay,
+  globals: { ...dark, locale: 'ru', viewport: { value: 'phone320' } },
+};
 
 /** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
 function LargeText({ children }: { children: ReactNode }) {

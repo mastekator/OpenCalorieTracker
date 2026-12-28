@@ -1,5 +1,7 @@
 .edible {
   display: grid;
+  /* Long labels wrap instead of widening the sheet (OCT-1438). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -17,6 +19,7 @@
 /* «Edible 618 g · 80 % · USDA reference» with «Change %» (OCT-420 2.1). */
 .edible__result {
   display: flex;
+  flex-wrap: wrap; /* large text: «Change %» goes under the numbers */
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);

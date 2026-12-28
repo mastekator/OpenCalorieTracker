@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { DayTotals } from '../diary/summarize.js';
+import type { NormWaitReason } from '../norm/adaptive.js';
 import type { EffectiveNorm } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
 import type { ReportMeal } from '../report/report.js';
 import type { Weighing } from '../weight/schemas.js';
-import { weekCheckin, type CheckinSettings } from './checkin.js';
+import {
+  weekCheckin,
+  type CheckinSettings,
+  type WeekCheckin,
+} from './checkin.js';
 import {
   checkinActivity,
   checkinFingerprint,
@@ -135,6 +140,16 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(i.profile).toEqual({ age: 36, sex: 'male', heightCm: 180 });
   });
 
+  it('the pace and the plan keep two decimals, as on the screen', () => {
+    const c = run();
+    if (c.pace.status !== 'ok') throw new Error('pace');
+    c.pace = { ...c.pace, kgPerWeek: -0.3512, planKgPerWeek: -0.4488 };
+    expect(input(true, c).weight).toMatchObject({
+      kgPerWeek: -0.35,
+      planKgPerWeek: -0.45,
+    });
+  });
+
   it('a day without meals goes as null', () => {
     const d = days(2000).map((x) =>
       x.date === MONDAY ? { ...x, meals: 0, kcal: 0 } : x,
@@ -207,6 +222,70 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(i.weight).toBeNull();
     expect(i.expenditure).toBeNull();
     expect(i.days).toHaveLength(7);
+  });
+
+  describe('«wait» (ADR-0087 §4)', () => {
+    const waiting = (reason: NormWaitReason, o = {}): WeekCheckin => ({
+      ...run(o),
+      conclusion: { kind: 'wait', reason, avgKcal: 2345 },
+    });
+    const sent = (c: WeekCheckin, useProfile: boolean) => {
+      const { conclusion, suggestedKcal, waitReason } = input(useProfile, c);
+      expect(conclusion).toBe('wait');
+      expect(suggestedKcal).toBeNull();
+      return waitReason;
+    };
+
+    it('food goes always: the reason and the average it is about', () => {
+      for (const useProfile of [true, false])
+        expect(input(useProfile, waiting('not_tried'))).toMatchObject({
+          waitReason: 'not_tried',
+          threeWeekAverageKcal: 2345,
+        });
+    });
+
+    it.each(['spike_up', 'spike_down', 'not_repeated'] as const)(
+      '%s goes only with the weight, else null',
+      (reason) => {
+        const c = waiting(reason);
+        expect(sent(c, true)).toBe(reason);
+        expect(sent(c, false)).toBeNull();
+        // The profile is allowed, but the week has no weight change to send.
+        const noChange = {
+          ...c,
+          weight: { status: 'insufficient', count: 1 },
+        } as const;
+        expect(sent(noChange, true)).toBeNull();
+        expect(input(true, c)).not.toHaveProperty('threeWeekAverageKcal');
+        expect(JSON.stringify(input(false, c))).not.toMatch(
+          /spike|repeated|2345/,
+        );
+      },
+    );
+
+    it('the other conclusions get no new keys', () => {
+      expect(input(true)).not.toHaveProperty('waitReason');
+      expect(input(true)).not.toHaveProperty('threeWeekAverageKcal');
+    });
+
+    it('the fingerprint takes the reason, not its average', () => {
+      const of = (reason: NormWaitReason) =>
+        checkinFingerprint(waiting(reason));
+      expect(
+        new Set(
+          (
+            ['spike_up', 'spike_down', 'not_tried', 'not_repeated'] as const
+          ).map(of),
+        ).size,
+      ).toBe(4);
+      const c = waiting('not_tried');
+      expect(
+        checkinFingerprint({
+          ...c,
+          conclusion: { kind: 'wait', reason: 'not_tried', avgKcal: 1 },
+        }),
+      ).toBe(checkinFingerprint(c));
+    });
   });
 
   it('never name, email, birth date, photos or the time of a meal', () => {

@@ -1620,7 +1620,7 @@ async function explainCheckin(db: ServerDb, body: unknown) {
   if (same && !refresh) return kept;
   if (same && kept.calls >= CHECKIN_EXPLAIN_WEEK_LIMIT)
     throw new ApiError(429, 'checkin_explain_limit');
-  const from = addDays(today, -EXPENDITURE_RULES.window);
+  const from = addDays(today, -EXPENDITURE_RULES.loadDays);
   const choices = await get(db, 'choices');
   const meals = (await db.getAll('meals'))
     .filter((m) => !m.deleted)
