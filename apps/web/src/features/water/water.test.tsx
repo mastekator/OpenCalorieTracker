@@ -757,6 +757,86 @@ describe('Water on Today (OCT-147)', () => {
     expect(fetch.mock.calls.some(([p]) => p === '/api/drinks/3')).toBe(false);
   });
 
+  it('«In my drinks» replaces the button of a saved name, back once the drink is deleted; no tip', async () => {
+    serve({ offline: true });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const long = `${'Coconut latte with oat milk and vanilla '}${'and cinnamon '.repeat(3)}`;
+    const photo = (n: number, name: string) =>
+      entry({
+        clientId: `00000000-0000-4000-8000-0000000000e${n}`,
+        drinkKey: null,
+        name,
+        kcal: 210,
+      });
+    await seed(
+      true,
+      [
+        ...[1, 2, 3].map((n) => photo(n, 'COCONUT  latte')),
+        photo(4, long),
+        photo(5, 'Mocha'),
+        entry({}),
+      ],
+      [drink(3, 'Coconut latte'), drink(4, long.slice(0, 40).trim())],
+    );
+    renderToday();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /of 2,000\sml/ }),
+    );
+    const sheet = await screen.findByRole('dialog', { name: 'Water today' });
+    // Three by name, one by its first 40 characters; water from the row has neither.
+    expect(within(sheet).getAllByText('In my drinks')).toHaveLength(4);
+    expect(
+      within(sheet)
+        .getAllByRole('button', { name: /^Save to my drinks/ })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Save to my drinks: Mocha']);
+    expect(screen.queryByText('Save to my drinks?')).toBeNull();
+  });
+
+  it('a name just deleted is free at once: its delete goes first and «Undo» is gone', async () => {
+    const real = serve();
+    let gone = () => {};
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/api/drinks')) sent.push(`${init!.method} ${path}`);
+      if (init?.method === 'DELETE')
+        await new Promise<void>((done) => (gone = done));
+      return real(path, init);
+    });
+    await seed(
+      true,
+      [entry({ drinkKey: null, name: 'Beer', kcal: 100 })],
+      [drink(3, 'Beer')],
+    );
+    renderToday();
+    fireEvent.contextMenu(
+      await screen.findByRole('button', { name: /^Beer, not/ }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit drink' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete drink' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /of 2,000\sml/ }));
+    // The caption is a button again while «Undo» is still offered.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save to my drinks: Beer' }),
+    );
+    const form = await screen.findByRole('dialog', { name: 'To my drinks' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toEqual(['DELETE /api/drinks/3']));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    );
+    // Not before the delete is through.
+    await act(async () => {});
+    expect(sent).toHaveLength(1);
+    gone();
+    expect(await screen.findByText('Saved to my drinks')).toBeTruthy();
+    expect(sent).toEqual(['DELETE /api/drinks/3', 'POST /api/drinks']);
+    await waitFor(() => expect(row()).toContain('Beer'));
+  });
+
   it('offline: an own drink from the row cannot be saved or deleted, with the reason', async () => {
     serve();
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

@@ -11,7 +11,7 @@ import {
 import { useDb } from '../../data/DataContext';
 import { deleteMeal } from '../../data/outbox';
 import { useT } from '../../i18n';
-import { useToast } from '../../ui/Toast/Toast';
+import { useDismissToast, useToast } from '../../ui/Toast/Toast';
 
 /** How long «Undo» is offered before the delete is queued (OCT-19 6.3). */
 export const UNDO_MS = 5000;
@@ -23,6 +23,8 @@ type UndoDelete = {
   remove: (meal: Meal) => void;
   /** The same for any row: `run` deletes it locally once the window ends. */
   hide: (clientId: string, text: string, run: () => Promise<void>) => void;
+  /** Ends that row's undo window now and resolves once its delete is through, failed too. */
+  settle: (clientId: string) => Promise<void>;
 };
 
 const Context = createContext<UndoDelete | null>(null);
@@ -35,6 +37,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
   const { t } = useT();
   const db = useDb();
   const toast = useToast();
+  const dismiss = useDismissToast();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef<{
     clientId: string;
@@ -42,13 +45,22 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
 
+  // Deletes on their way, by row.
+  const running = useRef(new Map<string, Promise<void>>());
+
   const commit = useCallback(() => {
     const p = pending.current;
     if (!p) return;
     pending.current = null;
     clearTimeout(p.timer);
     // Rejects only when the database is closed by a sign-out or user switch.
-    p.run().catch(() => {});
+    running.current.set(
+      p.clientId,
+      p
+        .run()
+        .catch(() => {})
+        .finally(() => running.current.delete(p.clientId)),
+    );
   }, []);
 
   // Also when the app goes to the background or is left (AC-2.7).
@@ -66,6 +78,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     pending.current = { clientId, run, timer: setTimeout(commit, UNDO_MS) };
     setHidden((s) => new Set(s).add(clientId));
     toast({
+      key: clientId,
       text,
       ms: UNDO_MS,
       action: {
@@ -84,6 +97,14 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const settle = async (clientId: string) => {
+    if (pending.current?.clientId === clientId) {
+      commit();
+      dismiss(clientId); // its «Undo» no longer works
+    }
+    await running.current.get(clientId);
+  };
+
   const remove = (meal: Meal) =>
     hide(
       meal.clientId,
@@ -91,7 +112,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
       () => deleteMeal(db, meal.clientId),
     );
 
-  return <Context value={{ hidden, remove, hide }}>{children}</Context>;
+  return <Context value={{ hidden, remove, hide, settle }}>{children}</Context>;
 }
 
 export function useUndoDelete() {

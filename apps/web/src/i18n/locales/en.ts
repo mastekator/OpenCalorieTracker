@@ -4518,6 +4518,7 @@ export const en = {
     edit: 'Drink',
     name: 'Name',
     name_err: 'Enter a name',
+    name_taken: 'You already have a drink with this name',
     per100: 'Per 100\u00a0ml',
     kcal: 'Calories',
     protein: 'Protein',
@@ -6535,6 +6536,7 @@ export const en = {
     export_too_large:
       'The export is over 4 GB. Choose a shorter period or leave out photos',
     photo_in_use: 'This photo is already attached to another meal',
+    drink_name_taken: 'You already have a drink with this name',
     already_copied: 'You already have a copy of this recipe',
     recipe_changed: 'The recipe changed on another device',
     cook_undo_expired: 'Cooking can only be undone within 7 days',

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
+import { largerText, pastWindow } from '../../../.storybook/largeText';
 import type { Drink } from '@oct/shared';
 import { CustomDrinkSheet } from './CustomDrinkSheet';
 
@@ -22,6 +23,7 @@ const meta = {
   component: CustomDrinkSheet,
   args: {
     online: true,
+    own: [beer],
     onSave: async () => {},
     onDelete: () => {},
     onClose: () => {},
@@ -31,6 +33,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
+const WORD = 'Erdbeermilchshakegeschmacksverstärkerpul';
+const fromPhotoOf = (name: string) => ({
+  draft: { name, kcal: 43, proteinG: 0.5, fatG: 0, carbsG: 3.6 },
+});
 const save = async () => {
   const body = within(document.body);
   fireEvent.click(await body.findByRole('button', { name: /Save|Сохранить/ }));
@@ -42,6 +48,38 @@ export const NewDark: Story = { globals: dark };
 /** 3.4: «Save» with an empty name — the name is marked. */
 export const NameError: Story = { play: save };
 export const NameErrorDark: Story = { ...NameError, globals: dark };
+/** OCT-1452: another own drink has the name — the error at the field, its text stays, nothing is saved. */
+const nameTaken: Story = {
+  args: { ...fromPhotoOf('Beer') },
+  play: async () => {
+    await save();
+    const field = await within(document.body).findByRole('textbox', {
+      name: /^(Name|Название)$/,
+    });
+    await expect(field).toHaveFocus();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await within(document.body).findByText(
+      /^(You already have a drink with this name|Напиток с таким названием уже есть)$/,
+    );
+    await expect(pastWindow(document.body, '.drink-form *')).toEqual([]);
+  },
+};
+export const NameTaken: Story = nameTaken;
+export const NameTakenDark: Story = { ...nameTaken, globals: dark };
+/** A 40-character word at 320 px with large text. */
+export const NameTaken320: Story = {
+  ...nameTaken,
+  args: {
+    ...fromPhotoOf(WORD),
+    own: [{ ...beer, name: WORD.toUpperCase() }],
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  decorators: [largerText],
+};
+export const NameTaken320Dark: Story = {
+  ...NameTaken320,
+  globals: { ...NameTaken320.globals, ...dark },
+};
 /** 3.5: an own drink not counted as water, with «Delete drink». */
 export const Edit: Story = { args: { drink: beer } };
 export const EditDark: Story = { ...Edit, globals: dark };

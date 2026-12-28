@@ -1,5 +1,10 @@
 import { CircleAlert, CloudOff, Trash2 } from 'lucide-react';
-import type { DrinkEntry, Units } from '@oct/shared';
+import {
+  findOwnDrink,
+  type Drink,
+  type DrinkEntry,
+  type Units,
+} from '@oct/shared';
 import { useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { NATIVE } from '../../native/flag';
@@ -29,6 +34,8 @@ type Props = {
   onDelete: (entry: DrinkEntry) => void;
   /** OCT-627 2a: «Save to my drinks» on an entry from a photo (OCT-660). */
   onSaveDrink?: (entry: DrinkEntry) => void;
+  /** The user's live own drinks: such an entry says «In my drinks» instead (ADR-0062 §3a). */
+  own?: readonly Drink[];
   /** A tap on the row: the edit sheet (OCT-793 AC-1.1). */
   onEdit?: (entry: DrinkEntry) => void;
 };
@@ -45,6 +52,7 @@ export function WaterDaySheet({
   online,
   onDelete,
   onSaveDrink,
+  own = [],
   onEdit,
 }: Props) {
   const { t, locale } = useT();
@@ -83,6 +91,7 @@ export function WaterDaySheet({
                 online={online}
                 onDelete={() => onDelete(e)}
                 onEdit={onEdit && (() => onEdit(e))}
+                saved={!!e.name && !!findOwnDrink(e.name, own)}
                 onSave={
                   onSaveDrink && e.drinkKey === null
                     ? () => onSaveDrink(e)
@@ -113,6 +122,7 @@ function EntryRow({
   units,
   online,
   onDelete,
+  saved,
   onSave,
   onEdit,
 }: {
@@ -120,6 +130,7 @@ function EntryRow({
   units: Units;
   online: boolean;
   onDelete: () => void;
+  saved: boolean;
   onSave?: () => void;
   onEdit?: () => void;
 }) {
@@ -216,7 +227,7 @@ function EntryRow({
         {/* Own line under name and caption (OCT-627 2a), so it does not squeeze the name. */}
         {onSave && (
           <span className="water-day__save">
-            <SaveDrinkButton name={name} onClick={onSave} />
+            <SaveDrinkButton saved={saved} name={name} onClick={onSave} />
           </span>
         )}
       </div>

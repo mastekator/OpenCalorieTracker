@@ -363,6 +363,7 @@ describe('GET /api/export', () => {
     expect(file.drinks).toEqual([
       expect.objectContaining({ key: `custom:${latte.id}`, name: 'Latte' }),
     ]);
+    expect(file.drinks![0]).not.toHaveProperty('updatedAt');
     // Whole history: the October goal is still the goal of November.
     expect(file.waterGoals).toEqual([{ fromDate: '2026-10-01', goalMl: 2500 }]);
     expect(file.settings).toMatchObject({ hiddenDrinks: [] });

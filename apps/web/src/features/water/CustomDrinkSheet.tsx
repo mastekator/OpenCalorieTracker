@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   DRINK_ML,
   drinkFromRecognized,
+  drinkNameTaken,
   matchIllustration,
   type Drink,
   type DrinkInput,
@@ -63,6 +64,8 @@ type Props = {
   /** URL of the review shot: shown as the photo, uploaded as the drink's own on save (ADR-0008). */
   shot?: string;
   online: boolean;
+  /** The user's live own drinks: a name one of them has is refused (ADR-0062 §3a). */
+  own: readonly Drink[];
   /** Resolves when saved; a rejection keeps the sheet open with an error. */
   onSave: (input: DrinkInput) => Promise<unknown>;
   onDelete?: () => void;
@@ -76,6 +79,7 @@ export function CustomDrinkSheet({
   recognised,
   shot: reviewShot,
   online,
+  own,
   onSave,
   onDelete,
   onClose,
@@ -104,6 +108,12 @@ export function CustomDrinkSheet({
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // By the local list or the server, until the name is edited.
+  const [taken, setTaken] = useState(false);
+  // The last try got no clear answer: the drink may be in `own` already, so the server decides.
+  const unclear = useRef(false);
+  // The uploaded copy of the shot, so a repeated save is the same save.
+  const uploaded = useRef<{ shot: string; id: string } | null>(null);
   const [photoId, setPhotoId] = useState(from?.photoId ?? null);
   const [shot, setShot] = useState(reviewShot);
   const photoSrc = usePhotoSrc(photoId);
@@ -145,14 +155,21 @@ export function CustomDrinkSheet({
       refs.current[k] = el;
     },
     value: text[k],
-    onChange: (e: { target: { value: string } }) =>
+    onChange: (e: { target: { value: string } }) => {
+      if (k === 'name') setTaken(false);
       setText((s) => ({
         ...s,
         [k]: e.target.value,
         ...(noMl && k === 'defaultMl' && per100Text(e.target.value)),
-      })),
+      }));
+    },
     onBlur: () => setTouched((s) => ({ ...s, [k]: true })),
-    error: touched[k] ? errors[k] : undefined,
+    error:
+      k === 'name' && taken
+        ? t('drink_form.name_taken')
+        : touched[k]
+          ? errors[k]
+          : undefined,
     autoComplete: 'off',
     disabled: !online || (locked && k !== 'name' && k !== 'defaultMl'),
   });
@@ -207,12 +224,16 @@ export function CustomDrinkSheet({
       refs.current.defaultMl?.focus();
       return;
     }
-    const first = (Object.keys(text) as Fields[]).find((k) => errors[k]);
+    const nameTaken = !unclear.current && !!drinkNameTaken(name, own, drink);
+    const first = nameTaken
+      ? 'name'
+      : (Object.keys(text) as Fields[]).find((k) => errors[k]);
     if (first) {
       // Errors render first, so focus reads them via aria-describedby (WCAG 3.3.1).
-      flushSync(() =>
-        setTouched(Object.fromEntries(Object.keys(text).map((k) => [k, true]))),
-      );
+      flushSync(() => {
+        setTaken(nameTaken);
+        setTouched(Object.fromEntries(Object.keys(text).map((k) => [k, true])));
+      });
       refs.current[first]?.focus();
       return;
     }
@@ -220,23 +241,34 @@ export function CustomDrinkSheet({
     setFailed(false);
     try {
       // Its own copy of the shot: a photo belongs to one meal or drink (ADR-0008).
-      const id = shot
-        ? (
-            await api('/api/photos', photoSchema, {
-              method: 'POST',
-              body: await (await fetch(shot)).blob(),
-            })
-          ).photoId
-        : photoId;
+      if (shot && uploaded.current?.shot !== shot) {
+        const { photoId: id } = await api('/api/photos', photoSchema, {
+          method: 'POST',
+          body: await (await fetch(shot)).blob(),
+        });
+        uploaded.current = { shot, id };
+      }
       await onSave({
         name,
         illustration,
         countsWater,
         ...values,
-        photoId: id,
+        photoId: shot ? uploaded.current!.id : photoId,
         defaultMl: ml,
       });
-    } catch {
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      unclear.current = status === 0 || status >= 500;
+      if (err instanceof ApiError && err.code === 'drink_name_taken') {
+        flushSync(() => {
+          setTaken(true);
+          setSaving(false);
+        });
+        refs.current.name?.focus();
+        return;
+      }
+      // Refused: the photo may be gone or attached elsewhere, the next try uploads it anew.
+      if (!unclear.current) uploaded.current = null;
       setFailed(true);
       setSaving(false);
     }

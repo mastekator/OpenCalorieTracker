@@ -101,6 +101,7 @@ describe('/api/drinks', () => {
       photoId: null,
       defaultMl: null,
       deleted: false,
+      updatedAt: expect.any(Number),
     });
 
     const edited = await t.call('PATCH', `/drinks/${drink.id}`, {
@@ -177,7 +178,11 @@ describe('/api/drinks', () => {
     const { id } = (await (
       await t.call('POST', '/drinks', { ...LATTE, photoId })
     ).json()) as Drink;
-    const taken = await t.call('POST', '/drinks', { ...LATTE, photoId });
+    const taken = await t.call('POST', '/drinks', {
+      ...LATTE,
+      name: 'Mocha',
+      photoId,
+    });
     expect(taken.status).toBe(409);
     expect(await taken.json()).toEqual({ error: { code: 'photo_in_use' } });
     // Its own photo is not "taken" by itself.
@@ -202,6 +207,83 @@ describe('/api/drinks', () => {
       (await t.call('POST', '/recipes', { ...recipe, photoId: null })).status,
     ).toBe(201);
     expect(t.stored(photoId)).toBe(true);
+  });
+
+  it('refuses a name another own drink has, on create and on rename', async () => {
+    const t = await setup();
+    const other = await t.addUser('other@example.com');
+    await t.call('POST', '/drinks', { ...LATTE, name: 'Квас' }, other.cookie);
+    const make = async (name: string) =>
+      (await (
+        await t.call('POST', '/drinks', { ...LATTE, name })
+      ).json()) as Drink;
+    const latte = await make('Flat  White');
+    const kvass = await make('Квас'); // the other user's is not in the way
+    expect(kvass.id).toBeTruthy();
+    const rev = t.syncRev();
+    for (const name of [' flat white', 'FLAT   WHITE', 'квас ', 'КВАС']) {
+      const res = await t.call('POST', '/drinks', { ...LATTE, name });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: { code: 'drink_name_taken' } });
+    }
+    const rename = await t.call('PATCH', `/drinks/${latte.id}`, {
+      ...LATTE,
+      name: 'КВАС',
+    });
+    expect(rename.status).toBe(409);
+    expect(await rename.json()).toEqual({
+      error: { code: 'drink_name_taken' },
+    });
+    expect(t.syncRev()).toBe(rev);
+    // Its own name in another case is not taken; a deleted drink's name is free.
+    const own = { ...LATTE, name: 'flat white' };
+    expect((await t.call('PATCH', `/drinks/${latte.id}`, own)).status).toBe(
+      200,
+    );
+    await t.call('DELETE', `/drinks/${kvass.id}`);
+    expect(
+      (await t.call('POST', '/drinks', { ...LATTE, name: 'Квас' })).status,
+    ).toBe(201);
+  });
+
+  it('answers the same save sent again with the drink it made, with a photo too', async () => {
+    const t = await setup();
+    for (const body of [
+      LATTE,
+      {
+        ...LATTE,
+        name: 'Mocha',
+        kcal: 0.1,
+        photoId: await t.upload(),
+        defaultMl: 330,
+      },
+    ]) {
+      const first = await t.call('POST', '/drinks', body);
+      expect(first.status).toBe(201);
+      const rev = t.syncRev();
+      const again = await t.call('POST', '/drinks', body);
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual(await first.json());
+      expect(t.syncRev()).toBe(rev);
+      expect(
+        (await t.call('POST', '/drinks', { ...body, kcal: 51 })).status,
+      ).toBe(409);
+    }
+  });
+
+  it('edits and deletes duplicates made before the rule while the name stays', async () => {
+    const t = await setup();
+    const { id } = (await (
+      await t.call('POST', '/drinks', LATTE)
+    ).json()) as Drink;
+    t.db.exec(
+      `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g, counts_water, rev, created_at, updated_at)
+       SELECT user_id, 'LATTE', illustration, kcal, protein_g, fat_g, carbs_g, counts_water, 99, 0, 0 FROM drinks WHERE id = ${id}`,
+    );
+    expect(
+      (await t.call('PATCH', `/drinks/${id}`, { ...LATTE, kcal: 60 })).status,
+    ).toBe(200);
+    expect((await t.call('DELETE', `/drinks/${id}`)).status).toBe(204);
   });
 
   it("hides another user's drinks", async () => {

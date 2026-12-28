@@ -95,7 +95,6 @@ import {
   useMealError,
   useMealSharing,
   useProducts,
-  saveDrink,
   saveReadyDish,
   useReadyDishes,
   useRecipes,
@@ -230,6 +229,7 @@ import './MealEditScreen.css';
 import { usePhotoSrc } from '../../data/thumbs';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { SaveDrinkButton } from '../water/SaveDrinkButton';
+import { useOwnDrinks } from '../water/useOwnDrinks';
 
 /** Why the manual sheet opened (MealEditState); set: no AI dishes came. */
 type ManualReason = Extract<MealEditState, { manual: unknown }>['manual'];
@@ -375,6 +375,8 @@ type Props = {
   ) => Promise<void>;
   /** «Save to my drinks» on a drink row (OCT-660); its entry then goes as `custom:<id>`. */
   onSaveDrink?: (input: DrinkInput) => Promise<Drink>;
+  /** The user's live own drinks: their names are taken (ADR-0062 §3a). */
+  ownDrinks?: readonly Drink[];
   /**
    * The water module is on: a drink row gets the «Drink ↔ Food» chip and is passed to `onSave`
    * in `drinks`, not in the meal; no food, no meal and no photo (ADR-0028 §6).
@@ -509,6 +511,7 @@ export function MealEditScreen({
   onSaveReady,
   fridge,
   onSaveDrink,
+  ownDrinks = [],
 }: Props) {
   const { t, num, locale } = useT();
   const online = useOnline();
@@ -2934,6 +2937,7 @@ export function MealEditScreen({
           illustration={illustrationOf(toDrink)}
           shot={photoUrl}
           online={online}
+          own={ownDrinks}
           onSave={async (input) => {
             const drink = await onSaveDrink(input);
             const id = toDrink.id;
@@ -3338,6 +3342,7 @@ export function MealEditRoute() {
   const settings = useSettings();
   const barcodePhoto = useBarcodePhoto(useIngredientPhoto(false));
   const choices = useIllustrationChoices();
+  const ownDrinks = useOwnDrinks();
   const { user } = useSession();
   const [, navigate] = useLocation();
   const search = useSearch();
@@ -3425,7 +3430,8 @@ export function MealEditRoute() {
       choices={choices}
       onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
       waterEnabled={settings?.waterEnabled ?? false}
-      onSaveDrink={(input) => saveDrink(db, input)}
+      onSaveDrink={(input) => ownDrinks.save(input)}
+      ownDrinks={ownDrinks.own}
       onSave={async (input, photo, drinks = []) => {
         const meal = input.items.length > 0;
         // A retry after a failed step writes only what is not stored yet (OCT-573).

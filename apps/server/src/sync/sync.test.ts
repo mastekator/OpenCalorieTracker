@@ -552,12 +552,53 @@ describe('GET /api/sync', () => {
     await t.call(t.cookie, 'DELETE', `/drink-entries/${water.clientId}`);
     await t.call(t.cookie, 'PUT', '/water/goal', { date: TODAY, goalMl: null });
     const next = await t.sync(first.rev);
-    expect(next.drinks).toEqual([{ ...drink, deleted: true }]);
+    expect(next.drinks).toEqual([
+      { ...drink, deleted: true, updatedAt: expect.any(Number) },
+    ]);
     expect(next.drinkEntries).toEqual([
       expect.objectContaining({ clientId: water.clientId, deleted: true }),
     ]);
     expect(next.waterGoals).toEqual([{ fromDate: TODAY, goalMl: null }]);
     expect(next.meals).toEqual([]);
+  });
+
+  it('migration 0097 sends live own drinks once more, a page can end on one', async () => {
+    const t = await setup();
+    const userId = t.db.prepare('SELECT id FROM users').pluck().get() as number;
+    await t.addUser('other@example.com');
+    const insert = t.db.prepare(
+      `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g, counts_water, deleted, rev, created_at, updated_at)
+       VALUES (?, 'Latte', 'coffee', 50, 3, 2, 5, 0, ?, ?, 0, ?)`,
+    );
+    const total = SYNC_PAGE_SIZE + 5;
+    t.db.transaction(() => {
+      insert.run(userId, 1, bumpRev(t.db, userId), 7);
+      for (let i = 1; i <= total; i++)
+        insert.run(userId, 0, bumpRev(t.db, userId), i);
+      insert.run(userId + 1, 0, bumpRev(t.db, userId + 1), 5);
+    })();
+    // A device that has everything.
+    const before = total + 1;
+    expect((await t.sync(before)).drinks).toBeUndefined();
+    t.db.pragma('user_version = 96');
+    migrate(t.db);
+
+    const p1 = await t.sync(before);
+    expect(p1.more).toBe(true);
+    const p2 = await t.sync(p1.rev);
+    expect(p2.more).toBe(false);
+    // Every one of them, once, `updated_at` untouched; the deleted one stays.
+    expect([...p1.drinks!, ...p2.drinks!].map((d) => d.updatedAt)).toEqual(
+      Array.from({ length: total }, (_, i) => i + 1),
+    );
+    expect(p2.rev).toBe(before + total);
+    expect((await t.sync(p2.rev)).drinks).toBeUndefined();
+    expect(
+      t.db.prepare('SELECT id, sync_rev FROM users ORDER BY id').raw().all(),
+    ).toEqual([
+      [userId, before + total],
+      [userId + 1, 2],
+    ]);
   });
 
   it('a page can end on drink entries', async () => {
