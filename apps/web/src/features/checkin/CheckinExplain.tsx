@@ -211,7 +211,7 @@ export function useCheckinExplain({
 }): ExplainState | null {
   const { t, locale } = useT();
   const db = useDb();
-  const { status } = useAiStatus(false);
+  const { status } = useAiStatus();
   const settings = useSettings();
   const row = useCheckinExplanation();
   const [sending, setSending] = useState(false);
@@ -222,8 +222,12 @@ export function useCheckinExplain({
   // Opening the check-in is no AI action: without the server AI's consent it waits for «Explain».
   const consents = userId ? readConsents(userId) : null;
   const server = consents?.server;
+  // No copy yet, as on a new device: whether to ask is unknown, so nothing is sent by itself.
+  const noCopy = !!userId && !consents;
+  const [consentsTried, setConsentsTried] = useState(false);
   const askFirst =
     declined ||
+    noCopy ||
     (!!userId &&
       !!server &&
       !server.local &&
@@ -247,6 +251,20 @@ export function useCheckinExplain({
     error !== 'checkin_too_few_days' &&
     error !== 'invalid_period';
   const auto = settings?.checkinExplainEnabled !== false;
+
+  useEffect(() => {
+    if (!shown || !noCopy || !online) return;
+    let live = true;
+    const done = () => {
+      if (!live) return;
+      setConsentsTried(true);
+      rerender(); // the consents are read while rendering
+    };
+    refreshConsents(userId).then(done, done);
+    return () => {
+      live = false;
+    };
+  }, [shown, noCopy, online, userId]);
 
   const explain = async (refresh: boolean) => {
     asked.current = true;
@@ -389,13 +407,18 @@ export function useCheckinExplain({
       onRetry: limit ? undefined : () => void explain(!!mine),
     };
   else if (text) state = text;
+  // The button or the skeleton would only flash until the consents are known.
+  else if (auto && noCopy && !consentsTried) state = null;
   else if (!auto || askFirst)
     state = {
       kind: 'ask',
       withProfile: useProfile,
       withWeight: checkinSendsWeight(c, useProfile),
       withActivity:
-        withActivity && !!c.activity && extraGoesOut(consents, 'activity'),
+        withActivity &&
+        !!c.activity &&
+        // Unknown: naming it needlessly beats staying silent about it.
+        (noCopy || extraGoesOut(consents, 'activity')),
       onAsk: () => void explain(false),
     };
   else state = { kind: 'wait' }; // the automatic request starts in this commit
