@@ -168,6 +168,7 @@ export function BurnCard({
             ≈{NB}
             {num(e.kcal)}
           </b>
+          <wbr />
           {t('adaptive.value', { count: e.days })}
         </p>
         {normKcal === null ? (
