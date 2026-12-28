@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,7 @@ import type {
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import { setDeviceAi } from '../../data/deviceAi';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -201,6 +203,50 @@ describe('CheckinExplainSetting (OCT-1128)', () => {
     await screen.findByText('loaded');
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  describe('no stored status (OCT-1470)', () => {
+    const answerStatus = (status: AiStatus) => {
+      const base = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) =>
+        url === '/api/ai/status' ? Response.json(status) : base(url, init),
+      );
+    };
+    const asked = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/ai/status')
+        .length;
+    const settled = async () => {
+      await screen.findByText('loaded');
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+    };
+
+    it('asks the server and shows the switch', async () => {
+      answerStatus(AI);
+      await mount(null);
+      expect(await screen.findByRole('switch')).toBeTruthy();
+    });
+
+    it('hidden when the server has no AI', async () => {
+      answerStatus({ ...AI, recognition: 'not_configured' });
+      await mount(null);
+      await waitFor(() => expect(asked()).toBe(1));
+      await settled();
+      expect(screen.queryByRole('switch')).toBeNull();
+    });
+
+    it('AI off on this device or no network: no request', async () => {
+      answerStatus(AI);
+      setDeviceAi(USER.id, false);
+      await mount(null);
+      await settled();
+      setDeviceAi(USER.id, true);
+      cleanup();
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      await mount(null);
+      await settled();
+      expect(screen.queryByRole('switch')).toBeNull();
+      expect(asked()).toBe(0);
+    });
   });
 
   it('nothing outside the local copy (the AI screen’s own stories)', () => {

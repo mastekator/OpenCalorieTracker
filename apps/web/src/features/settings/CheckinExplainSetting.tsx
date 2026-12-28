@@ -26,7 +26,7 @@ export function CheckinExplainSetting({
 function Group({ consents }: { consents: AiConsentsResponse | null }) {
   const db = useDb();
   const settings = useSettings();
-  const { status } = useAiStatus(false);
+  const { status } = useAiStatus();
   if (!settings || !status || status.recognition === 'not_configured')
     return null;
   return (
