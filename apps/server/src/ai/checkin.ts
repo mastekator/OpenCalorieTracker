@@ -50,7 +50,7 @@ const WAIT_REASONS = {
 const waitPrompt = (reason: CheckinInput['waitReason']) => `
 "wait" as the conclusion means the app keeps the norm as it is for now: ${
   reason ? WAIT_REASONS[reason] : 'it needs one more week of data'
-}. Explain the waiting in "happened". Never suggest eating less than the norm, and never say that another norm was considered, calculated or held back.`;
+}. "happened" gives exactly this reason for the waiting and no other one. Never suggest eating less than the norm, and never say that another norm was considered, calculated or held back.`;
 
 /** System prompt: rules only, never user data (ADR-0015, ADR-0058 §6). */
 export function checkinPrompt({

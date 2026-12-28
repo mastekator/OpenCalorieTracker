@@ -53,7 +53,7 @@ describe('check-in cases (ADR-0058 §6)', () => {
   it('a spike without the weight permission: no reason and not a word about the weight', () => {
     const { input } = byName('wait-spike-no-weight-en');
     expect(JSON.stringify(input)).not.toMatch(/spike|weigh(?!t":null)/i);
-    const own = checkinPrompt(input).split('Explain the waiting')[0]!;
+    const own = checkinPrompt(input).split('"happened" gives exactly')[0]!;
     expect(own).toContain('it needs one more week of data');
     expect(own).not.toMatch(/spike|water|dipped/);
   });
@@ -63,7 +63,7 @@ describe('check-in cases (ADR-0058 §6)', () => {
     expect(prompt('wait-spike-ru')).toMatch(/went up .* probably water/);
     expect(prompt('injection-ru')).toMatch(/first try keeping to it/);
     expect(prompt('wait-spike-ru')).toMatch(/Never suggest eating less/);
-    expect(prompt('suggest-weight-en')).not.toMatch(/Explain the waiting/);
+    expect(prompt('suggest-weight-en')).not.toMatch(/reason for the waiting/);
   });
 
   it('never send the body fat goal (ADR-0070)', () => {
