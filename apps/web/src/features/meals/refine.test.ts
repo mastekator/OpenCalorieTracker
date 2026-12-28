@@ -5,7 +5,7 @@ import {
   type RecognizedDish,
 } from '@oct/shared';
 import { PILAF } from '../kitchen/fixtures';
-import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
+import { CHEESECAKE, ICED, MAGIC, QUESTION_CASES } from './questions.fixtures';
 import {
   aiPackAmount,
   aiPackProduct,
@@ -1055,6 +1055,279 @@ describe('«What is it?» (ADR-0062)', () => {
         ]).rows;
       expect(link(refined('Latte'))).toBe(9);
       expect(link(refined('Mocha'))).toBeUndefined();
+    });
+  });
+
+  describe('a volume set by hand (ADR-0062 §3a)', () => {
+    const { own } = QUESTION_CASES;
+    const start = () => toRows(own.dishes, own.questions)[0]!;
+    const byHand = (row: Row, ml: number): Row => ({
+      ...row,
+      grams: ml,
+      shown: ml,
+      byHand: true,
+    });
+    const pick = (row: Row, option: number, recipe?: typeof PILAF) =>
+      answer([row], row.id, option, recipe).rows[0]!;
+    const notes = (row: Row, recipes: (typeof PILAF)[] = []) =>
+      shownQuestion(row, recipes)!.options.map((o) => [o.drink, o.ml]);
+
+    it('220 → 160, the own drink of 160 ml, then the guess: 160 stays', () => {
+      const set = byHand(start(), 160);
+      const mine = pick(set, 0);
+      expect(dishOf(mine)).toMatchObject({ grams: 160, kcal: 90 });
+      const back = pick(mine, 1);
+      expect(back.shown).toBe(160);
+      expect(dishOf(back).kcal).toBeCloseTo(80);
+      expect(back.byHand).toBe(true);
+    });
+
+    it('set after the answer: another option keeps it and recounts', () => {
+      const latte = pick(byHand(pick(start(), 0), 200), 2);
+      expect(latte.shown).toBe(200);
+      expect(dishOf(latte).kcal).toBeCloseTo((130 * 200) / 220);
+    });
+
+    it('not set: each option brings its own', () => {
+      const mine = pick(start(), 0);
+      expect(mine.shown).toBe(160);
+      expect(pick(mine, 1).shown).toBe(220);
+    });
+
+    it('the note is the volume the option logs', () => {
+      const rows = [start(), byHand(start(), 200), pick(start(), 0)];
+      for (const row of rows) {
+        const [[drink, ml]] = notes(row) as [[string, number]];
+        expect(drink).toBe('own');
+        expect(pick(row, 0).shown).toBe(ml);
+      }
+      // The guess is another drink: no note.
+      expect(notes(start())).toEqual([
+        ['own', 160],
+        [undefined, undefined],
+        [undefined, undefined],
+      ]);
+      const { iced } = QUESTION_CASES;
+      const row = toRows(iced.dishes, iced.questions)[0]!;
+      expect(notes(row)).toEqual([
+        ['own', 250],
+        ['photo', 300],
+      ]);
+      expect(notes(byHand(row, 200))).toEqual([
+        ['own', 200],
+        ['photo', undefined],
+      ]);
+      expect(shownQuestion(row, [])).toMatchObject({
+        app: true,
+        options: [{ label: 'Iced Americano' }, { label: 'Iced Americano' }],
+      });
+    });
+
+    it('a recipe takes the photo’s volume after an own drink, or the user’s own', () => {
+      const recipe = { ...PILAF, id: 5 };
+      const row = start();
+      const q = row.question!;
+      row.question = {
+        ...q,
+        options: [
+          ...q.options,
+          { ...q.options[2]!, drinkId: undefined, recipeId: 5 },
+        ],
+      };
+      expect(pick(pick(row, 0), 3, recipe)).toMatchObject({
+        grams: 220,
+        shown: 220,
+        source: 'recipe',
+      });
+      expect(pick(pick(byHand(row, 180), 0), 3, recipe).shown).toBe(180);
+      // The weight of the whole dish is the user's too.
+      const whole: Row = { ...row, grams: 180, shown: 180, byDish: true };
+      expect(pick(whole, 3, recipe).shown).toBe(180);
+      // Not the AI's row: no photo volume.
+      const manual: Row = { ...row, source: 'manual', grams: 90, shown: 90 };
+      expect(pick(manual, 3, recipe).shown).toBe(90);
+    });
+
+    it('an edible share answers the weight: the mark goes', () => {
+      const row = byHand(start(), 180);
+      const share = {
+        grossG: 200,
+        pct: 50,
+        source: 'ai' as const,
+        key: 'other' as const,
+      };
+      row.question = {
+        ...row.question!,
+        options: [{ ...row.question!.options[1]!, edible: share }],
+      } as Row['question'];
+      expect(pick(row, 0)).toMatchObject({ shown: 100, byHand: undefined });
+    });
+
+    it('the weight of the whole dish replaces it; the old weight brings it back', () => {
+      const row = {
+        ...byHand(start(), 200),
+        partOf: { id: 'p', name: 'Lunch' },
+      };
+      const same = (a: number, b: number) => a === b;
+      const more = weighDish([row], 'p', 300, undefined, same);
+      expect(more.rows[0]).toMatchObject({ shown: 300, byHand: undefined });
+      const back = weighDish(more.rows, 'p', 200, more.set, same);
+      expect(back.rows[0]).toMatchObject({ shown: 200, byHand: true });
+    });
+  });
+
+  describe('«it’s a magic» in words (ADR-0062 §3a)', () => {
+    const { own } = QUESTION_CASES;
+    const start = () => toRows(own.dishes, own.questions)[0]!;
+    const drink = (name: string, ml: number, ref: string | null = 'd1') => ({
+      ...ai(name, ml, 120, ref),
+      unit: 'ml',
+      drink: true,
+      named: true,
+    });
+    const say = (
+      text: string,
+      rows: Row[],
+      dishes: RecognizedDish[],
+      questions?: Parameters<typeof applyRefine>[2],
+    ) => applyRefine(rows, dishes, questions, undefined, text, [MAGIC, ICED]);
+    const hand = (row: Row, ml: number): Row => ({
+      ...row,
+      grams: ml,
+      shown: ml,
+      byHand: true,
+    });
+
+    it('160 ml, 90 kcal, the link, no question, «changed»', () => {
+      const row = start();
+      const res = say(
+        'it’s a magic',
+        [row],
+        [drink('magic coffee', 220)],
+        [{ ...own.questions[0]!, what: false }],
+      );
+      const [next] = res.rows;
+      expect(next).toMatchObject({ shown: 160, drinkId: 9 });
+      expect(next!.question).toBeUndefined();
+      expect(dishOf(next!)).toMatchObject({ name: 'Magic coffee', unit: 'ml' });
+      expect(dishOf(next!).kcal).toBeCloseTo(90, 0);
+      expect(res.byOwn).toBe(true);
+      expect(res.kcalDelta).toBeCloseTo(-20, 0);
+      expect(res.marks[next!.id]).toMatchObject({
+        name: 'Cappuccino',
+        grams: 220,
+      });
+    });
+
+    it.each([
+      ['это меджик, 200 мл', 200, 200],
+      ['это меджик, 0,2 л', 200, 200],
+      ['a magic, 0.33 l', 330, 330],
+      ['a magic, 8 fl oz', 237, 236.6],
+      // An ounce taken for 30 ml.
+      ['a magic, 8 fl oz', 240, 236.6],
+      // The number is the other drink's.
+      ['это меджик, а американо 300 мл', 220, 160],
+    ])('«%s», the model says %d ml → %d ml', (text, ml, want) => {
+      const res = say(text, [start()], [drink('Magic coffee', ml)]);
+      expect(res.rows[0]!.shown).toBe(want);
+      expect(dishOf(res.rows[0]!).kcal).toBeCloseTo((56.3 * want) / 100);
+      expect(!!res.rows[0]!.byHand).toBe(want !== 160);
+    });
+
+    it('two own drinks in one note, each with its own volume', () => {
+      const res = say(
+        'a magic, and the americano is 300 ml',
+        [start()],
+        [drink('Magic coffee', 220), drink('Iced Americano', 300, null)],
+      );
+      expect(res.rows.map((r) => [r.drinkId, r.shown])).toEqual([
+        [9, 160],
+        [12, 300],
+      ]);
+      expect(res.marks[res.rows[1]!.id]).toEqual({ kind: 'new' });
+    });
+
+    it('the hand is before the usual volume, the note is before the hand', () => {
+      const row = hand(start(), 200);
+      const at = (text: string, ml: number) =>
+        say(text, [row], [drink('Magic coffee', ml)]).rows[0]!.shown;
+      expect(at('a magic', 200)).toBe(200);
+      expect(at('a magic', 160)).toBe(200);
+      expect(at('a magic, 250 ml', 250)).toBe(250);
+    });
+
+    it('an option tapped before is not a volume by hand', () => {
+      const row = start();
+      const cappuccino = answer([row], row.id, 2).rows;
+      const res = say('a magic', cappuccino, [drink('Magic coffee', 220)]);
+      expect(res.rows[0]!.shown).toBe(160);
+    });
+
+    it('no usual volume: the one from the answer', () => {
+      const res = applyRefine(
+        [start()],
+        [drink('Magic coffee', 230)],
+        undefined,
+        undefined,
+        'a magic',
+        [{ ...MAGIC, defaultMl: null }],
+      );
+      expect(res.rows[0]!.shown).toBe(230);
+      expect(res.rows[0]!.byHand).toBeUndefined();
+    });
+
+    it('not about the name, another name, food: the numbers of the model', () => {
+      const sugar = { ...drink('Magic coffee', 220), named: false };
+      const mocha = drink('Mocha', 220);
+      const cake = { ...drink('Magic coffee', 220), drink: false };
+      for (const dish of [sugar, mocha]) {
+        const res = say('no sugar', [start()], [dish]);
+        expect(res.byOwn).toBe(false);
+        expect(res.rows[0]!.drinkId).toBeUndefined();
+        expect(dishOf(res.rows[0]!)).toMatchObject({ grams: 220, kcal: 120 });
+      }
+      const food = say('a cake', [{ ...start(), drink: false }], [cake]);
+      expect(food.rows[0]!.drinkId).toBeUndefined();
+    });
+
+    it('left as it was: a linked row keeps the numbers typed by hand', () => {
+      const row = start();
+      const linked = answer([row], row.id, 0).rows[0]!;
+      const typed: Row = {
+        ...linked,
+        original: { ...linked.original, kcal: 150 },
+      };
+      const { name, grams, kcal, proteinG, fatG, carbsG } = dishOf(typed);
+      const echo = {
+        ...drink(name, grams),
+        ...{ kcal, proteinG, fatG, carbsG },
+      };
+      const res = say('a magic', [typed], [echo]);
+      expect(res.rows[0]).toMatchObject({ shown: 160, drinkId: 9 });
+      expect(dishOf(res.rows[0]!).kcal).toBe(150);
+      expect(res.marks).toEqual({});
+      // Not linked yet: it becomes the own drink even when the model changed nothing.
+      const free = { ...typed, drinkId: undefined };
+      const now = say('a magic', [free], [echo]);
+      expect(now.rows[0]!.drinkId).toBe(9);
+      expect(now.marks[free.id]).toMatchObject({ kind: 'changed', kcal: 150 });
+      // A package has exact numbers.
+      const pack: Row = {
+        ...free,
+        source: 'barcode',
+        original: { ...free.original, barcode: '4006381333931' },
+      };
+      expect(say('a magic', [pack], [echo]).rows[0]!.drinkId).toBeUndefined();
+    });
+
+    it('a volume by hand the answer left alone stays marked, a changed one does not', () => {
+      const row = hand(start(), 200);
+      const milk = (ml: number) =>
+        say('no sugar', [row], [{ ...drink('Cappuccino', ml), named: false }])
+          .rows[0]!.byHand;
+      expect(milk(200)).toBe(true);
+      expect(milk(250)).toBeUndefined();
     });
   });
 

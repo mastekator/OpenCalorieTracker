@@ -6,6 +6,8 @@ import {
   DISH_GRAMS,
   DRINK_ML,
   edibleGrams,
+  findOwnDrink,
+  flOzToMl,
   illustrationIdSchema,
   nameKey,
   normalizeParts,
@@ -19,6 +21,7 @@ import {
   uuid,
   copyItem,
   type AiQuestion,
+  type Drink,
   type Amount,
   type DrinkEntryInput,
   type Edible,
@@ -107,6 +110,11 @@ export type Row = {
   grams: number | null;
   /** Last valid weight: the numbers stay on it while the field is invalid. */
   shown: number;
+  /**
+   * `shown` was set by hand: every option keeps it, and comparing it with `original` is not enough,
+   * an option may have the same weight (ADR-0062 §3a).
+   */
+  byHand?: true;
   /** Set by hand on an AI dish; any of it hides the confidence badge (AC-2.9, ADR-0020 §2). */
   fixed: FixedField[];
   /** A similar dish from the history: the hint under the row (4.3). */
@@ -325,6 +333,7 @@ export function setEdible(
     grams: inRange(g) ? g : null,
     shown: g,
     byDish: undefined,
+    byHand: undefined,
   };
 }
 
@@ -392,6 +401,7 @@ const atWeight = (row: Row, was: Row, grams: number): Row =>
         shown: grams,
         amount: was.amount,
         byDish: was.byDish,
+        byHand: was.byHand,
         edible: row.edible && {
           ...row.edible,
           unlinked: was.edible?.unlinked,
@@ -406,6 +416,7 @@ const atWeight = (row: Row, was: Row, grams: number): Row =>
         shown: grams,
         amount: { mode: 'weight', value: grams },
         byDish: true,
+        byHand: undefined,
         fixed: withFixed(row.fixed, 'grams'),
       };
 
@@ -508,6 +519,8 @@ export type Applied = {
   removed: string[];
   /** Total kcal after minus before («+180 kcal»). */
   kcalDelta: number;
+  /** A dish took the numbers of the user's own drink: «· my drink» (ADR-0062 §3a). */
+  byOwn?: boolean;
 };
 
 const NUTRIENTS = ['kcal', 'proteinG', 'fatG', 'carbsG'] as const;
@@ -751,12 +764,50 @@ export const previousRows = (prev: PreviousWhole, partOf: Row['partOf']) =>
     };
   });
 
+type Option = Question['options'][number];
+
+/** The AI's own dish, as it was before any option; another source's exact micros are not its estimate. */
+const askedOf = (row: Row): NonNullable<Question['asked']> =>
+  row.question?.asked ??
+  (row.source === 'ai' ? row.original : { name: '', grams: 0 });
+
+/**
+ * The weight the row gets with option `o`; `kept`: it is the user's, whatever the option says.
+ * Both the answer and the note on the option come from here (ADR-0062 §3a).
+ */
+function optionWeight(row: Row, o: Option): { grams: number; kept: boolean } {
+  // «How much is edible?»: the option's share of the gross weight, the user's choice (ADR-0039 §5).
+  if (o.edible)
+    return {
+      grams: edibleGrams(o.edible.grossG, o.edible.pct),
+      kept: false,
+    };
+  // Moved off the dish's own weight: the user's, not the AI's (the guess's grams may differ).
+  const set =
+    !!row.byHand ||
+    (row.grams !== null &&
+      (!!row.byDish || row.shown !== round1(row.original.grams)));
+  if (o.recipeId) {
+    // Not the weight of an option tapped before.
+    const photo = round1(askedOf(row).grams);
+    return { grams: set || !photo ? row.shown : photo, kept: set };
+  }
+  const aboutWeight =
+    new Set(
+      row
+        .question!.options.filter((x) => !x.recipeId)
+        .map((x) => round1(x.grams)),
+    ).size > 1;
+  const kept = set && !(row.byDish && aboutWeight);
+  return { grams: kept ? row.shown : round1(o.grams), kept };
+}
+
 /**
  * A tapped option: the dish takes its name and numbers, locally, and is the user's now
  * (ADR-0020 §4). A weight set by hand stays and the option's numbers follow it; one that came
  * from the whole dish gives way when the options are about the weight (E-5).
  * A recipe option (`recipeId`, ADR-0035 §6) makes the dish a portion of `recipe` at the
- * row's weight; the option's own numbers are unused.
+ * photo's weight or the user's own; the option's own numbers are unused.
  */
 export function answer(
   rows: Row[],
@@ -770,9 +821,8 @@ export function answer(
     if (row.id !== id || !o || (o.recipeId && o.recipeId !== recipe?.id))
       return row;
     const q = row.question!;
-    // Another source's exact micros are not the AI's estimate: they go with the dish.
-    const asked =
-      q.asked ?? (row.source === 'ai' ? row.original : { name: '', grams: 0 });
+    const asked = askedOf(row);
+    const { grams: g, kept } = optionWeight(row, o);
     const common = {
       previous: undefined,
       recipe: undefined,
@@ -785,7 +835,7 @@ export function answer(
     marks[row.id] = changedMark(row);
     if (o.recipeId && recipe) {
       const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
-        recipePortion(recipe, row.shown);
+        recipePortion(recipe, g);
       // «was 480 kcal», not the old name: the «recipe» badge already tells what it is (OCT-352 3.2).
       marks[row.id] = { ...changedMark(row), name };
       return {
@@ -800,6 +850,7 @@ export function answer(
           carbsG,
           ...(micros && { micros }),
         },
+        ...(g !== row.shown && { grams: inRange(g) ? g : null, shown: g }),
         source: 'recipe' as const,
         recipeId: recipe.id,
         drinkId: undefined,
@@ -809,21 +860,7 @@ export function answer(
       };
     }
     const { name, grams, kcal, proteinG, fatG, carbsG } = o;
-    // Moved off the dish's own weight: the user's, not the AI's (the guess's grams may differ).
-    const aboutWeight =
-      new Set(q.options.filter((x) => !x.recipeId).map((x) => round1(x.grams)))
-        .size > 1;
-    const keep =
-      row.grams !== null &&
-      row.shown !== round1(row.original.grams) &&
-      !(row.byDish && aboutWeight);
-    // «How much is edible?»: the option's share of the gross weight, the user's choice (ADR-0039 §5).
     const e = o.edible;
-    const g = e
-      ? edibleGrams(e.grossG, e.pct)
-      : keep
-        ? row.shown
-        : round1(grams);
     const same = nameKey(name) === nameKey(row.original.name);
     // The same food at another weight keeps the estimate, another food has only its own fiber (ADR-0074 §5).
     const estimate =
@@ -861,22 +898,35 @@ export function answer(
         : same
           ? row.edible
           : undefined,
-      grams: (keep && !e) || inRange(g) ? g : null,
+      grams: kept || inRange(g) ? g : null,
       shown: g,
-      byDish: keep && !e ? row.byDish : undefined,
+      byDish: kept ? row.byDish : undefined,
+      byHand: e ? undefined : row.byHand,
       fixed: ALL,
     };
   });
-  return result(rows, next, marks, []);
+  return {
+    ...result(rows, next, marks, []),
+    byOwn: next.some((r) => marks[r.id] && r.drinkId !== undefined),
+  };
 }
 
 /** A question as shown: `at` maps a shown option back to its index in `row.question`. */
 export type ShownQuestion = {
   text: string;
-  options: { label: string; recipe?: Recipe }[];
+  options: {
+    label: string;
+    recipe?: Recipe;
+    /** The user's own drink, or the photo's guess with the name of one (ADR-0062 §3). */
+    drink?: 'own' | 'photo';
+    /** Of such an option: the volume it logs; none on the guess while the user's own one stays. */
+    ml?: number;
+  }[];
   at: number[];
   guess: number;
   chosen?: number;
+  /** Asked by the app, not the AI. */
+  app?: boolean;
 };
 
 /**
@@ -885,12 +935,31 @@ export type ShownQuestion = {
  * no question. The tapped one stays, so the answer can still be seen and switched.
  */
 export function shownQuestion(
-  row: Pick<Row, 'question' | 'recipe'>,
+  row: Row,
   recipes: readonly Recipe[],
 ): ShownQuestion | null {
   const q = row.question;
   const shown = q && shownOptions(q, recipes, row.recipe?.id);
-  return shown ? { text: q.text, ...shown } : null;
+  if (!shown) return null;
+  const own = q.options.filter((o) => o.drinkId !== undefined);
+  return {
+    text: q.text,
+    ...shown,
+    options: shown.options.map((option, i) => {
+      const o = q.options[shown.at[i]!]!;
+      const isOwn = o.drinkId !== undefined;
+      if (!isOwn && !(i === shown.guess && findOwnDrink(o.name, own)))
+        return option;
+      const { grams, kept } = optionWeight(row, o);
+      return {
+        // The whole name: `label` is cut and tells the two apart for older apps.
+        label: o.name,
+        drink: isOwn ? ('own' as const) : ('photo' as const),
+        ...((isOwn || !kept) && { ml: grams }),
+      };
+    }),
+    ...(q.app && { app: true }),
+  };
 }
 
 /** The same rule for a question about a whole dish, whose text is ours. */
@@ -957,21 +1026,65 @@ const aiRow = ({
   ...(drink && alcohol && { alcohol: true as const }),
 });
 
+/** The volume named in the note, by what the model answered: a number that means it in ml, l or fl oz. */
+function saidMl(text: string, ml: number): number | undefined {
+  const said = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) =>
+    Number(n.replace(',', '.')),
+  );
+  return (
+    said
+      .flatMap((n) => [n, round1(n * 1000)])
+      .find((n) => Math.abs(n - ml) < 0.5) ??
+    // The model may take an ounce for 30 ml.
+    said.map(flOzToMl).find((n) => Math.abs(n - ml) <= ml * 0.02)
+  );
+}
+
+/** A row the note named as the user's own drink: its numbers at `ml` (ADR-0062 §3a). */
+const ownDrinkRow = (
+  row: Row,
+  { id, name, kcal, proteinG, fatG, carbsG }: Drink,
+  ml: number,
+  byHand: boolean,
+): Row => ({
+  ...toRow({
+    ...scaleItem({ name, grams: 100, kcal, proteinG, fatG, carbsG }, ml),
+    unit: 'ml',
+    ...(row.original.illustration && {
+      illustration: row.original.illustration,
+    }),
+    ...(row.original.mayContain && { mayContain: row.original.mayContain }),
+  }),
+  id: row.id,
+  fixed: ALL,
+  drink: true,
+  drinkId: id,
+  ...(row.alcohol && { alcohol: true as const }),
+  ...(byHand && { byHand: true as const }),
+  ...(row.partOf && { partOf: row.partOf, dishNamed: row.dishNamed }),
+  ...(row.whole && { whole: row.whole }),
+});
+
 /**
  * «Refine»: the answer is the whole new list; `ref` points at the dish it replaces. An unknown
  * or repeated `ref` makes a new dish; a dish nobody points at is removed (ADR-0020 §3).
+ * A dish the note `text` names as one of the `own` drinks becomes that drink (ADR-0062 §3a).
  */
 export function applyRefine(
   rows: Row[],
   dishes: RecognizedDish[],
   questions?: AiQuestion[],
   wholeQuestions?: WholeQuestion[],
+  text = '',
+  own: readonly Drink[] = [],
 ): Applied {
   // `ref` indexes what was sent; quick dishes were not, and stay as they are.
   const sent = rows.filter(forAi);
   const used = new Set<number>();
   const marks: Applied['marks'] = {};
-  const next = dishes.map((dish) => {
+  /** By index in the answer: the rows its dishes replace. */
+  const olds: (Row | undefined)[] = [];
+  const next = dishes.map((dish, i) => {
     const at = dish.ref ? Number(/^d(\d+)$/.exec(dish.ref)?.[1]) - 1 : -1;
     const old = sent[at];
     if (!old || used.has(at)) {
@@ -980,6 +1093,7 @@ export function applyRefine(
       return row;
     }
     used.add(at);
+    olds[i] = old;
     const changes = changesOf(old, dish);
     if (!changes.name && !changes.grams && !changes.nutrients) {
       // The mark comes from the new answer even on an unchanged dish; none there, none here.
@@ -1014,6 +1128,7 @@ export function applyRefine(
     if (!changes.name && old.original.illustration)
       row.original.illustration = old.original.illustration;
     if (!changes.name && old.drinkId) row.drinkId = old.drinkId;
+    if (!changes.grams && old.byHand) row.byHand = true;
     // Refine does not send the flag: the dish stays what it was, the user's switch included.
     if (old.drink !== undefined) row.drink = old.drink;
     if (!dish.drink && old.alcohol) row.alcohol = true;
@@ -1026,15 +1141,46 @@ export function applyRefine(
     if (dish.named && row.source === 'ai')
       next[i] = { ...row, fixed: withFixed(row.fixed, 'name') };
   });
-  return result(
-    rows,
-    [
-      ...withWholes(withQuestions(next, questions), wholeQuestions),
-      ...rows.filter((r) => !forAi(r)),
-    ],
-    marks,
-    sent.filter((_, i) => !used.has(i)),
+  let byOwn = false;
+  const named = withWholes(withQuestions(next, questions), wholeQuestions).map(
+    (row, i) => {
+      const dish = dishes[i]!;
+      const drink =
+        dish.named && row.drink ? findOwnDrink(dish.name, own) : undefined;
+      if (!drink) return row;
+      const old = olds[i];
+      // Left as it was: numbers typed by hand and a package's exact ones stay.
+      if (!marks[row.id] && row.drinkId === drink.id)
+        return { ...row, question: undefined };
+      if (
+        !marks[row.id] &&
+        (row.original.barcode ||
+          row.source === 'barcode' ||
+          row.source === 'label')
+      )
+        return row;
+      byOwn = true;
+      if (old) marks[row.id] = changedMark(old);
+      // The note is the latest word on the volume, then the hand.
+      const set =
+        saidMl(text, dish.grams) ?? (old?.byHand ? old.shown : undefined);
+      return ownDrinkRow(
+        row,
+        drink,
+        set ?? drink.defaultMl ?? round1(dish.grams),
+        set !== undefined,
+      );
+    },
   );
+  return {
+    ...result(
+      rows,
+      [...named, ...rows.filter((r) => !forAi(r))],
+      marks,
+      sent.filter((_, i) => !used.has(i)),
+    ),
+    byOwn,
+  };
 }
 
 /**
