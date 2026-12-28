@@ -7,9 +7,11 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { Drink, DrinkInput } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { CustomDrinkSheet } from './CustomDrinkSheet';
+import type { ComponentProps } from 'react';
 
 vi.mock('../meals/prepareImage', async (original) => ({
   ...(await original<typeof import('../meals/prepareImage')>()),
@@ -30,22 +32,26 @@ const LATTE: Drink = {
   deleted: false,
 };
 
-function sheet(props: { drink?: Drink; online?: boolean } = {}) {
+function sheet(props: Partial<ComponentProps<typeof CustomDrinkSheet>> = {}) {
   const onSave = vi.fn<(input: DrinkInput) => Promise<void>>(async () => {});
-  render(
+  const ui = (own: readonly Drink[]) => (
     <I18nProvider>
       <ToastProvider>
         <CustomDrinkSheet
-          drink={props.drink}
-          online={props.online ?? true}
+          online
           onSave={onSave}
           onDelete={() => {}}
           onClose={() => {}}
+          {...props}
+          own={own}
         />
       </ToastProvider>
-    </I18nProvider>,
+    </I18nProvider>
   );
-  return onSave;
+  const { rerender } = render(ui(props.own ?? []));
+  return Object.assign(onSave, {
+    setOwn: (own: readonly Drink[]) => rerender(ui(own)),
+  });
 }
 
 const pick = (name: string) =>
@@ -178,4 +184,73 @@ it('offline: a banner, the photo is shown but cannot change', async () => {
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
+});
+
+const TAKEN = 'You already have a drink with this name';
+const nameField = () => screen.getByLabelText('Name') as HTMLInputElement;
+const type = (value: string) =>
+  fireEvent.change(nameField(), { target: { value } });
+const save = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+it('a taken name is an error at the field after «Save», until it is edited', async () => {
+  const onSave = sheet({ own: [LATTE] });
+  await screen.findByLabelText('Name');
+  type(' LATTE ');
+  expect(screen.queryByText(TAKEN)).toBeNull();
+  save();
+  expect(screen.getByText(TAKEN)).toBeTruthy();
+  expect(document.activeElement).toBe(nameField());
+  expect(nameField().value).toBe(' LATTE ');
+  expect(onSave).not.toHaveBeenCalled();
+  type('Latte 2');
+  expect(screen.queryByText(TAKEN)).toBeNull();
+  save();
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+});
+
+it('the server refusing the name looks the same, with no banner', async () => {
+  const onSave = sheet();
+  onSave.mockRejectedValueOnce(new ApiError(409, 'drink_name_taken'));
+  await screen.findByLabelText('Name');
+  type('Latte');
+  save();
+  expect(await screen.findByText(TAKEN)).toBeTruthy();
+  expect(document.activeElement).toBe(nameField());
+  expect(nameField().value).toBe('Latte');
+  expect(document.querySelector('.banner--danger')).toBeNull();
+  type('Latte 2');
+  expect(screen.queryByText(TAKEN)).toBeNull();
+});
+
+it('an old duplicate is edited while it keeps its name', async () => {
+  const twin = { ...LATTE, id: 4, name: 'latte' };
+  const onSave = sheet({ drink: LATTE, own: [LATTE, twin] });
+  await screen.findByLabelText('Name');
+  save();
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+});
+
+it('a save repeated after no answer is the same save, even if sync has brought the drink', async () => {
+  vi.stubGlobal('fetch', async (path: string) =>
+    path === '/api/photos'
+      ? Response.json({ photoId: `new${++uploads}.jpg` }, { status: 201 })
+      : new Response('shot'),
+  );
+  const onSave = sheet({
+    draft: { name: 'Latte', kcal: 55 },
+    recognised: { kcal: 110, proteinG: 0, fatG: 0, carbsG: 0, ml: 200 },
+    shot: '/api/photos/shot.jpg',
+  });
+  onSave.mockRejectedValueOnce(new ApiError(504, 'internal'));
+  await screen.findByLabelText('Name');
+  save();
+  await waitFor(() =>
+    expect(document.querySelector('.banner--danger')).toBeTruthy(),
+  );
+  onSave.setOwn([LATTE]);
+  save();
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+  expect(onSave.mock.calls[0]![0].photoId).toBe('new1.jpg');
+  expect(onSave.mock.calls[1]).toEqual(onSave.mock.calls[0]);
 });

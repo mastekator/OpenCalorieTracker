@@ -7,6 +7,7 @@ import {
   drinkEntryInputSchema,
   drinkEntryPatchSchema,
   drinkInputSchema,
+  drinkNameTaken,
   editEntry,
   entryFrom,
   waterGoalPutSchema,
@@ -59,6 +60,7 @@ export interface DrinkRow {
   photo_id: string | null;
   default_ml: number | null;
   deleted: 0 | 1;
+  updated_at: number;
 }
 
 export interface EntryRow {
@@ -94,6 +96,7 @@ export const toDrink = (r: DrinkRow): Drink => ({
   photoId: r.photo_id,
   defaultMl: r.default_ml,
   deleted: r.deleted === 1,
+  updatedAt: r.updated_at,
 });
 
 export const toDrinkEntry = (r: EntryRow): DrinkEntry => ({
@@ -381,32 +384,55 @@ export function drinkRoutes({ config, db }: AppDeps) {
       throw new ApiError(409, 'photo_in_use');
   };
 
+  /** All of them, not the 100 the model gets: call inside the write's transaction (ADR-0062 §3a). */
+  const liveDrinks = (userId: number) =>
+    (
+      db
+        .prepare('SELECT * FROM drinks WHERE user_id = ? AND deleted = 0')
+        .all(userId) as DrinkRow[]
+    ).map(toDrink);
+
   return new Hono<AuthEnv>()
     .post('/drinks', requireUser, validate('json', drinkInputSchema), (c) => {
       const userId = c.var.user.id;
       const input = c.req.valid('json');
       const photoId = input.photoId ?? null;
-      if (photoId) checkPhoto(userId, photoId, null);
-      const now = Date.now();
-      const id = db.transaction(
-        () =>
-          db
-            .prepare(
-              `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
-                 counts_water, photo_id, default_ml, rev, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
-            .run(
-              userId,
-              ...drinkCols(input),
-              photoId,
-              input.defaultMl ?? null,
-              bumpRev(db, userId),
-              now,
-              now,
-            ).lastInsertRowid,
-      )();
-      return c.json(toDrink(findDrink(userId, String(id))!), 201);
+      const defaultMl = input.defaultMl ?? null;
+      const { id, created } = db.transaction(() => {
+        const drinks = liveDrinks(userId);
+        // The same save sent again, its photo already attached: the drink it made.
+        const wanted = { ...input, photoId, defaultMl };
+        const same = drinks.find((d) =>
+          (Object.keys(wanted) as (keyof typeof wanted)[]).every(
+            (k) => d[k] === wanted[k],
+          ),
+        );
+        if (same) return { id: same.id, created: false };
+        if (drinkNameTaken(input.name, drinks))
+          throw new ApiError(409, 'drink_name_taken');
+        if (photoId) checkPhoto(userId, photoId, null);
+        const now = Date.now();
+        const { lastInsertRowid } = db
+          .prepare(
+            `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
+               counts_water, photo_id, default_ml, rev, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            userId,
+            ...drinkCols(input),
+            photoId,
+            defaultMl,
+            bumpRev(db, userId),
+            now,
+            now,
+          );
+        return { id: lastInsertRowid, created: true };
+      })();
+      return c.json(
+        toDrink(findDrink(userId, String(id))!),
+        created ? 201 : 200,
+      );
     })
     .patch(
       '/drinks/:id',
@@ -420,26 +446,24 @@ export function drinkRoutes({ config, db }: AppDeps) {
         // Omitted (older clients) keeps the stored value; photoId null removes the photo.
         const photoId =
           input.photoId === undefined ? drink.photo_id : input.photoId;
-        if (photoId && photoId !== drink.photo_id)
-          checkPhoto(userId, photoId, drink.id);
-        db.transaction(() =>
-          db
-            .prepare(
-              `UPDATE drinks SET name = ?, illustration = ?, kcal = ?, protein_g = ?, fat_g = ?,
+        db.transaction(() => {
+          if (drinkNameTaken(input.name, liveDrinks(userId), drink))
+            throw new ApiError(409, 'drink_name_taken');
+          if (photoId && photoId !== drink.photo_id)
+            checkPhoto(userId, photoId, drink.id);
+          db.prepare(
+            `UPDATE drinks SET name = ?, illustration = ?, kcal = ?, protein_g = ?, fat_g = ?,
                carbs_g = ?, counts_water = ?, photo_id = ?, default_ml = ?, rev = ?, updated_at = ?
                WHERE id = ?`,
-            )
-            .run(
-              ...drinkCols(input),
-              photoId,
-              input.defaultMl === undefined
-                ? drink.default_ml
-                : input.defaultMl,
-              bumpRev(db, userId),
-              Date.now(),
-              drink.id,
-            ),
-        )();
+          ).run(
+            ...drinkCols(input),
+            photoId,
+            input.defaultMl === undefined ? drink.default_ml : input.defaultMl,
+            bumpRev(db, userId),
+            Date.now(),
+            drink.id,
+          );
+        })();
         // Database first, then files (as sweepPhotos).
         if (drink.photo_id && drink.photo_id !== photoId)
           await removePhoto(config.dataDir, userId, drink.photo_id);

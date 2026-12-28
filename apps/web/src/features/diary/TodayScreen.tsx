@@ -36,9 +36,7 @@ import { useChosenFridge, useReadyOf } from '../kitchen/useChosenFridge';
 import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
-  saveDrink,
   saveReadyDish,
-  useCustomDrinks,
   useOtherRecipes,
   useRecipes,
   useDb,
@@ -89,6 +87,7 @@ import { useDeleteDrink } from '../water/useDeleteDrink';
 import { drinkTiles } from '../water/drinkTiles';
 import { SplitOffers } from '../people/SplitOffers';
 import { useDrinkEdit } from '../water/useDrinkEdit';
+import { useOwnDrinks } from '../water/useOwnDrinks';
 import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { nowOn } from '../supplements/format';
@@ -666,9 +665,7 @@ function useWater(
     (e) => !hidden.has(e.clientId),
   );
   // A drink deleted in settings leaves the row while «Undo» is offered.
-  const custom = useCustomDrinks()?.filter(
-    (d) => !hidden.has(`custom:${d.id}`),
-  );
+  const { own: custom, save: saveOwn } = useOwnDrinks();
   // A serving under 10 ml can't be logged (AC-2.4): such a recipe stays out of the row.
   const recipes = useRecipes()?.filter(
     (r) => r.isDrink && recipeDrinkEntry(r, null),
@@ -812,8 +809,9 @@ function useWater(
           draft={draft}
           recognised={recognised}
           online={online}
+          own={custom}
           onSave={async (input) => {
-            await saveDrink(db, input, editing?.id);
+            await saveOwn(input, editing ?? undefined);
             const saved = !!recognised;
             // The toast must not land in the closing sheet.
             flushSync(close);
@@ -845,6 +843,7 @@ function useWater(
         units={units}
         online={online}
         onEdit={onEdit}
+        own={custom}
         onSaveDrink={(e) => {
           // Not the shot: an entry keeps no photo of its own (ADR-0046, question 2).
           setRecognised(e);

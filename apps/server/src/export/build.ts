@@ -207,6 +207,7 @@ export async function planExport(
       ...d,
       id: undefined,
       deleted: undefined,
+      updatedAt: undefined,
     } as NonNullable<OctExport['drinks']>[number];
     // Kept whole like a recipe's (ADR-0046 §1); goes to the ZIP like a meal's.
     if (photoId) withPhoto.push({ meal: drink, id: photoId, full: true });

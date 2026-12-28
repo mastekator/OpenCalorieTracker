@@ -87,6 +87,8 @@ export type ErrorCode =
   | 'payload_too_large'
   | 'export_too_large'
   | 'photo_in_use'
+  /** Another own drink has this name (ADR-0062 §3a). */
+  | 'drink_name_taken'
   | 'recipe_changed'
   /** The user has a copy of this recipe; `details` is its `RecipeCopyResult` (ADR-0075 §3). */
   | 'already_copied'

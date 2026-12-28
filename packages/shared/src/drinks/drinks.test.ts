@@ -12,6 +12,7 @@ import {
   entryFrom,
   favoriteDrinksSchema,
   looksLikeDrink,
+  drinkNameTaken,
   findOwnDrink,
   photoDrinkHint,
   recipeDrinkEntry,
@@ -495,6 +496,17 @@ describe('ADR-0046 helpers', () => {
       expect(pick({ id: 1, updatedAt: 5 }, { id: 2 })).toBe(1);
       expect(pick({ id: 1 }, { id: 2 })).toBe(2);
     });
+  });
+
+  it('drinkNameTaken: another drink has the name, unless the edited one keeps its own', () => {
+    const a = { id: 1, name: 'Latte' };
+    const b = { id: 2, name: 'LATTE' };
+    const c = { id: 3, name: 'Квас' };
+    expect(drinkNameTaken('квас ', [a, c])).toBe(c);
+    expect(drinkNameTaken('Mocha', [a, c])).toBeUndefined();
+    expect(drinkNameTaken('latte', [a, b], a)).toBeUndefined();
+    expect(drinkNameTaken('квас', [a, c], a)).toBe(c);
+    expect(drinkNameTaken('квас', [{ ...c, deleted: true }])).toBeUndefined();
   });
 
   describe('photoDrinkHint', () => {

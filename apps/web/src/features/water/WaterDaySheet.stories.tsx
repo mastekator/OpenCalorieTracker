@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DataContext } from '../../data/DataContext';
 import type { Db, Op } from '../../data/db';
-import { expect } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import type { Drink } from '@oct/shared';
+import { expect, waitFor } from 'storybook/test';
+import {
+  largerText,
+  largeText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { entry } from './fixtures';
 import { WaterDaySheet } from './WaterDaySheet';
 
@@ -38,6 +44,19 @@ const ENTRIES = [
   entry({ ...water, clientId: 'w2', takenAt: at('10:30') }),
   entry({ ...latte, clientId: 'l1', takenAt: at('08:15') }),
 ] as const;
+const OWN: Drink = {
+  id: 1,
+  name: 'Magic',
+  illustration: 'coffee',
+  kcal: 56,
+  proteinG: 3,
+  fatG: 3,
+  carbsG: 4,
+  countsWater: true,
+  photoId: null,
+  defaultMl: 160,
+  deleted: false,
+};
 const OFFLINE = [
   entry({ ...water, clientId: 'q1', takenAt: at('14:40') }),
   entry({ ...latte, clientId: 'q2', takenAt: at('13:30') }),
@@ -129,6 +148,88 @@ const fromPhoto = {
 };
 export const FromPhoto: Story = fromPhoto;
 export const FromPhotoDark: Story = { ...fromPhoto, globals: dark };
+
+/** OCT-1452: a saved name has the caption, a tap on it opens the entry; a new one the button. */
+const LONG_NAME =
+  'Freshly squeezed orange juice with pulp and ice from the coffee shop, big glass';
+const WORD = 'Erdbeermilchshakegeschmacksverstärkerpul';
+const photoEntry = (name: string, clientId: string, hhmm: string) =>
+  entry({
+    drinkKey: null,
+    name,
+    illustration: 'coffee',
+    ml: 220,
+    kcal: 124,
+    clientId,
+    takenAt: at(hhmm),
+  });
+/** What a tap in the middle of `el` hits, once the sheet has slid in. */
+const tapHits = (el: HTMLElement, target: Element) =>
+  waitFor(() => {
+    el.scrollIntoView({ block: 'center' });
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    if (!hit || !target.contains(hit))
+      throw new Error(`hits ${hit?.className}`);
+  });
+const captionTap: Story['play'] = async ({ canvas }) => {
+  for (const caption of await canvas.findAllByText(
+    /^(In my drinks|В моих напитках)$/,
+  ))
+    await tapHits(
+      caption,
+      caption.closest('li')!.querySelector('.water-day__open')!,
+    );
+  const [button] = canvas.getAllByRole('button', {
+    name: /^(Save to my drinks|Сохранить в мои напитки)/,
+  });
+  await tapHits(button!, button!);
+  await expect(pastWindow(document.body, '.water-day *')).toEqual([]);
+  await expect(pastBox(document.body, '.water-day__row')).toEqual([]);
+  for (const el of document.querySelectorAll('dialog'))
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+};
+const inMyDrinks: Story = {
+  args: {
+    entries: [
+      photoEntry('Latte', 'p1', '16:00'),
+      photoEntry('Magic', 'p2', '12:40'),
+      entry({ ...water, clientId: 'w1', takenAt: at('08:15') }),
+    ],
+    own: [{ ...OWN, name: 'magic' }],
+    ml: 690,
+    onSaveDrink: () => {},
+  },
+  play: captionTap,
+};
+export const InMyDrinks: Story = inMyDrinks;
+export const InMyDrinksDark: Story = { ...inMyDrinks, globals: dark };
+export const InMyDrinksRussian: Story = {
+  ...inMyDrinks,
+  globals: { locale: 'ru' },
+};
+export const InMyDrinks320: Story = {
+  ...inMyDrinks,
+  args: {
+    ...inMyDrinks.args,
+    entries: [
+      photoEntry(LONG_NAME, 'p1', '16:00'),
+      photoEntry(WORD, 'p2', '12:40'),
+      photoEntry(`${WORD} 2`, 'p3', '12:00'),
+      photoEntry('Latte', 'p4', '11:00'),
+    ],
+    own: [
+      { ...OWN, name: LONG_NAME.slice(0, 40) },
+      { ...OWN, id: 2, name: WORD },
+    ],
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  decorators: [largerText],
+};
+export const InMyDrinks320Dark: Story = {
+  ...InMyDrinks320,
+  globals: { ...InMyDrinks320.globals, ...dark },
+};
 
 // OCT-1129 W1/W3: logs other apps wrote to Health carry the mark; an edited one loses it.
 const health = (prefix: 'hk' | 'hc') =>

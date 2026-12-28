@@ -288,6 +288,8 @@ export interface Drink extends Omit<DrinkInput, 'photoId' | 'defaultMl'> {
   photoId: string | null;
   defaultMl: number | null;
   deleted: boolean;
+  /** Last change, ms; absent in a copy synced before it was sent (ADR-0062 §3). */
+  updatedAt?: number;
 }
 
 /** `favoriteDrinks` of the account settings: row keys in order, water is always first anyway. */
@@ -384,6 +386,24 @@ export const findOwnDrink = <
         (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || (b.id ?? 0) - (a.id ?? 0),
     )[0];
 };
+
+/**
+ * The own drink that holds `name` against a new drink, or against `self` being renamed (ADR-0062 §3a).
+ * `self` keeping its name is never refused: duplicates made before the rule stay editable.
+ */
+export const drinkNameTaken = <
+  D extends { name: string; id: number; updatedAt?: number; deleted?: boolean },
+>(
+  name: string,
+  drinks: readonly D[],
+  self?: { id: number; name: string },
+): D | undefined =>
+  self && nameKey(self.name) === nameKey(name)
+    ? undefined
+    : findOwnDrink(
+        name,
+        drinks.filter((d) => d.id !== self?.id),
+      );
 
 /**
  * Name of a photo drink logged 3+ times in `today-29…today` that is not an own drink yet

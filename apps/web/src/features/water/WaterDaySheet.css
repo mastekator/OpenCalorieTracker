@@ -149,3 +149,16 @@
 .water-day__save {
   position: relative;
 }
+
+/* «In my drinks» is a caption, not a control: the tap goes through to the row. */
+.water-day__save:has(.save-drink--done) {
+  pointer-events: none;
+}
+
+.water-day__save .save-drink--done {
+  gap: var(--space-1);
+  min-height: 0;
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
