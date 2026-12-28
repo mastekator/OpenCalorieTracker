@@ -34,26 +34,39 @@ export function DayGrid({ today, date, onDate, skip, labelledBy }: Props) {
   return (
     <div className="copy-meal__days" role="group" aria-labelledby={labelledBy}>
       {days.map((day) => {
-        const label =
+        const weekday = format(day, { weekday: 'long' });
+        const number = format(day, { day: 'numeric' });
+        const word =
           day === today
             ? t('day.today')
             : day === yesterday
               ? t('day.yesterday')
-              : format(day, { weekday: 'long' });
-        const sub =
-          day >= yesterday
-            ? format(day, { weekday: 'short', day: 'numeric' })
-            : format(day, { day: 'numeric' });
+              : null;
         return (
           <button
             key={day}
             type="button"
             className="copy-meal__day"
+            aria-label={`${word ? `${word} ` : ''}${weekday} ${number}`}
             aria-pressed={day === date}
             onClick={() => onDate(day)}
           >
-            <span className="copy-meal__day-name">{label}</span>
-            <small>{sub}</small>
+            {word ? (
+              <span className="copy-meal__day-name">{word}</span>
+            ) : (
+              // CSS shows one of the two: the full word where it fits.
+              <span className="copy-meal__weekday">
+                <span className="copy-meal__day-name">
+                  {format(day, { weekday: 'short' })}
+                </span>
+                <span className="copy-meal__day-name">{weekday}</span>
+              </span>
+            )}
+            <small>
+              {word
+                ? format(day, { weekday: 'short', day: 'numeric' })
+                : number}
+            </small>
           </button>
         );
       })}

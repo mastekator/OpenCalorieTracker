@@ -1,5 +1,6 @@
 .copy-meal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -10,8 +11,9 @@
 /* What is copied: type · date, the dishes, kcal (OCT-592 4.2). */
 .copy-meal__what {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -20,7 +22,8 @@
 }
 
 .copy-meal__meal {
-  flex: 1;
+  /* Room for «воскресенье,»: with less, large text puts the kcal on its own line. */
+  flex: 1 1 6.5em;
   min-width: 0;
   display: grid;
   gap: var(--space-1);
@@ -43,8 +46,11 @@
 
 .copy-meal__days {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three columns (25 % leaves no room for a fourth), fewer once large text
+     makes «Yesterday» wider than a tile. */
+  grid-template-columns: repeat(auto-fit, minmax(max(25%, 5.5em), 1fr));
   gap: var(--space-2);
+  font-size: var(--text-subhead-size);
 }
 
 .copy-meal__day {
@@ -68,6 +74,29 @@
 
 .copy-meal__day-name::first-letter {
   text-transform: uppercase;
+}
+
+/* The short and the full weekday, one line high. If the full one doesn't fit
+   beside the zero-wide short one, it wraps out of sight and the short one grows
+   into the line; if it fits, it takes the line itself. */
+.copy-meal__weekday {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: stretch;
+  height: calc(var(--text-subhead-size) * var(--text-subhead-lh));
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.copy-meal__weekday > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.copy-meal__weekday > :last-child {
+  flex: 99999 0 auto;
 }
 
 .copy-meal__day small {

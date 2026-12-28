@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { largestText, pastBox, textRect } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { CopyDaySheet } from './CopyDaySheet';
@@ -84,4 +85,34 @@ export const DesktopDark: Story = { globals: { ...desktop, ...dark } };
 /** iPhone SE: the summary and the tiles still fit. */
 export const Narrow: Story = {
   globals: { viewport: { value: 'iphoneSE' }, locale: 'ru' },
+};
+
+const phone320 = { viewport: { value: 'phone320' } };
+
+/** OCT-1465: at 200 % text the sheet does not scroll sideways, and the day stays off its kcal. */
+export const LargeText320: Story = {
+  args: { from: '2026-11-25' },
+  globals: phone320,
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.ownerDocument.body;
+    await waitFor(() =>
+      expect(page.querySelector('.copy-meal__what')).not.toBeNull(),
+    );
+    await document.fonts.ready;
+    const body = page.querySelector('.sheet__body')!;
+    await expect(body.scrollWidth).toBe(body.clientWidth);
+    await expect(pastBox(page, '.copy-meal')).toEqual([]);
+    const day = textRect(page.querySelector('.copy-meal__meal')!);
+    const kcal = textRect(page.querySelector('.copy-meal__what b')!);
+    await expect(day.right <= kcal.left || day.bottom <= kcal.top + 0.5).toBe(
+      true,
+    );
+  },
+};
+/** Sunday: «воскресенье» is the longest weekday. */
+export const LargeText320Russian: Story = {
+  ...LargeText320,
+  args: { from: TODAY, date: '2026-11-28' },
+  globals: { ...phone320, locale: 'ru' },
 };
