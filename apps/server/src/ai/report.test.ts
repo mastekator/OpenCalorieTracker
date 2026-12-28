@@ -21,6 +21,7 @@ import {
   periodReview,
   REVIEW_INPUT_MAX_CHARS,
   reviewInput,
+  reviewRequest,
   sanitizeReview,
   type ReviewMeal,
 } from './report.js';
@@ -539,7 +540,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=7 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=8 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -580,6 +581,23 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
     expect(user).toContain('"weightBlock":{"verdict":"none"}');
     expect(user).not.toContain('gap.undercount');
     expect(system).toContain('never suggest changing calories because of');
+    expect(system).not.toContain('may have slowed');
+  });
+
+  it('the takeaway names a cause of the weight only as a hypothesis, on plan too (OCT-1380)', () => {
+    for (const verdict of ['slower', 'on_plan'] as const) {
+      const input = inputOf(control);
+      const weightBlock =
+        verdict === 'slower'
+          ? { verdict, reasons: [] }
+          : { verdict, helped: [] };
+      const { system } = reviewRequest('en', { ...input, weightBlock });
+      const takeaway = system
+        .split('\n')
+        .find((l) => l.startsWith('- "takeaway"'));
+      expect(takeaway).toContain('"may have slowed", "likely because"');
+      expect(takeaway).toContain('are facts: state them plainly');
+    }
   });
 
   it('the weight is dropped with the weight off, even when the model writes it', async () => {
@@ -779,6 +797,18 @@ describe('activity in the review (ADR-0079 §5–6)', () => {
     );
     expect(system).toContain('add a 20–30 minute walk');
     expect(system).toContain('Never tie movement to food');
+  });
+
+  it.each<AiActivity['step']>([
+    { kind: 'day', weekday: 3, kcal: 250 },
+    { kind: 'any' },
+    { kind: 'food' },
+  ])('words the step $kind to the person as "you" (OCT-1380)', async (step) => {
+    const { system } = await ask(withReasons('activity_drop'), sent(step));
+    const line = system.split('\n').find((l) => l.includes('The only step'))!;
+    expect(line).toContain('written to the person as "you"');
+    expect(line).toMatch(/suits you|your own meals/);
+    expect(line).not.toMatch(/suits them|\btheir\b/);
   });
 
   it('never sends the movement of the profile, not even through a score', async () => {
