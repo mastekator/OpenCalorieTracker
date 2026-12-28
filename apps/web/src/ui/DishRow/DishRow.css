@@ -378,6 +378,7 @@
 /* «1 pack · 120 g»: as wide as the text, not the grams field (OCT-380 1.1).
    Two lines when the pencil would not fit beside it: the box grows (OCT-1437). */
 .dish-row__share {
+  flex: 0 1 auto;
   width: auto;
   height: auto;
   min-height: var(--control-height);
@@ -395,5 +396,17 @@
     order: -1;
     flex: 1 0 100%;
     justify-content: center;
+  }
+}
+
+/* Still larger text: the grams field and both buttons do not fit in one line either (OCT-1438). */
+@container dish-weight (max-width: 8em) {
+  .stepper__row:has(> .stepper__box) {
+    flex-wrap: wrap;
+  }
+
+  .stepper__row > .stepper__box {
+    order: -1;
+    flex: 1 0 100%;
   }
 }

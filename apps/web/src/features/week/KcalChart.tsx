@@ -138,6 +138,10 @@ export function KcalChart({
     (TICKS.includes(dayOf(date)) &&
       (todayN === null || Math.abs(todayN - dayOf(date)) > 2));
 
+  /** Gives way to today's label too when the text is large (KcalChart.css). */
+  const near = (date: string) =>
+    todayN !== null && date !== today && Math.abs(todayN - dayOf(date)) < 5;
+
   const tipText = (tip: string, b: number | undefined) =>
     b === undefined ? tip : t('chart.tip_burned', { tip, b: num(b) });
   const tipIndex = days.findIndex((d) => d.date === tip);
@@ -384,7 +388,10 @@ export function KcalChart({
                 : '';
           if (mode === 'month')
             return (
-              <li key={d.date} className={`kchart__label${state}`}>
+              <li
+                key={d.date}
+                className={`kchart__label${state}${near(d.date) ? ' kchart__label--near' : ''}`}
+              >
                 {tick(d.date) ? dayOf(d.date) : ''}
               </li>
             );

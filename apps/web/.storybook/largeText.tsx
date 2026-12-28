@@ -174,3 +174,18 @@ export const overlapping = (root: HTMLElement, selector: string) => {
     }),
   );
 };
+
+/** Values of the `selector` fields that do not fit in them: the field cuts them silently (OCT-1438). */
+export const cutValues = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll<HTMLInputElement>(selector)].flatMap((field) => {
+    const { font, fontVariantNumeric, letterSpacing } = getComputedStyle(field);
+    const probe = document.createElement('span');
+    Object.assign(probe.style, { font, fontVariantNumeric, letterSpacing });
+    probe.style.position = 'absolute';
+    probe.style.whiteSpace = 'pre';
+    probe.textContent = field.value;
+    document.body.append(probe);
+    const past = probe.getBoundingClientRect().width - field.clientWidth;
+    probe.remove();
+    return past > 0.5 ? [`${field.value} ${Math.ceil(past)}px`] : [];
+  });
