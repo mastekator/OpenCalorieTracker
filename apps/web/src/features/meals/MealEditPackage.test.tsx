@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import type { PhotoBarcodesResponse, Product } from '@oct/shared';
+import type { MealInput, PhotoBarcodesResponse, Product } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -108,6 +108,59 @@ describe('«Photograph the label» (OCT-313 2.4)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(kcalOfRow()).toContain('120');
+  });
+
+  it('OCT-1464: a part read from its label, then «What is it?» answered: every part has the new name', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) =>
+        path === '/api/photos'
+          ? Response.json({ photoId: 'l1' })
+          : path.startsWith('/api/photos/l1/recognize')
+            ? Response.json({ dishes: [estimate], questions: [] })
+            : Response.json([]),
+      ),
+    );
+    const partOf = { id: 'bowl', name: 'Yogurt bowl' };
+    const onSave = vi.fn(async (input: MealInput) => void input);
+    await render({
+      dishes: [
+        { ...estimate, partOf },
+        {
+          ...estimate,
+          name: 'Granola',
+          barcode: null,
+          check: undefined,
+          partOf,
+        },
+      ],
+      wholeQuestions: [
+        {
+          partOfId: 'bowl',
+          guess: 0,
+          options: ['Yogurt bowl', 'Parfait'].map((name) => ({
+            label: name,
+            name,
+          })),
+        },
+      ],
+      codes: codes({ product, from: 'off', off: 'found' }),
+      onSave,
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Yogurt bowl, / }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Photograph the label' }),
+    );
+    fireEvent.change(screen.getByTestId('edit-label'), {
+      target: { files: [new File(['x'], 'label.jpg')] },
+    });
+    await screen.findByText('Updated from the label');
+    fireEvent.click(screen.getByRole('radio', { name: 'Parfait' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(
+      onSave.mock.calls[0]![0].items.map((i) => 'partOf' in i && i.partOf),
+    ).toEqual(Array(2).fill({ ...partOf, name: 'Parfait' }));
   });
 
   it('while the label is read: a spinner and its text, the list and «Save» locked', async () => {

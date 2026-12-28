@@ -15,7 +15,7 @@ import { aiLimitKey, api, ApiError } from '../../api/client';
 import { useT } from '../../i18n';
 import { useToast } from '../../ui/Toast/Toast';
 import { ImageDecodeError, prepareImage } from './prepareImage';
-import { toRows, type Recognized, type Row } from './refine';
+import { dishFields, toRows, type Recognized, type Row } from './refine';
 import { useAiConsent } from '../ai/AiConsent';
 
 const photoSchema = z.object({ photoId: z.string() });
@@ -76,7 +76,7 @@ export function usePackages({
           (f) =>
             !!f.original.barcode && f.original.barcode === r.original.barcode,
         );
-        return f ? { ...f, partOf: r.partOf } : r;
+        return f ? { ...f, ...dishFields(rs, r.partOf?.id) } : r;
       });
       return [
         ...next,
