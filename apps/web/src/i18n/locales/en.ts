@@ -4927,6 +4927,7 @@ export const en = {
       above: 'above target',
       below: 'below target',
       none: 'no data',
+      no_food: 'no food entries',
       plain: 'has entries',
       future: 'not yet',
     },

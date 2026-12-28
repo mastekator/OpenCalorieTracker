@@ -5304,6 +5304,7 @@ const ru: DeepPartial<typeof en> = {
       above: 'выше нормы',
       below: 'ниже нормы',
       none: 'нет данных',
+      no_food: 'нет записей о еде',
       plain: 'есть записи',
       future: 'ещё не наступил',
     },

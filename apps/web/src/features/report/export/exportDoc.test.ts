@@ -5,6 +5,7 @@ import { translate, type Key, type Params } from '../../../i18n/translate';
 import {
   BY_WEIGHT,
   draftOf,
+  DRINKS,
   EVEN,
   REVIEW_RETRO,
   REVIEW_V2,
@@ -54,6 +55,27 @@ const OLD_TEXT = {
 };
 
 describe('exportDoc (ADR-0059 §6)', () => {
+  it('has the drinks as a row of the meals (ADR-0086)', () => {
+    const rows = (data: ReportData) =>
+      doc(data, null).flatMap((b) =>
+        b.type === 'table' && b.id === 'meals' ? b.rows : [],
+      );
+    expect(rows(DRINKS).at(-1)).toEqual([
+      'Drinks',
+      '90\u00a0kcal\u00a0· 4%',
+    ]);
+    expect(rows(WEEK).map(([label]) => label)).not.toContain('Drinks');
+    // The shared numbers are the report's own average, with the drinks.
+    const takeaway = doc(DRINKS, null).find((b) => b.type === 'takeaway');
+    expect(takeaway).toMatchObject({
+      stats: expect.arrayContaining([
+        expect.objectContaining({
+          value: String(Math.round(DRINKS.summary.average!.kcal)),
+        }),
+      ]),
+    });
+  });
+
   it('an impersonal share has no activity (ADR-0079 §8)', () => {
     const data: ReportData = {
       ...BY_WEIGHT.off,

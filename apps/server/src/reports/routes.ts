@@ -37,6 +37,7 @@ import {
   type ReviewOptions,
 } from '../ai/report.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { readDrinkEntries } from '../drinks/routes.js';
 import { readEnergyDays } from '../energy/read.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -86,6 +87,24 @@ export function reportInput(
     carbsG: m.carbsG,
     items: m.items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal })),
   }));
+  // Water has nothing to add; sorted because the query has no order, so the hash stays canonical.
+  const drinks = readDrinkEntries(db, userId, from, to)
+    .filter((d) => d.kcal || d.proteinG || d.fatG || d.carbsG)
+    .map((d) => ({
+      date: d.date,
+      kcal: d.kcal,
+      proteinG: d.proteinG,
+      fatG: d.fatG,
+      carbsG: d.carbsG,
+    }))
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.kcal - b.kcal ||
+        a.proteinG - b.proteinG ||
+        a.fatG - b.fatG ||
+        a.carbsG - b.carbsG,
+    );
   // "Data in the report" (ADR-0059 §2) as it is now: a flag change alone never turns a report stale.
   const flags = db
     .prepare(
@@ -135,6 +154,7 @@ export function reportInput(
     to,
     today,
     meals,
+    drinks,
     weighings,
     norm,
     plan: reportPlan(profile, today),
@@ -164,6 +184,8 @@ export function reportInput(
       JSON.stringify({
         meals,
         weighings: stored.filter((w) => w.date <= to),
+        // No key without them, so reports made before ADR-0086 stay fresh.
+        ...(drinks.length > 0 && { drinks }),
       }),
     )
     .digest('hex');
@@ -191,13 +213,14 @@ export function reportInput(
 }
 
 /**
- * The period's fingerprint as SQL: max rev and count of its meals and of the weighings up to `to`
- * (deleted ones included). Any write bumps the user's rev, a meal deletion drops the count, so an
+ * The period's fingerprint as SQL: max rev and count of its meals, of its drinks and of the weighings
+ * up to `to` (deleted ones included). Any write bumps the user's rev, a meal deletion drops the count, so an
  * unchanged fingerprint means an unchanged hash.
  */
 const fingerprintSql = (user: string, from: string, to: string) =>
   `(SELECT COALESCE(MAX(rev), 0) || ':' || COUNT(*) FROM meals WHERE user_id = ${user} AND local_date BETWEEN ${from} AND ${to})
-   || '/' || (SELECT COALESCE(MAX(rev), 0) || ':' || COUNT(*) FROM weighings WHERE user_id = ${user} AND date <= ${to})`;
+   || '/' || (SELECT COALESCE(MAX(rev), 0) || ':' || COUNT(*) FROM weighings WHERE user_id = ${user} AND date <= ${to})
+   || '/' || (SELECT COALESCE(MAX(rev), 0) || ':' || COUNT(*) FROM drink_entries WHERE user_id = ${user} AND date BETWEEN ${from} AND ${to})`;
 const ROW_SQL = `SELECT *, ${fingerprintSql('reports.user_id', 'reports.from_date', 'reports.to_date')} AS current_fingerprint FROM reports`;
 type CheckedRow = ReportRow & { current_fingerprint: string };
 

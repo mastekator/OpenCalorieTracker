@@ -62,6 +62,7 @@ export const draftOf = (
     today = '2026-11-16',
     ratios = RATIOS as readonly number[],
     weighings = [] as readonly Weighing[],
+    drinks = [] as ReportInput['drinks'],
     plan = null as ReportPlan | null,
     weight = true,
     person = null as ReportPerson | null,
@@ -83,6 +84,7 @@ export const draftOf = (
             ]),
           ),
     ),
+    drinks,
     weighings,
     norm,
     plan,
@@ -97,6 +99,28 @@ export const draftOf = (
 export const WEEK = draftOf(
   '2026-11-02',
   [2050, 1890, 2600, 2200, 1720, 2900, 2400],
+);
+
+/** The same week with a latte on three days, one more day over the target, and only juice on a Wednesday (ADR-0086). */
+export const DRINKS = draftOf(
+  '2026-11-02',
+  [2050, 1890, null, 2200, 1720, 2900, 2400],
+  {
+    drinks: (
+      [
+        ['02', 180],
+        ['04', 210],
+        ['05', 180],
+        ['07', 180],
+      ] as const
+    ).map(([d, kcal]) => ({
+      date: `2026-11-${d}`,
+      kcal,
+      proteinG: 9,
+      fatG: 6,
+      carbsG: 22,
+    })),
+  },
 );
 
 /** October 2026: 28 days with entries, 3 without (OCT-153 2.1). */
@@ -272,6 +296,7 @@ export const dishesOf = (meals: readonly ReportMeal[]) =>
     to: '2026-10-31',
     today: '2026-11-16',
     meals,
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: null,

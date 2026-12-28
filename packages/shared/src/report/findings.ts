@@ -5,7 +5,11 @@ import { bmrOf } from '../norm/calculate.js';
 import { ACTIVITY_FACTORS, type Activity, type Sex } from '../norm/schemas.js';
 import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
-import type { ReportDataBase, ReportMeal } from './report.js';
+import type {
+  ReportDataBase,
+  ReportMeal,
+  ReportMealTimes,
+} from './report.js';
 import type { ReviewRef } from './review.js';
 import type { ReportPlan, ReportWeight } from './weight.js';
 
@@ -197,32 +201,26 @@ const r = Math.round;
 export const roundMissedKcal = (kcal: number) => Math.round(kcal / 10) * 10;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
-/** Integer percents of each type's kcal in the period's; they add up to 100, the remainder goes to the largest (AC-1.7). */
-export function mealShares(
-  meals: readonly Pick<ReportMeal, 'mealType' | 'kcal'>[],
-): Record<MealType, number> | null {
-  return sharesOf(
-    Object.fromEntries(
-      MEAL_TYPES.map((t) => [
-        t,
-        meals.reduce((s, m) => s + (m.mealType === t ? m.kcal : 0), 0),
-      ]),
-    ) as Record<MealType, number>,
-  );
-}
+const SHARE_ROWS = [...MEAL_TYPES, 'drinks'] as const;
 
-/** The same from kcal by type, e.g. a snapshot's `mealTimes.byType`; null: never logged. */
-export function sharesOf(
-  byType: Record<MealType, number | null>,
-): Record<MealType, number> | null {
-  const sums = MEAL_TYPES.map((t) => byType[t] ?? 0);
+/** Integer percents of each meal type and of drinks in the average day; they add up to 100, the remainder goes to the largest (AC-1.7). */
+export function sharesOf({
+  byType,
+  drinks,
+}: Pick<ReportMealTimes, 'byType' | 'drinks'>): Record<
+  MealType | 'drinks',
+  number
+> | null {
+  const sums = SHARE_ROWS.map(
+    (k) => (k === 'drinks' ? drinks : byType[k]) ?? 0,
+  );
   const total = sums.reduce((a, b) => a + b, 0);
   if (total <= 0) return null;
   const pct = sums.map((s) => r((s / total) * 100));
   const largest = sums.indexOf(Math.max(...sums));
   pct[largest]! += 100 - pct.reduce((a, b) => a + b, 0);
-  return Object.fromEntries(MEAL_TYPES.map((t, i) => [t, pct[i]!])) as Record<
-    MealType,
+  return Object.fromEntries(SHARE_ROWS.map((k, i) => [k, pct[i]!])) as Record<
+    MealType | 'drinks',
     number
   >;
 }
@@ -362,7 +360,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
   }
 
   // Meals: shares, peak hour, late meals.
-  const shares = mealShares(input.meals);
+  const shares = sharesOf(data.mealTimes);
   if (shares)
     for (const type of MEAL_TYPES)
       if (shares[type] >= MEAL_SHARE_MIN)

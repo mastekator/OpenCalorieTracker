@@ -333,24 +333,26 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
     ]),
   );
   if (average) {
-    const shares = sharesOf(mealTimes.byType);
+    const shares = sharesOf(mealTimes);
+    const row = (label: string, k: number, p = 0): [string, string] => [
+      label,
+      `${num(k)}${NB}${t('report.meals.share', { p: num(p) })}`,
+    ];
     const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
     table(
       'meals',
       t('report.meals.title'),
-      MEAL_TYPES.flatMap((type) => {
-        const k = mealTimes.byType[type];
-        return k === null
-          ? []
-          : [
-              [
-                t(`meal.type.${type}`),
-                `${num(k)}${NB}${t('report.meals.share', {
-                  p: num(shares?.[type] ?? 0),
-                })}`,
-              ] as [string, string],
-            ];
-      }),
+      [
+        ...MEAL_TYPES.flatMap((type) => {
+          const k = mealTimes.byType[type];
+          return k === null
+            ? []
+            : [row(t(`meal.type.${type}`), k, shares?.[type])];
+        }),
+        ...(mealTimes.drinks
+          ? [row(t('drink_list.title'), mealTimes.drinks, shares?.drinks)]
+          : []),
+      ],
       [
         mealTimes.peakHour !== null &&
           t('report.meals.peak', {

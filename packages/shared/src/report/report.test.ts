@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sumDay } from '../diary/summarize.js';
+import { periodDays, summarize, sumDay } from '../diary/summarize.js';
 import type { MealType } from '../meals.js';
 import {
   buildReport,
@@ -44,6 +44,7 @@ const report = (input: Partial<ReportInput>) =>
     to: '2026-11-08',
     today: '2026-11-08',
     meals: [],
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: null,
@@ -125,6 +126,69 @@ describe('buildReport: day totals (AC-2.8)', () => {
       expect(day.meals).toBe(of.length);
     }
     expect(r.summary.daysWithMeals).toBe(2);
+  });
+});
+
+describe('buildReport: drinks (ADR-0086)', () => {
+  const drink = (date: string, kcal: number) => ({
+    date,
+    kcal,
+    proteinG: 3,
+    fatG: 2,
+    carbsG: 10,
+  });
+  const meals = [
+    meal('2026-11-02', 1000, { type: 'breakfast' }),
+    meal('2026-11-02', 1100),
+    meal('2026-11-03', 1700, { type: 'dinner' }),
+  ];
+  const drinks = [
+    drink('2026-11-02', 150),
+    drink('2026-11-02', 60),
+    drink('2026-11-03', 100),
+    drink('2026-11-04', 300),
+  ];
+
+  it('has the days and the average of the Week screen', () => {
+    const r = report({ meals, drinks });
+    const days = periodDays(meals, '2026-11-02', '2026-11-08', drinks);
+    expect(r.days).toEqual(days.map((d) => expect.objectContaining(d)));
+    expect(r.summary).toEqual(summarize(days, NORM, '2026-11-08'));
+    expect(r.summary.average).toEqual({
+      kcal: 2055,
+      proteinG: 4.5,
+      fatG: 3,
+      carbsG: 15,
+    });
+  });
+
+  it('drinks take a day over an edge of the norm', () => {
+    const states = (r: ReturnType<typeof report>) =>
+      r.days.slice(0, 2).map((d) => d.state);
+    expect(states(report({ meals }))).toEqual(['in', 'below']);
+    expect(states(report({ meals, drinks }))).toEqual(['above', 'in']);
+  });
+
+  it('a day with drinks only has kcal, no meals and no mark, and is not in the average', () => {
+    const r = report({ meals, drinks });
+    expect(r.days[2]).toMatchObject({ kcal: 300, meals: 0, state: 'none' });
+    expect(r.summary.daysWithMeals).toBe(2);
+    const only = report({ drinks });
+    expect(only.summary.average).toBeNull();
+    expect(only.mealTimes.drinks).toBeNull();
+  });
+
+  it('the meal types and the drinks add up to the average; hours and dishes are food only', () => {
+    const r = report({ meals, drinks });
+    const { byType, drinks: rest } = r.mealTimes;
+    expect(rest).toBe(155);
+    expect(
+      Object.values(byType).reduce<number>((a, v) => a + (v ?? 0), rest!),
+    ).toBeCloseTo(r.summary.average!.kcal);
+    const food = report({ meals });
+    expect(food.mealTimes.drinks).toBeNull();
+    expect({ ...r.mealTimes, drinks: null }).toEqual(food.mealTimes);
+    expect(r.dishes).toEqual(food.dishes);
   });
 });
 

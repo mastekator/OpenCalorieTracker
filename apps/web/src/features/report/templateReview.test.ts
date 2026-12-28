@@ -54,6 +54,7 @@ const week = (meals: ReportMeal[], more: Partial<ReportInput> = {}) =>
     to: '2026-11-08',
     today: '2026-11-16',
     meals,
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: null,
