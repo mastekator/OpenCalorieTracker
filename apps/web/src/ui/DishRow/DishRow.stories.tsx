@@ -760,6 +760,28 @@ export const Share320Dark: Story = {
 export const RenamedLongWord320: Story = oneLine({
   mark: { kind: 'changed', name: WORD_40, grams: 150 },
 });
+/** «Refine» took the row out of a dish with parts (OCT-1461). */
+const takenOut = (from: string) => ({
+  mark: { kind: 'changed' as const, name: rice.name, grams: 150, from },
+});
+export const TakenOut: Story = { args: takenOut('Siomay') };
+export const TakenOutDark: Story = {
+  ...TakenOut,
+  globals: { theme: 'dark' },
+};
+export const TakenOutRussian: Story = {
+  ...TakenOut,
+  globals: { locale: 'ru' },
+};
+export const TakenOutLong320: Story = oneLine(takenOut(NAME_80));
+export const TakenOutLongWord320Russian: Story = {
+  ...oneLine(takenOut(WORD_40)),
+  globals: ru320,
+};
+export const TakenOutLongWord320LargestText: Story = {
+  ...Weight320LargestText,
+  args: takenOut(WORD_40),
+};
 export const Edible320: Story = oneLine(EdibleRef.args);
 export const EdibleManual320Russian: Story = {
   ...oneLine(EdibleManualRussian.args),

@@ -58,6 +58,20 @@ describe('RefineBar while a request runs (OCT-282)', () => {
   });
 });
 
+describe('RefineBar result strip', () => {
+  it.each([
+    [0.08, '±0 kcal'],
+    [-0.08, '±0 kcal'],
+    [0, '±0 kcal'],
+    [0.6, '+1 kcal'],
+    [-0.6, '−1 kcal'],
+  ])('a change of %s kcal reads «%s» (OCT-1461)', async (kcalDelta, text) => {
+    render(bar({ result: { kcalDelta, removed: [], onUndo: noop } }));
+    const strip = await screen.findByRole('status');
+    expect(strip.textContent!.replaceAll('\u00a0', ' ')).toContain(text);
+  });
+});
+
 describe('RefineBar focus after a request', () => {
   it('moves to the result strip after a new result', async () => {
     const { rerender } = render(bar({ busy: 'busy' }));

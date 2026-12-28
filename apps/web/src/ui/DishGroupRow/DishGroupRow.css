@@ -65,6 +65,10 @@
   gap: var(--space-1) var(--space-2);
 }
 
+.dish-group__top > .dish-row__was {
+  grid-column: 2;
+}
+
 .dish-group__chevron {
   flex: none;
   width: var(--icon-size-sm);

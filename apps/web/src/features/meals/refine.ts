@@ -522,15 +522,26 @@ const keptOnAgain = (row: Row) => row.source !== 'ai';
 export const requestDishes = (mode: 'refine' | 'again', rows: Row[]) =>
   toRequest(mode === 'again' ? rows.filter(keptOnAgain) : rows);
 
-/** «new», or «changed, was …» with the dish's previous name, weight and kcal. */
+/**
+ * «new», or «changed, was …» with the dish's previous name, weight and kcal; `from`: the dish
+ * with parts the row was taken out of.
+ */
 export type Mark =
   | { kind: 'new' }
-  | { kind: 'changed'; name: string; grams: number; kcal?: number };
+  | {
+      kind: 'changed';
+      name: string;
+      grams: number;
+      kcal?: number;
+      from?: string;
+    };
 
 export type Applied = {
   rows: Row[];
   /** By row id; a dish left as it was has none. */
   marks: Record<string, Mark>;
+  /** By `partOf.id`: a dish with parts put together, joined or renamed (`was`: the old name). */
+  dishMarks?: Record<string, { was?: string }>;
   /** Names of the dishes the AI dropped («Removed: …»). */
   removed: string[];
   /** Total kcal after minus before («+180 kcal»). */
@@ -549,6 +560,58 @@ function changesOf(row: Row, dish: RecognizedDish) {
     grams: round1(dish.grams) !== was.grams,
     nutrients: NUTRIENTS.some((k) => round1(dish[k]) !== was[k]),
   };
+}
+
+/**
+ * The dishes with parts after «Refine» against those before; `olds`: the row each row of `next`
+ * replaces. A row taken out gets its mark in `marks`, any other change is the dish's own.
+ */
+function dishChanges(
+  before: Row[],
+  next: Row[],
+  olds: (Row | undefined)[],
+  marks: Applied['marks'],
+) {
+  // One part alone is an ordinary row, as on the screen.
+  const wasIn = new Map(
+    normalizeParts(before).flatMap((r) =>
+      r.partOf ? [[r.id, r.partOf] as const] : [],
+    ),
+  );
+  const nowIn = normalizeParts(next).map((r) => r.partOf);
+  const dishes = new Map(nowIn.flatMap((d) => (d ? [[d.id, d]] : [])));
+  // The name is before the id: of a split dish the answer may give the old id to the other half.
+  const left = new Map([...wasIn.values()].map((d) => [d.id, d]));
+  const prev = new Map<string, NonNullable<Row['partOf']>>();
+  const sameName = (a: { name: string }, b: { name: string }) =>
+    nameKey(a.name) === nameKey(b.name);
+  for (const same of [
+    (a, b) => a.id === b.id && sameName(a, b),
+    sameName,
+    (a, b) => a.id === b.id,
+  ] as ((a: { id: string; name: string }, b: typeof a) => boolean)[])
+    for (const d of dishes.values()) {
+      const was = !prev.has(d.id) && [...left.values()].find((o) => same(o, d));
+      if (!was) continue;
+      prev.set(d.id, was);
+      left.delete(was.id);
+    }
+
+  const dishMarks: NonNullable<Applied['dishMarks']> = {};
+  next.forEach((row, i) => {
+    const old = olds[i];
+    if (!old) return;
+    const from = wasIn.get(old.id);
+    const now = nowIn[i];
+    if (!now) {
+      if (from) marks[row.id] = { ...changedMark(old), from: from.name };
+      return;
+    }
+    const was = prev.get(now.id);
+    if (was && was.name !== now.name) dishMarks[now.id] = { was: was.name };
+    else if (!was || from?.id !== was.id) dishMarks[now.id] = {};
+  });
+  return dishMarks;
 }
 
 const kcalOf = (rows: Row[]) => sumDay(rows.map(itemOf)).kcal;
@@ -1178,19 +1241,33 @@ export function applyRefine(
           row.source === 'label')
       )
         return row;
-      byOwn = true;
-      if (old) marks[row.id] = changedMark(old);
       // The note is the latest word on the volume, then the hand.
       const set =
         saidMl(text, dish.grams) ?? (old?.byHand ? old.shown : undefined);
-      return ownDrinkRow(
+      const mine = ownDrinkRow(
         row,
         drink,
         set ?? drink.defaultMl ?? round1(dish.grams),
         set !== undefined,
       );
+      if (old) {
+        // The model's other volume is gone: what counts is the row the user gets, in the whole
+        // numbers of the screen (an option's 90 kcal are 90.08 of the drink itself).
+        const was = valuesOf(old);
+        const now = valuesOf(mine);
+        if (
+          now.name !== was.name ||
+          now.grams !== was.grams ||
+          NUTRIENTS.some((k) => Math.round(now[k]) !== Math.round(was[k]))
+        )
+          marks[row.id] = changedMark(old);
+        else delete marks[row.id];
+      }
+      if (marks[row.id] || old?.drinkId !== drink.id) byOwn = true;
+      return mine;
     },
   );
+  const dishMarks = dishChanges(rows, named, olds, marks);
   return {
     ...result(
       rows,
@@ -1198,6 +1275,7 @@ export function applyRefine(
       marks,
       sent.filter((_, i) => !used.has(i)),
     ),
+    dishMarks,
     byOwn,
   };
 }
