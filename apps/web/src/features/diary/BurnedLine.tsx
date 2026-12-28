@@ -36,7 +36,9 @@ export function StepsLine({ steps }: { steps: number }) {
     >
       <Footprints aria-hidden="true" />
       <span className="burned-line__text">
-        <StepsText steps={steps} />
+        <span className="burned-line__values">
+          <StepsText steps={steps} />
+        </span>
         <small>{t('today.burned_from')}</small>
       </span>
     </div>
@@ -74,15 +76,17 @@ export function BurnedLine(props: Props) {
       >
         <Activity aria-hidden="true" />
         <span className="burned-line__text">
-          <span>
-            {t('today.burned')}{' '}
-            <b>
-              {num(kcal)}
-              {' '}
-              {t('today.kcal')}
-            </b>
+          <span className="burned-line__values">
+            <span>
+              {t('today.burned')}{' '}
+              <b>
+                {num(kcal)}
+                {' '}
+                {t('today.kcal')}
+              </b>
+            </span>
+            {steps !== undefined && <StepsText steps={steps} />}
           </span>
-          {steps !== undefined && <StepsText steps={steps} />}
           <small>{t('today.burned_from')}</small>
         </span>
         <ChevronRight aria-hidden="true" />

@@ -23,14 +23,17 @@ div.burned-line {
   cursor: default;
 }
 
-.burned-line:not(:last-child) {
-  margin-bottom: 0;
+/* A line below: cancel the card gap so its separator sits right under this one. The closed sheet is no line. */
+.burned-line:has(~ :not(dialog)) {
+  margin-bottom: calc(-1 * var(--space-3));
   border-radius: 0;
 }
 
-.burned-line__text {
+/* The source stands at the end of the line, or under the values from their left edge. */
+.burned-line__text,
+.burned-line__values {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-2);
@@ -44,7 +47,6 @@ div.burned-line {
 }
 
 .burned-line small {
-  margin-inline-start: auto;
   font-size: var(--text-footnote-size);
   color: var(--color-text-secondary);
   white-space: nowrap;

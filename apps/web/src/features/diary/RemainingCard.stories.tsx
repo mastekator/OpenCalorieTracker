@@ -1,12 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { remainingOf, type Macros } from '@oct/shared';
 import { useLayoutEffect, type ReactNode } from 'react';
-import { expect, fn } from 'storybook/test';
-import { largestText, largeText, pastBox } from '../../../.storybook/largeText';
+import { expect, fn, waitFor } from 'storybook/test';
+import {
+  checkBurnedLine,
+  largestText,
+  largeText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { atPath } from '../../ui/navStory';
 import { FULL_DAY } from '../micros/fixtures';
 import { MicrosLine } from '../micros/MicrosLine';
-import { BurnedLine } from './BurnedLine';
+import { BurnedLine, StepsLine } from './BurnedLine';
 import { RemainingCard } from './RemainingCard';
 
 const NORM: Macros = { kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 };
@@ -106,8 +111,37 @@ export const Burned: Story = {
   args: {
     burned: <BurnedLine kcal={420} updatedAt="2026-12-09T06:20:00.000Z" />,
   },
+  play: async ({ canvasElement }) =>
+    waitFor(() => checkBurnedLine(canvasElement)),
 };
 export const BurnedDark: Story = { ...Burned, globals: { theme: 'dark' } };
+/** OCT-1371: the micros line right under it, the text stays centred. */
+export const BurnedWithMicros: Story = {
+  ...Burned,
+  args: {
+    ...WithMicros.args,
+    burned: (
+      <BurnedLine
+        kcal={439}
+        steps={12808}
+        updatedAt="2026-12-09T06:20:00.000Z"
+      />
+    ),
+  },
+};
+export const BurnedWithMicrosDark: Story = {
+  ...BurnedWithMicros,
+  globals: { theme: 'dark' },
+};
+/** Steps alone: no sheet behind the line, the same edges. */
+export const StepsOnly: Story = {
+  ...Burned,
+  args: { burned: <StepsLine steps={12808} /> },
+};
+export const StepsOnlyWithMicros: Story = {
+  ...Burned,
+  args: { ...WithMicros.args, burned: <StepsLine steps={12808} /> },
+};
 
 /** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
 function LargeText({ children }: { children: ReactNode }) {

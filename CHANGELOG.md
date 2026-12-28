@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Today: in the «Burned» line the source «Health» no longer hangs on the right under the steps. It stays at the end of the line or goes under «Burned», and the space above and below the text is equal
 - Food on one plate is one dish with parts: a photo gives one row with its name, weight and calories, and a tap opens the parts. Change the weight of the whole dish or of one part, rename it, delete it or split it into separate dishes; it works offline too. Questions, «May contain» and «as last time» work for the whole dish, and Today, reports and meal ideas name the dish instead of its parts. Meals already saved stay as they are
 - «Refine» and «Recognize again» understand a dish with parts: «it is one dish, 470 g in total» puts rows together, «the egg is separate» takes one out
 - «Split» works for a whole dish with parts or for one part: the other person gets the dish with its parts, and «Restore the whole» brings it back
