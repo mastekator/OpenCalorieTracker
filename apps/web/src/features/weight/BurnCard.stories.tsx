@@ -104,6 +104,10 @@ export const Waiting320LargestTextRussian: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(/За 3 недели|over 3 weeks/);
     await expect(pastBox(canvasElement, '.offer')).toEqual([]);
+    const right = (selector: string) =>
+      canvasElement.querySelector(selector)!.getBoundingClientRect().right;
+    await expect(right('.offer')).toBeLessThanOrEqual(right('.burn'));
+    await expect(right('.burn__v b')).toBeLessThanOrEqual(right('.burn'));
   },
 };
 export const Matches: Story = { args: { normKcal: 2200 } };
