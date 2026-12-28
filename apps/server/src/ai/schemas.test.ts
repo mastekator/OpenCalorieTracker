@@ -307,6 +307,44 @@ describe('model response schemas (OCT-437)', () => {
     );
   });
 
+  it('ADR-0084: plates come before the dishes, only in photo recognition, and garbage never fails the answer', () => {
+    for (const schema of [
+      packageModelSchema,
+      packageModelDietSchema,
+      packageModelIngredientsSchema,
+      packageModelDietIngredientsSchema,
+    ])
+      expect(Object.keys(schema.shape)).toEqual([
+        'plates',
+        'dishes',
+        'questions',
+      ]);
+    for (const schema of [labelModelSchema, refineModelSchema])
+      expect(Object.keys(schema.shape)).toEqual(['dishes', 'questions']);
+
+    const dish = {
+      name: 'Tea',
+      grams: 200,
+      kcal: 2,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      confidence: 1,
+    };
+    const got = packageModelSchema.parse({
+      plates: [null, 'x', { name: 7 }, { name: 'Set' }],
+      dishes: [dish, { ...dish, plate: '1' }, { ...dish, plate: 0.5 }],
+      questions: [{ dish: 0, text: 'x', guess: 0, options: [], plate: null }],
+    });
+    expect(got.plates.map((p) => p.name)).toEqual(['', '', '', 'Set']);
+    expect(got.dishes.map((d) => d.plate)).toEqual([-1, -1, -1]);
+    expect(got.questions[0]!.plate).toBe(-1);
+    for (const plates of [undefined, null, 'none', {}])
+      expect(packageModelSchema.parse({ plates, dishes: [] }).plates).toEqual(
+        [],
+      );
+  });
+
   it('ADR-0074: bad ingredient rows are dropped and never fail the answer', () => {
     const dish = {
       name: 'Pilaf',

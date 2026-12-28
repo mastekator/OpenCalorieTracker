@@ -9,6 +9,7 @@ import { asSchema } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockModel } from '../test/ai.js';
 import { DIET_PROMPT, dietTag } from './diet.js';
+import { PLATE_DIET_PROMPT } from './plates.js';
 import { recognizeMeal, recognizePrompt } from './recognize.js';
 import { refineMeal, refinePrompt, type RefineInput } from './refine.js';
 
@@ -93,6 +94,13 @@ describe('diet hint (ADR-0029 §3)', () => {
   it('keeps the AI questions when the user has a diet', () => {
     expect(DIET_PROMPT).toContain('the questions rules still apply');
     expect(DIET_PROMPT).not.toMatch(/pick the variant/);
+  });
+
+  it('judges every part of a plate on its own in recognition (OCT-1426)', () => {
+    expect(recognizePrompt('en', false, true)).toContain(
+      DIET_PROMPT + PLATE_DIET_PROMPT,
+    );
+    expect(recognizePrompt('en')).not.toContain(PLATE_DIET_PROMPT);
   });
 
   it('counts only real restrictions', () => {

@@ -6,6 +6,7 @@ import {
 import {
   baseSummary,
   fiberSummary,
+  groupsText,
   questionSummary,
   readExpected,
 } from '../src/ai/model-test/compare.js';
@@ -28,6 +29,7 @@ const { model, settings } = await modelFromEnv('check-model');
 const PAUSE_MS = 6000;
 
 const { set, photos } = await pendingPhotos();
+const expected = (await readExpected()).photos;
 const run: ModelTestRun = {
   // The settings id, never the base URL.
   provider: settings.provider,
@@ -46,25 +48,33 @@ const asked: {
   drop: string;
   options: string;
 }[] = [];
-const weights: { file: string; rows: number; grams: number }[] = [];
+const weights: {
+  file: string;
+  rows: number;
+  grams: number;
+  groups: string;
+}[] = [];
 const fiber: Parameters<typeof fiberSummary>[0] = [];
 const opts: Parameters<typeof testPhotos>[2] = {
   apiKey: settings.apiKey,
-  onQuestions: (file, stats, kept) =>
+  onQuestions: (file, stats, kept, whole) =>
     asked.push({
       file,
       model: stats.raw,
-      kept: kept.length,
+      kept: kept.length + whole.length,
       drop: Object.entries(stats.drop)
         .map(([code, n]) => `${code}:${n}`)
         .join(', '),
       // The dish index, then every option: shows double counting and extra questions (OCT-1236).
-      options: kept
-        .map(
+      options: [
+        ...whole.map(
+          (q) => `what plate: ${q.options.map((o) => o.name).join(' / ')}`,
+        ),
+        ...kept.map(
           (q) =>
             `${q.what ? 'what' : 'other'} #${q.dish}: ${q.options.map((o) => `${o.name} ${o.kcal}`).join(' / ')}`,
-        )
-        .join('; '),
+        ),
+      ].join('; '),
     }),
   onDishes: (file, dishes) => {
     fiber.push({ file, fiber: dishes.map((d) => d.fiberG ?? undefined) });
@@ -72,6 +82,10 @@ const opts: Parameters<typeof testPhotos>[2] = {
       file,
       rows: dishes.length,
       grams: Math.round(dishes.reduce((sum, d) => sum + d.grams, 0)),
+      groups: groupsText(
+        expected.find((e) => e.file === file),
+        dishes,
+      ),
     });
   },
   onUsage: (u) => {
@@ -106,7 +120,6 @@ console.table(run.photos, [
   'devBasePct',
   'baseResult',
 ]);
-const expected = (await readExpected()).photos;
 // Questions: x/y makes a lost «What is it?» visible as a drop (ADR-0062 §5).
 console.log(
   `\n${reportMarkdown({ ...run, ...tokens }, questionSummary(run.photos, expected))}`,
@@ -118,7 +131,8 @@ console.log(
 );
 // Not in the report or MODELS.md either; the pass count ignores it (OCT-1225).
 console.log(`\n${fiberSummary(fiber)}`);
-// Rows and total weight per photo: a split or overweighed dish shows here; the pass count ignores it (OCT-1411).
+// Rows, total weight and dishes with parts per photo: a split or overweighed dish shows here; the pass count
+// ignores it (OCT-1411, ADR-0084 §11).
 console.table(weights);
 // AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
 console.table(asked);

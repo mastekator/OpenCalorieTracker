@@ -10,6 +10,7 @@ import {
   expectedFileSchema,
   expectedText,
   fiberSummary,
+  groupsText,
   quantityOf,
   questionSummary,
   readExpected,
@@ -411,6 +412,68 @@ describe('compareIngredients', () => {
     const est = { ...flour, level: 'notExact' as const };
     expect(compareIngredients(est, got(1250))).toEqual([]);
     expect(expectedText(est)).toBe('flour 700-1300 g; notExact');
+  });
+});
+
+describe('dishes with parts (ADR-0084 §11)', () => {
+  const part = (name: string, kcal: number, plate = 'Nasi campur') => ({
+    ...dish(name, kcal, 0.8),
+    partOf: { id: plate, name: plate },
+  });
+  const campur: Expected = {
+    file: 'nasi-campur.jpg',
+    level: 'notExact',
+    ref: 700,
+    what: true,
+    groups: [{ words: ['nasi campur'], min: 3 }],
+    dishes: [{ words: ['nasi campur', 'nasi kuning'] }],
+  };
+  const parts = [part('Rice', 300), part('Tempeh', 200), part('Egg', 200)];
+  const what = {
+    partOfId: 'Nasi campur',
+    guess: 0,
+    options: ['Nasi campur', 'Nasi kuning'].map((name) => ({
+      label: name,
+      name,
+    })),
+  };
+
+  it('takes the name of a dish and the question about it', () => {
+    expect(compare(campur, { dishes: parts, wholeQuestions: [what] })).toEqual(
+      [],
+    );
+    expect(compare(campur, { dishes: parts })).toEqual([{ code: 'no_what' }]);
+    expect(
+      compare(
+        { ...campur, what: false },
+        { dishes: parts, wholeQuestions: [what] },
+      ),
+    ).toEqual([{ code: 'what' }]);
+  });
+
+  it('a dish name never adds to the rows that have the words', () => {
+    const toast: Expected = {
+      file: 'x.jpg',
+      level: 'notExact',
+      ref: 300,
+      dishes: [{ words: ['egg'], count: 3 }, { words: ['toast'] }],
+    };
+    const plate = 'Eggs with toast';
+    const eggRow = part('3 eggs', 200, plate);
+    expect(compare(toast, got(eggRow, part('Toast', 100, plate)))).toEqual([]);
+    // The first dish it names has rows, so it does not hide the missing toast.
+    expect(compare(toast, got(eggRow, part('Butter', 100, plate)))).toEqual([
+      { code: 'not_recognized', dishes: ['toast'] },
+    ]);
+  });
+
+  it('the column says ok or miss only where groups are expected', () => {
+    const text = 'Nasi campur ×3';
+    expect(groupsText(campur, parts)).toBe(`ok: ${text}`);
+    expect(groupsText(campur, parts.slice(1))).toBe('miss: Nasi campur ×2');
+    expect(groupsText({ ...campur, groups: [] }, parts)).toBe(`miss: ${text}`);
+    expect(groupsText({ ...campur, groups: [] }, [])).toBe('ok: —');
+    expect(groupsText(pilaf, parts)).toBe(text);
   });
 });
 

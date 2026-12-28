@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   confidenceLevel,
   dietSchema,
+  groupDishes,
   type AiTestMiss,
   type AiTestPhoto,
   type Recognition,
@@ -43,6 +44,18 @@ const foodSchema = z
     diet: dietSchema.optional(),
     /** One plain product: its deviation counts in the base summary (ADR-0056 §4). */
     simple: z.literal(true).optional(),
+    /**
+     * Dishes with parts the answer should have, each named by `words` with at least `min` parts; `[]`: none
+     * (ADR-0084 §11). Only a check-model column, a photo never fails by it.
+     */
+    groups: z
+      .array(
+        z.strictObject({
+          words: z.array(z.string().trim().min(1)).min(1),
+          min: z.number().int().min(2),
+        }),
+      )
+      .optional(),
     /** The built-in food the `base` hint should name, with `simple`. */
     food: z.string().startsWith('usda:').optional(),
   })
@@ -170,6 +183,17 @@ export function compare(
     marks[i]!.push(...(d.mayContain?.items ?? []));
     matched.push(d);
   }
+  // A plate with its own name, «nasi campur», is no row now: its name counts when no row has the words.
+  for (const { partOf, items } of groupDishes(got.dishes)) {
+    if (!partOf) continue;
+    const i = expected.dishes.findIndex((e) =>
+      e.words.some((w) => matches(norm(partOf.name), w)),
+    );
+    if (i < 0 || counts[i]) continue;
+    counts[i] = 1;
+    marks[i]!.push(...items.flatMap((d) => d.mayContain?.items ?? []));
+    matched.push(...items);
+  }
 
   const misses: AiTestMiss[] = [];
   const label = (i: number) => expected.dishes[i]!.words[0]!;
@@ -217,11 +241,23 @@ export function compare(
     misses.push({ code: 'exact' });
   if (expected.level === 'notExact' && exact.some(Boolean))
     misses.push({ code: 'approx' });
-  if (expected.question && !got.questions?.length)
+  if (
+    expected.question &&
+    !got.questions?.length &&
+    !got.wholeQuestions?.length
+  )
     misses.push({ code: 'no_question' });
-  const whats = got.questions?.filter((q) => q.what) ?? [];
+  const whats = [
+    ...(got.wholeQuestions ?? []).map((q) => ({
+      ...q,
+      about: got.dishes.find((d) => d.partOf?.id === q.partOfId)?.partOf?.name,
+    })),
+    ...(got.questions ?? [])
+      .filter((q) => q.what)
+      .map((q) => ({ ...q, about: got.dishes[q.dish]?.name })),
+  ];
   if (expected.what === false && whats.length) misses.push({ code: 'what' });
-  if (expected.what && !whats.some((q) => otherOption(expected, got, q)))
+  if (expected.what && !whats.some((q) => otherOption(expected, q)))
     misses.push({ code: 'no_what' });
   return misses;
 }
@@ -232,14 +268,13 @@ const same = (a: string, b?: string) =>
 /** An option named by the case's words that is not the guess itself (ADR-0062 §5). */
 function otherOption(
   expected: ExpectedMeal,
-  got: Recognition,
-  q: NonNullable<Recognition['questions']>[number],
+  q: { guess: number; options: { name: string }[]; about?: string },
 ) {
   const guess = q.options[q.guess]?.name;
   return q.options.some(
     (o) =>
       !same(o.name, guess) &&
-      !same(o.name, got.dishes[q.dish]?.name) &&
+      !same(o.name, q.about) &&
       expected.dishes.some((e) =>
         e.words.some((w) => matches(norm(o.name), w)),
       ),
@@ -342,6 +377,31 @@ export function expectedText(e: Expected) {
     .join(', ');
   const unit = e.per100 ? 'kcal/100 g' : 'kcal';
   return `${dishes}; ${kcalRange(e).join('-')} ${unit}; ${e.level}`;
+}
+
+/**
+ * The check-model column on dishes with parts (ADR-0084 §11): what came back, after `ok` or `miss` when
+ * the photo expects groups. It never changes the verdict.
+ */
+export function groupsText(
+  expected: Expected | undefined,
+  dishes: Recognition['dishes'],
+) {
+  const groups = groupDishes(dishes).flatMap((g) =>
+    g.partOf ? [{ name: g.partOf.name, parts: g.items.length }] : [],
+  );
+  const text = groups.map((g) => `${g.name} ×${g.parts}`).join(', ') || '—';
+  const want = expected && 'groups' in expected ? expected.groups : undefined;
+  if (!want) return text;
+  const ok =
+    groups.length === want.length &&
+    want.every((e) =>
+      groups.some(
+        (g) =>
+          g.parts >= e.min && e.words.some((w) => matches(norm(g.name), w)),
+      ),
+    );
+  return `${ok ? 'ok' : 'miss'}: ${text}`;
 }
 
 /** One photo's columns of a model test, from a recognition. */

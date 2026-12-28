@@ -6,6 +6,7 @@ import { loadConfig } from '../config.js';
 import { createModel } from './model.js';
 import {
   labelPrompt,
+  NAMED_PLATE_RULE,
   PET_FOOD_RULE,
   readLabel,
   recognizePrompt,
@@ -19,6 +20,7 @@ import {
   sanitizePackageDish,
   UNIT_RULE,
 } from './recognize.js';
+import { PLATES_RULE } from './plates.js';
 import {
   NOTE_NAME_RULE,
   refinePrompt,
@@ -102,7 +104,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=28 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=30 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -413,7 +415,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=28 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=30 /);
   });
 
   it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
@@ -611,7 +613,7 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(28);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(30);
     expect(REFINE_PROMPT_VERSION).toBe(22);
   });
 
@@ -637,17 +639,19 @@ describe('sanitizeDish', () => {
     expect(again(true).replace(INGREDIENTS_RULE, '')).toBe(again(false));
   });
 
-  it('OCT-1225: keeps separate foods apart, never one entry for a set', () => {
-    expect(recognizePrompt('en')).toContain(
-      'never return one entry for a set, a platter or an assortment.',
-    );
-  });
-
-  it('OCT-1236: a plate with its own name is one entry, only when recognizing from scratch', () => {
-    const rule = 'a plate that is one known dish with its own name';
-    expect(recognizePrompt('en')).toContain(rule);
-    expect(refinePrompt('again', true, 'en')).toContain(rule);
-    expect(refinePrompt('refine', true, 'en')).not.toContain(rule);
+  it('ADR-0084: groups the foods of a plate, each still its own entry, only in photo recognition', () => {
+    const p = recognizePrompt('en');
+    expect(p).toContain(PLATES_RULE);
+    expect(p).toContain('never return one entry for the whole plate');
+    // The rule describes signs, not dishes; «again» gets the groups in OCT-1428.
+    expect(p).not.toContain(NAMED_PLATE_RULE);
+    expect(refinePrompt('again', true, 'en')).toContain(NAMED_PLATE_RULE);
+    for (const other of [
+      refinePrompt('again', true, 'en'),
+      refinePrompt('refine', true, 'en'),
+      labelPrompt('en', null),
+    ])
+      expect(other).not.toContain('"plates"');
   });
 
   it('OCT-1236: «confusedWith» of any type never fails the answer, leaves the server or gets logged', async () => {

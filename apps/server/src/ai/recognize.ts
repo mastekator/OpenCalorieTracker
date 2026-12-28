@@ -26,6 +26,7 @@ import {
   type PackageModelRecognition,
   type PackageRecognition,
   type RecognizedDish,
+  type WholeQuestion,
   hasDiet,
 } from '@oct/shared';
 import {
@@ -45,15 +46,22 @@ import {
   recipesTag,
   newQuestionStats,
   questionsLog,
-  sanitizeQuestions,
   type QuestionStats,
   type OwnDrink,
   type RecipeName,
 } from './questions.js';
+import {
+  groupPlates,
+  PLATE_DIET_PROMPT,
+  PLATE_QUESTIONS_PROMPT,
+  PLATE_RECIPES_PROMPT,
+  PLATES_RULE,
+  splitQuestions,
+} from './plates.js';
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 28;
+export const RECOGNIZE_PROMPT_VERSION = 30;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -64,7 +72,7 @@ export const UNIT_RULE =
 /** Same rule in the photo and refine prompts (ADR-0028 §6). */
 export const DRINK_RULE =
   'Set "drink" to true for anything people drink rather than eat with a spoon, from any cuisine: water, coffee, tea, juice, milk, plant milk, soda, beer, coconut water, kombucha, jamu, kvass, kefir, ayran, lassi, energy drink; when in doubt about a liquid in a glass, cup or bottle with "unit" "ml" and a drink\'s name, set true. Soup, smoothie, yogurt and other liquid food are food, set "drink" to false. Set "alcohol" to true only for a drink with alcohol: beer, cider, wine, spirits, a cocktail with alcohol; non-alcoholic beer or wine, kvass, kefir and anything you are not sure about: false.';
-/** Photo recognition from scratch, here and in refine «again» (ADR-0062 §1a): in an edited list it would merge shown dishes. */
+/** Only in refine «again» until its answer has `plates` too (OCT-1428 removes it). */
 export const NAMED_PLATE_RULE =
   'The only exception: a plate that is one known dish with its own name (nasi campur, bibimbap, thali) is one entry under that name, with the weight and nutrients of everything on that plate. Everything else stays separate, and so does anything next to that plate: three eggs are three entries, every pastry and every kind of sushi is its own entry, a drink, bread or a snack is its own entry, an ordinary meal is rice, a cutlet and salad. When in doubt, separate.';
 /** Photo recognition from scratch, here and in refine «again» (OCT-1410): in an edited list the weights are already shown or set by the user. */
@@ -79,6 +87,8 @@ export type SanitizedPackageDish = PackageDish & { printedBarcode?: string };
 export interface ModelRecognition {
   dishes: SanitizedPackageDish[];
   questions: AiQuestion[];
+  /** «What is it?» about dishes with parts, only when there are any (ADR-0084 §4). */
+  wholeQuestions?: WholeQuestion[];
 }
 
 /** Tokens of one recognition, every attempt summed. */
@@ -112,8 +122,7 @@ export function recognizePrompt(
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
-Different foods on one plate, board or box are separate entries, each with its own name: never return one entry for a set, a platter or an assortment.
-${NAMED_PLATE_RULE}
+${PLATES_RULE}
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
 ${PLATE_WEIGHT_RULE}
 ${FIBER_RULE}
@@ -134,7 +143,7 @@ For a dish that is one of these packages set barcode to its number exactly as li
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
 For a package set packG to the net weight of the whole package printed on it, in grams or ml as in unit, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed on the package.
-${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}${withIngredients ? INGREDIENTS_RULE : ''}`;
+${QUESTIONS_PROMPT}${PLATE_QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT + PLATE_RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT + PLATE_DIET_PROMPT : ''}${withIngredients ? INGREDIENTS_RULE : ''}`;
 }
 
 /** `?mode=label` (ADR-0034 §2, ADR-0064 §1): only the nutrition table of one package; `code` names it when known. */
@@ -213,7 +222,7 @@ export function recognizeMeal(
     },
     (output) => {
       // The hints stay on the dishes until the route applies the user's shares (ADR-0039 §3).
-      const dishes = output.dishes.map(({ mayContain: raw, ...d }) => {
+      const rows = output.dishes.map(({ mayContain: raw, ...d }) => {
         const mayContain = sanitizeMayContain(raw, diet);
         const dish = sanitizePackageDish(d, barcodes);
         // A package, read by its label or code, is never matched with the food database (ADR-0056 §2).
@@ -228,17 +237,10 @@ export function recognizeMeal(
           ...(mayContain && { mayContain }),
         };
       });
+      const { dishes, ids } = groupPlates(output, rows);
       return {
         dishes,
-        questions: sanitizeQuestions(
-          output.questions,
-          dishes,
-          undefined,
-          recipes,
-          drinks,
-          locale,
-          stats,
-        ),
+        ...splitQuestions(output, dishes, ids, recipes, drinks, locale, stats),
       };
     },
   );
@@ -336,7 +338,8 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
           opts.logExtra ??
           ((r) => {
             const m = r as ModelRecognition | undefined;
-            const kept = m?.questions.length ?? 0;
+            const kept =
+              (m?.questions.length ?? 0) + (m?.wholeQuestions?.length ?? 0);
             return `dishes=${m?.dishes.length ?? 0} ${opts.op === 'recognize' ? `${fiberLog(m?.dishes)} ` : ''}${opts.questions ? questionsLog(opts.questions, kept) : `questions=${kept}`} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
           }),
       },

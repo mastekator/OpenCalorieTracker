@@ -8,7 +8,7 @@ import { answeredBySchema } from './ai-consent.js';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
 import { mayContainSchema } from './norm/may-contain.js';
 import { microsSchema } from './micros/micros.js';
-import { packPrefsSchema } from './meals.js';
+import { packPrefsSchema, partOfSchema } from './meals.js';
 
 /** Gross weight → edible share the server applied, and where the share came from (ADR-0039 §3). */
 export const edibleSchema = z.object({
@@ -79,6 +79,8 @@ export const recognizedDishSchema = z.object({
    * `?mode=label` the printed values, every key in `label` (ADR-0064 §1).
    */
   micros: microsSchema.optional(),
+  /** From the server (ADR-0084 §3): the dish on one plate this row is a part of; null: a dish of its own. */
+  partOf: partOfSchema.pick({ id: true, name: true }).nullish(),
 });
 export type RecognizedDish = z.infer<typeof recognizedDishSchema>;
 
@@ -190,13 +192,31 @@ export const looseFood = z.preprocess(
   z.string().nullable(),
 );
 
-/**
- * The similar dish this one is easily confused with, "" when none (ADR-0062 §1a): makes the model decide on
- * «What is it?» for every dish. Required; a non-string reads as "". Never leaves the server, never logged.
- */
-const confusedWith = z.preprocess(
+/** Required; a non-string reads as "", so it cannot fail the answer. */
+const looseString = z.preprocess(
   (v) => (typeof v === 'string' ? v : ''),
   z.string(),
+);
+
+/**
+ * The similar dish this one is easily confused with, "" when none (ADR-0062 §1a): makes the model decide on
+ * «What is it?» for every dish. Never leaves the server, never logged.
+ */
+const confusedWith = looseString;
+
+/**
+ * Recognition only (ADR-0084 §3): dishes of several foods on one plate, listed before the foods. No `null`
+ * here, Claude's schema has no room for it; garbage reads as no plates and never fails the answer.
+ */
+const plates = z.preprocess(
+  // Spread, so an entry that is not an object keeps its index as a plate without a name.
+  (v) => (Array.isArray(v) ? v.map((p) => ({ ...p })) : []),
+  z.array(z.object({ name: looseString, confusedWith })),
+);
+/** An index in `plates`; -1: not about a plate. */
+const plate = z.preprocess(
+  (v) => (typeof v === 'number' && Number.isInteger(v) ? v : -1),
+  z.number(),
 );
 
 const modelDish = {
@@ -297,6 +317,8 @@ export const packageModelDishSchema = z.object({
   /** Pieces in the package as printed on it. */
   pieces: orNull(z.number()),
 });
+/** A dish of a meal photo; a label has no plates. */
+const photoModelDishSchema = packageModelDishSchema.extend({ plate });
 /** `fiberG` is null only in a label answer, which has no `confusedWith`. */
 export type PackageModelDish = Omit<
   z.infer<typeof packageModelDishSchema>,
@@ -305,8 +327,12 @@ export type PackageModelDish = Omit<
 
 /** What the model returns in recognition. */
 export const packageModelSchema = z.object({
-  dishes: z.array(packageModelDishSchema).refine(lengthIn(0, 20)),
-  questions: modelQuestions,
+  plates,
+  dishes: z.array(photoModelDishSchema).refine(lengthIn(0, 20)),
+  questions: z.preprocess(
+    (v) => v ?? [],
+    z.array(modelQuestionSchema.extend({ plate })),
+  ),
 });
 export type PackageModelRecognition = z.infer<typeof packageModelSchema>;
 
@@ -345,7 +371,7 @@ const mayContainField = {
 /** `packageModelSchema` with `mayContain` on each dish; the schema without it stays byte for byte (AC-1). */
 export const packageModelDietSchema = packageModelSchema.extend({
   dishes: z
-    .array(packageModelDishSchema.extend(mayContainField))
+    .array(photoModelDishSchema.extend(mayContainField))
     .refine(lengthIn(0, 20)),
 });
 
@@ -389,13 +415,13 @@ export const ingredientsField = {
 /** The four schemas with `ingredients` on each dish, sent only with the micronutrients module on; without it they stay byte for byte. */
 export const packageModelIngredientsSchema = packageModelSchema.extend({
   dishes: z
-    .array(packageModelDishSchema.extend(ingredientsField))
+    .array(photoModelDishSchema.extend(ingredientsField))
     .refine(lengthIn(0, 20)),
 });
 export const packageModelDietIngredientsSchema = packageModelSchema.extend({
   dishes: z
     .array(
-      packageModelDishSchema.extend({
+      photoModelDishSchema.extend({
         ...mayContainField,
         ...ingredientsField,
       }),
