@@ -1,18 +1,24 @@
 import type { Locale, PackageRecognition } from '@oct/shared';
 
-type Dish = Omit<PackageRecognition['dishes'][number], 'name'> & {
-  name: Record<Locale, string>;
+type Name = Record<Locale, string>;
+type Dish = Omit<PackageRecognition['dishes'][number], 'name' | 'partOf'> & {
+  name: Name;
 };
 
 /**
  * The demo's sample photos (ADR-0043 §3): CC0 files of apps/server/test-photos, copied into the demo
  * build, and the prepared answer the demo «recognizes» on each. Numbers are for the whole portion,
  * near the reference of expected.json; one dish in each answer is unsure, so «check» shows.
+ * `plate` names the dish whose parts lie on one plate (ADR-0084).
  */
 export const SAMPLES = [
   {
     id: 'plate',
     file: 'crepes-salad.jpg',
+    plate: {
+      en: 'Crepes with salmon and salad',
+      ru: 'Блины с лососем и салатом',
+    },
     dishes: [
       {
         name: { en: 'Crepes with salmon', ru: 'Блины с лососем' },
@@ -39,6 +45,7 @@ export const SAMPLES = [
   {
     id: 'breakfast',
     file: 'fried-eggs-toast.jpg',
+    plate: { en: 'Fried eggs with toast', ru: 'Яичница с тостом' },
     dishes: [
       {
         name: { en: 'Fried eggs', ru: 'Яичница' },
@@ -81,6 +88,10 @@ export const SAMPLES = [
   {
     id: 'mixed',
     file: 'pilaf.jpg',
+    plate: {
+      en: 'Pilaf with beef and flatbread',
+      ru: 'Плов с говядиной и лепёшкой',
+    },
     dishes: [
       {
         name: { en: 'Pilaf with beef', ru: 'Плов с говядиной' },
@@ -105,6 +116,7 @@ export const SAMPLES = [
 ] as const satisfies readonly {
   id: string;
   file: string;
+  plate?: Name;
   dishes: readonly Dish[];
 }[];
 
@@ -124,6 +136,12 @@ export const sampleAnswer = (
   sample: (typeof SAMPLES)[number],
   locale: Locale,
 ): PackageRecognition => ({
-  dishes: sample.dishes.map((d) => ({ ...d, name: d.name[locale] })),
+  dishes: sample.dishes.map((d) => ({
+    ...d,
+    name: d.name[locale],
+    ...('plate' in sample && {
+      partOf: { id: sample.id, name: sample.plate[locale] },
+    }),
+  })),
   questions: [],
 });
