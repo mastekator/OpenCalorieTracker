@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Clock, Expand, WifiOff, X } from 'lucide-react';
+import { SLOW_TIMEOUT_MS } from '../../api/client';
+import { useFullPhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { useModalDialog } from '../useModalDialog';
 import '../Button/Button.css';
@@ -10,8 +12,11 @@ type Props = {
   onClose: () => void;
   /** The cached preview: shown at once, and alone when the full photo is missing. */
   preview: string;
-  /** `?size=full`, or null when the storage setting kept only the preview (ADR-0008). */
-  full: string | null | undefined;
+  /**
+   * `?size=full`, requested only while open, in the app build too (ADR-0048 §1);
+   * null when the storage setting kept only the preview (ADR-0008).
+   */
+  full: string | null;
   /** Caption on top, e.g. the meal and its time. */
   title: string;
   alt: string;
@@ -31,11 +36,17 @@ export function PhotoViewer({
 }: Props) {
   const { t } = useT();
   const dialog = useModalDialog(open, onClose);
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
-    'loading',
+  // Kept with its photo: `load` can come before the effects of the render that showed the photo.
+  const [result, setResult] = useState<{
+    full: string;
+    status: 'loaded' | 'error';
+  }>();
+  const status = result && result.full === full ? result.status : 'loading';
+  const [failures, setFailures] = useState(0);
+  const src = useFullPhotoSrc(
+    open && full && status !== 'error' ? full : undefined,
+    failures,
   );
-  // Bumped by «Try again»: a new <img> requests the photo again.
-  const [attempt, setAttempt] = useState(0);
   const autoRetried = useRef(false);
   const [dy, setDy] = useState(0);
   const drag = useRef<{ y: number; t: number; moved: boolean } | null>(null);
@@ -43,15 +54,23 @@ export function PhotoViewer({
 
   useEffect(() => {
     if (!open) return;
-    setStatus('loading');
     setDy(0);
     autoRetried.current = false;
+    return () => setResult((r) => (r?.full === full ? undefined : r));
   }, [open, full]);
 
-  const retry = () => {
-    setStatus('loading');
-    setAttempt((n) => n + 1);
+  const retry = () => setResult(undefined);
+  const fail = (full: string) => {
+    setResult({ full, status: 'error' });
+    setFailures((n) => n + 1);
   };
+
+  // A request that hangs ends as an error, body and decoding included.
+  useEffect(() => {
+    if (!open || !full || status !== 'loading') return;
+    const timer = setTimeout(() => fail(full), SLOW_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [open, full, status]);
 
   // Back online: try once by itself (OCT-429 2.4).
   useEffect(() => {
@@ -91,7 +110,6 @@ export function PhotoViewer({
     else setDy(0);
   };
 
-  // Undefined: the app build is still fetching it (ADR-0048 §1); the spinner shows.
   const fullShown = full !== null && status !== 'error';
   const loaded = fullShown && status === 'loaded';
 
@@ -152,14 +170,14 @@ export function PhotoViewer({
               src={preview}
               alt={loaded ? '' : alt}
             />
-            {fullShown && (
+            {fullShown && src && (
               <img
-                key={attempt}
+                key={src}
                 className={`viewer__photo viewer__full${loaded ? '' : ' viewer__full--loading'}`}
-                src={full}
+                src={src}
                 alt={loaded ? alt : ''}
-                onLoad={() => setStatus('loaded')}
-                onError={() => setStatus('error')}
+                onLoad={() => setResult({ full, status: 'loaded' })}
+                onError={() => fail(full)}
               />
             )}
           </div>

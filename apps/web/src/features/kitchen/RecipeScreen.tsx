@@ -63,7 +63,7 @@ import {
   deleteDrinkEntry,
   deleteMeal,
 } from '../../data/outbox';
-import { usePhotoSrc } from '../../data/thumbs';
+import { thumbUrl, usePhotoSrc } from '../../data/thumbs';
 import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
 import { useAiConsent } from '../ai/AiConsent';
@@ -549,8 +549,6 @@ export function RecipeView({
   const { personId, author } = recipe;
   const theirs = author !== undefined;
   const heroSrc = usePhotoSrc(recipe.photoId, undefined, personId);
-  // The app build fetches the full photo only once the viewer opens (ADR-0048 §1).
-  const fullSrc = usePhotoSrc(viewer ? recipe.photoId : null, 'full', personId);
   const [brokenSteps, setBrokenSteps] = useState<ReadonlySet<number>>(
     new Set(),
   );
@@ -681,7 +679,9 @@ export function RecipeView({
                 onClose={() => setViewer(false)}
                 preview={heroSrc}
                 // Kept as long as the recipe (ADR-0023 §7).
-                full={fullSrc}
+                full={
+                  recipe.photoId && thumbUrl(recipe.photoId, 'full', personId)
+                }
                 title={recipe.name}
                 alt={recipe.name}
               />

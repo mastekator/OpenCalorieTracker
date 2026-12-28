@@ -158,3 +158,17 @@ it('a photo of another person’s recipe is never kept: gone as soon as the acce
   serve(404);
   expect((await srcOf(<Theirs />)).src).toBe(BROKEN_SRC);
 });
+
+it('a thumbnail that left the screen still gets into the cache', async () => {
+  let answer!: (res: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+  );
+  const view = render(<Img id="p1" />);
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  view.unmount();
+  expect(vi.mocked(fetch).mock.calls[0]![1]?.signal?.aborted).toBeFalsy();
+  answer(new Response(new Blob(['jpeg'], { type: 'image/jpeg' })));
+  await waitFor(() => expect(store.has('/api/photos/p1')).toBe(true));
+});

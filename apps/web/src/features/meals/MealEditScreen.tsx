@@ -227,7 +227,7 @@ import {
 import { usePackages } from './usePackages';
 import { useRefine, type RefineInput } from './useRefine';
 import './MealEditScreen.css';
-import { usePhotoSrc } from '../../data/thumbs';
+import { thumbUrl, usePhotoSrc } from '../../data/thumbs';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { SaveDrinkButton } from '../water/SaveDrinkButton';
 import { useOwnDrinks } from '../water/useOwnDrinks';
@@ -1421,8 +1421,6 @@ export function MealEditScreen({
   const serverId = photo && 'id' in photo ? photo.id : undefined;
   const previewSrc = usePhotoSrc(serverId, 'preview');
   const photoUrl = keptUrl ?? previewSrc;
-  // The app build fetches the full photo only once the viewer opens.
-  const fullSrc = usePhotoSrc(viewer && !photoGone ? serverId : null, 'full');
 
   async function sendRefine(input: RefineInput) {
     lastRefine.current = input;
@@ -2406,7 +2404,10 @@ export function MealEditScreen({
                     preview={photoUrl}
                     full={
                       // A queued photo is the original itself; nothing on the server yet.
-                      keptUrl ?? (photoGone ? null : fullSrc)
+                      keptUrl ??
+                      (photoGone || !serverId
+                        ? null
+                        : thumbUrl(serverId, 'full'))
                     }
                     title={title}
                     alt={t('photoViewer.alt', { title })}

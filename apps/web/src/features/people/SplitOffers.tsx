@@ -26,7 +26,7 @@ import {
 } from '../../data/DataContext';
 import { settleOffer } from '../../data/offers';
 import { withSplit } from '../../data/splits';
-import { usePhotoSrc } from '../../data/thumbs';
+import { thumbUrl, usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -658,7 +658,6 @@ function OfferPhoto({ offer, large }: { offer: Offer; large?: boolean }) {
   const [broken, setBroken] = useState(false);
   const photo = online ? offer.photo : null;
   const src = usePhotoSrc(photo?.id, 'offer');
-  const full = usePhotoSrc(open && photo?.full ? photo.id : null, 'full');
   useEffect(() => setBroken(false), [online]);
   if (!src || broken)
     return large ? null : (
@@ -682,7 +681,7 @@ function OfferPhoto({ offer, large }: { offer: Offer; large?: boolean }) {
         onClose={() => setOpen(false)}
         preview={src}
         // Sent as a preview: that is the whole photo there is, not an expired one.
-        full={photo?.full ? full : src}
+        full={photo?.full ? thumbUrl(photo.id, 'full') : src}
         title={t('split_offer.from', { name: offer.fromName })}
         alt={dishNames(offer.items).join(', ')}
       />

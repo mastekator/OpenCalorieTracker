@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Full-screen photo: the loading indicator no longer spins forever over a photo that has loaded. A photo that does not arrive within 15 seconds ends as an error, and «Try again» really requests it again, in the mobile app too
 - Weekly check-in: the AI explanation gets the calories of your drinks as one number, so the week's average and the meals add up for it. What you drank and when is not sent
 - A saved drink on a photo: its option says «My drink» with the volume it will log, a volume you corrected stays with any option, and «it’s a magic» in «What should I fix?» takes the calories and usual volume of your saved drink, or the volume you name
 - With a gluten restriction, pizza, pasta, bread, pastry and noodles always get «May contain: gluten», even when the AI misses it, unless the name says the dish is gluten-free. A restriction in your own words, such as «no gluten» or «celiac disease», works like «Gluten-free». Meals already saved stay as they are: recognize them again to get the mark
