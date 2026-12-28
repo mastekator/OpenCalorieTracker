@@ -128,6 +128,11 @@
   overflow-wrap: anywhere;
 }
 
+/* With automatic hyphens WebKit lets a long English word run past the edge. */
+.split__name {
+  hyphens: manual;
+}
+
 /* A sheet is a surface itself: a card on it needs the next tone. */
 .split .list__rows {
   background: var(--color-surface-2);

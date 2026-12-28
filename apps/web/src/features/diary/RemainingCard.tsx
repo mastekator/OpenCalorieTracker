@@ -1,6 +1,6 @@
 import { IDEA_MIN_KCAL, type Macros } from '@oct/shared';
 import { ChevronRight, CircleAlert, Sparkles } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -50,6 +50,7 @@ export function RemainingCard({
   // Decided on the shown (rounded) number, so exactly the norm reads «0 kcal left» (E-1.1).
   const left = goal && Math.round(goal.remaining.kcal);
   const over = left !== null && left < 0;
+  const number = num(left === null ? eaten.kcal : Math.abs(left));
   const week =
     weekRemainingKcal === undefined ? null : Math.round(weekRemainingKcal);
   return (
@@ -66,8 +67,11 @@ export function RemainingCard({
       )}
       <div className="remaining__top">
         <span className="remaining__big">
-          <span className="remaining__number">
-            {num(left === null ? eaten.kcal : Math.abs(left))}
+          <span
+            className="remaining__number"
+            style={{ '--chars': number.length } as CSSProperties}
+          >
+            {number}
           </span>
           <span className="remaining__unit">{t('today.kcal')}</span>
         </span>

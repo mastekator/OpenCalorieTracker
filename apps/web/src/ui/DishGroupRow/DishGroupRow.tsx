@@ -20,6 +20,7 @@ import { useSwipeDelete } from '../useSwipeDelete';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
 import { useWeight } from '../weightUnits';
 import '../DishRow/DishRow.css';
+import { breakBeforeUnit } from '../DishRow/kcalText';
 import './DishGroupRow.css';
 
 type Props = {
@@ -146,7 +147,7 @@ export function DishGroupRow({
                 <span className="dish-group__name">{dish.name}</span>
               </button>
               <span className="dish-row__kcal tabular-nums" aria-hidden="true">
-                {kcal}
+                {breakBeforeUnit(kcal)}
               </span>
             </div>
             {mayContain && <MayContainLine mark={mayContain} />}

@@ -1686,9 +1686,9 @@ describe('recalculation from the photo (OCT-62)', () => {
             : Response.json({ split: offer(), meal: half() }, { status: 201 }),
       });
       open();
-      expect(
-        screen.getByText(/^Sasha will see this next time .* No notification/),
-      ).toBeTruthy();
+      expect(sheet()!.textContent).toMatch(
+        /Sasha will see this next time .* No notification/,
+      );
       await press('Send');
       expect(await screen.findByText('Sent · Sasha')).toBeTruthy();
       expect(sheet()).toBeNull();
@@ -1752,9 +1752,9 @@ describe('recalculation from the photo (OCT-62)', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Pilaf/ }));
       fireEvent.click(button('Split this dish'));
       const warning = 'Sasha will see the whole photo, not just this dish.';
-      expect(screen.getByText(warning)).toBeTruthy();
+      expect(sheet()!.textContent).toContain(warning);
       fireEvent.click(screen.getByRole('switch', { name: 'Include photo' }));
-      expect(screen.queryByText(warning)).toBeNull();
+      expect(sheet()!.textContent).not.toContain(warning);
       await press('Send');
       await screen.findByText('Pilaf · gave 1 of 2 shares');
       expect(posts()[0]!.body).toMatchObject({ dish: 1, withPhoto: false });
@@ -1835,7 +1835,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         });
         fireEvent.click(button('Split this dish'));
         expect(within(sheet()!).getByText(/^Big plate · 430/)).toBeTruthy();
-        expect(screen.getByText(warning)).toBeTruthy();
+        expect(sheet()!.textContent).toContain(warning);
         await press('Send');
         await screen.findByText('Rice plate · gave 1 of 2 shares');
         expect(sent.map((s) => s.method)).toEqual(['PATCH', 'POST']);
@@ -1863,7 +1863,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         expect(
           screen.getByRole('switch', { name: 'Include photo' }),
         ).toBeTruthy();
-        expect(screen.queryByText(warning)).toBeNull();
+        expect(sheet()!.textContent).not.toContain(warning);
       });
 
       it('one part goes as its row', async () => {
@@ -1879,7 +1879,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         fireEvent.click(button('Edit Chicken'));
         fireEvent.click(button('Split this part'));
         expect(within(sheet()!).getByText(/^Chicken · 180/)).toBeTruthy();
-        expect(screen.getByText(warning)).toBeTruthy();
+        expect(sheet()!.textContent).toContain(warning);
         await press('Send');
         await screen.findByText('Sent · Sasha');
         expect(posts()[0]!.body).toMatchObject({ dish: 2 });

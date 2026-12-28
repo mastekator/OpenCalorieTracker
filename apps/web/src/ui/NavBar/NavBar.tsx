@@ -89,7 +89,9 @@ export function NavBar({
     <header ref={ref} className={`navbar${large ? ' navbar--large' : ''}`}>
       {/* Root screens have nothing for the bar: the action sits in the title's row (OCT-303). */}
       {bar && (
-        <div className="navbar__bar">
+        <div
+          className={`navbar__bar${titleHidden ? ' navbar__bar--untitled' : ''}`}
+        >
           <div className="navbar__start">
             {start && <ActionButton {...start} />}
             {back && (
@@ -104,9 +106,7 @@ export function NavBar({
             )}
           </div>
           {!large && (
-            <h1
-              className={`navbar__title${titleHidden ? ' navbar__title--hidden' : ''}`}
-            >
+            <h1 className={titleHidden ? 'sr-only' : 'navbar__title'}>
               {title}
             </h1>
           )}

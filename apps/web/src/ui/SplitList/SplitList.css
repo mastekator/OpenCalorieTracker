@@ -26,6 +26,11 @@
   margin: 0;
 }
 
+/* With automatic hyphens WebKit lets a long English word run past the edge. */
+.split-list__name {
+  hyphens: manual;
+}
+
 .split-list__note {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

@@ -21,6 +21,7 @@ import { readSharedFridge } from '../fridge/shared.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath } from '../photos/store.js';
+import { endRecipeAccess } from '../recipes/checks.js';
 import { isSharedPhoto, readSharedRecipes } from '../recipes/shared.js';
 import { randomCode, setupCodeHash } from '../setup/code.js';
 import { removeSplitPhotos } from '../splits/close.js';
@@ -235,11 +236,20 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
       (c) => {
         const userId = c.var.user.id;
         const id = rowId(c.req.param('id'));
-        const { shareDishes, shareRecipes, shareFridge } = c.req.valid('json');
+        const { shareDishes, shareRecipes, shareFridge, recipeChecks } =
+          c.req.valid('json');
         const bit = (on?: boolean) => (on === undefined ? null : +on);
         const person = db.transaction(() => {
           const personId = personOf(db, userId, id);
           if (personId === undefined) throw new ApiError(404, 'not_found');
+          if (recipeChecks !== undefined) {
+            const open =
+              shareRecipes ?? sharesWith(db, userId, personId, 'recipes');
+            // Once allowed, it ends only with the recipes (ADR-0078 §6).
+            const allowed = sharesWith(db, userId, personId, 'recipeChecks');
+            if (!open || (allowed && !recipeChecks))
+              throw new ApiError(400, 'validation_failed');
+          }
           // The fridge is only opened here: closing it leaves each their own.
           const { changes } = db
             .prepare(
@@ -255,12 +265,20 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
               recipes: bit(shareRecipes),
               fridge: +(shareFridge === true),
             });
+          // IS NOT: the column is NULL until the owner answers.
+          const answered =
+            recipeChecks !== undefined &&
+            db
+              .prepare(
+                'UPDATE people SET recipe_checks = @on WHERE id = @id AND recipe_checks IS NOT @on',
+              )
+              .run({ id, on: +recipeChecks }).changes > 0;
+          if (shareRecipes === false) endRecipeAccess(db, userId, personId);
           if (shareFridge === false) endFridgeAccess(db, userId, personId);
           // A repeat tells the other side nothing.
-          if (changes) {
-            bumpPeople(db, userId);
-            bumpPeople(db, personId);
-          }
+          if (changes || answered) bumpPeople(db, userId);
+          // Nor does "not now".
+          if (changes || (answered && recipeChecks)) bumpPeople(db, personId);
           return readPeople(db, userId).find((p) => p.id === id)!;
         })();
         return c.json(person);
@@ -286,6 +304,7 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
               )
               .run(ownerId, userId);
             if (changes) {
+              endRecipeAccess(db, ownerId, userId);
               bumpPeople(db, userId);
               bumpPeople(db, ownerId);
             }

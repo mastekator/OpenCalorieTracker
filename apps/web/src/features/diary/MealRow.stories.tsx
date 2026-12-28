@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import {
   largerText,
+  largestText,
+  pastBox,
   largeText,
   pastWindow,
   wrapped,
@@ -443,4 +445,26 @@ export const SharedLongName: Story = {
     await expect(heights[0]).toBeLessThan(twoLines ? 126 : 110);
     await expect(Math.max(...heights.slice(1))).toBeLessThan(110);
   },
+};
+
+/** OCT-1358: 200 % text, five digits of kcal stay whole. */
+export const FiveDigits320LargestText: Story = {
+  render: () => (
+    <List title="Meals">
+      <MealRow
+        meal={meal({ items: dishes('Buckwheat'), kcal: 12690 })}
+        onOpen={() => {}}
+      />
+    </List>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(/^12[,\s]690\s(kcal|ккал)$/);
+    await expect(pastBox(canvasElement, '.meal-row__open')).toEqual([]);
+  },
+};
+export const FiveDigits320LargestTextRussian: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

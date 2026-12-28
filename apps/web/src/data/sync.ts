@@ -125,10 +125,7 @@ async function apply(
   if (page.settings && !(await settingsQueued(pending)))
     await kv.put(page.settings, 'settings');
   // The whole list each time, an empty one too: whoever is gone from it is gone here (ADR-0072 §4).
-  if (page.people) {
-    await kv.put(page.people, 'people');
-    await dropClosed(tx, page.people);
-  }
+  if (page.people) await kv.put(page.people, 'people');
   const splits = tx.objectStore('splits');
   // The server does not tell about removed rows. With the first page, not before the request: offline they stay.
   if (fullStart) await splits.clear();
@@ -173,6 +170,8 @@ async function apply(
     await recipes.delete(id);
     await checks.delete(id);
   }
+  // After the checks of this page. Not on a page without people: theirs may still be on the way.
+  if (page.people) await dropClosed(tx, page.people);
   // By the profile that stayed; before it came, a profile without a diet may just be an old one.
   if (page.profile || !page.more)
     await dropChecks(checks, await kv.get('profile'));

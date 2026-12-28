@@ -24,6 +24,8 @@ type Props = {
   stale?: Exclude<RecipeCheckState, 'fresh'>;
   diet: Diet;
   online: boolean;
+  /** Another person's recipe: they are not told, and its names are not the user's to change. */
+  theirs?: boolean;
   /** Without it (no AI) there is no button, a result still shows. */
   onCheck?: () => Promise<StoredCheck>;
   /** What came back, to turn into `items` or `stale`. */
@@ -36,6 +38,7 @@ export function RecipeCheck({
   stale,
   diet,
   online,
+  theirs = false,
   onCheck,
   onAnswer,
 }: Props) {
@@ -91,7 +94,7 @@ export function RecipeCheck({
     // The error is an alert of its own.
     <div ref={root} role={phase === 'error' ? undefined : 'status'}>
       {items ? (
-        <Result items={items} diet={diet} />
+        <Result items={items} diet={diet} theirs={theirs} />
       ) : phase === 'error' ? (
         <Banner
           tone="danger"
@@ -124,7 +127,7 @@ export function RecipeCheck({
                   ? stale === 'recipe_changed'
                     ? 'recipe.check.offline_changed'
                     : 'recipe.check.offline'
-                  : `recipe.check.${stale ?? 'sub'}`,
+                  : `recipe.check.${stale ?? (theirs ? 'sub_theirs' : 'sub')}`,
             )}
           >
             <span className="recipe-check__label">
@@ -138,7 +141,15 @@ export function RecipeCheck({
 }
 
 /** Never «safe»: no tick, no green, and what was not checked is always said (AC-B.4–B.6). */
-function Result({ items, diet }: { items: RecipeCheckItem[]; diet: Diet }) {
+function Result({
+  items,
+  diet,
+  theirs,
+}: {
+  items: RecipeCheckItem[];
+  diet: Diet;
+  theirs: boolean;
+}) {
   const { t, num } = useT();
   const found = items.filter((i) => i.mark).map((i) => i.name);
   const unclear = items.filter((i) => i.unclear).length;
@@ -160,9 +171,11 @@ function Result({ items, diet }: { items: RecipeCheckItem[]; diet: Diet }) {
             ? t('recipe.check.more', { names, n: num(more) })
             : names
           : t(
-              nothing
-                ? 'recipe.check.all_unclear_sub'
-                : 'recipe.check.none_sub',
+              !nothing
+                ? 'recipe.check.none_sub'
+                : theirs
+                  ? 'recipe.check.all_unclear_sub_theirs'
+                  : 'recipe.check.all_unclear_sub',
             )}
       </p>
       {unclear > 0 && !nothing && (

@@ -9,7 +9,7 @@ type Props = {
   open: boolean;
   /** Close button, Esc, tap on the scrim and swipe down only call this; the screen closes it. */
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   /** A tile left of the title, e.g. the AI sparkle in the consent sheet (OCT-178 2.1). */
   icon?: ReactNode;
   children: ReactNode;

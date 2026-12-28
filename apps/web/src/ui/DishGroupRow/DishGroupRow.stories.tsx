@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import { expect, fn } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
+  brokenNumbers,
   largerText,
   largestText,
   pastBox,
@@ -252,4 +253,20 @@ export const WholeLong320LargestText: Story = {
       ),
     ).toEqual([]);
   },
+};
+
+/** OCT-1358: 200 % text, five digits of kcal: the unit goes under the whole number. */
+export const FiveDigits320LargestText: Story = {
+  args: { dish: { ...meta.args.dish, grams: 4300, kcal: 12690 } },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    const kcal = await canvas.findByText(/^12[,\s]690\s(kcal|ккал)$/);
+    await expect(pastBox(canvasElement, '.dish-row__head')).toEqual([]);
+    await expect(brokenNumbers(kcal)).toEqual([]);
+  },
+};
+export const FiveDigits320LargestTextRussian: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, ...ru },
 };

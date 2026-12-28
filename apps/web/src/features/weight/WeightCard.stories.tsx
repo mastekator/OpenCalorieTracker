@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type Profile } from '@oct/shared';
 import { expect, waitFor } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import { largestText, largeText, pastBox } from '../../../.storybook/largeText';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { WeightCard, type CardWeighing } from './WeightCard';
 
@@ -165,4 +165,19 @@ export const NarrowRefusedRussian: Story = {
   ...Narrow,
   args: { units: 'us', weighings: last('error') },
   globals: { ...Narrow.globals, locale: 'ru', theme: 'dark' },
+};
+
+/** OCT-1358: 200 % text, no weighings: the text goes under the icon. */
+export const EmptyNarrowLargestText: Story = {
+  ...Empty,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button');
+    await expect(pastBox(canvasElement, '.weight-card')).toEqual([]);
+  },
+};
+export const EmptyNarrowLargestTextRussian: Story = {
+  ...EmptyNarrowLargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

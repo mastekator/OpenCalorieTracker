@@ -44,10 +44,20 @@ export const shareDishes = (id: number, on: boolean) =>
     body: { shareDishes: on },
   });
 
+/** The sheet before it says of the checks, so opening allows them too (ADR-0078 §6). */
 export const shareRecipes = (id: number, on: boolean) =>
   api(`/api/people/${id}`, z.custom<Person>(), {
     method: 'PATCH',
-    body: { shareRecipes: on },
+    body: on
+      ? { shareRecipes: true, recipeChecks: true }
+      : { shareRecipes: on },
+  });
+
+/** Lets the person check the recipes opened to them; `false`: «Not now». */
+export const allowRecipeChecks = (id: number, on: boolean) =>
+  api(`/api/people/${id}`, z.custom<Person>(), {
+    method: 'PATCH',
+    body: { recipeChecks: on },
   });
 
 /** `false` also leaves each their own (ADR-0075 §7). */

@@ -13,7 +13,13 @@ import { en } from '../../i18n/locales/en';
 import ru from '../../i18n/locales/ru';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { checkOf, GLUTEN_FREE, PILAF } from './fixtures';
+import {
+  CHEESECAKE,
+  checkOf,
+  GLUTEN_FREE,
+  OTHER_PILAF,
+  PILAF,
+} from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -220,5 +226,83 @@ describe('the check of a recipe (OCT-1305)', () => {
   it('the texts never promise anything (AC-B.5)', () => {
     const texts = JSON.stringify([en.recipe.check, ru.recipe!.check]);
     expect(texts).not.toMatch(/safe|suitable|безопасн|подход/i);
+  });
+});
+
+describe('the check of another person’s recipe (OCT-1318)', () => {
+  const line = () =>
+    screen.queryByText(/hasn’t been checked against your dietary/);
+  const newer = {
+    ...OTHER_PILAF,
+    ingredients: OTHER_PILAF.ingredients.slice(1),
+  };
+
+  it('the line stays until there is a result and returns when it is stale', async () => {
+    const { onCheck, answer, fail } = pending();
+    const { rerender } = await renderLoaded(tree({ onCheck }, OTHER_PILAF));
+    expect(line()).toBeTruthy();
+    expect(button()!.textContent).toContain('The author won’t know');
+    press();
+    expect(line()).toBeTruthy();
+    await fail(new ApiError(429, 'ai_quota_exceeded'));
+    expect(line()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await answer(checkOf(OTHER_PILAF));
+    expect(screen.getByText('No obvious conflicts found')).toBeTruthy();
+    expect(line()).toBeNull();
+    rerender(tree({ onCheck }, newer));
+    expect(line()).toBeTruthy();
+    expect(button()!.textContent).toContain('The ingredients have changed');
+  });
+
+  it('nothing to press without AI, a permission or ingredients: only the line', async () => {
+    const { rerender } = await renderLoaded(tree({}, OTHER_PILAF));
+    expect(line()).toBeTruthy();
+    expect(button()).toBeNull();
+    const plain = { ...CHEESECAKE, personId: 1, author: 'Anna' };
+    rerender(tree({ onCheck: vi.fn() }, plain));
+    expect(line()).toBeTruthy();
+    expect(button()).toBeNull();
+    rerender(tree(undefined, OTHER_PILAF));
+    expect(line()).toBeNull();
+  });
+
+  it('offline: the button says why, a stored result stays', async () => {
+    const onCheck = vi.fn();
+    const { rerender } = await renderLoaded(
+      tree({ onCheck }, OTHER_PILAF, false),
+    );
+    press();
+    expect(onCheck).not.toHaveBeenCalled();
+    expect(line()).toBeTruthy();
+    rerender(
+      tree({ onCheck, stored: checkOf(OTHER_PILAF) }, OTHER_PILAF, false),
+    );
+    expect(screen.getByText('No obvious conflicts found')).toBeTruthy();
+    expect(line()).toBeNull();
+  });
+
+  it('all names unclear: no advice to change them', async () => {
+    const stored = checkOf(
+      OTHER_PILAF,
+      Object.fromEntries(
+        PILAF.ingredients.map((i) => [i.name, 'unclear' as const]),
+      ),
+    );
+    await renderLoaded(tree({ stored }, OTHER_PILAF));
+    expect(screen.getByText(/Look at the ingredients yourself/)).toBeTruthy();
+    expect(screen.queryByText(/Make the names clearer/)).toBeNull();
+  });
+
+  it('a check dropped with the access does not come back from memory', async () => {
+    const { onCheck, answer } = pending();
+    const { rerender } = await renderLoaded(tree({ onCheck }, OTHER_PILAF));
+    press();
+    const found = checkOf(OTHER_PILAF);
+    await answer(found);
+    rerender(tree({ onCheck, stored: found }, OTHER_PILAF));
+    expect(line()).toBeNull();
+    rerender(tree({ onCheck }, OTHER_PILAF));
+    expect(line()).toBeTruthy();
   });
 });

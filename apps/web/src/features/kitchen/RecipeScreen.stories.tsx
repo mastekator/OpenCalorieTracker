@@ -66,8 +66,7 @@ export const Scrolled: Story = {
     // Retried: the page may still be growing (the photo) when the play starts.
     await waitFor(() => {
       canvasElement.ownerDocument.defaultView?.scrollTo(0, 600);
-      const title = canvasElement.querySelector('.navbar__title');
-      if (title?.classList.contains('navbar__title--hidden'))
+      if (!canvasElement.querySelector('.navbar__title'))
         throw new Error('title still hidden');
     });
   },
@@ -242,7 +241,11 @@ export const Cook320LargeTextRussian: Story = {
 const theirs: Story = {
   args: {
     recipe: { ...OTHER_PILAF, note: 'Better the next day.' },
-    unchecked: true,
+    check: {
+      diet: GLUTEN_FREE,
+      stored: null,
+      onCheck: fn(async () => checkOf(OTHER_PILAF)),
+    },
     lighter: undefined,
     onDelete: undefined,
     onSaveWeight: undefined,
@@ -481,4 +484,81 @@ export const CheckLongRussianDark: Story = {
 export const CheckLongLargeText: Story = {
   ...CheckLong,
   decorators: [largerText],
+};
+
+/* The same in another person's recipe: «hasn't been checked» stays until there is a fresh result. */
+const ofTheirs = (
+  check: Partial<NonNullable<NonNullable<Story['args']>['check']>>,
+  more: Story['args'] = {},
+): Story => ({
+  args: {
+    ...theirs.args,
+    check: { ...theirs.args!.check!, ...check },
+    ...more,
+  },
+});
+const THEIRS_FOUND = checkOf(OTHER_PILAF, {
+  'Long-grain rice': ['gluten'],
+  Cumin: 'unclear',
+});
+export const TheirsCheckFound = ofTheirs({ stored: THEIRS_FOUND });
+export const TheirsCheckFoundRussianDark: Story = {
+  ...TheirsCheckFound,
+  globals: { locale: 'ru', ...dark },
+};
+export const TheirsCheckFoundDesktop: Story = {
+  ...TheirsCheckFound,
+  globals: desktop,
+};
+export const TheirsCheckAllUnclear = ofTheirs({
+  stored: checkOf(
+    OTHER_PILAF,
+    Object.fromEntries(
+      PILAF.ingredients.map((i) => [i.name, 'unclear' as const]),
+    ),
+  ),
+});
+/** The author changed the ingredients. */
+export const TheirsCheckStale = ofTheirs({ stored: checkOf(SALAD) });
+export const TheirsCheckStaleRussianDark: Story = {
+  ...TheirsCheckStale,
+  globals: { locale: 'ru', ...dark },
+};
+export const TheirsCheckBusy: Story = {
+  ...ofTheirs({ onCheck: fn(() => new Promise<never>(() => {})) }),
+  play: press,
+};
+export const TheirsCheckError: Story = {
+  ...ofTheirs({
+    onCheck: fn(() => Promise.reject(new ApiError(429, 'ai_quota_exceeded'))),
+  }),
+  play: press,
+};
+export const TheirsCheckOffline = ofTheirs({}, { online: false });
+/** No AI, no ingredients or no permission: only the line, without the reason. */
+export const TheirsCheckUnavailable = ofTheirs({ onCheck: undefined });
+export const TheirsCheckUnavailableDark: Story = {
+  ...TheirsCheckUnavailable,
+  globals: dark,
+};
+export const TheirsCheckLong: Story = {
+  ...CheckLong,
+  args: {
+    ...theirs.args,
+    recipe: { ...LONG_OTHERS[0]!, ingredients: LONG.ingredients },
+    check: CheckLong.args!.check,
+  },
+};
+/** The line and the button together at 175 %. */
+export const TheirsCheckLargeTextRussian: Story = {
+  ...theirs,
+  globals: { ...phone320, locale: 'ru' },
+  decorators: [largerText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', { name: PRESS });
+    await expect(pastWindow(canvasElement, '.recipe *')).toEqual([]);
+    await expect(
+      pastBox(canvasElement, '.recipe__ingredients .list__item'),
+    ).toEqual([]);
+  },
 };

@@ -27,7 +27,11 @@ import { readExplanation } from '../checkin/routes.js';
 import { readPeople } from '../people/links.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
-import { toRecipeCheck, type RecipeCheckRow } from '../recipes/checks.js';
+import {
+  SELECT_CHECKS,
+  toRecipeCheck,
+  type RecipeCheckRow,
+} from '../recipes/checks.js';
 import { readReadyDishesByRev } from '../recipes/ready.js';
 import { readOffers } from '../splits/offers.js';
 import { readSplitsByRev } from '../splits/routes.js';
@@ -118,7 +122,7 @@ export function syncRoutes({ db }: AppDeps) {
     `SELECT rev, 'recipe' AS kind FROM recipes WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const recipeChecks = db.prepare(
-    `SELECT *, 'recipeCheck' AS kind FROM recipe_checks WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+    `SELECT *, 'recipeCheck' AS kind FROM (${SELECT_CHECKS}) WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const readyDishes = db.prepare(
     `SELECT rev, 'readyDish' AS kind FROM ready_dishes WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,

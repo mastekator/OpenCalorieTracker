@@ -18,6 +18,8 @@ export const personPatchSchema = z
     shareRecipes: z.boolean().optional(),
     /** `false` also leaves each their own (ADR-0075 §7). */
     shareFridge: z.boolean().optional(),
+    /** Lets them check the recipes against their diet; only with the recipes open (ADR-0078 §6). */
+    recipeChecks: z.boolean().optional(),
   })
   .refine((p) => Object.values(p).some((on) => on !== undefined));
 
@@ -50,8 +52,9 @@ export interface PersonShares {
 export interface Person {
   id: number;
   name: string;
-  shares: PersonShares;
-  sharesWithMe: PersonShares;
+  /** `recipeChecks`: null = the user was not asked yet, false = "not now" (ADR-0078 §6). */
+  shares: PersonShares & { recipeChecks?: boolean | null };
+  sharesWithMe: PersonShares & { recipeChecks?: boolean };
   lastSharedAt: string | null;
 }
 

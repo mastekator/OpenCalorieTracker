@@ -484,17 +484,33 @@ export function ProfileForm({
   const goalChanged = (['goal', 'targetWeightKg', 'deadline'] as const).some(
     changed,
   );
-  const recalc =
+  // The body fat goal alone counts only when it moves the protein share (ADR-0070 §6).
+  const fatGoalChanged = !goalChanged && changed('targetFatPct');
+  const suggestFor = (p: Profile) =>
+    expenditure
+      ? suggestNorm(expenditure, p, null, today, { capStep: false })
+      : null;
+  const suggestion =
     calc?.status === 'ok' &&
-    expenditure &&
-    goalChanged &&
+    (goalChanged || fatGoalChanged) &&
     manual &&
     !manualChanged &&
     saved.manual?.adaptiveAt &&
     !kept &&
     !readOnly
-      ? suggestNorm(expenditure, profile, null, today, { capStep: false })
+      ? suggestFor(profile)
       : null;
+  const recalc =
+    suggestion &&
+    fatGoalChanged &&
+    (suggestion.proteinPct === saved.manual?.proteinPct ||
+      suggestion.proteinPct ===
+        suggestFor({
+          ...profile,
+          targetFatPct: saved.profile.targetFatPct ?? null,
+        })?.proteinPct)
+      ? null
+      : suggestion;
   const norm = manual
     ? manualError || manualEmpty
       ? null
@@ -1325,6 +1341,14 @@ export function ProfileForm({
                       ),
                     })}
               </span>
+              {fatGoalChanged && saved.manual && (
+                <span className="profile__ask-sub">
+                  {t('adaptive.goal_changed_protein', {
+                    n: num(recalc.proteinPct),
+                    old: num(saved.manual.proteinPct),
+                  })}
+                </span>
+              )}
               <div className="profile__ask-acts">
                 <Button
                   small
