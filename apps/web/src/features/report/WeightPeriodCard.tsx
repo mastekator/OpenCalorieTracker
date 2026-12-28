@@ -24,6 +24,7 @@ import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
 import { NormInvite } from '../diary/NormInvite';
 import { NB, useWeightFormat } from '../weight/format';
 import { signedPp } from './templateReview';
+import { useWeightGap } from './useWeightGap';
 import { WeightChart } from '../weight/WeightChart';
 import '../week/WeekCards.css';
 import './ReportNumbers.css';
@@ -35,6 +36,7 @@ type Props = {
   /** All local weighings: the chart and the few-weighings list come from them; undefined while loading. */
   weighings: readonly Weighing[] | undefined;
   units: Units;
+  today: string;
   /** The AI's text about weight (`text.weight`), shown only here. */
   text?: string | null;
   onOpenWeight: () => void;
@@ -54,6 +56,7 @@ export function WeightPeriodCard({
   data,
   weighings,
   units,
+  today,
   text,
   onOpenWeight,
   onSetGoal,
@@ -73,6 +76,7 @@ export function WeightPeriodCard({
   const trend = useMemo(() => weightTrend(all), [all]);
   const first = all.findIndex((p) => p.date >= data.from);
   const points = first < 0 ? [] : all.slice(first);
+  const gap = useWeightGap(data, units, today, points.length);
   const kg = (v: number) => `${f.signed(f.shown(v))}${NB}${f.unit}`;
   const body = data.v === 2 ? data.weightBlock.body : undefined;
   const fatCount = points.filter((p) => p.bodyFatPct != null).length;
@@ -95,7 +99,7 @@ export function WeightPeriodCard({
       </div>
     );
   const aiText = text && <p className="report-weight__text">{text}</p>;
-  const add = (
+  const add = gap.running && (
     <Button variant="tonal" small onClick={onOpenWeight}>
       <Plus aria-hidden="true" />
       {t('report.weight.add')}
@@ -108,29 +112,28 @@ export function WeightPeriodCard({
         className="report-details__card"
         aria-label={t('report.weight.title')}
       >
-        <p className="report-weight__muted">{t('report.weight.none')}</p>
+        <p>{gap.title}</p>
+        <p className="wcard__note">{gap.text}</p>
         {aiText}
         {add}
       </section>
     );
 
-  if (w.few)
+  if (w.few && !w.preliminary)
     return (
       <section
         className="report-details__card"
         aria-label={t('report.weight.title')}
       >
+        <p>{gap.title}</p>
         {points.length > 0 && (
-          <p>
-            {t('report.weight.few', {
-              count: points.length,
-              list: new Intl.ListFormat(locale).format(
-                points.map((p) => `${f.weight(p.weightKg)} ${f.short(p.date)}`),
-              ),
-            })}
+          <p className="report-weight__muted">
+            {new Intl.ListFormat(locale).format(
+              points.map((p) => `${f.weight(p.weightKg)} ${f.short(p.date)}`),
+            )}
           </p>
         )}
-        <p className="wcard__note">{t('report.weight.few_note')}</p>
+        <p className="wcard__note">{gap.text}</p>
         {aiText}
         {add}
       </section>
@@ -145,7 +148,8 @@ export function WeightPeriodCard({
     startKg != null && planKgPerWeek != null
       ? { fromKg: planAt(data.from), toKg: planAt(last) }
       : null;
-  const marked = w.jumps.map((j) => j.to);
+  const jumps = w.preliminary ? [] : w.jumps;
+  const marked = jumps.map((j) => j.to);
   const foot = [
     w.count !== undefined && t('report.weight.count', { count: w.count }),
     goal &&
@@ -230,6 +234,19 @@ export function WeightPeriodCard({
             />
           </StatGrid>
         )}
+      {w.preliminary && w.change !== null && (
+        <>
+          <StatGrid>
+            <StatTile
+              label={t('report.weight.by_trend')}
+              value={f.signed(f.shown(w.change))}
+              unit={f.unit}
+              sub={t('report.weight.preliminary_sub')}
+            />
+          </StatGrid>
+          <p className="wcard__note">{gap.text}</p>
+        </>
+      )}
       {body && (
         <div className="report-weight__body">
           <h3>{t('report.weight.body')}</h3>
@@ -259,7 +276,7 @@ export function WeightPeriodCard({
       {(w.verdict === 'on_plan' || w.verdict === 'steady') && (
         <p className="wcard__note">{t(`report.weight.hint.${w.verdict}`)}</p>
       )}
-      {goal === null && (
+      {goal === null && !w.preliminary && (
         <NormInvite onSet={onSetGoal} text={t('report.weight.set_goal')} />
       )}
       {w.fastWarn && (
@@ -286,7 +303,7 @@ export function WeightPeriodCard({
               })}
         </p>
       )}
-      {w.jumps.map((j) => (
+      {jumps.map((j) => (
         <p key={j.to} className="report-weight__note report-weight__note--warn">
           <CircleAlert aria-hidden="true" />
           {t('report.weight.jump', { diff: kg(j.diffKg), date: f.short(j.to) })}
@@ -295,9 +312,13 @@ export function WeightPeriodCard({
         </p>
       ))}
       {aiText}
-      <p className="wcard__note">
-        {[...foot, t('report.weight.foot')].join(SEP)}
-      </p>
+      {w.preliminary ? (
+        add
+      ) : (
+        <p className="wcard__note">
+          {[...foot, t('report.weight.foot')].join(SEP)}
+        </p>
+      )}
       <ul className="list__rows report-numbers__rows">
         <ListRow onClick={onOpenWeight}>{t('report.weight.open')}</ListRow>
       </ul>

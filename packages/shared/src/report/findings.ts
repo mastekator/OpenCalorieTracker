@@ -544,16 +544,16 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
 
   // The weight block.
   let weightBlock: WeightBlock;
+  const underage = (input.person?.age ?? 18) < 18;
   if (!input.weight) weightBlock = { verdict: 'none', why: 'off' };
+  // No block about a change under 18, with or without a goal (ADR-0085).
+  else if (w?.preliminary && underage)
+    weightBlock = { verdict: 'none', why: 'minor' };
   else if (!w || w.few) weightBlock = { verdict: 'none', why: 'few' };
   else if (!w.verdict)
     weightBlock = {
       verdict: 'none',
-      why: !w.goal
-        ? 'no_profile'
-        : (input.person?.age ?? 18) < 18
-          ? 'minor'
-          : 'no_pace',
+      why: !w.goal ? 'no_profile' : underage ? 'minor' : 'no_pace',
     };
   else if (w.verdict === 'on_plan' || w.verdict === 'steady')
     weightBlock = {

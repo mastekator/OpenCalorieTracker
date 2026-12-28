@@ -9,6 +9,7 @@ import { ArrowRight, Check, Scale, Target, TriangleAlert } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { useReviewFormat } from './templateReview';
+import { useWeightGap } from './useWeightGap';
 import { weightWhy } from './weightWhy';
 import '../week/WeekCards.css';
 import './WeightWhyCard.css';
@@ -19,6 +20,7 @@ type Props = {
   /** The AI's text; null: the templates speak. */
   text: ReviewTextV2 | null;
   units: Units;
+  today: string;
   /** A saved report without weight says so; the draft names the setting. */
   saved?: boolean;
   onEnableWeight: () => void;
@@ -135,6 +137,7 @@ export function WeightWhyCard({
   data,
   text,
   units,
+  today,
   saved,
   onEnableWeight,
   onRegenerate,
@@ -146,7 +149,8 @@ export function WeightWhyCard({
   const { t } = useT();
   const titleId = useId();
   const f = useReviewFormat(units);
-  const { weightBlock: block, weight } = data;
+  const gap = useWeightGap(data, units, today);
+  const { weightBlock: block } = data;
 
   if (block.verdict === 'none') {
     // Under 18 there is no pace to compare with, and nothing to fill in.
@@ -173,7 +177,7 @@ export function WeightWhyCard({
     return (
       <Nothing
         icon={<Scale aria-hidden="true" />}
-        title={t('report.why.no_data')}
+        title={off ? t('report.why.off_title') : gap.title}
         sub={
           off
             ? t(
@@ -183,7 +187,7 @@ export function WeightWhyCard({
                     ? 'report.why.off_saved'
                     : 'report.why.off',
               )
-            : t('report.why.few', { count: weight?.count ?? 0 })
+            : gap.text
         }
         action={
           off ? (
@@ -196,9 +200,11 @@ export function WeightWhyCard({
               {t(onRegenerate ? 'report.ai.regenerate' : 'report.why.enable')}
             </Button>
           ) : (
-            <Button variant="plain" small onClick={onOpenWeight}>
-              {t('report.why.log')}
-            </Button>
+            gap.running && (
+              <Button variant="plain" small onClick={onOpenWeight}>
+                {t('report.why.log')}
+              </Button>
+            )
           )
         }
       />

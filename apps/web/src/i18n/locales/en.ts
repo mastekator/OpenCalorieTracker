@@ -4871,17 +4871,34 @@ export const en = {
       fast_gain_text:
         'Fast gain adds more fat than muscle. Discuss the plan with a professional.',
       fast_percent: 'This is more than 1% of body weight a week.',
-      no_data:
-        'Without weigh-ins there is no way to tell why the weight moved or stalled',
+      off_title: 'Weight isn’t included in this report',
+      preliminary_title: 'Weight by trend: {change}, preliminary',
+      preliminary: {
+        one: '{count} weigh-in from {from} to {to}. Judging the pace takes at least 6 days between the first and the last: over a shorter time water moves the weight a lot.',
+        other:
+          '{count} weigh-ins from {from} to {to}. Judging the pace takes at least 6 days between the first and the last: over a shorter time water moves the weight a lot.',
+      },
+      none_title: 'No weigh-ins in this period',
+      none: 'Without them there is no way to tell why the weight moved or stalled.',
+      little_title: 'Not enough data for a weight trend',
+      little_title_past: 'There wasn’t enough data for a weight trend',
+      logged: {
+        one: '{count} weigh-in this period.',
+        other: '{count} weigh-ins this period.',
+      },
+      under_three: {
+        one: '{count} weigh-in this period. The trend needs at least 3.',
+        other: '{count} weigh-ins this period. The trend needs at least 3.',
+      },
+      short_span: {
+        one: '{count} weigh-in from {from} to {to}. The first and the last need to be at least 6 days apart.',
+        other:
+          '{count} weigh-ins from {from} to {to}. The first and the last need to be at least 6 days apart.',
+      },
       off: 'Weight is turned off in report settings.',
       off_saved: 'This report was made without weight.',
       on_again:
         'Weight is on. It will appear once the report is created again.',
-      few: {
-        one: '{count} weigh-in this period. The trend needs at least 3, with 7 days between the first and the last.',
-        other:
-          '{count} weigh-ins this period. The trend needs at least 3, with 7 days between the first and the last.',
-      },
       no_goal: 'Set a goal to compare your weight with the plan',
       set_goal: 'Set a goal',
       no_pace: 'Fill in your profile to compare your weight with the plan',
@@ -5061,13 +5078,8 @@ export const en = {
           'By the trend of {count} weigh-ins with body fat. Home scales estimate body fat roughly — a guide, not a measurement.',
       },
       add: 'Log weight',
-      few: {
-        one: '{count} weigh-in: {list}',
-        other: '{count} weigh-ins: {list}',
-      },
-      few_note:
-        'Trend and verdict need 3 weigh-ins at least 7 days apart, first to last.',
-      none: 'No weigh-ins in this period, so there’s no telling whether the plan works.',
+      preliminary: '{change}, preliminary',
+      preliminary_sub: 'preliminary',
     },
     meals: {
       title: 'By meal',

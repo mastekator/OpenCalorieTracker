@@ -38,9 +38,16 @@ export interface ReportJump {
 
 /** ADR-0030 §1, design 2W. */
 export interface ReportWeight {
-  /** < 3 weighings (with the last one on or before `from`) or a span under 7 days (E-2.2). */
+  /** < 3 weighings (with the last one on or before `from`) or a span under 6 days (ADR-0085). */
   few: boolean;
-  /** Trend change over the span; null when `few`. */
+  /** 4 weighings or more over exactly 5 days: `few`, but with `change` (ADR-0085). Not a verdict. */
+  preliminary?: true;
+  /**
+   * First and last weighing the change counts from and how many there are, the start before the
+   * period included; null without any. Absent in snapshots made before OCT-1440.
+   */
+  span?: { from: string; to: string; count: number } | null;
+  /** Trend change over the span; null when `few` and not `preliminary`. */
   change: number | null;
   /** kg a week over the span; null when `few`. */
   perWeek: number | null;
@@ -69,6 +76,8 @@ export interface ReportWeight {
 }
 
 const KCAL_PER_KG = 7700;
+/** A full week, Monday to Sunday, is 6 days from the first weighing to the last (ADR-0085). */
+const SPAN_MIN_DAYS = 6;
 const signOf = (plan: ReportPlan | null) =>
   plan?.goal === 'lose' ? -1 : plan?.goal === 'gain' ? 1 : 0;
 
@@ -101,11 +110,19 @@ export function weightOf(
     .toSorted((a, b) => a.date.localeCompare(b.date));
   if (!points.length) return null;
   const base = changeStart(points, from);
-  // No weighing in the period after a dropped base: few.
-  const few =
-    base < 0 ||
-    points.length - base < 3 ||
-    daysBetween(points[base]!.date, points.at(-1)!.date) < 7;
+  // No weighing in the period after a dropped base: no span.
+  const span =
+    base < 0
+      ? null
+      : {
+          from: points[base]!.date,
+          to: points.at(-1)!.date,
+          count: points.length - base,
+        };
+  const spanDays = span ? daysBetween(span.from, span.to) : 0;
+  const few = !span || span.count < 3 || spanDays < SPAN_MIN_DAYS;
+  const preliminary =
+    !!span && span.count >= 4 && spanDays === SPAN_MIN_DAYS - 1;
   const trend = weightTrend(points);
   const trendAt = new Map(points.map((p, i) => [p.date, trend?.[i] ?? null]));
   const jumps = weightJumps(points.filter((p) => p.date >= from)).map((j) => {
@@ -116,6 +133,7 @@ export function weightOf(
   // An unknown pace is not a zero one: nothing to compare the weight with.
   const pace = plan?.kgPerWeek ?? null;
   const extra = {
+    span,
     count: points.filter((p) => p.date >= from).length,
     planKgPerWeek: pace === null ? null : signOf(plan) * pace,
     goal: plan?.goal ?? null,
@@ -128,18 +146,18 @@ export function weightOf(
       startDate: null,
       endKg: null,
       few,
-      change: null,
+      ...(preliminary && { preliminary }),
+      change: preliminary ? trend!.at(-1)! - trend![base]! : null,
       perWeek: null,
       verdict: null,
       fastWarn: false,
       diary: null,
       jumps,
     };
-  const span = daysBetween(points[base]!.date, points.at(-1)!.date);
   const endKg = trend!.at(-1)!;
   const startKg = trend![base]!;
   const change = endKg - startKg;
-  const perWeek = (change / span) * 7;
+  const perWeek = (change / spanDays) * 7;
   const verdict =
     plan && pace !== null
       ? weightVerdict(perWeek, { ...plan, kgPerWeek: pace })
@@ -148,7 +166,7 @@ export function weightOf(
   let diary: ReportWeight['diary'] = null;
   if (norm && (!plan || pace !== null) && logged.length * 2 >= days.length) {
     const expectedKg =
-      (signOf(plan) * (pace ?? 0) * span) / 7 +
+      (signOf(plan) * (pace ?? 0) * spanDays) / 7 +
       logged.reduce((s, d) => s + d.kcal - norm.kcal, 0) / KCAL_PER_KG;
     const over = change - expectedKg;
     diary = {
@@ -160,7 +178,7 @@ export function weightOf(
   return {
     ...extra,
     startKg,
-    startDate: points[base]!.date,
+    startDate: span.from,
     endKg,
     few,
     change,

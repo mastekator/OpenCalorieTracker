@@ -21,6 +21,20 @@ import {
 import { pull } from './sync';
 import { clearLocal } from './user';
 
+/** `pull` does not wait for `pullShared`, so its promises are kept here. */
+const loads = vi.hoisted((): Promise<void>[] => []);
+vi.mock('./shared', async (original) => {
+  const real = await original<typeof import('./shared')>();
+  return {
+    ...real,
+    pullShared: (db: Db) => {
+      const load = real.pullShared(db);
+      loads.push(load);
+      return load;
+    },
+  };
+});
+
 const person = (id: number, recipes?: boolean, fridge?: boolean): Person => ({
   id,
   name: `P${id}`,
@@ -64,13 +78,8 @@ function serve(answer: Answer) {
     }),
   );
 }
-/** Joins the background load the pull has started; its extra pass finds nothing new. */
-const settled = () =>
-  vi.waitFor(async () => {
-    const before = urls.length;
-    await new Promise((r) => setTimeout(r, 20));
-    expect(urls).toHaveLength(before);
-  });
+/** Waits for the background loads the pulls have started, however slow the machine is. */
+const settled = () => Promise.all(loads);
 const sync = async () => {
   await pull(db);
   await settled();
@@ -89,6 +98,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await settled();
+  loads.length = 0;
   vi.unstubAllGlobals();
   db.close();
   await clearLocal(7);

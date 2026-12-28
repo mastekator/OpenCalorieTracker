@@ -189,6 +189,25 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
     expect(off.goal).toBe('lose');
   });
 
+  it('a preliminary weight change: no verdict and no change for the model (ADR-0085)', () => {
+    const { to } = c.input;
+    const of = {
+      ...c,
+      input: {
+        ...c.input,
+        weighings: [5, 4, 3, 2, 1, 0].map((d) => ({
+          date: addDays(to, -d),
+          weightKg: 80 + d / 10,
+        })),
+      },
+    };
+    expect(caseData(of).weight).toMatchObject({ preliminary: true });
+    const input = inputOf(of);
+    expect(input.weightBlock).toEqual({ verdict: 'none' });
+    expect(input.takeaway).not.toBe('weight');
+    expect(JSON.stringify(input)).not.toContain('preliminary');
+  });
+
   it('never sends the body fat goal (ADR-0070)', () => {
     for (const c of cases) {
       const input = inputOf({
