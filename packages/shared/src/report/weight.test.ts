@@ -345,6 +345,7 @@ describe('buildReport: weight', () => {
       to: '2026-11-30',
       today: LAST,
       meals: [],
+      drinks: [],
       weighings: series(-0.5 / 7),
       norm: NORM,
       plan: lose(0.5),

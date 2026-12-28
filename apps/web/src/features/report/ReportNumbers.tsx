@@ -113,7 +113,7 @@ export function ReportNumbers({
     data.days.filter((d) => d.state === state).length;
   const kcal = t('today.kcal');
   const pct = (x: number) => num(Math.round(x * 100));
-  const shares = sharesOf(mealTimes.byType);
+  const shares = sharesOf(mealTimes);
   const sections = reportSections(data, !!weight);
   const activity =
     data.v === 2 && data.activity ? activityView(data.activity, f) : null;
@@ -369,6 +369,20 @@ export function ReportNumbers({
                           </ListRow>,
                         ];
                   })}
+                  {!!mealTimes.drinks && (
+                    <ListRow
+                      value={
+                        <span className="report-numbers__meal">
+                          <b>{num(mealTimes.drinks)}</b>{' '}
+                          {t('report.meals.share', {
+                            p: num(shares?.drinks ?? 0),
+                          })}
+                        </span>
+                      }
+                    >
+                      {t('drink_list.title')}
+                    </ListRow>
+                  )}
                 </ul>
                 {(mealTimes.peakHour !== null || mealTimes.late.meals > 0) && (
                   <p className="wcard__note report-numbers__foot">

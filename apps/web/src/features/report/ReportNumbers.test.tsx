@@ -5,6 +5,7 @@ import { renderLoaded } from '../../test-utils';
 import {
   BY_WEIGHT,
   dishesOf,
+  DRINKS,
   EMPTY,
   MONTH_DISH_MEALS,
   NO_NORM,
@@ -46,6 +47,21 @@ describe('ReportNumbers', () => {
     expect(screen.getByText(/^−0\.\d\skg, preliminary$/)).toBeTruthy();
   });
 
+  it('has a row for the kcal of drinks, none without them (ADR-0086)', async () => {
+    const { container } = await numbers(DRINKS);
+    const rows = [
+      ...container.querySelectorAll('[data-section="meals"] .list__rows > *'),
+    ].map((r) => r.textContent!);
+    expect(rows).toHaveLength(5);
+    // 540 kcal over the 6 days with meals: the juice of the day without meals is not here.
+    expect(rows[4]).toMatch(/Drinks.*90\s*kcal\s·\s4%/);
+    const shares = rows.map((r) => Number(/(\d+)%/.exec(r)![1]));
+    expect(shares.reduce((a, b) => a + b)).toBe(100);
+    cleanup();
+    await numbers(OCTOBER);
+    expect(screen.queryByText('Drinks')).toBeNull();
+  });
+
   it('marks a macro off the target share in words', async () => {
     await numbers(SKEWED);
     expect(
@@ -78,10 +94,10 @@ describe('ReportNumbers', () => {
     ).toBeTruthy();
   });
 
-  it('has only the disclaimer for an empty period: no «Details», no «No data» card', async () => {
+  it('has only the disclaimer for an empty period: no «Details», no «No food entries» card', async () => {
     await numbers(EMPTY);
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.queryByText(/No data/)).toBeNull();
+    expect(screen.queryByText(/No food entries/)).toBeNull();
     expect(
       screen.getByText('Not medical advice. Targets are approximate.'),
     ).toBeTruthy();

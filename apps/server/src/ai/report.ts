@@ -27,7 +27,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 6;
+export const REPORT_PROMPT_VERSION = 7;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -156,6 +156,8 @@ export function reviewInput(
                   ],
             ),
       ]),
+      // One number for the day, never names or times (ADR-0086 §6); `meals` are the report's own.
+      r0(d.kcal - byDay.get(d.date)!.reduce((s, m) => s + m.kcal, 0)),
     ]);
   // A model that does not see the weight block cannot know that a finding repeats it.
   const told = useWeight ? null : toldByWeight(data.weightBlock);
@@ -261,7 +263,7 @@ export function reportPrompt(
 ) {
   return `You write a short review of a person's food diary for a period. The data is in <report_data> in the user message.
 The code already found what matters: "findings" (each with "id", "kind" good / improve / gap, and ready numbers in "values") and "weightBlock" (the verdict on weight and the likely reasons, each with "id" and "likelihood"). "takeaway" is the id of the main finding, or "weight" for the weight block.
-"days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. "weighings" are [date, kg] or [date, kg, body fat % or null].
+"days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals, kcal of drinks]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. The kcal of drinks are already in the day's kcal but in no meal; what was drunk is unknown, so never name or guess it. "weighings" are [date, kg] or [date, kg, body fat % or null].
 Answer:
 - "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.
 - "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".

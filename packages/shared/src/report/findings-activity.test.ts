@@ -98,6 +98,7 @@ const report = ({
     to: TO,
     today: TODAY,
     meals: eaten(2000),
+    drinks: [],
     weighings: input.weight === false ? [] : all,
     norm: NORM,
     plan: { goal, kgPerWeek: goal === 'maintain' ? 0 : 0.5 },

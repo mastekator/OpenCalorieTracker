@@ -58,6 +58,7 @@ const report = (input: Partial<ReportInput>) =>
       carbsG: 250,
       items: [{ name: 'Dish', grams: null, kcal: 2000 }],
     })),
+    drinks: [],
     weighings: [],
     norm: NORM,
     plan: LOSE,

@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Period report: calories and macros of drinks count in the average, the day marks and everything built on them, as on the Week screen, and «By meal» has a row for drinks. A saved report with such drinks in its period is marked «Diary changed»; create it again to get the new numbers. Days without meals say «no food entries» instead of «no data»
 - Profile: with «Set my own goal» on, the goal card names the field that is wrong — protein, fat or carbs, not always kcal
 - The assistant (MCP) marks the fiber of older AI dishes as an estimate, as the app does with «≈»
 - «Move mine here» in someone else’s fridge says who else uses yours and will no longer see what you move

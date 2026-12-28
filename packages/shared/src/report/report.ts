@@ -1,6 +1,6 @@
 import { activityOf, type ActivityResult } from '../activity.js';
-import { addDays } from '../dates.js';
 import {
+  periodDays,
   sumDay,
   summarize,
   type DayTotals,
@@ -39,6 +39,8 @@ export interface ReportInput {
   to: string;
   today: string;
   meals: readonly ReportMeal[];
+  /** Drink entries, whatever the water module is: their kcal are in the day's totals (ADR-0086). */
+  drinks: readonly (Macros & { date: string })[];
   /** The whole history: the trend at the start of the period needs earlier weighings. */
   weighings: readonly Weighing[];
   norm: Macros | null;
@@ -123,6 +125,8 @@ export interface ReportDishes {
 export interface ReportMealTimes {
   /** Average kcal of a meal type per day with meals (as `summary.average`), so the types add up to it; null when never logged. */
   byType: Record<MealType, number | null>;
+  /** The same for drinks, over the days with meals only: with it the rows add up to the average; null when it rounds to 0 kcal, absent in older snapshots. */
+  drinks?: number | null;
   /** Local hour with the most kcal; null without meals. */
   peakHour: number | null;
   /** Meals at 00:00–03:59 local time. */
@@ -421,18 +425,14 @@ export function buildReport(input: ReportInput): ReportDataV2 {
   const meals = input.meals.filter(
     (m) => m.localDate >= from && m.localDate <= last,
   );
-  const days: ReportDay[] = [];
-  for (let date = from; date <= last; date = addDays(date, 1)) {
-    const of = meals.filter((m) => m.localDate === date);
-    const total = sumDay(of);
-    days.push({
-      date,
-      ...total,
-      meals: of.length,
-      state: stateOf(total.kcal, of.length, norm),
-    });
-  }
+  const days: ReportDay[] = periodDays(meals, from, last, input.drinks).map(
+    (d) => ({ ...d, state: stateOf(d.kcal, d.meals, norm) }),
+  );
   const summary = summarize(days, norm, today);
+  const eaten = new Set(meals.map((m) => m.localDate));
+  const drinksKcal =
+    sumDay(input.drinks.filter((d) => eaten.has(d.date))).kcal /
+    summary.daysWithMeals;
   const useWeight = input.weight ?? true;
   const base: ReportDataBase = {
     from,
@@ -448,7 +448,11 @@ export function buildReport(input: ReportInput): ReportDataV2 {
       normShares: norm && sharesOf(norm),
     },
     dishes: dishesOf(meals),
-    mealTimes: mealTimesOf(meals),
+    mealTimes: {
+      ...mealTimesOf(meals),
+      // NaN without days with meals.
+      drinks: Math.round(drinksKcal) > 0 ? drinksKcal : null,
+    },
     weight: useWeight
       ? weightOf(input.weighings, from, last, days, norm, input.plan)
       : null,

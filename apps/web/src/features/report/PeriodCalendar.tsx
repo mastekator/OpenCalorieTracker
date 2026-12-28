@@ -89,7 +89,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
 
   const label = (day: ReportDay, state: CellState) => {
     const name = `${capital(long.format(utc(day.date)))}: ${t(`report.calendar.${state}`)}`;
-    return day.meals
+    return day.kcal > 0 || day.meals
       ? `${name}, ${t('report.day.kcal', { n: kcal.format(day.kcal) })}`
       : name;
   };
@@ -98,11 +98,9 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
       ? t(`report.day.${state}`, {
           n: kcal.format(Math.abs(day.kcal - norm!)),
         })
-      : state === 'in'
-        ? t('report.calendar.in')
-        : state === 'none'
-          ? t('report.calendar.none')
-          : null;
+      : state === 'in' || state === 'none'
+        ? t(`report.calendar.${state}`)
+        : null;
 
   return (
     <div className="pcal">
@@ -161,7 +159,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
                     >
                       <b>
                         {capital(short.format(utc(date)))}
-                        {day.meals > 0 &&
+                        {(day.kcal > 0 || day.meals > 0) &&
                           `${SEP}${t('report.day.kcal', { n: kcal.format(day.kcal) })}`}
                       </b>
                       {diff(day, state) && <span>{diff(day, state)}</span>}

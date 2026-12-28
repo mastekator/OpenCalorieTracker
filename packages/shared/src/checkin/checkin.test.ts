@@ -511,6 +511,7 @@ describe('weekCheckin: activity (ADR-0079 §4)', () => {
         to: SUNDAY,
         today,
         meals,
+        drinks: [],
         weighings: w,
         norm: NORM,
         plan: reportPlan(LOSE, today),

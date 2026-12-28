@@ -21,6 +21,7 @@ import {
   dishesOf,
   type AccountSettings,
   type AccountSettingsPatch,
+  type Macros,
   type ReportDataV1,
   type ReportMeal,
   type ReportResponse,
@@ -50,6 +51,7 @@ const meal = (localDate: string): ReportMeal => ({
 
 let settings: Partial<AccountSettings> | undefined;
 let periodMeals: ReportMeal[] = [];
+let periodDrinks: (Macros & { date: string })[] | undefined = [];
 let energy: { date: string; activeKcal: number; final: boolean }[] = [];
 let aiStatus: { recognition: string } | undefined;
 let sessionUser: { id: number } | null = null;
@@ -74,6 +76,7 @@ beforeAll(async () => {
 vi.mock('../../data/DataContext', () => ({
   useDb: () => db,
   usePeriod: () => periodMeals,
+  useDrinkEntries: () => periodDrinks,
   useWeighings: () => weighings,
   useEnergyDays: () => energy,
   useProfile: () => PROFILE,
@@ -151,6 +154,7 @@ beforeEach(() => {
   settings = undefined;
   weighings = [];
   energy = [];
+  periodDrinks = [];
   periodMeals = ['2026-11-02', '2026-11-03', '2026-11-05'].map(meal);
   aiStatus = undefined;
 });
@@ -178,6 +182,22 @@ const renderAt = async (path: string) => {
   );
   return memory;
 };
+
+describe('drinks in the draft (ADR-0086)', () => {
+  it('count in the average; nothing is shown until they are read', async () => {
+    periodDrinks = undefined;
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    expect(document.querySelector('[data-section="calories"]')).toBeNull();
+    cleanup();
+    periodDrinks = [
+      { date: '2026-11-03', kcal: 300, proteinG: 0, fatG: 0, carbsG: 75 },
+    ];
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    expect(
+      document.querySelector('[data-section="calories"] summary')!.textContent,
+    ).toMatch(/2,100/);
+  });
+});
 
 describe('report generation (OCT-743)', () => {
   it('Create report: POST, opens /reports/:id, polls until ready, then stops', async () => {

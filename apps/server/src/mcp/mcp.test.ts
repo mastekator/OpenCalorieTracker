@@ -598,7 +598,7 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     });
   });
 
-  it('get_reports names a dish with parts, not its parts (ADR-0084 §9)', async () => {
+  it('get_reports names a dish with parts, not its parts (ADR-0084 §9), and counts drinks', async () => {
     const t = await setup();
     const part = (name: string) => ({
       name,
@@ -619,6 +619,15 @@ describe('MCP read tools (ADR-0062 §2)', () => {
       items: [part('Tofu'), part('Egg')],
     });
     expect(res.status).toBe(201);
+    // Its days have the drinks, as `get_days` (ADR-0086 §8).
+    const drink = await t.call('POST', '/api/drink-entries', {
+      clientId: randomUUID(),
+      date: '2026-03-02',
+      takenAt: '2026-03-02T09:00:00.000Z',
+      ml: 200,
+      drinkKey: 'milk',
+    });
+    expect(drink.status).toBe(201);
     const { userId } = t.db
       .prepare('SELECT user_id AS userId FROM meals')
       .get() as { userId: number };
@@ -640,6 +649,8 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     expect(report.data.dishes.frequent).toMatchObject([
       { name: 'Siomay', times: 1, totalKcal: 400 },
     ]);
+    expect(report.data.days[1]).toMatchObject({ kcal: 504, meals: 1 });
+    expect(report.data.mealTimes.drinks).toBe(104);
   });
 
   it('get_reports gives activity only with the diet switch (ADR-0079)', async () => {

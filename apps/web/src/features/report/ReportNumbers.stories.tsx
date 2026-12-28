@@ -4,6 +4,7 @@ import {
   activeMonth,
   dishesOf,
   dishMealsOf,
+  DRINKS,
   EMPTY,
   LONG_DISH,
   lose,
@@ -308,3 +309,28 @@ export const WeightPreliminaryNarrowRussian: Story = {
   ...WeightPreliminary,
   globals: { ...w320, locale: 'ru' },
 };
+
+/** The kcal of drinks are a row of «Meals» (ADR-0086 §3). */
+export const Drinks: Story = {
+  args: { data: DRINKS, mode: 'week' },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', { level: 2 });
+    const meals = canvasElement.querySelector<HTMLDetailsElement>(
+      '[data-section="meals"]',
+    )!;
+    meals.open = true;
+    const row = within(meals).getByText(/^(Drinks|Напитки)$/);
+    await expect(row).toBeVisible();
+    meals.scrollIntoView();
+  },
+};
+export const DrinksDark: Story = { ...Drinks, globals: dark };
+export const DrinksRussian: Story = {
+  ...Drinks,
+  globals: { ...w320, locale: 'ru' },
+};
+export const DrinksRussianDark: Story = {
+  ...Drinks,
+  globals: { ...w320, ...dark, locale: 'ru' },
+};
+export const DrinksNarrow: Story = { ...Drinks, globals: w320 };
