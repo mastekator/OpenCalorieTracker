@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, within } from 'storybook/test';
-import { largestText, pastBox } from '../../../.storybook/largeText';
+import {
+  brokenNumbers,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { addDays } from '@oct/shared';
 import { BurnCard } from './BurnCard';
 import { NormWait } from './NormWait';
@@ -115,6 +120,31 @@ export const MatchesDark: Story = { ...Matches, globals: dark };
 /** E-6: no norm yet: «Set a target». */
 export const NoNorm: Story = { args: { normKcal: null } };
 export const NoNormDark: Story = { ...NoNorm, globals: dark };
+/** The card at 320 px and the largest text: nothing past its edge, numbers whole (OCT-1375). */
+const fits320: Story = {
+  decorators: [largestText],
+  globals: { locale: 'en', viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', {
+      name: /How it works|Как считается/,
+    });
+    await expect(
+      // The line for screen readers is clipped to 1 px, its text is not.
+      pastBox(canvasElement, '.burn').filter((s) => !s.startsWith('burn__sr')),
+    ).toEqual([]);
+    await expect(pastWindow(canvasElement, '.burn')).toEqual([]);
+    await expect(
+      brokenNumbers(canvasElement.querySelector('.burn__v')!),
+    ).toEqual([]);
+  },
+};
+export const Normal320LargestText: Story = { ...fits320 };
+export const NoNorm320LargestText: Story = { ...NoNorm, ...fits320 };
+export const NoNorm320LargestTextRussian: Story = {
+  ...NoNorm,
+  ...fits320,
+  globals: { ...fits320.globals, locale: 'ru' },
+};
 /** E-8: a newcomer: what is missing and when it is ready. */
 export const NotEnough: Story = {
   args: { days: burnDays(2000, 12), weighings: burnWeighings(9, 0, 4) },
