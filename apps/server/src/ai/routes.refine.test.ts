@@ -390,8 +390,9 @@ it("offers the user's own drinks, never deleted or another user's, without `ownD
         text: 'What is it?',
         guess: 0,
         what: true,
+        app: true,
         options: [
-          { label: 'Latte', ...option, ownDrink: null },
+          { label: 'Latte', ...option, ownDrink: null, drinkId: 99 },
           { label: 'Mine', ...option, ownDrink: 'Magic' },
         ],
       },
@@ -409,8 +410,8 @@ it("offers the user's own drinks, never deleted or another user's, without `ownD
     t.db
       .prepare(
         `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
-           counts_water, deleted, rev, created_at, updated_at)
-         VALUES (?, ?, 'drinks', 60, 3, 3.2, 4.8, 1, ?, 1, 0, ?)`,
+           counts_water, default_ml, deleted, rev, created_at, updated_at)
+         VALUES (?, ?, 'drinks', 60, 3, 3.2, 4.8, 1, 173, ?, 1, 0, ?)`,
       )
       .run(userId(email), name, deleted, at);
   add('admin@example.com', 'Magic', 0, 1);
@@ -431,13 +432,19 @@ it("offers the user's own drinks, never deleted or another user's, without `ownD
   expect(questions[0]!.options[0]).toEqual({
     label: 'Mine',
     name: 'Magic',
-    grams: 250,
-    kcal: 150,
-    proteinG: 7.5,
-    fatG: 8,
-    carbsG: 12,
+    grams: 173,
+    kcal: 103.8,
+    proteinG: 5.2,
+    fatG: 5.5,
+    carbsG: 8.3,
+    drinkId: expect.any(Number),
   });
-  expect(JSON.stringify(questions)).not.toContain('ownDrink');
+  // `app` and the other `drinkId` came from the model.
+  expect(JSON.stringify(questions)).not.toMatch(/ownDrink|"app"|99/);
+  // The provider gets the names only.
+  expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).not.toMatch(
+    /173|defaultMl/,
+  );
 });
 
 it('asks «How much is edible?» about a read weight, but not about a dish the user set (ADR-0039 §3)', async () => {

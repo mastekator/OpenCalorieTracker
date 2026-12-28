@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { addDays } from '../dates.js';
-import { barcodeSchema } from '../meals.js';
+import { barcodeSchema, nameKey } from '../meals.js';
 import { healthIdSchema } from '../weight/schemas.js';
 import {
   checkMicrosGrams,
@@ -360,8 +360,34 @@ export const looksLikeDrink = (
 };
 
 /**
+ * The own drink with this name (ADR-0062 §3), by `nameKey` of the first 40 characters, the most an
+ * own drink's name holds. Deleted ones do not count. Of several the last changed wins; one without
+ * `updatedAt` is older, a tie goes to the larger `id`.
+ */
+export const findOwnDrink = <
+  D extends {
+    name: string;
+    id?: number;
+    updatedAt?: number;
+    deleted?: boolean;
+  },
+>(
+  name: string,
+  drinks: readonly D[],
+): D | undefined => {
+  const key = (n: string) => nameKey(n.trim().slice(0, 40));
+  const wanted = key(name);
+  return drinks
+    .filter((d) => !d.deleted && key(d.name) === wanted)
+    .sort(
+      (a, b) =>
+        (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || (b.id ?? 0) - (a.id ?? 0),
+    )[0];
+};
+
+/**
  * Name of a photo drink logged 3+ times in `today-29…today` that is not an own drink yet
- * (ADR-0046 §2, AC-3.3); names compare trimmed and case-blind. Otherwise null.
+ * (ADR-0046 §2, AC-3.3); entry names compare trimmed and case-blind. Otherwise null.
  */
 export const photoDrinkHint = (
   entries: readonly {
@@ -375,16 +401,13 @@ export const photoDrinkHint = (
 ): string | null => {
   const from = addDays(today, -29);
   const norm = (n: string) => n.trim().toLowerCase();
-  const own = new Set(
-    customDrinks.filter((d) => !d.deleted).map((d) => norm(d.name)),
-  );
   const count = new Map<string, number>();
   for (const e of entries) {
     if (e.deleted || e.drinkKey !== null || !e.name?.trim()) continue;
-    if (e.date < from || e.date > today || own.has(norm(e.name))) continue;
+    if (e.date < from || e.date > today) continue;
     const n = (count.get(norm(e.name)) ?? 0) + 1;
     count.set(norm(e.name), n);
-    if (n === 3) return e.name.trim();
+    if (n === 3 && !findOwnDrink(e.name, customDrinks)) return e.name.trim();
   }
   return null;
 };
