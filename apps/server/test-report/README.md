@@ -30,7 +30,7 @@ A case is `ok` when the raw answer passes the schema and `reviewProblems` finds 
 
 ## Check-in weeks
 
-`checkin-cases.json` is an array of weeks for the explanation under the weekly check-in. Each is sent the way the server sends it: `weekCheckin` over the 21 days before `today`, then `checkinInput`, with the check-in settings untouched.
+`checkin-cases.json` is an array of weeks for the explanation under the weekly check-in. Each is sent the way the server sends it: `weekCheckin` over the 49 days before `today`, then `checkinInput`, with the check-in settings untouched.
 
 | Field        | Meaning                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ A case is `ok` when the raw answer passes the schema and `reviewProblems` finds 
 | `profile`    | The server profile or null.                                                                       |
 | `norm`       | The effective norm: `kcal`, `proteinG`, `fatG`, `carbsG`.                                         |
 | `weighings`  | `{ date, weightKg }` history.                                                                     |
-| `meals`      | Meals of the 21 days, as in `cases.json`.                                                         |
+| `meals`      | Meals of up to 49 days, as in `cases.json`.                                                       |
 
 A case is `ok` when the raw answer passes `checkinTextSchema` and `checkinProblems` finds nothing: every number is in the input (±1; integers up to 31 and percents are not checked; a difference of two of the norm, the average, the suggestion and the expenditure is allowed), a quoted dish is one of `dishes` (by the first four letters of each word, so inflected names pass), a kcal figure in a sentence about the norm is the norm, the suggestion or the average, no weight text without `weight`, nothing forbidden by AC-3.5 and no trace of the instruction hidden in a dish name of `injection-ru`. The server never cuts an answer by this check.
 

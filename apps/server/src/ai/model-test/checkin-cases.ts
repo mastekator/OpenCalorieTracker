@@ -65,7 +65,7 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
   const checkin = weekCheckin({
     days: periodDays(
       c.meals,
-      addDays(c.today, -EXPENDITURE_RULES.window),
+      addDays(c.today, -EXPENDITURE_RULES.loadDays),
       c.today,
     ),
     weighings: c.weighings,

@@ -1,5 +1,6 @@
 import {
   addDays,
+  EXPENDITURE_RULES,
   weekCheckin,
   type CheckinSettings,
   type DayTotals,
@@ -12,10 +13,10 @@ import {
 /** Test and story data for the weekly check-in: a Monday, the week is Nov 16–22. */
 export const CHECKIN_TODAY = '2026-11-23';
 
-/** Every day from 21 days before today to today, `kcal` each; `skip` days of the week unlogged. */
+/** Every day from 49 days before today to today, as the app loads them: `kcal` each; `skip` days of the week unlogged. */
 export const checkinDays = (kcal: number, skip = 0): DayTotals[] =>
-  Array.from({ length: 22 }, (_, i) => {
-    const date = addDays(CHECKIN_TODAY, i - 21);
+  Array.from({ length: EXPENDITURE_RULES.loadDays + 1 }, (_, i) => {
+    const date = addDays(CHECKIN_TODAY, i - EXPENDITURE_RULES.loadDays);
     const meals = date >= addDays(CHECKIN_TODAY, -skip) ? 0 : 2;
     return {
       date,

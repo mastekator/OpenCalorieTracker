@@ -62,7 +62,6 @@ const meta = {
   args: {
     c: checkinOf(),
     today: CHECKIN_TODAY,
-    weighings: checkinWeighings(60),
     normKcal: CHECKIN_NORM.kcal,
     adaptiveAt: null,
     snoozedUntil: null,
@@ -145,7 +144,6 @@ const threeAt75 = checkinWeighings(3).map((w) => ({ ...w, weightKg: 75 }));
 export const GoalReachedNoPace: Story = {
   args: {
     c: checkinOf({ weighings: threeAt75 }),
-    weighings: threeAt75,
     maintenance: { kcal: 2700, burn: false },
   },
 };
@@ -208,7 +206,6 @@ export const NotEnoughData: Story = {
       days: checkinDays(2000, 3),
       weighings: checkinWeighings(6, -0.05, 3),
     }),
-    weighings: checkinWeighings(6, -0.05, 3),
   },
 };
 export const NotEnoughDataDark: Story = { ...NotEnoughData, globals: dark };
@@ -220,7 +217,6 @@ export const NotEnoughDataRussian: Story = {
 export const WeightFew: Story = {
   args: {
     c: checkinOf({ weighings: checkinAfterGap('2026-11-22') }),
-    weighings: checkinAfterGap('2026-11-22'),
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
@@ -279,7 +275,6 @@ export const Extreme320: Story = {
       days: checkinDays(12345),
       weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
     }),
-    weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
     normKcal: 10000,
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
@@ -356,7 +351,6 @@ const active = (
       typeof energy === 'string'
         ? CHECKIN_ENERGY[energy]
         : checkinEnergy(energy, 23456),
-    weighings: checkinWeighings(60, -0.01),
     ...o,
   }),
 });
@@ -435,7 +429,6 @@ export const ActivityNoBaselineRussianDark: Story = {
 export const ActivityGain: Story = {
   args: active('above', {
     profile: { ...CHECKIN_PROFILE, goal: 'gain', targetWeightKg: 100 },
-    weighings: checkinWeighings(60, 0.005),
   }),
 };
 export const ActivityGainDark: Story = { ...ActivityGain, globals: dark };
@@ -561,6 +554,18 @@ export const BurnHow320LargestTextRussian: Story = {
     fireEvent.click(
       await within(canvasElement).findByRole('button', {
         name: /^(Actual expenditure|Фактический расход)/,
+      }),
+    );
+  }),
+};
+/** The same sheet of the pace row. */
+export const PaceHow320LargestTextRussian: Story = {
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: sheetFits(async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: /^(Pace to goal|Темп к цели)/,
       }),
     );
   }),

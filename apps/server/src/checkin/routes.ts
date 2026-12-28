@@ -58,12 +58,12 @@ export function readExplanation(
 }
 
 /**
- * The past week's check-in as the client builds it (ADR-0058 §3), from the database: 21 days of
- * meals and drinks, the weighings, the week's activity
+ * The past week's check-in as the client builds it (ADR-0058 §3), from the database:
+ * `loadDays` of meals and drinks, the weighings, the week's activity
  * with the 28 days before it, the profile and the check-in settings. Null under 18 (E-7).
  */
 export function serverCheckin(db: Database, userId: number, today: string) {
-  const from = addDays(today, -EXPENDITURE_RULES.window);
+  const from = addDays(today, -EXPENDITURE_RULES.loadDays);
   const meals = readMeals(db, userId, from, today);
   const drinks = db
     .prepare(

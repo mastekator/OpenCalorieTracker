@@ -75,6 +75,8 @@ export interface CheckinExplanation {
 
 const r0 = Math.round;
 const r1 = (v: number) => Math.round(v * 10) / 10;
+/** A pace: two decimals, as the screen shows it. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
 const macros = (m: Macros | null) =>
   m && {
     kcal: r0(m.kcal),
@@ -180,9 +182,9 @@ export function checkinInput(
       pace.status === 'ok'
         ? {
             changeKg: r1(weight.changeKg),
-            kgPerWeek: r1(pace.kgPerWeek),
+            kgPerWeek: r2(pace.kgPerWeek),
             planKgPerWeek:
-              pace.planKgPerWeek === null ? null : r1(pace.planKgPerWeek),
+              pace.planKgPerWeek === null ? null : r2(pace.planKgPerWeek),
             verdict: pace.verdict,
             toGoalKg: pace.toGoalKg === null ? null : r1(pace.toGoalKg),
           }

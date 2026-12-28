@@ -35,10 +35,10 @@ import {
 import { saveProfile } from '../../api/profile';
 import { OfferCard } from './OfferCard';
 
-/** Day totals of the «Actual expenditure» window; undefined while loading. */
+/** Day totals for «Actual expenditure», enough for its longest window; undefined while loading. */
 export function useBurnDays(today: string) {
   // actualExpenditure picks its days from these.
-  const from = addDays(today, -EXPENDITURE_RULES.window);
+  const from = addDays(today, -EXPENDITURE_RULES.loadDays);
   const meals = usePeriod(from, today);
   const drinks = useDrinkEntries(from, today);
   return useMemo(
@@ -189,6 +189,7 @@ export function NormOffer({
       suggestion={s}
       currentKcal={currentKcal!}
       burnKcal={expenditure.kcal}
+      burnDays={expenditure.days}
       online={online}
       onApply={() => apply(s)}
       onLater={later}

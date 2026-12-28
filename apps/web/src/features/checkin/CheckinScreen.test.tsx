@@ -45,7 +45,6 @@ type Props = ComponentProps<typeof CheckinView>;
 const props = (over: Partial<Props> = {}): Props => ({
   c: checkinOf(),
   today: CHECKIN_TODAY,
-  weighings: checkinWeighings(60),
   normKcal: CHECKIN_NORM.kcal,
   adaptiveAt: null,
   snoozedUntil: null,
@@ -192,7 +191,7 @@ describe('CheckinView (OCT-895)', () => {
     [checkinWeighings(60), 'Nov 16'],
     [checkinWeighings(60).filter((w) => !/-1[56]$/.test(w.date)), 'Nov 16'],
   ])('the weight sheet names the day the count starts: %#', async (w, day) => {
-    await show({ c: checkinOf({ weighings: w }), weighings: w });
+    await show({ c: checkinOf({ weighings: w }) });
     fireEvent.click(screen.getByRole('button', { name: /^Weight/ }));
     const sheet = await screen.findByRole('dialog', { name: 'How it works' });
     expect(sheet.textContent?.replaceAll('\u00a0', ' ')).toContain(
@@ -212,7 +211,7 @@ describe('CheckinView (OCT-895)', () => {
     await show(p);
     expect(conclusion()).toContain('No target set');
     expect(page()).not.toContain('below target');
-    expect(page()).toContain('No goal set');
+    expect(page()).toContain('no goal set');
     expect(page()).toMatch(/No weigh\u2060-\u2060ins/);
     fireEvent.click(screen.getByRole('button', { name: 'Set a target' }));
     expect(p.onProfile).toHaveBeenCalledOnce();
@@ -255,7 +254,6 @@ describe('CheckinView (OCT-895)', () => {
       }));
       const p = props({
         c: checkinOf({ profile: { ...CHECKIN_PROFILE, goal }, weighings }),
-        weighings,
       });
       expect(p.c.pace.status).toBe('insufficient');
       await show(p);
@@ -309,6 +307,21 @@ describe('CheckinView (OCT-895)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'How it works' });
     expect(sheet.textContent).toContain('7 of 7');
     expect(sheet.textContent).toContain('14,000 ÷ 7');
+  });
+
+  it('the pace sheet: the window, the plan and what is left, from the check-in itself', async () => {
+    const c = checkinOf();
+    if (c.pace.status !== 'ok') throw new Error('pace');
+    await show({ c });
+    fireEvent.click(screen.getByRole('button', { name: /^Pace to goal/ }));
+    const s = (await screen.findByRole('dialog', { name: 'How it works' }))
+      .textContent!;
+    expect(s).toMatch(/Pace−0\.35\skg a weekOct.12.*Nov.22, 42 days/);
+    expect(s).toContain(
+      `trend ${c.pace.trendKg.toFixed(1)} − goal weight 80.0`,
+    );
+    expect(s).toContain('uses every weigh-in in this period');
+    expect(s).not.toContain('21 days');
   });
 });
 
@@ -615,6 +628,51 @@ describe('CheckinScreen', () => {
     await waitFor(async () => expect((await stored()).goalKeptAtKg).toBe(86));
     await waitFor(() => expect(conclusion()).not.toContain('Goal reached'));
     expect(puts).toEqual([]);
+  });
+
+  it('food and drinks older than 21 days count from the local copy (ADR-0087 §1)', async () => {
+    const db = await openUserDb(USER.id);
+    for (let i = 1; i <= 42; i++)
+      await db.put('meals', {
+        clientId: `m${i}`,
+        eatenAt: `${addDays(today, -i)}T08:00:00.000Z`,
+        tzOffsetMin: 0,
+        localDate: addDays(today, -i),
+        mealType: 'lunch',
+        photo: null,
+        recalcOffer: false,
+        items: [{ name: 'Lunch' }],
+        kcal: 2000,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+      } as never);
+    // 105 kcal a day over the 30 days of weigh-ins.
+    await db.put('drinkEntries', {
+      clientId: 'd1',
+      date: addDays(today, -28),
+      takenAt: `${addDays(today, -28)}T10:00:00.000Z`,
+      drinkKey: 'juice',
+      illustration: 'drinks',
+      ml: 200,
+      countsWater: true,
+      kcal: 3150,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      deleted: false,
+    } as never);
+    db.close();
+    await mount();
+    const burn = await screen.findByRole('button', {
+      name: /^Actual expenditure/,
+    });
+    // 2,000 + 105 + 0.35 kg a week × 7,700 ÷ 7.
+    expect(burn.textContent).toMatch(/≈\s2,490 kcal a day/);
+    expect(burn.textContent).toContain('last\u00a030\u00a0days');
+    const pace = screen.getByRole('button', { name: /^Pace to goal/ });
+    expect(pace.textContent).toMatch(/−0\.35\skg a week/);
+    expect(pace.textContent).toContain('last\u00a030\u00a0days\u00a0· plan');
   });
 
   it('activity from the local copy: no network, no AI; a late day changes it (E-10)', async () => {

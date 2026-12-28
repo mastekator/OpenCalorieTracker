@@ -11,16 +11,12 @@ import {
 import { Redirect, useLocation } from 'wouter';
 import {
   addDays,
-  EXPENDITURE_RULES,
   nextCheckinDay,
-  weightFromKg,
-  weightWindow,
   type ActivityResult,
   type NormSuggestion,
   type Profile,
   type Units,
   type WeekCheckin,
-  type Weighing,
 } from '@oct/shared';
 import { healthKey } from '../../native/health';
 import { useSession } from '../../app/SessionContext';
@@ -64,13 +60,10 @@ import { SEP } from '../../i18n/translate';
 export const CHECKIN_PATH = '/weight/checkin';
 
 const MINUS = '−';
-const { window: WINDOW } = EXPENDITURE_RULES;
 
 type ViewProps = {
   c: WeekCheckin;
   today: string;
-  /** The whole history, for the pace's «How it works». */
-  weighings: readonly Weighing[];
   normKcal: number | null;
   /** `manual.adaptiveAt` and `normSnoozedUntil`: which answer was given (AC-3.4). */
   adaptiveAt: string | null | undefined;
@@ -108,7 +101,6 @@ type How = 'week' | 'activity' | 'weight' | 'pace' | 'burn';
 export function CheckinView({
   c,
   today,
-  weighings,
   normKcal,
   adaptiveAt,
   snoozedUntil,
@@ -142,16 +134,7 @@ export function CheckinView({
   const long = dates({ day: 'numeric', month: 'long' });
   const short = dates({ day: 'numeric', month: 'short' });
   const kcal = (n: number) => t('adaptive.kcal', { n: num(Math.round(n)) });
-  // Pace and plan read «−0.25»: two decimals, unlike a weighing.
-  const n2f = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 2,
-  });
-  const n2 = (kg: number) => {
-    const v = Math.round(weightFromKg(kg, units) * 100) / 100;
-    return `${v > 0 ? '+' : v < 0 ? MINUS : ''}${n2f.format(Math.abs(v))}`;
-  };
-  const kg2 = (kg: number) => `${n2(kg)}${NB}${f.unit}`;
+  const kg2 = (kg: number) => `${f.n2(kg)}${NB}${f.unit}`;
   const kg1 = (kg: number) => `${f.signed(f.shown(kg))}${NB}${f.unit}`;
   const vsNorm = (d: number) => {
     const n = Math.abs(Math.round(d));
@@ -306,21 +289,24 @@ export function CheckinView({
           'pace',
           t('checkin.pace'),
           t('checkin.per_week', { v: kg2(pace.kgPerWeek) }),
-          pace.planKgPerWeek === null
-            ? t('checkin.pace_no_goal')
-            : pace.planKgPerWeek === 0
-              ? t('checkin.pace_maintain')
-              : reached
-                ? t('checkin.pace_reached', { v: f.weight(con.targetKg) })
-                : [
-                    t('checkin.pace_plan', { v: kg2(pace.planKgPerWeek) }),
-                    pace.toGoalKg !== null &&
-                      t('checkin.pace_left', {
-                        v: f.weight(Math.abs(pace.toGoalKg)),
-                      }),
-                  ]
-                    .filter(Boolean)
-                    .join(SEP),
+          [
+            t('checkin.burn_window', { count: pace.days }),
+            ...(pace.planKgPerWeek === null
+              ? [t('checkin.pace_no_goal')]
+              : pace.planKgPerWeek === 0
+                ? [t('checkin.pace_maintain')]
+                : reached
+                  ? [t('checkin.pace_reached', { v: f.weight(con.targetKg) })]
+                  : [
+                      t('checkin.pace_plan', { v: kg2(pace.planKgPerWeek) }),
+                      pace.toGoalKg !== null &&
+                        t('checkin.pace_left', {
+                          v: f.weight(Math.abs(pace.toGoalKg)),
+                        }),
+                    ]),
+          ]
+            .filter(Boolean)
+            .join(SEP),
           {
             badge: pace.verdict
               ? capital(t(`report.weight.verdict.${pace.verdict}`))
@@ -340,7 +326,7 @@ export function CheckinView({
           t('adaptive.title'),
           t('checkin.burn_value', { kcal: num(e.kcal) }),
           [
-            t('checkin.burn_window', { days: WINDOW }),
+            t('checkin.burn_window', { count: e.days }),
             normKcal !== null && vsNorm(e.kcal - normKcal),
           ]
             .filter(Boolean)
@@ -351,7 +337,7 @@ export function CheckinView({
             'burn',
             t('adaptive.title'),
             t('checkin.odd'),
-            t('checkin.odd_sub'),
+            t('checkin.odd_sub', { count: e.days }),
             {
               plain: true,
             },
@@ -507,7 +493,9 @@ export function CheckinView({
     verdict = [
       <TriangleAlert key="i" />,
       t('checkin.no_verdict'),
-      <p className="offer__p">{t('checkin.no_verdict_body')}</p>,
+      <p className="offer__p">
+        {t('checkin.no_verdict_body', { count: e.days })}
+      </p>,
     ];
   else {
     const conds =
@@ -642,22 +630,16 @@ export function CheckinView({
       note: t('checkin.how_weight_note'),
     };
   else if (how === 'pace' && pace.status === 'ok') {
-    const w = weightWindow(weighings, today);
-    const trendKg = w.status === 'ok' ? w.trendKg : 0;
-    const change = pace.kgPerWeek * 3;
+    const { trendKg } = pace;
     const plan = pace.planKgPerWeek;
     calc = {
       rows: [
         [
-          t('checkin.how_trend21'),
-          kg1(change),
-          `${short.range(addDays(today, -WINDOW), addDays(today, -1))}: ${f.n1(f.shown(trendKg - change))} → ${f.n1(f.shown(trendKg))}${NB}${f.unit}`,
-        ],
-        [
           t('checkin.how_pace'),
           t('checkin.per_week', { v: kg2(pace.kgPerWeek) }),
           t('checkin.how_pace_sub', {
-            v: `${f.n1(f.shown(Math.abs(change)))}${NB}${f.unit}`,
+            range: short.range(pace.from, pace.to),
+            count: pace.days,
           }),
           true,
         ],
@@ -667,13 +649,13 @@ export function CheckinView({
               [
                 t('checkin.how_plan'),
                 plan === 0
-                  ? t('checkin.pace_maintain')
+                  ? t('checkin.how_plan_maintain')
                   : t('checkin.per_week', { v: kg2(plan) }),
                 plan === 0
                   ? ''
                   : t('checkin.how_plan_sub', {
-                      a: n2(plan * 0.75),
-                      b: n2(plan * 1.25),
+                      a: f.n2(plan * 0.75),
+                      b: f.n2(plan * 1.25),
                     }),
               ] as Calc,
             ]),
@@ -808,7 +790,6 @@ export function CheckinScreen() {
         sex={profile.profile.sex}
         c={c}
         today={today}
-        weighings={weighings}
         normKcal={norm?.kcal ?? null}
         adaptiveAt={adaptiveAt}
         snoozedUntil={settings.normSnoozedUntil}

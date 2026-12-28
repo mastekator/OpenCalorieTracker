@@ -9,6 +9,8 @@ type Props = {
   currentKcal: number;
   /** The actual expenditure the suggestion comes from. */
   burnKcal: number;
+  /** The days that expenditure covers. */
+  burnDays: number;
   online: boolean;
   onApply: () => void;
   onLater: () => void;
@@ -19,6 +21,7 @@ export function OfferCard({
   suggestion: s,
   currentKcal,
   burnKcal,
+  burnDays,
   online,
   onApply,
   onLater,
@@ -27,7 +30,9 @@ export function OfferCard({
   return (
     <section className="offer" aria-label={t('adaptive.offer_label')}>
       <OfferPair suggestion={s} currentKcal={currentKcal} />
-      <p className="offer__p">{t('adaptive.offer', { kcal: num(burnKcal) })}</p>
+      <p className="offer__p">
+        {t('adaptive.offer', { kcal: num(burnKcal), count: burnDays })}
+      </p>
       <OfferNote suggestion={s} />
       <OfferActs online={online} onApply={onApply} onLater={onLater} />
     </section>
