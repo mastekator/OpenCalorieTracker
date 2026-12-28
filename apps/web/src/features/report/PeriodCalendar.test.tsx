@@ -48,7 +48,7 @@ describe('PeriodCalendar', () => {
       'Mon, November 2: on target, 2,100 kcal',
       'Tue, November 3: above target, 2,900 kcal',
       'Wed, November 4: below target, 1,500 kcal',
-      'Thu, November 5: no data',
+      'Thu, November 5: no food entries',
     ]);
     // Days after the period's `to` are drawn, but not buttons.
     expect(screen.getByText('8').tagName).toBe('SPAN');
@@ -97,7 +97,7 @@ describe('PeriodCalendar', () => {
     expect(labels).toEqual([
       'Mon, November 2: has entries, 2,100 kcal',
       'Tue, November 3: has entries, 2,900 kcal',
-      'Wed, November 4: no data',
+      'Wed, November 4: no food entries',
     ]);
     expect(screen.queryByText('above target')).toBeNull();
     expect(screen.getByText('has entries')).toBeTruthy();

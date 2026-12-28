@@ -87,13 +87,8 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
   const states: Exclude<CellState, 'future'>[] =
     norm === null ? ['plain', 'none'] : ['in', 'above', 'below', 'none'];
 
-  /** A day with drinks only has kcal, so it is not «no data» (ADR-0086 §2). */
-  const nameOf = (day: ReportDay, state: CellState) =>
-    t(
-      `report.calendar.${state === 'none' && day.kcal > 0 ? 'no_food' : state}`,
-    );
   const label = (day: ReportDay, state: CellState) => {
-    const name = `${capital(long.format(utc(day.date)))}: ${nameOf(day, state)}`;
+    const name = `${capital(long.format(utc(day.date)))}: ${t(`report.calendar.${state}`)}`;
     return day.kcal > 0 || day.meals
       ? `${name}, ${t('report.day.kcal', { n: kcal.format(day.kcal) })}`
       : name;
@@ -104,7 +99,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
           n: kcal.format(Math.abs(day.kcal - norm!)),
         })
       : state === 'in' || state === 'none'
-        ? nameOf(day, state)
+        ? t(`report.calendar.${state}`)
         : null;
 
   return (

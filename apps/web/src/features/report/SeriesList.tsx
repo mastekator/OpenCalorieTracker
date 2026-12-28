@@ -31,7 +31,7 @@ type Props = Pick<ReportData, 'days' | 'streaks' | 'weekdays'>;
 
 /**
  * Series under the calendar (OCT-153 §2.3, AC-2.11): weekdays off the norm, runs of days in one
- * state and the days with no data. The screen and the export list the same ones.
+ * state and the days with no food entries. The screen and the export list the same ones.
  */
 export function seriesItems(
   { days, streaks, weekdays }: Props,

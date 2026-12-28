@@ -237,7 +237,7 @@ and with `text: null` when the AI got the activity for that text. In the weight 
 `preliminary: true` marks a `change` over 5 days only: too short to judge the pace, so `few` is `true` and there is no verdict.
 `span` has the first and the last weighing the change counts from (`from`, `to`) and their `count`; `null` without any,
 absent in older reports. The kcal and macros of a report's days include drinks, as in `get_days`, whether the Water module is on or not;
-`mealTimes.drinks` is their kcal per day with meals (`null` without any, absent in older reports). The AI explanation of the weekly check-in is not available through MCP. Recipe, fridge and
+`mealTimes.drinks` is their kcal per day with meals (`null` when it rounds to 0, absent in older reports). The AI explanation of the weekly check-in is not available through MCP. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly. Recipes, the fridge and ready
 dishes are the user's own only: what other people opened to them is not available through MCP or `/api/v1`.
 

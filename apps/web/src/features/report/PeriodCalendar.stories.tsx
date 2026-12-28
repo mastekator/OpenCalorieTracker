@@ -64,7 +64,7 @@ const CUSTOM = draftOf('2026-10-20', [
 /** 1.2: a week. */
 export const Week: Story = {};
 export const WeekDark: Story = { globals: dark };
-/** 2.1: a month with series and days with no data. */
+/** 2.1: a month with series and days with no food entries. */
 export const Month: Story = {
   args: { days: OCTOBER.days, end: '2026-10-31', series: OCTOBER },
 };
@@ -80,7 +80,7 @@ export const ThisWeek: Story = {
   args: { days: THIS_WEEK.days, end: '2026-11-22', series: THIS_WEEK },
 };
 export const ThisWeekDark: Story = { ...ThisWeek, globals: dark };
-/** 2.7: no norm — «has entries» and «no data» only (E-2.1). */
+/** 2.7: no norm — «has entries» and «no food entries» only (E-2.1). */
 export const NoNorm: Story = {
   args: { days: NO_NORM.days, end: '2026-10-31', norm: null, series: NO_NORM },
 };

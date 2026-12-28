@@ -4926,8 +4926,7 @@ export const en = {
       in: 'on target',
       above: 'above target',
       below: 'below target',
-      none: 'no data',
-      no_food: 'no food entries',
+      none: 'no food entries',
       plain: 'has entries',
       future: 'not yet',
     },
@@ -4935,7 +4934,7 @@ export const en = {
       in: 'on target ±10%',
       above: 'above target',
       below: 'below target',
-      none: 'no data',
+      none: 'no food entries',
       plain: 'has entries',
     },
     day: {
@@ -4964,7 +4963,7 @@ export const en = {
           other: '{count} days in a row below target: {range}',
         },
       },
-      none: 'No data: {dates}',
+      none: 'No food entries: {dates}',
     },
     kcal: {
       title: 'Calories',
@@ -5202,7 +5201,7 @@ export const en = {
       send_failed: 'Couldn’t send the file. Try again.',
       title_line: 'Period report: {period}',
       days_line:
-        'On target {in}\u00a0d\u00a0· above {above}\u00a0· below {below}\u00a0· no data {none}',
+        'On target {in}\u00a0d\u00a0· above {above}\u00a0· below {below}\u00a0· no food entries {none}',
       good: 'What went well',
       improve: 'What to improve',
       gap: 'Gaps in the diary',

@@ -94,10 +94,10 @@ describe('ReportNumbers', () => {
     ).toBeTruthy();
   });
 
-  it('has only the disclaimer for an empty period: no «Details», no «No data» card', async () => {
+  it('has only the disclaimer for an empty period: no «Details», no «No food entries» card', async () => {
     await numbers(EMPTY);
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.queryByText(/No data/)).toBeNull();
+    expect(screen.queryByText(/No food entries/)).toBeNull();
     expect(
       screen.getByText('Not medical advice. Targets are approximate.'),
     ).toBeTruthy();

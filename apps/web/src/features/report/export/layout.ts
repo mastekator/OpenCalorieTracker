@@ -154,7 +154,7 @@ function icon(ctx: Ctx, state: DayState, cx: number, cy: number, s: number) {
   ctx.stroke();
 }
 
-/** A calendar cell or legend swatch: fill, hatch for «above», dashes for «no data». */
+/** A calendar cell or legend swatch: fill, hatch for «above», dashes for «no food entries». */
 function cell(
   ctx: Ctx,
   c: Palette,

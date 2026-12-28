@@ -190,6 +190,17 @@ describe('buildReport: drinks (ADR-0086)', () => {
     expect({ ...r.mealTimes, drinks: null }).toEqual(food.mealTimes);
     expect(r.dishes).toEqual(food.dishes);
   });
+
+  it('has no drinks row when they average to 0 kcal: one 2 kcal coffee', () => {
+    const week = Array.from({ length: 7 }, (_, i) =>
+      meal(`2026-11-0${i + 2}`, 2000),
+    );
+    const of = (kcal: number) =>
+      report({ meals: week, drinks: [drink('2026-11-02', kcal)] });
+    expect(of(2).mealTimes.drinks).toBeNull();
+    expect(of(2).days[0]!.kcal).toBe(2002);
+    expect(of(4).mealTimes.drinks).toBeCloseTo(4 / 7);
+  });
 });
 
 describe('buildReport: streaks and weekdays (AC-2.11)', () => {

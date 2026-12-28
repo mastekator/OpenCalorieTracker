@@ -5303,8 +5303,7 @@ const ru: DeepPartial<typeof en> = {
       in: 'в норме',
       above: 'выше нормы',
       below: 'ниже нормы',
-      none: 'нет данных',
-      no_food: 'нет записей о еде',
+      none: 'нет записей о еде',
       plain: 'есть записи',
       future: 'ещё не наступил',
     },
@@ -5312,7 +5311,7 @@ const ru: DeepPartial<typeof en> = {
       in: 'в норме ±10%',
       above: 'выше нормы',
       below: 'ниже нормы',
-      none: 'нет данных',
+      none: 'нет записей о еде',
       plain: 'есть записи',
     },
     day: {
@@ -5347,7 +5346,7 @@ const ru: DeepPartial<typeof en> = {
           other: '{count} дня подряд ниже нормы: {range}',
         },
       },
-      none: 'Нет данных: {dates}',
+      none: 'Нет записей о еде: {dates}',
     },
     kcal: {
       title: 'Калории',
@@ -5603,7 +5602,7 @@ const ru: DeepPartial<typeof en> = {
       send_failed: 'Не получилось отправить файл. Попробуйте ещё раз.',
       title_line: 'Отчёт за период: {period}',
       days_line:
-        'В норме {in}\u00a0дн.\u00a0· выше {above}\u00a0· ниже {below}\u00a0· нет данных {none}',
+        'В норме {in}\u00a0дн.\u00a0· выше {above}\u00a0· ниже {below}\u00a0· нет записей о еде {none}',
       good: 'Что получилось',
       improve: 'Что улучшить',
       gap: 'Пробелы в записях',

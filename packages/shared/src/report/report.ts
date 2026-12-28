@@ -125,7 +125,7 @@ export interface ReportDishes {
 export interface ReportMealTimes {
   /** Average kcal of a meal type per day with meals (as `summary.average`), so the types add up to it; null when never logged. */
   byType: Record<MealType, number | null>;
-  /** The same for drinks, over the days with meals only: with it the rows add up to the average; null without kcal, absent in older snapshots. */
+  /** The same for drinks, over the days with meals only: with it the rows add up to the average; null when it rounds to 0 kcal, absent in older snapshots. */
   drinks?: number | null;
   /** Local hour with the most kcal; null without meals. */
   peakHour: number | null;
@@ -430,7 +430,9 @@ export function buildReport(input: ReportInput): ReportDataV2 {
   );
   const summary = summarize(days, norm, today);
   const eaten = new Set(meals.map((m) => m.localDate));
-  const drinksKcal = sumDay(input.drinks.filter((d) => eaten.has(d.date))).kcal;
+  const drinksKcal =
+    sumDay(input.drinks.filter((d) => eaten.has(d.date))).kcal /
+    summary.daysWithMeals;
   const useWeight = input.weight ?? true;
   const base: ReportDataBase = {
     from,
@@ -448,7 +450,8 @@ export function buildReport(input: ReportInput): ReportDataV2 {
     dishes: dishesOf(meals),
     mealTimes: {
       ...mealTimesOf(meals),
-      drinks: drinksKcal ? drinksKcal / summary.daysWithMeals : null,
+      // NaN without days with meals.
+      drinks: Math.round(drinksKcal) > 0 ? drinksKcal : null,
     },
     weight: useWeight
       ? weightOf(input.weighings, from, last, days, norm, input.plan)
