@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { register } from './app';
+import { register, signIn } from './app';
 
-// A date or time reached with the keyboard shows the focus ring at each of its parts (OCT-1400).
+// A date or time reached with the keyboard shows the focus ring at each of its parts (OCT-1400), and a
+// sheet shows the whole ring of what it scrolls to (OCT-1401, OCT-1402).
 
 /** Whether the ring is seen: a transparent field shows it on the element around it. */
 const ringed = (field: Locator) =>
@@ -36,10 +37,15 @@ async function tabThrough(page: Page, field: Locator, browserName: string) {
 /** How much of the ring the sheet cuts off, by side; empty when it is seen whole. */
 const cut = (field: Locator) =>
   field.evaluate((input) => {
+    // A text field's box shows focus itself, inside its border.
     const seen =
-      getComputedStyle(input).opacity === '0' ? input.parentElement! : input;
+      input.closest('.field__box') ??
+      (getComputedStyle(input).opacity === '0' ? input.parentElement! : input);
     const css = getComputedStyle(seen);
-    const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+    const ring =
+      css.outlineStyle === 'none'
+        ? 0
+        : parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
     const box = seen.getBoundingClientRect();
     const body = input.closest('.sheet__body')!;
     const view = body.getBoundingClientRect();
@@ -101,6 +107,15 @@ const RICE = {
   source: 'manual',
 };
 
+const lunch = () => ({
+  clientId: randomUUID(),
+  eatenAt: new Date().toISOString(),
+  tzOffsetMin: -new Date().getTimezoneOffset(),
+  localDate: new Date().toLocaleDateString('sv'),
+  mealType: 'lunch',
+  items: [RICE],
+});
+
 test('the birth date', async ({ page, browserName }) => {
   await register(page);
   await page.goto('/profile');
@@ -118,14 +133,7 @@ test('a meal: when it was and the day to copy it to', async ({
   browserName,
 }) => {
   await register(page);
-  await post(page, '/api/meals', {
-    clientId: randomUUID(),
-    eatenAt: new Date().toISOString(),
-    tzOffsetMin: -new Date().getTimezoneOffset(),
-    localDate: new Date().toLocaleDateString('sv'),
-    mealType: 'lunch',
-    items: [RICE],
-  });
+  await post(page, '/api/meals', lunch());
   // The meal opens once the app has it.
   await page.goto('/');
   await page.getByText('Rice').click();
@@ -141,7 +149,7 @@ test('the time of a new meal on a past day', async ({ page, browserName }) => {
   await tabThrough(page, page.locator('.meal-edit__when input'), browserName);
 });
 
-async function openServing(page: Page) {
+async function addSoup(page: Page) {
   await register(page);
   await post(page, '/api/recipes', {
     name: 'Soup',
@@ -156,6 +164,10 @@ async function openServing(page: Page) {
   });
   await page.goto('/kitchen');
   await page.getByRole('link', { name: /Soup/ }).click();
+}
+
+async function openServing(page: Page) {
+  await addSoup(page);
   await page.getByRole('button', { name: 'Log a serving' }).click();
   return page.locator('.portion__when input');
 }
@@ -190,6 +202,166 @@ test('the sheet of a webhook shows the whole ring', async ({
   browserName,
 }) => {
   await ringInSheet(page, await openWebhook(page), browserName);
+});
+
+// Nothing scrolls above the first control of a sheet (OCT-1402).
+test('the first control of a serving shows the whole ring', async ({
+  page,
+  browserName,
+}) => {
+  await openServing(page);
+  await ringInSheet(
+    page,
+    page.locator('.sheet__body button').first(),
+    browserName,
+  );
+});
+
+test('the picture and photo of a new drink show the whole ring', async ({
+  page,
+  browserName,
+}) => {
+  const alt = browserName === 'webkit' ? 'Alt+' : '';
+  await register(page);
+  await page.goto('/settings/drinks');
+  await page.getByRole('button', { name: 'Your drink' }).click();
+  const sheet = page.getByRole('dialog');
+  const close = sheet.getByRole('button', { name: 'Close' });
+  const picture = sheet.getByRole('button', { name: /^Illustration: / });
+  const photo = sheet.getByRole('button', { name: 'Add photo' });
+  await page.keyboard.press(`${alt}Tab`);
+  for (const width of [320, 390])
+    for (const height of [300, 460, 620]) {
+      await page.setViewportSize({ width, height });
+      await expect(close).toBeFocused();
+      for (const [key, to] of [
+        ['Tab', picture],
+        ['Tab', photo],
+        ['Shift+Tab', picture],
+      ] as const) {
+        await page.keyboard.press(`${alt}${key}`);
+        await expect(to).toBeFocused();
+        expect(await ringed(to)).toBe(true);
+        expect(await cut(to), `${width}x${height} ${key}`).toEqual([]);
+      }
+      expect(
+        await page
+          .locator('.sheet__body')
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      await page.keyboard.press(`${alt}Shift+Tab`);
+    }
+});
+
+// WebKit scrolls to the caret, not to the field (OCT-1402).
+for (const name of ['Name', 'URL'])
+  test(`a webhook shows the whole text field: ${name}`, async ({
+    page,
+    browserName,
+  }) => {
+    await openWebhook(page);
+    await ringInSheet(
+      page,
+      page.getByRole('dialog').getByRole('textbox', { name }),
+      browserName,
+    );
+  });
+
+test('a nutrient from the package shows the whole field', async ({
+  page,
+  browserName,
+}) => {
+  await register(page);
+  const res = await page.request.patch('/api/account/settings', {
+    data: { microsEnabled: true },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  await post(page, '/api/meals', lunch());
+  await page.goto('/');
+  await page.getByText('Rice').click();
+  await page.getByRole('button', { name: 'Edit Rice' }).click();
+  await page.getByRole('button', { name: 'Add from the package' }).click();
+  await ringInSheet(page, page.getByLabel(/^Calcium, /), browserName);
+});
+
+test('the cooked weight shows the whole field', async ({
+  page,
+  browserName,
+}) => {
+  await addSoup(page);
+  await page.getByRole('button', { name: 'Cooked', exact: true }).click();
+  await ringInSheet(
+    page,
+    page.getByRole('textbox', { name: 'Cooked weight' }),
+    browserName,
+  );
+});
+
+test.describe('the model search', () => {
+  // The service worker would answer /api/admin/ai itself, past page.route.
+  test.use({ serviceWorkers: 'block', viewport: { width: 320, height: 600 } });
+
+  test('focus in it leaves the list where it is', async ({
+    page,
+    browserName,
+  }) => {
+    await signIn(page);
+    await page.route('**/api/admin/ai', async (r) => {
+      const response = await r.fetch();
+      await r.fulfill({
+        response,
+        json: {
+          ...(await response.json()),
+          provider: 'openai',
+          providerName: 'OpenAI',
+          model: 'gpt-4o-mini',
+          keySet: true,
+          source: 'admin',
+          keyLast4: '1234',
+          keyUnreadable: false,
+          savedInactive: false,
+        },
+      });
+    });
+    await page.route('**/api/admin/ai/models', (r) =>
+      r.fulfill({
+        json: {
+          models: Array.from({ length: 40 }, (_, i) => ({
+            id: `model-${i}`,
+            vision: true,
+          })),
+        },
+      }),
+    );
+    await page.goto('/settings/admin/ai');
+    await page.getByRole('button', { name: /^Model gpt-4o-mini/ }).click();
+    const search = page.getByRole('searchbox', { name: 'Search models' });
+    await search.fill('model');
+    const clear = page.getByRole('button', { name: 'Clear search' });
+    const body = page.locator('.sheet__body');
+    const alt = browserName === 'webkit' ? 'Alt+' : '';
+    const scroll = () => body.evaluate((el) => el.scrollTop);
+
+    // From the field to the button, then back.
+    for (const [key, to] of [
+      [`${alt}Tab`, clear],
+      [`${alt}Shift+Tab`, search],
+    ] as const) {
+      await body.evaluate((el) => el.scrollTo(0, 300));
+      expect(await scroll()).toBe(300);
+      await page.keyboard.press(key);
+      await expect(to).toBeFocused();
+      // A scroll to the focused element is done by the next frame.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => done(null))),
+      );
+      expect(await scroll(), key).toBe(300);
+      expect(await cut(to), key).toEqual([]);
+    }
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+  });
 });
 
 test('a click shows no ring', async ({ page }) => {
