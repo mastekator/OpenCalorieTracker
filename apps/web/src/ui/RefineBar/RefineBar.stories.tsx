@@ -1,7 +1,15 @@
 import { useState, type ComponentProps } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Ban, Clock, ImageOff, WifiOff } from 'lucide-react';
+import {
+  largestText,
+  largerText,
+  largeText,
+  pastBox,
+  pastWindow,
+  textRect,
+} from '../../../.storybook/largeText';
 import { Banner } from '../Banner/Banner';
 import { RefineBar } from './RefineBar';
 
@@ -195,3 +203,147 @@ const added = {
 } satisfies Partial<Props>;
 export const ResultAdded: Story = { args: added };
 export const ResultAddedDark: Story = { args: added, globals: dark };
+
+/** OCT-1459, 320 px: the icon stays beside the text, nothing is cut or covered, the button is tappable. */
+const fits: Story['play'] = async ({ canvasElement }) => {
+  // The Russian dictionary loads first.
+  const strip = await waitFor(() => {
+    const el = canvasElement.querySelector('.refine__result, .refine__busy');
+    expect(el).not.toBeNull();
+    return el!;
+  });
+  await document.fonts.ready;
+  expect(pastWindow(document.body, '.refine *')).toEqual([]);
+  expect(pastBox(canvasElement, `.${strip.className}`)).toEqual([]);
+  const [icon, text] = strip.children;
+  const i = icon!.getBoundingClientRect();
+  const box = text!.getBoundingClientRect();
+  expect(i.right).toBeLessThanOrEqual(box.left);
+  expect(i.top).toBeGreaterThanOrEqual(box.top - 0.5);
+  expect(i.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+  const button = strip.querySelector('button')!;
+  const b = button.getBoundingClientRect();
+  // The query line ellipsizes: its text rect is wider than what shows.
+  const right = Math.max(box.right, textRect(text!, '.refine__query').right);
+  expect(b.left >= right - 0.5 || b.top >= box.bottom - 0.5).toBe(true);
+  expect(b.height).toBeGreaterThanOrEqual(44);
+  // Neither the text nor the button touches the strip's edge.
+  const edge = strip.getBoundingClientRect();
+  expect(box.top - edge.top).toBeGreaterThanOrEqual(3.5);
+  expect(edge.bottom - b.bottom).toBeGreaterThanOrEqual(3.5);
+  button.scrollIntoView({ block: 'center' });
+  const at = button.getBoundingClientRect();
+  expect(
+    button.contains(
+      document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2),
+    ),
+  ).toBe(true);
+};
+const removedLong = {
+  result: {
+    kcalDelta: -1240,
+    removed: [
+      // 80 characters, then a word of 40 letters.
+      'Chicken soup with homemade noodles, carrots, parsley and a spoon of sour cream!!',
+      'Donaudampfschifffahrtselektrizitaetenhau',
+    ],
+    onUndo: fn(),
+  },
+} satisfies Partial<Props>;
+const slowQuery = { busy: 'slow', value: text } satisfies Partial<Props>;
+const fit = (
+  args: Story['args'],
+  size: typeof largeText,
+  globals: Record<string, string>,
+): Story => ({
+  args,
+  decorators: [size],
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  play: fits,
+});
+const ru = { locale: 'ru' };
+const en = { locale: 'en' };
+export const Answered320At150Ru = fit(byRecipe, largeText, ru);
+export const Answered320At150RuDark = fit(byRecipe, largeText, {
+  ...ru,
+  ...dark,
+});
+export const Answered320At150En = fit(byRecipe, largeText, en);
+export const Answered320At150EnDark = fit(byRecipe, largeText, {
+  ...en,
+  ...dark,
+});
+export const Answered320At175Ru = fit(byRecipe, largerText, ru);
+export const Answered320At175RuDark = fit(byRecipe, largerText, {
+  ...ru,
+  ...dark,
+});
+export const Answered320At175En = fit(byRecipe, largerText, en);
+export const Answered320At175EnDark = fit(byRecipe, largerText, {
+  ...en,
+  ...dark,
+});
+export const Answered320At200Ru = fit(byRecipe, largestText, ru);
+export const Answered320At200RuDark = fit(byRecipe, largestText, {
+  ...ru,
+  ...dark,
+});
+export const Answered320At200En = fit(byRecipe, largestText, en);
+export const Answered320At200EnDark = fit(byRecipe, largestText, {
+  ...en,
+  ...dark,
+});
+export const Removed320At150Ru = fit(removedLong, largeText, ru);
+export const Removed320At150RuDark = fit(removedLong, largeText, {
+  ...ru,
+  ...dark,
+});
+export const Removed320At150En = fit(removedLong, largeText, en);
+export const Removed320At150EnDark = fit(removedLong, largeText, {
+  ...en,
+  ...dark,
+});
+export const Removed320At175Ru = fit(removedLong, largerText, ru);
+export const Removed320At175RuDark = fit(removedLong, largerText, {
+  ...ru,
+  ...dark,
+});
+export const Removed320At175En = fit(removedLong, largerText, en);
+export const Removed320At175EnDark = fit(removedLong, largerText, {
+  ...en,
+  ...dark,
+});
+export const Removed320At200Ru = fit(removedLong, largestText, ru);
+export const Removed320At200RuDark = fit(removedLong, largestText, {
+  ...ru,
+  ...dark,
+});
+export const Removed320At200En = fit(removedLong, largestText, en);
+export const Removed320At200EnDark = fit(removedLong, largestText, {
+  ...en,
+  ...dark,
+});
+export const Busy320At150Ru = fit(slowQuery, largeText, ru);
+export const Busy320At150RuDark = fit(slowQuery, largeText, { ...ru, ...dark });
+export const Busy320At150En = fit(slowQuery, largeText, en);
+export const Busy320At150EnDark = fit(slowQuery, largeText, { ...en, ...dark });
+export const Busy320At175Ru = fit(slowQuery, largerText, ru);
+export const Busy320At175RuDark = fit(slowQuery, largerText, {
+  ...ru,
+  ...dark,
+});
+export const Busy320At175En = fit(slowQuery, largerText, en);
+export const Busy320At175EnDark = fit(slowQuery, largerText, {
+  ...en,
+  ...dark,
+});
+export const Busy320At200Ru = fit(slowQuery, largestText, ru);
+export const Busy320At200RuDark = fit(slowQuery, largestText, {
+  ...ru,
+  ...dark,
+});
+export const Busy320At200En = fit(slowQuery, largestText, en);
+export const Busy320At200EnDark = fit(slowQuery, largestText, {
+  ...en,
+  ...dark,
+});
