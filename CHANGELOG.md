@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 - Today: in the «Burned» line the source «Health» no longer hangs on the right under the steps. It stays at the end of the line or goes under «Burned», and the space above and below the text is equal
+- Today and the diary, a narrow phone with large text: the long word in «Fiber and micronutrients» wraps instead of running under the arrow
 - Full-screen photo: the loading indicator no longer spins forever over a photo that has loaded. A photo that does not arrive within 15 seconds ends as an error, and «Try again» really requests it again, in the mobile app too
 - Food on one plate is one dish with parts: a photo gives one row with its name, weight and calories, and a tap opens the parts. Change the weight of the whole dish or of one part, rename it, delete it or split it into separate dishes; it works offline too. Questions, «May contain» and «as last time» work for the whole dish, and Today, reports and meal ideas name the dish instead of its parts. Meals already saved stay as they are
 - «Refine» and «Recognize again» understand a dish with parts: «it is one dish, 470 g in total» puts rows together, «the egg is separate» takes one out

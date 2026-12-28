@@ -108,7 +108,7 @@ export function MicrosLine({
   return (
     <button type="button" className="micros-line" onClick={onOpen}>
       <span className="micros-line__text">
-        <span>{t('micros.title')}</span>
+        <span className="micros-line__title">{t('micros.title')}</span>
         <span className="micros-line__sub">{sub}</span>
       </span>
       <ChevronRight aria-hidden="true" />
