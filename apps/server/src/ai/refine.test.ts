@@ -94,7 +94,7 @@ describe('refineMeal', () => {
       expect(logs()).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^ai\\.refine provider=mock model=vision-1 prompt=22 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$`,
+            `^ai\\.refine provider=mock model=vision-1 prompt=23 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$`,
           ),
         ),
       ]);
@@ -481,4 +481,205 @@ describe('refineMeal', () => {
       expect(questions).toEqual([q]);
     },
   );
+});
+
+describe('dishes with parts (ADR-0084 §6)', () => {
+  const names = ['Siomay', 'Tofu', 'Potato', 'Egg'];
+  const siomay = { id: 'dish-uuid', name: 'Siomay bandung' };
+  const rows = (partOf?: RefineDishIn['partOf']) =>
+    names.map((name, i) => ({
+      ...input(name, 100, 150, `d${i + 1}`),
+      ...(partOf && { partOf }),
+    }));
+  const out = (at: number, plate: number, over = {}) => ({
+    ...dish(names[at]!, 100, 150, `d${at + 1}`),
+    plate,
+    ...over,
+  });
+  const plate = (over = {}) => ({
+    name: 'Siomay bandung',
+    confusedWith: '',
+    grams: 0,
+    ...over,
+  });
+  const run = async (answer: object, over: Partial<RefineInput> = {}) => {
+    const model = mockModel(answer);
+    const got = await refineMeal({ model }, base({ dishes: rows(), ...over }));
+    expect(model.doGenerateCalls).toHaveLength(1);
+    return { ...got, model };
+  };
+  const partsOf = (dishes: { partOf?: { id: string } | null }[]) =>
+    dishes.map((d) => d.partOf?.id ?? null);
+  const sum = (dishes: { grams: number }[]) =>
+    Math.round(dishes.reduce((s, d) => s + d.grams, 0) * 10) / 10;
+  const whatIsIt = (over = {}) => ({
+    ...question(0, 600, 100),
+    plate: 0,
+    what: true,
+    ...over,
+  });
+
+  it('puts rows into one dish at exactly the weight the user named (AC-C.6)', async () => {
+    const { dishes } = await run({
+      plates: [plate({ grams: 470 })],
+      dishes: [
+        out(0, 0, { grams: 137, fiberG: 2 }),
+        out(1, 0, { grams: 61 }),
+        out(2, 0, { grams: 83 }),
+        out(3, 0, { grams: 52 }),
+      ],
+    });
+    expect(sum(dishes)).toBe(470);
+    expect(new Set(partsOf(dishes)).size).toBe(1);
+    expect(dishes[0]!.partOf).toEqual({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      name: 'Siomay bandung',
+    });
+    // 137 g of 333: the numbers follow the weight, fiber too.
+    expect(dishes[0]).toMatchObject({ grams: 193.4, kcal: 211.8, fiberG: 2.8 });
+  });
+
+  it('a weight the parts cannot have leaves the estimates', async () => {
+    for (const grams of [0.2, 30_000, -5]) {
+      const { dishes } = await run({
+        plates: [plate({ grams })],
+        dishes: [out(0, 0), out(1, 0), out(2, 0)],
+      });
+      expect(dishes.map((d) => d.grams)).toEqual([100, 100, 100]);
+      expect(partsOf(dishes)).not.toContain(null);
+    }
+  });
+
+  it('takes a part out; the others keep the id of their dish, whatever plate comes first', async () => {
+    const { dishes } = await run(
+      {
+        plates: [plate({ name: 'Egg' }), plate()],
+        dishes: [out(3, 0), out(0, 1), out(1, 1), out(2, 1)],
+      },
+      { dishes: rows(siomay) },
+    );
+    expect(dishes.map((d) => d.partOf)).toEqual([null, siomay, siomay, siomay]);
+  });
+
+  it('a dish split into two: the id goes to one only', async () => {
+    const { dishes } = await run(
+      {
+        plates: [plate({ name: 'A' }), plate({ name: 'B' })],
+        dishes: [out(0, 0), out(1, 0), out(2, 1), out(3, 1)],
+      },
+      { dishes: rows(siomay) },
+    );
+    const [a, , b, d] = partsOf(dishes);
+    expect(a).toBe('dish-uuid');
+    expect(b).not.toBe('dish-uuid');
+    expect(d).toBe(b);
+  });
+
+  it('a new part, first in the list, joins the dish without changing its id', async () => {
+    const { dishes } = await run(
+      {
+        plates: [plate()],
+        dishes: [{ ...dish('Sauce', 20, 60, null), plate: 0 }, out(0, 0)],
+      },
+      { dishes: rows(siomay) },
+    );
+    expect(partsOf(dishes)).toEqual(['dish-uuid', 'dish-uuid']);
+  });
+
+  it('a drink, a wrong index and one row alone are no parts; bad plates never fail the answer', async () => {
+    const { dishes } = await run({
+      plates: [plate(), plate({ name: 'Alone' })],
+      dishes: [out(0, 0), out(1, 0), out(2, 7), out(3, 1)],
+    });
+    expect(partsOf(dishes).slice(2)).toEqual([null, null]);
+    const tea = await run({
+      plates: [plate()],
+      dishes: [out(0, 0), out(1, 0, { drink: true, unit: 'ml' })],
+    });
+    expect(partsOf(tea.dishes)).toEqual([null, null]);
+    const milk = await run(
+      {
+        plates: [plate()],
+        dishes: [out(0, 0), out(1, 0, { drink: true, unit: 'ml' })],
+      },
+      { dishes: rows(siomay) },
+    );
+    expect(partsOf(milk.dishes)).toEqual(['dish-uuid', 'dish-uuid']);
+    const bad = await run({ plates: 'none', dishes: [out(0, 0)] });
+    expect(partsOf(bad.dishes)).toEqual([null]);
+  });
+
+  it('the model sees short ids and the name the user set, never the real id', async () => {
+    const { model } = await run(
+      { plates: [], dishes: [out(0, -1)] },
+      {
+        dishes: [
+          ...rows({ ...siomay, fixed: true }),
+          { ...noodles, id: 'd5', partOf: { id: 'alone', name: 'Alone' } },
+        ],
+      },
+    );
+    const text = prompt(model).parts.find((p) => p.type === 'text')!.text!;
+    expect(text).toContain(
+      'current_plates: [{"id":"p1","name":"Siomay bandung","fixed":true}]',
+    );
+    expect(text.match(/"plate":"p1"/g)).toHaveLength(4);
+    expect(text).not.toMatch(/dish-uuid|partOf|Alone/);
+  });
+
+  it('asks «What is it?» about the dish apart from the rows, but not when the user named it', async () => {
+    const answer = {
+      plates: [plate({ confusedWith: 'Batagor' })],
+      dishes: names.map((_, i) => out(i, 0)),
+      questions: [whatIsIt()],
+    };
+    const got = await run(answer, { dishes: rows(siomay) });
+    expect(got.questions).toEqual([]);
+    expect(got.wholeQuestions).toMatchObject([{ partOfId: 'dish-uuid' }]);
+    const fixed = await run(answer, {
+      dishes: rows({ ...siomay, fixed: true }),
+    });
+    expect(fixed.wholeQuestions).toBeUndefined();
+    expect(logs().at(-1)).toContain('drop=plate_named:1');
+  });
+
+  it('does not ask «What is it?» about a dish the note names (ADR-0062 §5)', async () => {
+    const answer = {
+      plates: [plate({ confusedWith: 'Batagor' })],
+      dishes: names.map((_, i) => out(i, 0)),
+      questions: [whatIsIt()],
+    };
+    const got = await run(answer, { text: 'one dish,  siomay Bandung, 470 g' });
+    expect(got.wholeQuestions).toBeUndefined();
+    expect(got.dishes[0]!.partOf?.name).toBe('Siomay bandung');
+    const other = await run(answer, { text: 'all of this is one dish' });
+    expect(other.wholeQuestions).toHaveLength(1);
+  });
+
+  it('a named weight drops the questions about its parts, the one about the dish stays', async () => {
+    const answer = (grams: number) => ({
+      plates: [plate({ grams })],
+      dishes: names.map((_, i) => out(i, 0)),
+      questions: [
+        whatIsIt(),
+        { ...question(1, 150, 100), plate: -1, what: false },
+      ],
+    });
+    const free = await run(answer(0));
+    expect(free.questions).toHaveLength(1);
+    const weighed = await run(answer(500));
+    expect(weighed.questions).toEqual([]);
+    expect(weighed.wholeQuestions).toHaveLength(1);
+  });
+
+  it('again: groups with new ids, a weight in the answer is not used', async () => {
+    const { dishes } = await run(
+      { plates: [plate({ grams: 470 })], dishes: [out(0, 0), out(1, 0)] },
+      { mode: 'again', dishes: rows(siomay) },
+    );
+    expect(sum(dishes)).toBe(200);
+    expect(new Set(partsOf(dishes)).size).toBe(1);
+    expect(partsOf(dishes)).not.toContain(null);
+    expect(partsOf(dishes)).not.toContain('dish-uuid');
+  });
 });

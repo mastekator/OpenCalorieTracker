@@ -8,6 +8,7 @@ import {
   edibleGrams,
   illustrationIdSchema,
   nameKey,
+  normalizeParts,
   recipePortion,
   round1,
   scaleMicros,
@@ -140,6 +141,8 @@ export type Row = {
   alcohol?: true;
   /** The dish it is a part of (ADR-0084 §1); the picture only when picked by hand. */
   partOf?: DishItemInput['partOf'];
+  /** The name of that dish is the user's: «Refine» keeps it (ADR-0084 §6). One marked part is enough. */
+  dishNamed?: true;
   /** The question about that whole dish, the same on each of its parts (ADR-0084 §4). */
   whole?: WholeQuestion & { chosen?: number };
   /** The weight came from the weight of the whole dish: an answer about this part's weight replaces it (E-5). */
@@ -465,13 +468,25 @@ const valuesOf = (row: Row) => {
   };
 };
 
+const dishNamed = (rows: Row[], id: string) =>
+  rows.some((r) => r.partOf?.id === id && r.dishNamed);
+
 /** The list for POST /api/ai/refine: ids `d1…dN` live only for this request (ADR-0020 §3). */
 export const toRequest = (rows: Row[]): RefineDishIn[] =>
-  rows.filter(forAi).map((row, i) => ({
-    id: `d${i + 1}`,
-    ...valuesOf(row),
-    fixed: fixedOf(row),
-  }));
+  normalizeParts(rows)
+    .filter(forAi)
+    .map((row, i) => ({
+      id: `d${i + 1}`,
+      ...valuesOf(row),
+      fixed: fixedOf(row),
+      ...(row.partOf && {
+        partOf: {
+          id: row.partOf.id,
+          name: row.partOf.name,
+          ...(dishNamed(rows, row.partOf.id) && { fixed: true }),
+        },
+      }),
+    }));
 
 /** What «Recognize again» keeps: a manual or «Same as last time» dish (AC-1.5). */
 const keptOnAgain = (row: Row) => row.source !== 'ai';
@@ -598,7 +613,38 @@ export const remembers = (i: MealItemInput) =>
 
 /** A new answer brings its own questions; the old ones go (ADR-0020 §4). */
 const unasked = (row: Row): Row =>
-  row.question ? { ...row, question: undefined } : row;
+  row.question || row.whole
+    ? { ...row, question: undefined, whole: undefined }
+    : row;
+
+/**
+ * The grouping of an answer's row (ADR-0084 §6). No `partOf`: an older server knows nothing about
+ * dishes with parts, so the row stays where it was. A dish keeps its picture until it is renamed.
+ */
+function regroup(
+  row: Row,
+  dish: RecognizedDish,
+  rows: Row[] = [],
+  old?: Row,
+): Row {
+  if (dish.partOf === undefined)
+    return old?.partOf && !row.partOf
+      ? { ...row, partOf: old.partOf, dishNamed: old.dishNamed }
+      : row;
+  if (!dish.partOf)
+    return row.partOf
+      ? { ...row, partOf: undefined, dishNamed: undefined }
+      : row;
+  const { id, name } = dish.partOf;
+  const was = rows.find((r) => r.partOf?.id === id)?.partOf;
+  const picture =
+    was && nameKey(was.name) === nameKey(name) ? was.illustration : undefined;
+  return {
+    ...row,
+    partOf: { id, name, ...(picture && { illustration: picture }) },
+    dishNamed: dishNamed(rows, id) || undefined,
+  };
+}
 
 /** A recognized dish; glued with a package (`mergePackages`) it carries its source and code. */
 export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
@@ -679,6 +725,7 @@ export const answerWhole = (rows: Row[], id: string, option: number): Row[] =>
       ? {
           ...r,
           partOf: { ...r.partOf, name: o.name },
+          dishNamed: true,
           whole: { ...r.whole!, chosen: option },
         }
       : r;
@@ -699,6 +746,8 @@ export const previousRows = (prev: PreviousWhole, partOf: Row['partOf']) =>
       ...(recipeId && { recipeId }),
       ...(foodId && { foodId }),
       partOf,
+      // Taken as last time, name included.
+      dishNamed: true,
     };
   });
 
@@ -916,6 +965,7 @@ export function applyRefine(
   rows: Row[],
   dishes: RecognizedDish[],
   questions?: AiQuestion[],
+  wholeQuestions?: WholeQuestion[],
 ): Applied {
   // `ref` indexes what was sent; quick dishes were not, and stay as they are.
   const sent = rows.filter(forAi);
@@ -925,7 +975,7 @@ export function applyRefine(
     const at = dish.ref ? Number(/^d(\d+)$/.exec(dish.ref)?.[1]) - 1 : -1;
     const old = sent[at];
     if (!old || used.has(at)) {
-      const row = aiRow(dish);
+      const row = regroup(aiRow(dish), dish, rows);
       marks[row.id] = { kind: 'new' };
       return row;
     }
@@ -933,7 +983,7 @@ export function applyRefine(
     const changes = changesOf(old, dish);
     if (!changes.name && !changes.grams && !changes.nutrients) {
       // The mark comes from the new answer even on an unchanged dish; none there, none here.
-      const row = unasked(old);
+      const row = regroup(unasked(old), dish, rows, old);
       if (row.source !== 'ai') return row;
       const { original, shown } = row;
       // Fiber only where there is none; the answer is for the shown weight, `original` for its own.
@@ -959,7 +1009,7 @@ export function applyRefine(
       };
     }
     // Changed: an AI dish now; what the user set and the AI left alone stays theirs.
-    const row = aiRow(dish);
+    const row = regroup(aiRow(dish), dish, rows, old);
     row.fixed = fixedOf(old).filter((f) => !changes[f]);
     if (!changes.name && old.original.illustration)
       row.original.illustration = old.original.illustration;
@@ -967,8 +1017,6 @@ export function applyRefine(
     // Refine does not send the flag: the dish stays what it was, the user's switch included.
     if (old.drink !== undefined) row.drink = old.drink;
     if (!dish.drink && old.alcohol) row.alcohol = true;
-    // The answer says nothing about dishes with parts yet: the grouping stays (ADR-0084 §6).
-    if (old.partOf) row.partOf = old.partOf;
     marks[row.id] = changedMark(old);
     return row;
   });
@@ -980,7 +1028,10 @@ export function applyRefine(
   });
   return result(
     rows,
-    [...withQuestions(next, questions), ...rows.filter((r) => !forAi(r))],
+    [
+      ...withWholes(withQuestions(next, questions), wholeQuestions),
+      ...rows.filter((r) => !forAi(r)),
+    ],
     marks,
     sent.filter((_, i) => !used.has(i)),
   );
@@ -994,12 +1045,13 @@ export function applyAgain(
   rows: Row[],
   dishes: RecognizedDish[],
   questions?: AiQuestion[],
+  wholeQuestions?: WholeQuestion[],
 ): Applied {
   const kept = rows.filter(keptOnAgain).map(unasked);
   const oldAi = rows.filter((r) => !keptOnAgain(r));
   const marks: Applied['marks'] = {};
   const next = dishes.map((dish) => {
-    const row = aiRow(dish);
+    const row = regroup(aiRow(dish), dish);
     const at = oldAi.findIndex(
       (r) => nameKey(r.original.name) === nameKey(dish.name),
     );
@@ -1014,7 +1066,7 @@ export function applyAgain(
   });
   return result(
     rows,
-    [...kept, ...withQuestions(next, questions)],
+    [...kept, ...withWholes(withQuestions(next, questions), wholeQuestions)],
     marks,
     oldAi,
   );

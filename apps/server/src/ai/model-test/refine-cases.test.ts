@@ -89,4 +89,50 @@ describe('checkCase', () => {
     expect(checkCase(noWhat, { ...good, questions: asked })).toBe('what');
     expect(checkCase(noWhat, good)).toBeNull();
   });
+
+  it('counts a question about a whole dish', () => {
+    const salad = { ...c, expect: { question: 'salad' } };
+    const partOf = { id: 'x', name: 'Tuna salad' };
+    const got = {
+      dishes: [{ ...dish('Tuna', 90, 100), partOf }],
+      questions: [],
+    };
+    expect(checkCase(salad, got)).toBe('question');
+    const wholeQuestions = [{ partOfId: 'x', guess: 0, options: [] }];
+    expect(checkCase(salad, { ...got, wholeQuestions })).toBeNull();
+  });
+
+  it('checks dishes with parts: the rows, the name, the total and who stays apart', () => {
+    const plates = {
+      ...c,
+      expect: {
+        plates: [
+          {
+            name: 'bowl',
+            refs: ['d1', 'd2'],
+            grams: [470, 470] as [number, number],
+          },
+        ],
+        alone: ['d3'],
+      },
+    };
+    const partOf = { id: 'x', name: 'Bowl' };
+    const parts = [
+      { ...dish('Rice', 300.3, 1, 'd1'), partOf },
+      { ...dish('Egg', 169.7, 1, 'd2'), partOf },
+    ];
+    const tea = dish('Tea', 200, 2, 'd3');
+    const check = (dishes: object[]) =>
+      checkCase(plates, { dishes: dishes as typeof parts, questions: [] });
+    expect(check([...parts, tea])).toBeNull();
+    expect(check([...parts, { ...tea, partOf }])).toBe('not one dish: /bowl/');
+    expect(check([parts[0]!, { ...parts[1]!, partOf: null }, tea])).toBe(
+      'not one dish: /bowl/',
+    );
+    expect(check([...parts, dish('Sauce', 5, 1), tea])).toBeNull();
+    expect(check([...parts, { ...dish('Sauce', 5, 1), partOf }, tea])).toBe(
+      '/bowl/ total out of range',
+    );
+    expect(check(parts)).toBe('d3 not on its own');
+  });
 });

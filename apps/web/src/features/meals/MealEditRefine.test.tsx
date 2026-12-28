@@ -623,3 +623,66 @@ describe('Save with unsent text in «Refine» (OCT-776)', () => {
     ).toBeTruthy();
   });
 });
+
+describe('a dish with parts (ADR-0084 §6)', () => {
+  const partOf = { id: 'bowl', name: 'Noodle bowl' };
+  const bowl = [noodles, egg, chicken].map((d) => ({ ...d, partOf }));
+  const toggle = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('«the egg separately»: the open dish stays open; «Undo» puts the egg back', async () => {
+    await setup({ dishes: bowl });
+    fireEvent.click(toggle(/^Noodle bowl,/));
+    expect(names()).toEqual(['Mie goreng', 'Fried egg', 'Chicken']);
+    await refine(
+      'the egg separately',
+      answer(
+        bowl.map((d, i) => ({
+          ...d,
+          ref: `d${i + 1}`,
+          partOf: d.name === egg.name ? null : partOf,
+        })),
+      ),
+    );
+    expect(calls[0]!.body.dishes[0]!.partOf).toEqual(partOf);
+    const dish = toggle(/^Noodle bowl,.* 2 parts/);
+    expect(dish.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(dish);
+    expect(names()).toEqual(['Fried egg']);
+    fireEvent.click(button('Undo')!);
+    expect(toggle(/^Noodle bowl,.* 3 parts/)).toBeTruthy();
+    expect(names()).toEqual([]);
+  });
+
+  it('a name set in the sheet goes as the user’s and is saved with the new grouping', async () => {
+    const { onSave } = await setup({ dishes: bowl });
+    fireEvent.click(toggle(/^Noodle bowl,/));
+    fireEvent.click(button('Edit Noodle bowl')!);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: 'My bowl' },
+    });
+    fireEvent.click(button('Done')!);
+    const mine = { id: 'bowl', name: 'My bowl' };
+    await refine(
+      '700 g in total',
+      answer(
+        bowl.map((d, i) => ({
+          ...d,
+          ref: `d${i + 1}`,
+          grams: [500, 80, 120][i]!,
+          partOf: mine,
+        })),
+      ),
+    );
+    expect(calls[0]!.body.dishes.map((d) => d.partOf)).toEqual(
+      Array(3).fill({ ...mine, fixed: true }),
+    );
+    expect(toggle(/^My bowl, 700.g/)).toBeTruthy();
+    fireEvent.click(button('Save')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const { items } = onSave.mock.calls[0]![0];
+    expect(items.map((i) => 'partOf' in i && i.partOf)).toEqual(
+      Array(3).fill(mine),
+    );
+    expect(JSON.stringify(items)).not.toContain('dishNamed');
+  });
+});

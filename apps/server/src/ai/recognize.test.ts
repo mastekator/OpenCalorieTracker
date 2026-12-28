@@ -6,7 +6,6 @@ import { loadConfig } from '../config.js';
 import { createModel } from './model.js';
 import {
   labelPrompt,
-  NAMED_PLATE_RULE,
   PET_FOOD_RULE,
   readLabel,
   recognizePrompt,
@@ -20,10 +19,16 @@ import {
   sanitizePackageDish,
   UNIT_RULE,
 } from './recognize.js';
-import { PLATES_RULE } from './plates.js';
+import {
+  PLATE_DIET_PROMPT,
+  PLATE_QUESTIONS_PROMPT,
+  PLATE_RECIPES_PROMPT,
+  PLATES_RULE,
+} from './plates.js';
 import {
   NOTE_NAME_RULE,
   refinePrompt,
+  KEEP_PLATES_RULE,
   REFINE_PROMPT_VERSION,
 } from './refine.js';
 import { getAiSettings } from './settings.js';
@@ -622,7 +627,7 @@ describe('sanitizeDish', () => {
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
     expect(RECOGNIZE_PROMPT_VERSION).toBe(30);
-    expect(REFINE_PROMPT_VERSION).toBe(22);
+    expect(REFINE_PROMPT_VERSION).toBe(23);
   });
 
   it('OCT-1410: weighs the whole plate first when recognizing from scratch, not when refining', () => {
@@ -647,19 +652,27 @@ describe('sanitizeDish', () => {
     expect(again(true).replace(INGREDIENTS_RULE, '')).toBe(again(false));
   });
 
-  it('ADR-0084: groups the foods of a plate, each still its own entry, only in photo recognition', () => {
+  it('ADR-0084: groups the foods of a plate, each still its own entry, by one rule in recognition and refining', () => {
     const p = recognizePrompt('en');
     expect(p).toContain(PLATES_RULE);
     expect(p).toContain('never return one entry for the whole plate');
-    // The rule describes signs, not dishes; «again» gets the groups in OCT-1428.
-    expect(p).not.toContain(NAMED_PLATE_RULE);
-    expect(refinePrompt('again', true, 'en')).toContain(NAMED_PLATE_RULE);
-    for (const other of [
-      refinePrompt('again', true, 'en'),
-      refinePrompt('refine', true, 'en'),
-      labelPrompt('en', null),
-    ])
-      expect(other).not.toContain('"plates"');
+    const again = refinePrompt('again', true, 'en');
+    const refine = refinePrompt('refine', true, 'en');
+    for (const other of [again, refine]) {
+      expect(other).toContain(PLATES_RULE);
+      expect(other).toContain(PLATE_QUESTIONS_PROMPT);
+      expect(other).not.toContain(PLATE_RECIPES_PROMPT);
+      expect(other).not.toContain(PLATE_DIET_PROMPT);
+    }
+    for (const mode of ['again', 'refine'] as const) {
+      const full = refinePrompt(mode, true, 'en', true, true);
+      expect(full).toContain(PLATE_RECIPES_PROMPT);
+      expect(full).toContain(PLATE_DIET_PROMPT);
+    }
+    // An edited list keeps its grouping: that is said before the rule for new dishes.
+    expect(again).not.toContain(KEEP_PLATES_RULE);
+    expect(refine).toContain(`${KEEP_PLATES_RULE}\n${PLATES_RULE}`);
+    expect(labelPrompt('en', null)).not.toContain('"plates"');
   });
 
   it('OCT-1236: «confusedWith» of any type never fails the answer, leaves the server or gets logged', async () => {
