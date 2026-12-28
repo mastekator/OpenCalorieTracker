@@ -186,6 +186,11 @@ for (const [name, id] of [
   // OCT-1471: comparison rows with large text.
   ['report activity rows', 'report-reportnumbers--activity-huge'],
   ['report weight rows', 'report-weightwhycard--large-text'],
+  // OCT-1388: the demo bar's buttons with large text.
+  ['demo bar 150 %', 'ui-demobar--large-text'],
+  ['demo bar 175 %', 'ui-demobar--larger-text'],
+  ['demo bar 200 %', 'ui-demobar--largest-text'],
+  ['demo bar 200 % in the frame', 'ui-demobar--largest-text-in-frame'],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])

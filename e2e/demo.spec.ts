@@ -134,4 +134,28 @@ test('the framed demo fits its frame', async ({ page, baseURL }) => {
   await expect(save).toBeVisible();
   await expect.poll(() => fits(save)).toBe(true);
   expect(await noScroll()).toBe(true);
+
+  // OCT-1388: with large text the bar grows by a row; the app takes what it leaves.
+  const bar = frame.locator('.demo-bar');
+  const height = () => bar.evaluate((n) => n.getBoundingClientRect().height);
+  const before = await height();
+  await app.addStyleTag({ content: 'html { font-size: 200% }' });
+  await expect.poll(height).toBeGreaterThan(before + 30);
+  await expect.poll(() => fits(save)).toBe(true);
+  await expect.poll(noScroll).toBe(true);
+  expect(
+    await app.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const [barBox, back] = [
+    await bar.boundingBox(),
+    await frame.locator('.navbar').first().boundingBox(),
+  ];
+  expect(back!.y).toBeGreaterThanOrEqual(barBox!.y + barBox!.height - 1);
+  await expect(
+    bar.getByRole('button', { name: 'Get your own' }),
+  ).toBeInViewport({ ratio: 1 });
+  await bar.getByRole('button', { name: 'Reset' }).click();
+  await expect(frame.getByRole('alertdialog')).toBeVisible();
 });

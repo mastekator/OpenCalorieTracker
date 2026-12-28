@@ -1,5 +1,6 @@
 .demo-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--demo-bar-height);
@@ -7,6 +8,25 @@
     var(--space-1) var(--space-3);
   background: var(--color-accent-soft);
   color: var(--color-text);
+}
+
+/* The buttons go below once the title has no room beside them. The line under it clips, so its length does not count. */
+.demo-bar__lead {
+  display: flex;
+  flex: 1 1 min-content;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.demo-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-left: auto;
 }
 
 .demo-bar__back {
