@@ -12,9 +12,10 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { SEP } from '../../i18n/translate';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { CHART_MODE_KEY, IMPORT_FILE_STATE } from '../weight/WeightScreen';
-import { ImportScreen } from './ImportScreen';
+import { FileLine, ImportScreen } from './ImportScreen';
 
 const user: MeResponse = {
   id: 7,
@@ -220,6 +221,24 @@ describe('ImportScreen: MyFitnessPal and Cronometer (ADR-0026 §6)', () => {
       expect(calls.find((c) => c.method === 'POST')?.body).toBe(file);
     },
   );
+});
+
+describe('ImportScreen: the file line (OCT-1386)', () => {
+  it.each([
+    ['oct', 'OCT export (JSON)'],
+    ['csv', 'Other CSV'],
+    ['mfp', 'MyFitnessPal'],
+    ['cronometer', 'Cronometer'],
+    ['weighings', 'Weigh-ins'],
+  ] as const)('%s: the source, a dot, the file', async (source, label) => {
+    const { container } = render(
+      <I18nProvider>
+        <FileLine draft={{ id: 5, source, file: 'a.csv' }} />
+      </I18nProvider>,
+    );
+    await screen.findByText('a.csv');
+    expect(container.textContent).toBe(`${label}${SEP}a.csv`);
+  });
 });
 
 describe('ImportScreen: file errors (3.6)', () => {

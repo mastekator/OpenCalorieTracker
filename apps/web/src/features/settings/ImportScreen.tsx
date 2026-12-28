@@ -542,9 +542,12 @@ export function FileLine({ draft }: { draft: Draft }) {
   return (
     <p className="import__file">
       <FileText aria-hidden="true" />
-      <span className="import__file-name">
-        {t(`integr.import.${draft.source}`)}${SEP}
-        {draft.file}
+      <span className="import__file-text">
+        <span className="import__file-source">
+          {t(`integr.import.${draft.source}`)}
+          {SEP}
+        </span>
+        <span className="import__file-name">{draft.file}</span>
       </span>
     </p>
   );

@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
-import { fn } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import { expect, fn } from 'storybook/test';
+import {
+  largestText,
+  largeText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import type {
   DraftPreview,
   NeedsMapping,
@@ -225,9 +230,14 @@ export const MappingDark: Story = { ...Mapping, ...dark };
 export const MappingDates: Story = { render: () => mapping(true) };
 export const MappingDatesDark: Story = { ...MappingDates, ...dark };
 
-const previewStep = (all = false, unsynced = false, p = preview(all)) => (
+const previewStep = (
+  all = false,
+  unsynced = false,
+  p = preview(all),
+  draft = oct,
+) => (
   <PreviewStep
-    draft={oct}
+    draft={draft}
     preview={p}
     all={all}
     unsynced={unsynced}
@@ -243,6 +253,53 @@ const previewStep = (all = false, unsynced = false, p = preview(all)) => (
 /** 3.3: period, days, entries, skipped days, first rows, unrecognised rows. */
 export const Preview: Story = { render: () => previewStep() };
 export const PreviewDark: Story = { ...Preview, ...dark };
+
+/** 80 characters with a word of 40 without spaces. */
+const LONG_NAME = `my diary export ${'a'.repeat(40)} from the old phone.json`;
+/** OCT-1386: 320 px, a long file name and big numbers stay inside the card. */
+export const PreviewLong: Story = {
+  render: () =>
+    previewStep(
+      false,
+      false,
+      { ...preview(), days: 1234, records: 12345 },
+      { ...oct, file: LONG_NAME },
+    ),
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    const name = await canvas.findByText(LONG_NAME);
+    await expect(
+      canvasElement.querySelector('.import__file'),
+    ).toHaveTextContent(/^[^$]+ · my diary/);
+    await expect(pastBox(canvasElement, '.import__card')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.import__card')).toEqual([]);
+    // Some of the name is seen whatever the source and the text size.
+    const { fontSize } = getComputedStyle(name);
+    await expect(name.offsetWidth).toBeGreaterThanOrEqual(
+      parseFloat(fontSize) * 6,
+    );
+  },
+};
+export const PreviewLongDark: Story = {
+  ...PreviewLong,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+export const PreviewLongRussian: Story = {
+  ...PreviewLong,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const PreviewLongLargest: Story = {
+  ...PreviewLong,
+  decorators: [largestText],
+};
+export const PreviewLongLargestDark: Story = {
+  ...PreviewLongDark,
+  decorators: [largestText],
+};
+export const PreviewLongLargestRussian: Story = {
+  ...PreviewLongRussian,
+  decorators: [largestText],
+};
 /** 3.4: those days too, with unsent entries on this phone (E-3). */
 export const PreviewAllUnsynced: Story = {
   render: () => previewStep(true, true),
