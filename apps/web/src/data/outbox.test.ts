@@ -1516,6 +1516,53 @@ describe('drink entries', () => {
     expect(await db.get('drinkEntries', id)).toEqual(logged);
   });
 
+  it('takes the numbers from the screen for an own drink that is not on this device (ADR-0062 §3a)', async () => {
+    const snapshot = {
+      name: 'Magic coffee',
+      illustration: 'coffee' as const,
+      kcal: 90,
+      proteinG: 5,
+      fatG: 4,
+      carbsG: 7,
+      countsWater: false,
+    };
+    const micros = { sodiumMg: 60 };
+    const id = await createDrinkEntry(db, {
+      ...tea,
+      ml: 160,
+      drinkKey: 'custom:77',
+      snapshot,
+      micros,
+    });
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      ...snapshot,
+      micros,
+      ml: 160,
+      drinkKey: 'custom:77',
+    });
+    expect((await ops())[0]).toMatchObject({
+      body: { clientId: id, ml: 160, drinkKey: 'custom:77', snapshot, micros },
+    });
+    // The answer is lost, then the queue sends it again: the same id, so no second entry.
+    const reply = vi.fn<(body: unknown) => Response>();
+    reply.mockImplementationOnce(() => Response.json({}, { status: 502 }));
+    reply.mockImplementation((body) => {
+      const { snapshot: s, ...rest } = body as Extract<
+        DrinkEntryInput,
+        { drinkKey: string }
+      >;
+      return Response.json({ ...s, ...rest, deleted: false }, { status: 201 });
+    });
+    serve({ 'POST /api/drink-entries': reply });
+    await flush(db).catch(() => {});
+    await flush(db).catch(() => {});
+    expect(reply.mock.calls.map(([b]) => b)).toEqual([
+      expect.objectContaining({ clientId: id }),
+      expect.objectContaining({ clientId: id }),
+    ]);
+    expect(await db.count('drinkEntries')).toBe(1);
+  });
+
   it('water from Health is keyed by its sample; others still get a uuid', async () => {
     expect(await createDrinkEntry(db, tea)).toMatch(/^[0-9a-f-]{36}$/);
     const water = { ...tea, drinkKey: 'water' } as const;

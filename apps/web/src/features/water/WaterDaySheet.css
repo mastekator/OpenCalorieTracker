@@ -162,3 +162,7 @@
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
 }
+
+.water-day__save .save-drink__sized::after {
+  content: none;
+}

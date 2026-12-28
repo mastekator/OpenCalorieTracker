@@ -29,3 +29,20 @@
 .save-drink--done svg {
   color: var(--color-accent);
 }
+
+/* As tall as the button it replaces, also when that one wraps: nothing below moves (OCT-1453). */
+.save-drink__sized {
+  display: grid;
+  align-items: center;
+}
+
+.save-drink__sized > span,
+.save-drink__sized::after {
+  grid-area: 1 / 1;
+}
+
+.save-drink__sized::after {
+  content: attr(data-size);
+  font-weight: 600;
+  visibility: hidden;
+}

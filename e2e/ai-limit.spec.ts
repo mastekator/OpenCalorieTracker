@@ -137,6 +137,85 @@ test('«Refine» at the limit: the list and the text stay, the entry is saved', 
   await expect.poll(async () => !!(await saved(page, name))).toBe(true);
 });
 
+test('an own drink picked in the question is logged with its own volume and numbers (OCT-1453)', async ({
+  page,
+}) => {
+  const magic = unique('Magic coffee');
+  await signIn(page);
+  const water = await page.request.patch('/api/account/settings', {
+    data: { waterEnabled: true },
+  });
+  expect(water.ok()).toBe(true);
+  const own = await page.request.post('/api/drinks', {
+    data: {
+      name: magic,
+      illustration: 'coffee',
+      kcal: 56.25,
+      proteinG: 3,
+      fatG: 3,
+      carbsG: 4,
+      countsWater: true,
+      defaultMl: 160,
+    },
+  });
+  expect(own.ok(), await own.text()).toBe(true);
+  const { id } = (await own.json()) as { id: number };
+
+  const cappuccino = {
+    ...dish('Cappuccino'),
+    grams: 220,
+    unit: 'ml',
+    kcal: 110,
+    drink: true,
+  };
+  const option = (label: string, kcal: number) => ({
+    label,
+    name: label,
+    grams: 220,
+    kcal,
+    proteinG: 6,
+    fatG: 6,
+    carbsG: 9,
+  });
+  provider.answers({
+    dishes: [cappuccino],
+    questions: [
+      {
+        dish: 0,
+        text: 'What is it?',
+        what: true,
+        guess: 0,
+        options: [
+          option('Cappuccino', 110),
+          { ...option(magic, 110), ownDrink: magic },
+        ],
+      },
+    ],
+  });
+  await page.goto('/');
+  await pickPhoto(page);
+  await page.getByRole('radio', { name: new RegExp(`^${magic}`) }).click();
+  await expect(page.getByText('In my drinks')).toBeVisible();
+  const sent = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/drink-entries') && r.request().method() === 'POST',
+  );
+  await saveToday(page);
+  expect(await (await sent).json()).toMatchObject({
+    drinkKey: `custom:${id}`,
+    ml: 160,
+    kcal: 90,
+  });
+  await page
+    .getByRole('region', { name: 'Water' })
+    .getByRole('button', { name: /^Water \d/ })
+    .click();
+  const day = page.getByRole('dialog', { name: 'Water today' });
+  const entry = day.getByRole('listitem').filter({ hasText: magic });
+  await expect(entry).toContainText(/160\sml/);
+  await expect(entry).toContainText(/90\skcal/);
+});
+
 test('the goal chat opens after a 429, says about the limit and fills in the form', async ({
   page,
 }) => {
