@@ -4201,6 +4201,12 @@ const ru: DeepPartial<typeof en> = {
     question: {
       not_sure: 'ИИ сомневается:',
       guess: '{option}, предположение ИИ',
+      own: 'Мой напиток\u00a0· {amount}',
+      own_label: '{name}, мой напиток, {amount}',
+      photo: 'По фото\u00a0· {amount}',
+      photo_label: '{name}, по фото, {amount}',
+      photo_only: 'По фото',
+      photo_only_label: '{name}, по фото',
       something_else: 'Другое…',
       count: {
         one: 'Оценка ИИ\u00a0· {count} вопрос ниже',
@@ -4235,6 +4241,7 @@ const ru: DeepPartial<typeof en> = {
       updated: 'Список обновлён',
       answered: 'Ответ учтён',
       by_recipe: 'по рецепту',
+      by_own: 'мой напиток',
       undo: 'Отменить',
       removed: 'Убрано: {names}',
       offline: 'Нужна сеть',
@@ -4243,7 +4250,12 @@ const ru: DeepPartial<typeof en> = {
         'Фото ещё не отправлено\u00a0— уточнить можно будет текстом, когда появится сеть',
       gone: 'Фото больше не хранится',
       limit: 'Лимит уточнений исчерпан\u00a0— поправьте вручную',
-      mark: { new: 'новое', changed: 'изменено', was: 'было {what}' },
+      mark: {
+        new: 'новое',
+        changed: 'изменено',
+        was: 'было {what}',
+        was_drink: '{name}, {amount}',
+      },
       err: {
         unavailable: {
           title: 'ИИ сейчас недоступен',

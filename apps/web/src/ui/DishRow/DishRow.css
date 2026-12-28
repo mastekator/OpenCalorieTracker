@@ -370,6 +370,11 @@
   overflow: hidden;
 }
 
+/* The volume after the name must not be cut off (OCT-1448). */
+.dish-row__was--full {
+  display: block;
+}
+
 .dish-row__extra {
   padding: 0 var(--space-4) var(--space-3);
   background: var(--color-surface);

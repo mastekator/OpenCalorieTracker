@@ -25,7 +25,7 @@ import { renderLoaded } from '../../test-utils';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { PILAF, PILAF_READY } from '../kitchen/fixtures';
-import { MAGIC, QUESTION_CASES } from './questions.fixtures';
+import { ICED, MAGIC, QUESTION_CASES } from './questions.fixtures';
 import type { HistoryDish } from '../../data/DataContext';
 import { MealEditScreen } from './MealEditScreen';
 import type { Recognized } from './refine';
@@ -2079,6 +2079,143 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
             drinkKey: 'custom:9',
             snapshot: expect.objectContaining({ kcal: 90, countsWater: true }),
           }),
+        ]);
+      });
+
+      const volume = (name: string) =>
+        screen.getByRole<HTMLInputElement>('textbox', {
+          name: `Volume of ${name}`,
+        });
+
+      it('the note shows the volume to be logged; the hand’s one stays with any option (OCT-1454)', async () => {
+        const save = await openOwn();
+        const spoken = () =>
+          within(screen.getByRole('radiogroup', { name: /What is it/ }))
+            .getAllByRole('radio')
+            .map((r) => r.getAttribute('aria-label') ?? r.textContent);
+        expect(spoken()).toEqual([
+          'Magic coffee, my drink, 160\u00a0ml',
+          'Cappuccino, AI guess',
+          'Latte',
+        ]);
+        expect(screen.getByText('My drink · 160 ml')).toBeTruthy();
+        fireEvent.change(volume('Cappuccino'), { target: { value: '160' } });
+        pick(/^Magic coffee/);
+        expect(screen.getByText(/\+10.*· my drink/)).toBeTruthy();
+        pick(/^Cappuccino/);
+        expect(volume('Cappuccino').value).toBe('160');
+        fireEvent.change(volume('Cappuccino'), { target: { value: '200' } });
+        expect(spoken()[0]).toBe('Magic coffee, my drink, 200\u00a0ml');
+        pick(/^Latte/);
+        const { drinks } = await save();
+        expect(drinks).toEqual([
+          {
+            ml: 200,
+            photo: expect.objectContaining({ name: 'Latte', kcal: 118.2 }),
+          },
+        ]);
+      });
+
+      it('a volume from the «Dish» sheet is by hand too', async () => {
+        await openOwn();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Edit Cappuccino' }),
+        );
+        fireEvent.change(sheet().getByRole('textbox', { name: /Volume/ }), {
+          target: { value: '160' },
+        });
+        fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+        pick(/^Magic coffee/);
+        pick(/^Cappuccino/);
+        expect(volume('Cappuccino').value).toBe('160');
+      });
+
+      it('fl oz: the note and the field in ounces, kcal by ml', async () => {
+        const save = await openOwn({ units: 'us' });
+        expect(screen.getByText('My drink · 5.4 fl oz')).toBeTruthy();
+        pick(/^Magic coffee/);
+        expect(volume('Magic coffee').value).toBe('5.4');
+        expect((await save()).drinks).toEqual([
+          expect.objectContaining({
+            ml: 160,
+            snapshot: expect.objectContaining({ kcal: 90 }),
+          }),
+        ]);
+      });
+
+      it('the app’s question: no «Not sure», no «Other…», «from the photo» for the guess', async () => {
+        const { iced } = QUESTION_CASES;
+        await openOwn({
+          dishes: iced.dishes,
+          questions: iced.questions,
+          ownDrinks: [ICED],
+        });
+        const group = () =>
+          within(
+            screen.getByRole('radiogroup', { name: 'Is this your drink?' }),
+          );
+        const names = () =>
+          group()
+            .getAllByRole('radio')
+            .map((r) => r.getAttribute('aria-label'));
+        expect(names()).toEqual([
+          'Iced Americano, my drink, 250\u00a0ml',
+          'Iced Americano, from the photo, 300\u00a0ml',
+        ]);
+        expect(group().queryByRole('button')).toBeNull();
+        fireEvent.change(volume('Iced Americano'), {
+          target: { value: '200' },
+        });
+        expect(names()).toEqual([
+          'Iced Americano, my drink, 200\u00a0ml',
+          'Iced Americano, from the photo',
+        ]);
+        pick(/my drink/);
+        expect(volume('Iced Americano').value).toBe('200');
+      });
+
+      it('«it’s a magic»: the own drink with its link; «Undo» goes back to the field', async () => {
+        const save = await openOwn();
+        const asked = vi.mocked(globalThis.fetch);
+        asked.mockImplementation(async (url) =>
+          url === '/api/ai/refine'
+            ? Response.json({
+                dishes: [
+                  {
+                    ...dishes[0],
+                    name: 'Magic coffee',
+                    ref: 'd1',
+                    named: true,
+                  },
+                ],
+                questions: [],
+                left: 5,
+              })
+            : Response.json([null]),
+        );
+        const send = async () => {
+          fireEvent.change(
+            screen.getByRole('textbox', { name: /What should I fix/ }),
+            { target: { value: 'it’s a magic' } },
+          );
+          await act(async () =>
+            fireEvent.click(screen.getByRole('button', { name: 'Refine' })),
+          );
+          await screen.findByText(/−20.*· my drink/);
+        };
+        await send();
+        expect(volume('Magic coffee').value).toBe('160');
+        expect(screen.getByText('was Cappuccino, 220 ml')).toBeTruthy();
+        expect(
+          screen.queryByRole('radiogroup', { name: /What is it/ }),
+        ).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(volume('Cappuccino').value).toBe('220');
+        expect(label()).toBe(false);
+        expect(document.activeElement?.className).toContain('refine__input');
+        await send();
+        expect((await save()).drinks).toEqual([
+          expect.objectContaining({ ml: 160, drinkKey: 'custom:9' }),
         ]);
       });
 

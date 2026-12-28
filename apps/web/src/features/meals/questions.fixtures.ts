@@ -177,6 +177,33 @@ export const QUESTION_CASES = {
       },
     ],
   },
+  /** OCT-1448: the photo's name is an own drink's; the app asks, the model did not. */
+  iced: {
+    dishes: [
+      {
+        ...d('Iced Americano', 300, 15, 1, 0, 3),
+        confidence: 0.8,
+        unit: 'ml',
+        drink: true,
+      },
+    ],
+    questions: [
+      {
+        dish: 0,
+        text: 'Is this your drink?',
+        guess: 1,
+        what: true,
+        app: true,
+        options: [
+          {
+            ...o('Iced Americano (mine)', 'Iced Americano', 250, 10, 1, 0, 2),
+            drinkId: 12,
+          },
+          o('Iced Americano', 'Iced Americano', 300, 15, 1, 0, 3),
+        ],
+      },
+    ],
+  },
   /** OCT-1199: «What is it?» about a mixed plate; the options are whole dishes with their own portions. */
   plate: {
     dishes: [
@@ -233,6 +260,18 @@ export const MAGIC: Drink = {
   photoId: null,
   defaultMl: 160,
   deleted: false,
+};
+
+/** The own drink of the `iced` case. */
+export const ICED: Drink = {
+  ...MAGIC,
+  id: 12,
+  name: 'Iced Americano',
+  kcal: 4,
+  proteinG: 0.4,
+  fatG: 0,
+  carbsG: 0.8,
+  defaultMl: 250,
 };
 
 /** K7's recipe, without ingredients: 160 kcal/100 g (ADR-0035 §2). */
