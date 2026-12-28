@@ -135,6 +135,16 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(i.profile).toEqual({ age: 36, sex: 'male', heightCm: 180 });
   });
 
+  it('the pace and the plan keep two decimals, as on the screen', () => {
+    const c = run();
+    if (c.pace.status !== 'ok') throw new Error('pace');
+    c.pace = { ...c.pace, kgPerWeek: -0.3512, planKgPerWeek: -0.4488 };
+    expect(input(true, c).weight).toMatchObject({
+      kgPerWeek: -0.35,
+      planKgPerWeek: -0.45,
+    });
+  });
+
   it('a day without meals goes as null', () => {
     const d = days(2000).map((x) =>
       x.date === MONDAY ? { ...x, meals: 0, kcal: 0 } : x,
