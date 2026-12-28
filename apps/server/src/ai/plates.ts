@@ -71,7 +71,9 @@ export function groupPlates<D extends RecognizedDish>(
     const raw = output.dishes[i]!;
     const pack =
       raw.barcode || raw.printedBarcode || raw.label === true || raw.packG;
-    return names[raw.plate] && !dish.drink && !pack ? raw.plate : -1;
+    // Milk already in a dish (put there by an assistant) stays: only the note takes a part out.
+    const drink = dish.drink && !wasIn(dish);
+    return names[raw.plate] && !drink && !pack ? raw.plate : -1;
   });
   const used = new Set<string>();
   const ids = names.map((_, plate) => {

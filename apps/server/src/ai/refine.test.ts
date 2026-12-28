@@ -597,6 +597,14 @@ describe('dishes with parts (ADR-0084 §6)', () => {
       dishes: [out(0, 0), out(1, 0, { drink: true, unit: 'ml' })],
     });
     expect(partsOf(tea.dishes)).toEqual([null, null]);
+    const milk = await run(
+      {
+        plates: [plate()],
+        dishes: [out(0, 0), out(1, 0, { drink: true, unit: 'ml' })],
+      },
+      { dishes: rows(siomay) },
+    );
+    expect(partsOf(milk.dishes)).toEqual(['dish-uuid', 'dish-uuid']);
     const bad = await run({ plates: 'none', dishes: [out(0, 0)] });
     expect(partsOf(bad.dishes)).toEqual([null]);
   });
