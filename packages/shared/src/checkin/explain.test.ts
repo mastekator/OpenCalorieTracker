@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
-import type { DayTotals } from '../diary/summarize.js';
+import { periodDays, type DayTotals } from '../diary/summarize.js';
 import type { NormWaitReason } from '../norm/adaptive.js';
 import type { EffectiveNorm } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
@@ -147,6 +147,58 @@ describe('checkinInput (ADR-0058 §3)', () => {
     expect(input(true, c).weight).toMatchObject({
       kgPerWeek: -0.35,
       planKgPerWeek: -0.45,
+    });
+  });
+
+  describe('drinks (ADR-0086)', () => {
+    const latte = { kcal: 151, proteinG: 8, fatG: 8, carbsG: 11 };
+    const withDrinks = (drinks: Parameters<typeof periodDays>[3]) =>
+      input(
+        true,
+        run({ days: periodDays(MEALS, addDays(today, -24), today, drinks) }),
+      );
+    const plain = withDrinks([]);
+
+    it('go as one number that makes the meals add up to the average', () => {
+      const i = withDrinks([
+        { date: MONDAY, ...latte },
+        { date: addDays(MONDAY, 1), ...latte, kcal: 90 },
+        // A day with drinks only: in no average, so not in the number.
+        { date: addDays(MONDAY, 3), ...latte, kcal: 700 },
+        { date: addDays(MONDAY, -1), ...latte, kcal: 700 },
+      ]);
+      expect(i.daysWithMeals).toBe(2);
+      expect(i.drinksKcal).toBe(121);
+      expect(i.days[3]).toEqual([addDays(MONDAY, 3), 'Thu', null]);
+      const meals = Object.values(i.mealKcal).reduce<number>(
+        (s, v) => s + (v ?? 0),
+        0,
+      );
+      expect(
+        Math.abs(meals + i.drinksKcal! - i.average!.kcal),
+      ).toBeLessThanOrEqual(3);
+    });
+
+    it('without kcal change nothing, in a week without meals too', () => {
+      expect(plain).not.toHaveProperty('drinksKcal');
+      const water = { date: MONDAY, kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
+      expect(withDrinks([water])).toEqual(plain);
+      expect(withDrinks([{ ...water, kcal: 0.6 }])).not.toHaveProperty(
+        'drinksKcal',
+      );
+      const c = run({
+        days: periodDays([], addDays(today, -24), today, [
+          { date: MONDAY, ...latte },
+        ]),
+      });
+      expect(
+        checkinInput(c, {
+          meals: [],
+          profile: PROFILE,
+          locale: 'en',
+          useProfile: true,
+        }),
+      ).not.toHaveProperty('drinksKcal');
     });
   });
 
@@ -400,6 +452,11 @@ describe('activity (ADR-0079 §5–7)', () => {
 
 describe('checkinFingerprint (ADR-0058 §4)', () => {
   const base = checkinFingerprint(run());
+
+  // Stored explanations are compared with it: another value marks all of them "data changed".
+  it('keeps its value between versions', () => {
+    expect(base).toBe('b08842db');
+  });
 
   it('stays when today moves inside the same week', () => {
     const thursday = addDays(today, 1);
