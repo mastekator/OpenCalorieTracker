@@ -90,11 +90,29 @@
   height: var(--icon-xs);
 }
 
+/* With under 8em left beside it, the button goes below the text; the icon always stays beside the text. */
+.refine__busy,
+.refine__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.refine__busy-text,
+.refine__result-text {
+  flex: 1 1 min(8em, 100% - var(--icon-size-sm) - var(--space-3));
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.refine__busy > .button,
+.refine__undo {
+  margin-left: auto;
+}
+
 /* «Refining…» takes the field's place: the list above is locked (AC-5.2). */
 .refine__busy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   min-height: var(--control-height-lg);
   padding-inline: var(--space-4) var(--space-1);
   border-radius: var(--radius-md);
@@ -102,8 +120,6 @@
 }
 
 .refine__busy-text {
-  flex: 1;
-  min-width: 0;
   color: var(--color-text-secondary);
 }
 
@@ -125,9 +141,6 @@
 }
 
 .refine__result {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   padding: var(--space-2) var(--space-1) var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
@@ -142,9 +155,9 @@
 }
 
 .refine__result-text {
-  flex: 1;
   display: grid;
-  min-width: 0;
+  /* A long word breaks instead of widening the column. */
+  grid-template-columns: minmax(0, 1fr);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
   color: var(--color-text-secondary);
