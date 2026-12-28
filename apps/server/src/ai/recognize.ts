@@ -220,7 +220,11 @@ export function recognizeMeal(
     (output) => {
       // The hints stay on the dishes until the route applies the user's shares (ADR-0039 §3).
       const rows = output.dishes.map(({ mayContain: raw, ...d }) => {
-        const mayContain = sanitizeMayContain(raw, diet);
+        const mayContain = sanitizeMayContain(raw, diet, {
+          name: d.name,
+          food: d.food,
+          whole: output.plates[d.plate]?.name,
+        });
         const dish = sanitizePackageDish(d, barcodes);
         // A package, read by its label or code, is never matched with the food database (ADR-0056 §2).
         const pack = !!d.barcode || !!d.printedBarcode || d.label === true;

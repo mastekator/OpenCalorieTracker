@@ -119,7 +119,8 @@ const calls: [string, () => Promise<unknown>][] = [
       console.log(
         `live-contract recognize diet ingredients=${dishes.map((d) => d.ingredients?.length ?? 0)}`,
       );
-      // Prompt 26 lost this mark before the diet rule was fixed (OCT-1236).
+      // Prompt 26 lost this mark before the diet rule was fixed (OCT-1236). Since ADR-0088 the server adds
+      // it to pasta itself, so this checks the final mark and no longer shows that the model missed it.
       if (!dishes.some((d) => d.mayContain?.items.includes('gluten')))
         throw new Error('recognize diet: pasta came without the gluten mark');
     },

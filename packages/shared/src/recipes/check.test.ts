@@ -88,6 +88,20 @@ describe('recipeCheckItems (ADR-0078 §4)', () => {
     });
   });
 
+  it.each([
+    ['no gluten', 'gluten'],
+    ['без глютена', 'глютен'],
+    ['целиакия', 'целиакия'],
+  ])('«%s» gives one gluten reason (ADR-0088 §1)', (text, word) => {
+    const mark = { items: ['gluten'], allergy: true };
+    for (const r of [
+      { keys: ['gluten'] },
+      { custom: [word] },
+      { keys: ['gluten'], custom: [word] },
+    ])
+      expect(one(r, custom(text))).toEqual({ mark });
+  });
+
   it('ignores blank words and repeats; an allergy in the own text marks it so', () => {
     expect(one({ custom: ['', ' '] }, custom('no nuts'))).toEqual({});
     expect(

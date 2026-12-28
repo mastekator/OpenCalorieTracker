@@ -3,9 +3,11 @@ import { nameKey } from '../meals.js';
 import {
   ALLERGY_RE,
   dietKeys,
+  foodWords,
   MAY_CONTAIN_ITEM_MAX,
   MAY_CONTAIN_KEYS,
   MAY_CONTAIN_MAX,
+  onlyGluten,
   type MayContain,
 } from '../norm/may-contain.js';
 import type { Diet } from '../norm/schemas.js';
@@ -67,23 +69,6 @@ export function recipeCheckState(
   return key(check.diet) === key(diet) ? 'fresh' : 'diet_changed';
 }
 
-// Say nothing about the food, so they never make a match: negations, prepositions, conjunctions.
-const STOP_WORDS = new Set(
-  (
-    'без не нет ни в во на с со от к ко из у о об по для до и или а но ' +
-    'no not non without free of in on to with from for at by and or but the a an'
-  ).split(' '),
-);
-
-/** Words worth comparing, as written; "allergy" and the like name no food. */
-const foodWords = (text: string) =>
-  text
-    .normalize('NFC')
-    .split(/[^\p{L}\p{N}\p{M}]+/u)
-    .filter(
-      (w) => w && !STOP_WORDS.has(w.toLowerCase()) && !ALLERGY_RE.test(w),
-    );
-
 /** Two forms of one word by their common start: "орехи" and "орехов" (ADR-0078 §4). */
 function sameWord(a: string, b: string) {
   const [x, y] = [a, b].map((w) => w.toLowerCase().replaceAll('ё', 'е'));
@@ -116,6 +101,11 @@ function judge(row: ModelRow | undefined, diet: Diet) {
   }
   for (const raw of words) {
     if (!raw.trim()) continue;
+    // The own text about gluten is the same category, so it is never listed twice (ADR-0088 §1).
+    if (allowed.includes('gluten') && onlyGluten(raw)) {
+      keys.add('gluten');
+      continue;
+    }
     const text = foodWords(raw)
       .filter((w) => own.some((o) => sameWord(w, o)))
       .join(' ')
