@@ -1,9 +1,7 @@
 .edible {
   display: grid;
-  grid-template-columns: minmax(
-    0,
-    1fr
-  ); /* long labels wrap instead of widening the sheet (OCT-1438) */
+  /* Long labels wrap instead of widening the sheet (OCT-1438). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 

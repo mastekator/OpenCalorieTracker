@@ -1,11 +1,13 @@
 .list-row.ingredient-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap; /* large text: the weight goes under the name (OCT-1438) */
   align-items: center;
   column-gap: var(--space-3);
 }
 
 .ingredient-row__main {
+  flex: 1 1 7em; /* fits the longest word of the kcal line */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -18,6 +20,10 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.ingredient-row__grams {
+  margin-inline-start: auto;
 }
 
 .ingredient-row__name {
@@ -49,8 +55,8 @@
 }
 
 .ingredient-row__error {
-  grid-column: 1 / -1;
-  justify-self: end;
+  flex: 1 0 100%;
+  justify-content: flex-end;
 }
 
 /* The AI couldn't estimate it (OCT-160 §9): warning-soft, the reason under the row. */
@@ -59,7 +65,7 @@
 }
 
 .ingredient-row__unsure {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
   display: flex;
   gap: var(--space-2);
   margin: 0;
