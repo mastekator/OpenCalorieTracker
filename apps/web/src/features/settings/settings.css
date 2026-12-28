@@ -115,8 +115,21 @@
   }
 }
 
+/* OCT-1386: when little room is left, the name goes under the source, not out of sight behind it. */
+.import__file-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.import__file-source {
+  white-space: pre-wrap;
+}
+
 /* OCT-1093 Y4: an 80-character file name stays one line. */
 .import__file-name {
+  flex: 1 1 6em;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -177,6 +190,7 @@
 
 .import__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -195,7 +209,8 @@
 
 .import__sum {
   display: flex;
-  gap: var(--space-6);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
   color: var(--color-text-secondary);
   font-size: var(--text-footnote-size);
 }
