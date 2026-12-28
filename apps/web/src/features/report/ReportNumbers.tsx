@@ -210,9 +210,7 @@ export function ReportNumbers({
               >
                 <p className="report-numbers__sum">{activity.sum}</p>
                 {activity.bars.length > 0 && (
-                  <div className="report-numbers__bars">
-                    <Compare rows={activity.bars} activity />
-                  </div>
+                  <Compare rows={activity.bars} activity />
                 )}
                 <p className="wcard__note">
                   {[activity.days, t(healthKey('activity_how'))]

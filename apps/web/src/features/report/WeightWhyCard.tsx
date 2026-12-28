@@ -87,25 +87,27 @@ export function Compare({
 }) {
   const max = Math.max(...rows.map((r) => Math.abs(r.value)));
   return (
-    <dl
-      className={`weight-why__compare${activity ? ' weight-why__compare--activity' : ''}`}
-    >
-      {rows.map((r) => (
-        <div key={r.label}>
-          <dt>{r.label}</dt>
-          <dd>
-            <span className="weight-why__track" aria-hidden="true">
-              <i
-                style={{
-                  width: `${max ? (Math.abs(r.value) / max) * 100 : 0}%`,
-                }}
-              />
-            </span>
-            {r.text}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="weight-why__compare-box">
+      <dl
+        className={`weight-why__compare${activity ? ' weight-why__compare--activity' : ''}`}
+      >
+        {rows.map((r) => (
+          <div key={r.label}>
+            <dt>{r.label}</dt>
+            <dd>
+              <span className="weight-why__track" aria-hidden="true">
+                <i
+                  style={{
+                    width: `${max ? (Math.abs(r.value) / max) * 100 : 0}%`,
+                  }}
+                />
+              </span>
+              {r.text}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
