@@ -33,6 +33,58 @@ async function tabThrough(page: Page, field: Locator, browserName: string) {
   }
 }
 
+/** How much of the ring the sheet cuts off, by side; empty when it is seen whole. */
+const cut = (field: Locator) =>
+  field.evaluate((input) => {
+    const seen =
+      getComputedStyle(input).opacity === '0' ? input.parentElement! : input;
+    const css = getComputedStyle(seen);
+    const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+    const box = seen.getBoundingClientRect();
+    const body = input.closest('.sheet__body')!;
+    const view = body.getBoundingClientRect();
+    const sides = {
+      top: view.top - (box.top - ring),
+      bottom: box.bottom + ring - view.bottom,
+      left: view.left - (box.left - ring),
+      right: box.right + ring - (view.left + body.clientWidth),
+    };
+    // Half a pixel for fractional positions.
+    return Object.entries(sides)
+      .filter(([, px]) => px > 0.5)
+      .map(([side, px]) => `${side} ${px.toFixed(1)}`);
+  });
+
+/** Tabs to the field in its sheet both ways, at window heights that put it at either edge. */
+async function ringInSheet(page: Page, field: Locator, browserName: string) {
+  const alt = browserName === 'webkit' ? 'Alt+' : '';
+  await expect(field).toBeVisible();
+  const cuts: string[] = [];
+  for (const width of [320, 390])
+    for (let height = 300; height <= 620; height += 40) {
+      await page.setViewportSize({ width, height });
+      for (const key of [`${alt}Tab`, `${alt}Shift+Tab`]) {
+        // Out of the field first, then around the sheet until it is back.
+        for (let i = 0; i < 12 && (await focused(field)); i++)
+          await page.keyboard.press(key);
+        for (let i = 0; i < 80 && !(await focused(field)); i++)
+          await page.keyboard.press(key);
+        await expect(field).toBeFocused();
+        for (let part = 1; await focused(field); part++) {
+          expect(part).toBeLessThan(12);
+          for (const side of await cut(field))
+            cuts.push(`${width}x${height} ${key}, part ${part}: ${side}`);
+          await page.keyboard.press(key);
+        }
+      }
+      const wide = await page
+        .locator('.sheet__body')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(wide, `${width}x${height}`).toBe(0);
+    }
+  expect(cuts).toEqual([]);
+}
+
 async function post(page: Page, path: string, data: unknown) {
   const res = await page.request.post(path, { data });
   expect(res.ok(), await res.text()).toBe(true);
@@ -89,7 +141,7 @@ test('the time of a new meal on a past day', async ({ page, browserName }) => {
   await tabThrough(page, page.locator('.meal-edit__when input'), browserName);
 });
 
-test('the time of a serving', async ({ page, browserName }) => {
+async function openServing(page: Page) {
   await register(page);
   await post(page, '/api/recipes', {
     name: 'Soup',
@@ -105,17 +157,39 @@ test('the time of a serving', async ({ page, browserName }) => {
   await page.goto('/kitchen');
   await page.getByRole('link', { name: /Soup/ }).click();
   await page.getByRole('button', { name: 'Log a serving' }).click();
-  await tabThrough(page, page.locator('.portion__when input'), browserName);
+  return page.locator('.portion__when input');
+}
+
+test('the time of a serving', async ({ page, browserName }) => {
+  await tabThrough(page, await openServing(page), browserName);
 });
+
+test('the sheet of a serving shows the whole ring', async ({
+  page,
+  browserName,
+}) => {
+  await ringInSheet(page, await openServing(page), browserName);
+});
+
+async function openWebhook(page: Page) {
+  await register(page);
+  await page.goto('/settings/integrations/webhooks');
+  await page.getByRole('button', { name: 'Add webhook' }).click();
+  return page.getByLabel('Day closed at');
+}
 
 test('the times of a webhook, which are not transparent', async ({
   page,
   browserName,
 }) => {
-  await register(page);
-  await page.goto('/settings/integrations/webhooks');
-  await page.getByRole('button', { name: 'Add webhook' }).click();
-  await tabThrough(page, page.getByLabel('Day closed at'), browserName);
+  await tabThrough(page, await openWebhook(page), browserName);
+});
+
+test('the sheet of a webhook shows the whole ring', async ({
+  page,
+  browserName,
+}) => {
+  await ringInSheet(page, await openWebhook(page), browserName);
 });
 
 test('a click shows no ring', async ({ page }) => {
