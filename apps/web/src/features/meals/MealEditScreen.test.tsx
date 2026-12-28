@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { useLocation } from 'wouter';
 import { mergePackages } from '@oct/shared';
 import type {
@@ -25,6 +25,7 @@ import { renderLoaded } from '../../test-utils';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import { MAGIC, QUESTION_CASES } from './questions.fixtures';
 import type { HistoryDish } from '../../data/DataContext';
 import { MealEditScreen } from './MealEditScreen';
 import type { Recognized } from './refine';
@@ -1623,15 +1624,34 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     waterEnabled: boolean,
     dishes: Parameters<typeof MealEditScreen>[0]['dishes'] = [buckwheat, latte],
     onSaveDrink?: Parameters<typeof MealEditScreen>[0]['onSaveDrink'],
+    props?: Partial<Parameters<typeof MealEditScreen>[0]>,
   ) {
     const onSave = vi.fn(
       async (input: MealInput, photo?: Blob, drinks?: unknown[]) =>
         void [input, photo, drinks],
     );
+    // A saved drink comes to the list, as from the copy on the device.
+    const Screen = (p: Parameters<typeof MealEditScreen>[0]) => {
+      const [ownDrinks, setOwnDrinks] = useState(p.ownDrinks ?? []);
+      return (
+        <MealEditScreen
+          {...p}
+          ownDrinks={ownDrinks}
+          onSaveDrink={
+            p.onSaveDrink &&
+            (async (input) => {
+              const drink = await p.onSaveDrink!(input);
+              setOwnDrinks((all) => [...all, drink]);
+              return drink;
+            })
+          }
+        />
+      );
+    };
     await renderLoaded(
       <I18nProvider>
         <ToastProvider>
-          <MealEditScreen
+          <Screen
             dishes={dishes}
             photoId="p1"
             units="metric"
@@ -1640,6 +1660,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
             now={() => new Date(2026, 10, 15, 13, 24)}
             waterEnabled={waterEnabled}
             onSaveDrink={onSaveDrink}
+            {...props}
           />
         </ToastProvider>
       </I18nProvider>,
@@ -1846,13 +1867,23 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
         }),
       );
       expect(await screen.findByText('In my drinks')).toBeTruthy();
+      // The button is gone: the focus is on its row, not on <body>.
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(
+        'Edit Latte',
+      );
       // Saved once: no second button to make a duplicate.
       expect(screen.queryByRole('button', { name: /to my drinks/ })).toBeNull();
       const { input, drinks } = await save();
       // ADR-0008: the meal keeps the review photo, the drink has its own d1.
       expect(input).toMatchObject({ photoId: 'p1' });
       expect(input.items.map((i) => i.name)).toEqual(['Buckwheat']);
-      expect(drinks).toEqual([{ ml: 250, drinkKey: 'custom:9' }]);
+      expect(drinks).toEqual([
+        {
+          ml: 250,
+          drinkKey: 'custom:9',
+          snapshot: expect.objectContaining({ name: 'Latte', kcal: 120 }),
+        },
+      ]);
     });
 
     it('E-2: no amount recognised — per 100 ml waits for the typed amount', async () => {
@@ -1895,6 +1926,176 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
           .disabled,
       ).toBe(true);
       vi.restoreAllMocks();
+    });
+
+    describe('the link to an own drink (ADR-0062 §3a)', () => {
+      const { dishes, questions } = QUESTION_CASES.own;
+      const openOwn = (
+        props?: Partial<Parameters<typeof MealEditScreen>[0]>,
+        water = true,
+      ) => {
+        vi.stubGlobal('fetch', photos());
+        return open(water, dishes, own, {
+          questions,
+          ownDrinks: [MAGIC],
+          recognition: 'ready',
+          ...props,
+        });
+      };
+      const pick = (name: RegExp) =>
+        fireEvent.click(screen.getByRole('radio', { name }));
+      const label = () => !!screen.queryByText('In my drinks');
+      const button = () =>
+        !!screen.queryByRole('button', { name: /^Save to my drinks/ });
+      const rename = (from: string, to: string) => {
+        fireEvent.click(screen.getByRole('button', { name: `Edit ${from}` }));
+        fireEvent.change(sheet().getByRole('textbox', { name: 'Name' }), {
+          target: { value: to },
+        });
+        fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+      };
+
+      it('its option: custom:<id> with the numbers on the screen, its picture and water flag', async () => {
+        const save = await openOwn();
+        expect([label(), button()]).toEqual([false, true]);
+        pick(/^Magic coffee/);
+        expect([label(), button()]).toEqual([true, false]);
+        const { input, drinks } = await save();
+        expect(input.items).toEqual([]);
+        expect(drinks).toEqual([
+          {
+            ml: 160,
+            drinkKey: 'custom:9',
+            snapshot: {
+              name: 'Magic coffee',
+              illustration: 'drinks',
+              kcal: 90,
+              proteinG: 5,
+              fatG: 5,
+              carbsG: 7,
+              countsWater: false,
+            },
+          },
+        ]);
+      });
+
+      it.each([
+        ['no answer', () => {}],
+        [
+          'back to the guess',
+          () => {
+            pick(/^Magic coffee/);
+            pick(/^Cappuccino/);
+          },
+        ],
+      ])('%s: the entry from the photo, no link', async (_, act) => {
+        const save = await openOwn();
+        act();
+        expect([label(), button()]).toEqual([false, true]);
+        const { drinks } = await save();
+        expect(drinks).toEqual([
+          {
+            ml: 220,
+            photo: expect.objectContaining({ name: 'Cappuccino', kcal: 110 }),
+          },
+        ]);
+      });
+
+      it('«Undo» brings the row back with its link', async () => {
+        const save = await openOwn();
+        pick(/^Magic coffee/);
+        pick(/^Latte/);
+        expect(label()).toBe(false);
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(label()).toBe(true);
+        expect((await save()).drinks).toEqual([
+          expect.objectContaining({ ml: 160, drinkKey: 'custom:9' }),
+        ]);
+      });
+
+      it('another volume keeps the link and recounts the numbers', async () => {
+        const save = await openOwn();
+        pick(/^Magic coffee/);
+        fireEvent.change(
+          screen.getByRole('textbox', { name: 'Volume of Magic coffee' }),
+          { target: { value: '320' } },
+        );
+        expect(label()).toBe(true);
+        expect((await save()).drinks).toEqual([
+          expect.objectContaining({
+            ml: 320,
+            drinkKey: 'custom:9',
+            snapshot: expect.objectContaining({ kcal: 180, carbsG: 14 }),
+          }),
+        ]);
+      });
+
+      it('another name drops the link', async () => {
+        const save = await openOwn();
+        pick(/^Magic coffee/);
+        rename('Magic coffee', 'Mocha');
+        expect([label(), button()]).toEqual([false, true]);
+        expect((await save()).drinks).toEqual([
+          { ml: 160, photo: expect.objectContaining({ name: 'Mocha' }) },
+        ]);
+      });
+
+      it('the name alone says «In my drinks», the entry stays from the photo', async () => {
+        const save = await openOwn({
+          ownDrinks: [{ ...MAGIC, name: 'cappuccino' }],
+        });
+        expect([label(), button()]).toEqual([true, false]);
+        expect((await save()).drinks).toEqual([
+          { ml: 220, photo: expect.objectContaining({ name: 'Cappuccino' }) },
+        ]);
+      });
+
+      it('saved on this screen, then another option: the option is logged, not the saved drink', async () => {
+        const save = await openOwn();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Save to my drinks: Cappuccino' }),
+        );
+        await act(async () =>
+          fireEvent.click(sheet().getByRole('button', { name: 'Save' })),
+        );
+        expect([label(), button()]).toEqual([true, false]);
+        pick(/^Latte/);
+        expect([label(), button()]).toEqual([false, true]);
+        expect((await save()).drinks).toEqual([
+          {
+            ml: 220,
+            photo: expect.objectContaining({ name: 'Latte', kcal: 130 }),
+          },
+        ]);
+      });
+
+      it('deleted meanwhile: the button is back, the entry keeps the link and the numbers', async () => {
+        const save = await openOwn({ ownDrinks: [] });
+        pick(/^Magic coffee/);
+        expect([label(), button()]).toEqual([false, true]);
+        expect((await save()).drinks).toEqual([
+          expect.objectContaining({
+            ml: 160,
+            drinkKey: 'custom:9',
+            snapshot: expect.objectContaining({ kcal: 90, countsWater: true }),
+          }),
+        ]);
+      });
+
+      it('water off: into the meal with the same numbers, no link', async () => {
+        const save = await openOwn({}, false);
+        pick(/^Magic coffee/);
+        const { input, drinks } = await save();
+        expect(drinks).toEqual([]);
+        expect(input.items).toEqual([
+          expect.objectContaining({
+            name: 'Magic coffee',
+            grams: 160,
+            kcal: 90,
+          }),
+        ]);
+        expect(input.items[0]).not.toHaveProperty('drinkId');
+      });
     });
 
     it('water off: no button', async () => {

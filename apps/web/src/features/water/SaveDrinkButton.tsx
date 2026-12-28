@@ -17,7 +17,9 @@ export function SaveDrinkButton({
   return saved ? (
     <p className="save-drink save-drink--done">
       <Check aria-hidden="true" />
-      {t('water.saved_drink')}
+      <span className="save-drink__sized" data-size={t('water.save_drink')}>
+        <span>{t('water.saved_drink')}</span>
+      </span>
     </p>
   ) : (
     <button

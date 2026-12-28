@@ -1,4 +1,4 @@
-import type { Recipe, Recognition } from '@oct/shared';
+import type { Drink, Recipe, Recognition } from '@oct/shared';
 
 const d = (
   name: string,
@@ -150,6 +150,33 @@ export const QUESTION_CASES = {
       ],
     })),
   },
+  /** OCT-1448: the user's own drink among the options, in its usual volume. */
+  own: {
+    dishes: [
+      {
+        ...d('Cappuccino', 220, 110, 6, 6, 9),
+        confidence: 0.8,
+        unit: 'ml',
+        drink: true,
+      },
+    ],
+    questions: [
+      {
+        dish: 0,
+        text: 'What is it?',
+        guess: 1,
+        what: true,
+        options: [
+          {
+            ...o('Magic coffee', 'Magic coffee', 160, 90, 5, 5, 7),
+            drinkId: 9,
+          },
+          o('Cappuccino', 'Cappuccino', 220, 110, 6, 6, 9),
+          o('Latte', 'Latte', 220, 130, 7, 7, 10),
+        ],
+      },
+    ],
+  },
   /** OCT-1199: «What is it?» about a mixed plate; the options are whole dishes with their own portions. */
   plate: {
     dishes: [
@@ -192,6 +219,21 @@ export const QUESTION_CASES = {
   string,
   Required<Omit<Recognition, 'answeredBy' | 'wholeQuestions'>>
 >;
+
+/** The own drink of the `own` case. */
+export const MAGIC: Drink = {
+  id: 9,
+  name: 'Magic coffee',
+  illustration: 'drinks',
+  kcal: 56.3,
+  proteinG: 3.1,
+  fatG: 3.1,
+  carbsG: 4.4,
+  countsWater: false,
+  photoId: null,
+  defaultMl: 160,
+  deleted: false,
+};
 
 /** K7's recipe, without ingredients: 160 kcal/100 g (ADR-0035 §2). */
 export const CHEESECAKE: Recipe = {

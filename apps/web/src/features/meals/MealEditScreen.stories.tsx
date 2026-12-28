@@ -25,12 +25,14 @@ import {
   LONG_WORD,
   lastWhole,
 } from './parts.fixtures';
-import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
+import { CHEESECAKE, MAGIC, QUESTION_CASES } from './questions.fixtures';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { ideaRows } from '../ideas/draft';
 import { IDEAS } from '../ideas/fixtures';
 
 type Props = ComponentProps<typeof MealEditScreen>;
+
+const LONG_DRINK = 'Ristretto with oat milk and maple syrups';
 
 /** Close navigates like the app, so the leave guard asks (4.7); `leave` opens it, `deleteAll` shows 4.6. */
 function Screen({
@@ -183,6 +185,77 @@ const saveDrinks: Story = {
 };
 export const SaveDrinks: Story = saveDrinks;
 export const SaveDrinksDark: Story = { ...saveDrinks, globals: dark };
+
+/**
+ * OCT-1453: «In my drinks» takes the place of the button, two lines on a narrow phone with large
+ * text included: the options under it stay where they are.
+ */
+const ownDrink: Story = {
+  args: {
+    ...QUESTION_CASES.own,
+    waterEnabled: true,
+    recognition: 'ready',
+    onSaveDrink: fn(),
+    ownDrinks: [MAGIC],
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const [own, , other] = await c.findAllByRole('radio', {
+      name: /Magic|Cappuccino|Latte|Ristretto/,
+    });
+    const height = () =>
+      canvasElement.querySelector('.save-drink')!.getBoundingClientRect()
+        .height;
+    const button = height();
+    await fireEvent.click(own!);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.save-drink--done')).toBeTruthy(),
+    );
+    await expect(height()).toBeCloseTo(button, 0);
+    await fireEvent.click(other!);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.save-drink--done')).toBeNull(),
+    );
+    await fireEvent.click(own!);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.save-drink--done')).toBeTruthy(),
+    );
+    await expect(pastWindow(canvasElement, '.save-drink, .dish-row')).toEqual(
+      [],
+    );
+  },
+};
+const small = { viewport: { value: 'phone320' } };
+export const OwnDrink: Story = ownDrink;
+export const OwnDrinkDark: Story = { ...ownDrink, globals: dark };
+/** A 40-character name and huge numbers. */
+const ownLong: Story = {
+  ...ownDrink,
+  args: {
+    ...ownDrink.args,
+    questions: QUESTION_CASES.own.questions.map((q) => ({
+      ...q,
+      options: q.options.map((o, i) =>
+        i
+          ? o
+          : {
+              ...o,
+              label: LONG_DRINK,
+              name: LONG_DRINK,
+              grams: 5000,
+              kcal: 12000,
+            },
+      ),
+    })),
+    ownDrinks: [{ ...MAGIC, name: LONG_DRINK }],
+  },
+  decorators: [largerText],
+};
+export const OwnDrinkLongLargeText: Story = { ...ownLong, globals: small };
+export const OwnDrinkLongLargeTextRussianDark: Story = {
+  ...ownLong,
+  globals: { ...small, ...dark, locale: 'ru' },
+};
 
 /**
  * OCT-313 §2: a package found by barcode, an own product and a label beside the AI's dish —
