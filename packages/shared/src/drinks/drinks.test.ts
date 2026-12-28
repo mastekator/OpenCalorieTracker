@@ -12,6 +12,7 @@ import {
   entryFrom,
   favoriteDrinksSchema,
   looksLikeDrink,
+  findOwnDrink,
   photoDrinkHint,
   recipeDrinkEntry,
   waterGoalOn,
@@ -467,6 +468,33 @@ describe('ADR-0046 helpers', () => {
         today,
       }),
     ).toEqual(['water', 'kefir', 'custom:3', 'recipe:1', 'recipe:2']);
+  });
+
+  describe('findOwnDrink', () => {
+    it('compares by `nameKey` of the first 40 characters, skips deleted', () => {
+      const long = 'x'.repeat(40);
+      const drinks = [
+        { id: 1, name: 'Magic coffee' },
+        { id: 2, name: long },
+        { id: 3, name: 'Kvass', deleted: true },
+      ];
+      expect(findOwnDrink(' MAGIC  coffee ', drinks)?.id).toBe(1);
+      expect(findOwnDrink(`${long} with milk`, drinks)?.id).toBe(2);
+      expect(findOwnDrink('Kvass', drinks)).toBeUndefined();
+      expect(findOwnDrink('Magic', drinks)).toBeUndefined();
+    });
+
+    it('takes the last changed of several, then the larger id', () => {
+      const name = 'Latte';
+      const pick = (...drinks: { id: number; updatedAt?: number }[]) =>
+        findOwnDrink(
+          name,
+          drinks.map((x) => ({ ...x, name })),
+        )?.id;
+      expect(pick({ id: 1, updatedAt: 5 }, { id: 2, updatedAt: 4 })).toBe(1);
+      expect(pick({ id: 1, updatedAt: 5 }, { id: 2 })).toBe(1);
+      expect(pick({ id: 1 }, { id: 2 })).toBe(2);
+    });
   });
 
   describe('photoDrinkHint', () => {

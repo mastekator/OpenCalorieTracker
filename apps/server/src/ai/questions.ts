@@ -1,10 +1,12 @@
 import {
+  DRINK_ML,
+  findOwnDrink,
   nameKey,
   questionMatters,
   type AiQuestion,
   type RecognizedDish,
 } from '@oct/shared';
-import { sanitizeDish } from './recognize.js';
+import { sanitizeDish, type SanitizedPackageDish } from './recognize.js';
 
 /** Prompt rules for AI questions, shared by recognition and refining (ADR-0020 §4). */
 export const QUESTIONS_PROMPT = `For every dish set "confusedWith": the name of another dish that looks the same on a photo but is made differently or has other ingredients. It never changes "name", which stays your best answer.
@@ -44,7 +46,11 @@ export interface RecipeName {
 
 /** A user's drink: its numbers are per 100 ml (ADR-0062 §3). */
 export interface OwnDrink {
+  id: number;
   name: string;
+  /** The usual volume; null: the volume on the photo. */
+  defaultMl: number | null;
+  updatedAt?: number;
   kcal: number;
   proteinG: number;
   fatG: number;
@@ -84,6 +90,12 @@ function keyed<T extends { name: string }>(items: T[]) {
 }
 const MAX_OPTIONS = 4;
 
+/** The server's own question about a drink named like one of the user's (ADR-0062 §3). */
+const OWN_DRINK_TEXT: Record<string, string> = {
+  en: 'Is this your drink?',
+  ru: 'Это ваш напиток?',
+};
+
 /** Cuts to `max` characters (code points), trimmed. */
 const cut = (s: string, max: number) =>
   Array.from(s.trim()).slice(0, max).join('').trim();
@@ -102,9 +114,15 @@ const kcalGap = (q: AiQuestion) =>
  * Cuts lengths; option numbers go through `sanitizeDish`.
  * A recipe option is matched to `recipes` by `nameKey` and gets its `recipeId` and name; an unknown
  * one is dropped. The guess must stay and must not be a recipe; a recipe option always matters (ADR-0035 §5).
- * An own drink option is matched to `drinks` the same way and only on a drink; its numbers are the saved
- * per 100 ml × the dish's volume. Own drinks go first, one per drink, never the guess, always matter,
- * and get «(mine)» when the guess has the same name (ADR-0062 §3).
+ * Own drinks (ADR-0062 §3), only on a dish that is a drink:
+ * - an option is one by `ownDrink`, in «What is it?» also by its name unless it is a recipe; an unknown
+ *   `ownDrink` is dropped. Its numbers are the saved per 100 ml × its usual volume, else the dish's;
+ * - they go first, one per drink, always matter, and get «(mine)» when the guess has the same name;
+ * - the guess always stays the photo's: its `ownDrink` is ignored, and in «What is it?» that drink, or
+ *   the one named like the dish, is added as an option;
+ * - the other «What is it?» options but recipes take the dish's volume;
+ * - a dish named like an own drink and left without a «What is it?» gets the server's (`app`), unless
+ *   it is a package: the client puts the product's numbers there after the answer.
  */
 export function sanitizeQuestions(
   questions: AiQuestion[] | undefined,
@@ -125,53 +143,65 @@ export function sanitizeQuestions(
   const drop = (code: string) => {
     if (stats) stats.drop[code] = (stats.drop[code] ?? 0) + 1;
   };
-  // The lists are last-used first, so the first item with a key wins.
+  // The list is last-used first, so the first item with a key wins.
   const byKey = keyed(recipes);
-  const drinkByKey = keyed(drinks);
   const mine = locale === 'ru' ? ' (мой)' : ' (mine)';
   const result: AiQuestion[] = [];
-  for (const q of questions ?? []) {
+  const add = (q: AiQuestion, app = false) => {
     const dish = dishes[q.dish];
-    if (!Number.isInteger(q.dish) || !dish) {
-      drop('dish_range');
-      continue;
-    }
-    if (isFixed(dish)) {
-      drop('dish_fixed');
-      continue;
-    }
-    if (q.what && dish.named) {
-      drop('what_named');
-      continue;
-    }
+    if (!Number.isInteger(q.dish) || !dish) return drop('dish_range');
+    if (isFixed(dish)) return drop('dish_fixed');
+    if (q.what && dish.named) return drop('what_named');
     const text = cut(q.text, 60);
-    const ownKeys = new Set<string>();
-    const kept = q.options.flatMap((o, i) => {
+    const findOwn = (name: string | null | undefined) =>
+      dish.drink && name?.trim() ? findOwnDrink(name, drinks) : undefined;
+    const inputs = q.options.map((o, i) => ({
+      o,
+      i,
+      own:
+        i === q.guess
+          ? undefined
+          : (findOwn(o.ownDrink) ??
+            (q.what && !o.recipe?.trim() ? findOwn(o.name) : undefined)),
+    }));
+    const photo = q.options[q.guess];
+    if (q.what && photo)
+      for (const name of [photo.ownDrink, photo.name, dish.name]) {
+        const own = findOwn(name);
+        if (own && !inputs.some((k) => k.own?.id === own.id))
+          inputs.unshift({ o: { ...photo, label: own.name }, i: -1, own });
+      }
+    const ownIds = new Set<number>();
+    const kept = inputs.flatMap(({ o, i, own }) => {
       // An empty name means "not a recipe" or "not a drink", not an invented one.
-      const own = o.ownDrink?.trim()
-        ? dish.drink
-          ? drinkByKey.get(nameKey(o.ownDrink))
-          : undefined
-        : null;
-      if (own === undefined) return [];
+      if (!own && i !== q.guess && o.ownDrink?.trim()) return [];
       if (own) {
-        if (ownKeys.has(nameKey(own.name))) return [];
-        ownKeys.add(nameKey(own.name));
+        if (ownIds.has(own.id)) return [];
+        ownIds.add(own.id);
       }
       const recipe =
         !own && o.recipe?.trim() ? byKey.get(nameKey(o.recipe)) : null;
       if (recipe === undefined) return [];
+      const onPhoto = q.what && dish.drink && !own && !recipe;
+      // Before `sanitizeDish`, which makes 0 a gram.
+      if (onPhoto && !(o.grams > 0)) return [];
       // Grams of a drink are its millilitres (ADR-0038 §3).
-      const per = dish.grams / 100;
+      const grams = own
+        ? (own.defaultMl ?? dish.grams)
+        : onPhoto && dish.grams >= DRINK_ML.min
+          ? dish.grams
+          : o.grams;
+      // An own drink's numbers are per 100 ml, an option's are for its own weight.
+      const from = own ?? o;
+      const per = own ? grams / 100 : grams === o.grams ? 1 : grams / o.grams;
       const s = sanitizeDish({
         ...o,
-        ...(own && {
-          grams: dish.grams,
-          kcal: own.kcal * per,
-          proteinG: own.proteinG * per,
-          fatG: own.fatG * per,
-          carbsG: own.carbsG * per,
-        }),
+        grams,
+        kcal: from.kcal * per,
+        proteinG: from.proteinG * per,
+        fatG: from.fatG * per,
+        carbsG: from.carbsG * per,
+        ...(typeof o.fiberG === 'number' && { fiberG: o.fiberG * per }),
         confidence: 1,
       });
       return [
@@ -191,6 +221,7 @@ export function sanitizeQuestions(
               !recipe &&
               typeof s.fiberG === 'number' && { fiberG: s.fiberG }),
             ...(recipe && { recipeId: recipe.id }),
+            ...(own && { drinkId: own.id }),
           },
         },
       ];
@@ -205,9 +236,7 @@ export function sanitizeQuestions(
     if (guessed && !top.includes(guessed)) top[MAX_OPTIONS - 1] = guessed;
     const guess = guessed ? top.indexOf(guessed) : -1;
     const options = top.map((k) =>
-      k.own &&
-      guessed &&
-      nameKey(k.option.name) === nameKey(guessed.option.name)
+      k.own && guessed && findOwnDrink(guessed.option.name, [k.option])
         ? { ...k.option, label: cut(k.option.label, 25 - mine.length) + mine }
         : k.option,
     );
@@ -221,31 +250,50 @@ export function sanitizeQuestions(
             ? 'no_guess'
             : options[guess]!.recipeId !== undefined
               ? 'guess_recipe'
-              : guessed!.own
-                ? 'guess_own'
-                : q.what
-                  ? // An own drink differs from a same-named guess: its label says so.
-                    new Set(
-                      top.map((k) => `${k.own}:${nameKey(k.option.name)}`),
-                    ).size < 2 && 'what_same_names'
-                  : !top.some(
-                      (k) =>
-                        k.own ||
-                        k.option.recipeId !== undefined ||
-                        questionMatters(dish, k.option),
-                    ) && 'below_threshold';
-    if (why) {
-      drop(why);
-      continue;
-    }
+              : q.what
+                ? // An own drink differs from a same-named guess: its label says so.
+                  new Set(top.map((k) => `${k.own}:${nameKey(k.option.name)}`))
+                    .size < 2 && 'what_same_names'
+                : !top.some(
+                    (k) =>
+                      k.own ||
+                      k.option.recipeId !== undefined ||
+                      questionMatters(dish, k.option),
+                  ) && 'below_threshold';
+    if (why) return drop(why);
     result.push({
       dish: q.dish,
       text,
       guess,
       ...(q.what && { what: true }),
+      ...(app && { app: true }),
       options,
     });
-  }
+  };
+  for (const q of questions ?? []) add(q);
+  dishes.forEach((dish, i) => {
+    const pack: Partial<SanitizedPackageDish> = dish;
+    if (
+      !dish.drink ||
+      dish.grams < DRINK_ML.min ||
+      dish.named ||
+      isFixed(dish) ||
+      pack.barcode ||
+      pack.printedBarcode ||
+      pack.label ||
+      result.some((q) => q.what && q.dish === i) ||
+      !findOwnDrink(dish.name, drinks)
+    )
+      return;
+    const { name, grams, kcal, proteinG, fatG, carbsG, fiberG } = dish;
+    // One option, the photo's: `add` puts the own drink of the same name before it.
+    const option = {
+      ...{ label: name, name, grams, kcal, proteinG, fatG, carbsG },
+      ...(typeof fiberG === 'number' && { fiberG }),
+    };
+    const text = OWN_DRINK_TEXT[locale] ?? OWN_DRINK_TEXT.en!;
+    add({ dish: i, text, guess: 0, what: true, options: [option] }, true);
+  });
   // Sorted before the cut: «What is it?» first, its kcal gap is often small; then the largest gaps (ADR-0062 §2).
   const asked = new Set<number>();
   const out: AiQuestion[] = [];

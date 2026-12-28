@@ -41,7 +41,8 @@ import { bumpRev } from '../sync/rev.js';
 export const ownDrinks = (db: Database, userId: number) =>
   db
     .prepare(
-      `SELECT name, kcal, protein_g AS proteinG, fat_g AS fatG, carbs_g AS carbsG
+      `SELECT id, name, default_ml AS defaultMl, updated_at AS updatedAt,
+         kcal, protein_g AS proteinG, fat_g AS fatG, carbs_g AS carbsG
        FROM drinks WHERE user_id = ? AND deleted = 0 ORDER BY updated_at DESC, id DESC LIMIT 100`,
     )
     .all(userId) as OwnDrink[];

@@ -1303,6 +1303,33 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     expect(used.content[0].text).toContain('at key');
   });
 
+  it('shows an entry of an own drink with the numbers it was logged with (ADR-0062 §3a)', async () => {
+    const t = await writer();
+    const per100 = { kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 };
+    const look = { illustration: 'coffee', countsWater: true };
+    const made = await t.call('POST', '/api/drinks', {
+      ...{ name: 'Magic coffee', defaultMl: 160 },
+      ...per100,
+      ...look,
+    });
+    const { id } = (await made.json()) as { id: number };
+    const logged = await t.call('POST', '/api/drink-entries', {
+      clientId: crypto.randomUUID(),
+      ...{ date: serverToday(), takenAt: new Date().toISOString() },
+      ...{ ml: 160, drinkKey: `custom:${id}` },
+      snapshot: {
+        ...{ name: 'Magic coffee', kcal: 77, proteinG: 4 },
+        ...{ fatG: 4, carbsG: 6 },
+        ...look,
+      },
+    });
+    expect(logged.status).toBe(201);
+    const day = await t.tool('get_day', { date: serverToday() });
+    expect(day.water.drinks).toMatchObject([
+      { name: 'Magic coffee', volume: 160, kcal: 77 },
+    ]);
+  });
+
   it('marks only own supplements, once per key', async () => {
     const t = await writer();
     const id = Number(
