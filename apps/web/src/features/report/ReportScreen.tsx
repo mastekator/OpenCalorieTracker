@@ -396,6 +396,7 @@ function Draft({
   // «Data in the report»: until the settings load nothing personal is shown.
   const settings = useSettings();
   const withWeight = !!settings && settings.reportWeight !== false;
+  const withBody = withWeight && settings.reportBody !== false;
   const withProfile = !!settings && settings.reportProfile !== false;
   const withActivity = !!settings && settings.reportActivity !== false;
   const energy = useEnergyDays(addDays(from, -ACTIVITY_BASELINE_DAYS), to);
@@ -429,6 +430,7 @@ function Draft({
       // shortcut: the local profile has no updated_at, so the draft never marks «norm changed»; the saved report does (OCT-743).
       profileUpdatedOn: null,
       weight: withWeight,
+      body: withBody,
       profile: withProfile,
       person: {
         sex: p.sex,
@@ -455,6 +457,7 @@ function Draft({
     profile,
     norm,
     withWeight,
+    withBody,
     withProfile,
     withActivity,
   ]);
