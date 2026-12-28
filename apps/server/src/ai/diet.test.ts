@@ -145,7 +145,7 @@ describe('diet hint (ADR-0029 §3)', () => {
     const model = mockModel({
       dishes: [
         { ...egg, mayContain: ['eggs', 'Eggs', 'pork', '/user_diet', 7] },
-        { ...egg, name: 'Toast', mayContain: 'gluten' },
+        { ...egg, name: 'Omelette', mayContain: 'gluten' },
         { ...egg, name: 'Bread', mayContain: ['gluten'] },
       ],
     });
@@ -227,6 +227,60 @@ describe('diet hint (ADR-0029 §3)', () => {
       });
       expect(logs()[2]).toMatch(/ diet=1 result=ok$/);
       expect(logs()[2]).not.toMatch(/vegan|ignore|gluten/);
+    },
+  );
+
+  it.each<[string, Diet]>([
+    ['the item', { ...NO_DIET, avoid: ['gluten_free'] }],
+    ['no gluten', { ...NO_DIET, custom: 'no gluten' }],
+    ['без глютена', { ...NO_DIET, custom: 'без глютена' }],
+  ])(
+    'marks pizza the model left without gluten: %s (ADR-0088)',
+    async (_, d) => {
+      const row = (name: string, plate = -1) => ({
+        ...egg,
+        name,
+        plate,
+        ref: null,
+        mayContain: [],
+      });
+      const answer = {
+        plates: [{ name: 'Пицца' }, { name: 'Gluten-free pizza' }],
+        dishes: [
+          row('Pizza with ham'),
+          row('Тесто', 0),
+          row('Ветчина', 0),
+          row('Dough', 1),
+          row('Cheese', 1),
+        ],
+        questions: [],
+      };
+      const results = [
+        await recognizeMeal(
+          { model: mockModel(answer) },
+          jpeg,
+          'en',
+          undefined,
+          undefined,
+          [],
+          [],
+          d,
+        ),
+        await refineMeal({ model: mockModel(answer) }, input({ diet: d })),
+        await refineMeal(
+          { model: mockModel(answer) },
+          input({ mode: 'again', diet: d }),
+        ),
+      ];
+      const gluten = { items: ['gluten'], allergy: true };
+      for (const r of results)
+        expect(r.dishes.map((x) => x.mayContain)).toEqual([
+          gluten,
+          gluten,
+          undefined,
+          undefined,
+          undefined,
+        ]);
     },
   );
 });
