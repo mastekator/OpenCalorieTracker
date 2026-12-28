@@ -107,6 +107,12 @@ const FOODS = {
 type Food = keyof typeof FOODS;
 type Plate = [MealType, string, [Food, number][]];
 
+/** The lunch that is one dish with parts (ADR-0084). */
+const BOWL = {
+  en: 'Chicken with rice and salad',
+  ru: 'Курица с рисом и салатом',
+};
+
 const breakfasts: [Food, number][][] = [
   [
     ['oatmeal', 250],
@@ -287,7 +293,12 @@ export function seed(today: string, locale: Locale, tzOffsetMin: number) {
         localDate,
         mealType,
         loggedAt: eatenAt,
-        items: foods.map(([food, grams]) => item(food, grams, locale)),
+        items: foods.map(([food, grams]) => ({
+          ...item(food, grams, locale),
+          ...(foods === lunches[0] && {
+            partOf: { id: `bowl-${meals.length}`, name: BOWL[locale] },
+          }),
+        })),
       });
     }
   }

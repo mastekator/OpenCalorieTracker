@@ -20,6 +20,18 @@ describe('demo samples (OCT-608)', () => {
     },
   );
 
+  it('food on one plate is one dish with parts (OCT-1430)', () => {
+    const plates = SAMPLES.map((s) => [
+      ...new Set(sampleAnswer(s, 'en').dishes.map((d) => d.partOf?.name)),
+    ]);
+    expect(plates).toEqual([
+      ['Crepes with salmon and salad'],
+      ['Fried eggs with toast'],
+      [undefined],
+      ['Pilaf with beef and flatbread'],
+    ]);
+  });
+
   it('knows a sample by its file name only', () => {
     expect(sampleOf(new File([''], sampleFileName('snack')))?.file).toBe(
       'banana.jpg',
