@@ -547,6 +547,24 @@ describe('CheckinExplain (OCT-1128)', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it.each(['failed', 'pending'] as const)(
+      'offline, a %s refresh: the old text is marked as changed, no `move` (OCT-1469)',
+      async (status) => {
+        allow(true);
+        await mount({
+          week,
+          online: false,
+          kept: withIt({ status, fingerprint: 'old' }),
+        });
+        await screen.findByText(TEXT.happened);
+        expect(block()!.textContent).toContain(
+          'You can update it when you’re online',
+        );
+        expect(screen.queryByText(MOVE)).toBeNull();
+        expect(posts).toHaveLength(0);
+      },
+    );
+
     it('`move` goes away when the level changed or no step is allowed now', async () => {
       allow(true);
       await mount({

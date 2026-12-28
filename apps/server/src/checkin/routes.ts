@@ -206,6 +206,13 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
           activity,
         });
         const now = Date.now();
+        // What the text is written from; a kept text keeps its own until the new one comes.
+        const source = {
+          fingerprint: checkinFingerprint(checkin, !!activity),
+          locale,
+          useProfile: Number(useProfile),
+          useActivity: Number(!!activity),
+        };
         // A new week overwrites the row: no text, no answerer, `calls = 0` (ADR-0058 §1).
         db.transaction(() =>
           db
@@ -218,17 +225,17 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
                  model = CASE WHEN week = excluded.week THEN model END,
                  calls = CASE WHEN week = excluded.week THEN calls ELSE 0 END,
                  created_at = CASE WHEN week = excluded.week THEN created_at ELSE excluded.created_at END,
-                 week = excluded.week, status = 'pending', error = NULL, fingerprint = excluded.fingerprint,
-                 locale = excluded.locale, use_profile = excluded.use_profile, use_activity = excluded.use_activity,
+                 week = excluded.week, status = 'pending', error = NULL,
+                 fingerprint = CASE WHEN week = excluded.week AND text IS NOT NULL THEN fingerprint ELSE excluded.fingerprint END,
+                 locale = CASE WHEN week = excluded.week AND text IS NOT NULL THEN locale ELSE excluded.locale END,
+                 use_profile = CASE WHEN week = excluded.week AND text IS NOT NULL THEN use_profile ELSE excluded.use_profile END,
+                 use_activity = CASE WHEN week = excluded.week AND text IS NOT NULL THEN use_activity ELSE excluded.use_activity END,
                  updated_at = excluded.updated_at, rev = excluded.rev`,
             )
             .run({
               userId,
               week,
-              fingerprint: checkinFingerprint(checkin, !!activity),
-              locale,
-              useProfile: Number(useProfile),
-              useActivity: Number(!!activity),
+              ...source,
               now,
               rev: bumpRev(db, userId),
             }),
@@ -252,10 +259,15 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
               const by = resolved.answeredBy();
               write(
                 userId,
-                `UPDATE checkin_explanations SET status = 'ready', error = NULL, rev = ?, updated_at = ?, text = ?, provider = ?, model = ? ${pending}`,
+                `UPDATE checkin_explanations SET status = 'ready', error = NULL, rev = ?, updated_at = ?, text = ?, provider = ?, model = ?,
+                 fingerprint = ?, locale = ?, use_profile = ?, use_activity = ? ${pending}`,
                 JSON.stringify(text),
                 by.provider,
                 by.model,
+                source.fingerprint,
+                source.locale,
+                source.useProfile,
+                source.useActivity,
                 week,
               );
             },
