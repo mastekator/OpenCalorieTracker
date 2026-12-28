@@ -15,6 +15,7 @@ import {
   questionSummary,
   readExpected,
   TEST_PHOTOS_DIR,
+  weightCheck,
   type Expected,
 } from './compare.js';
 import { pendingPhotos } from './runner.js';
@@ -522,6 +523,9 @@ describe('expected.json', () => {
     expect(ok({ ...egg, per100: [140, 160], simple: true })).toBe(false);
     expect(ok({ ...egg, ref: 70, food: 'usda:1' })).toBe(false);
     expect(ok({ ...egg, ref: 70, simple: true, food: '173424' })).toBe(false);
+    expect(ok({ ...egg, ref: 70, grams: 50.5 })).toBe(true);
+    expect(ok({ ...egg, ref: 70, grams: 0 })).toBe(false);
+    expect(ok({ ...egg, ref: 70, grams: -5 })).toBe(false);
   });
 
   it('keeps the awaiting cases out of the run until their photo comes', async () => {
@@ -634,6 +638,44 @@ describe('checkBase', () => {
   });
 });
 
+describe('weightCheck', () => {
+  const orange: Expected = {
+    file: 'orange.jpg',
+    level: 'exact',
+    ref: 158,
+    grams: 200,
+    dishes: [{ words: ['orange'] }],
+  };
+  const row = (grams: number) => dish('Orange', 100, 0.96, grams);
+
+  it('signs the deviation of all rows together from the weighed grams', () => {
+    expect(weightCheck(orange, [row(250)])).toEqual({
+      grams: 250,
+      weighed: 200,
+      gramsPct: 25,
+      edible: '',
+    });
+    expect(weightCheck(orange, [row(90), row(60.5)])).toMatchObject({
+      grams: 151,
+      gramsPct: -24.7,
+    });
+  });
+
+  it('shows a gross weight and its share, and no deviation without weighed grams', () => {
+    const edible = {
+      grossG: 400,
+      pct: 73,
+      source: 'ref' as const,
+      key: 'orange' as const,
+    };
+    expect(weightCheck(eggs, [{ ...row(292), edible }])).toEqual({
+      grams: 292,
+      edible: '400 g × 73%',
+    });
+    expect(weightCheck(undefined, [])).toEqual({ grams: 0, edible: '' });
+  });
+});
+
 describe('baseSummary', () => {
   const simple = (file: string, food?: string): Expected => ({
     file,
@@ -689,6 +731,7 @@ describe('baseSummary', () => {
       simple: 3,
       medianDevPct: 20,
       medianDevBasePct: 4,
+      autoBase: 2,
       wrongBase: 1,
       brokenByBase: 1,
     });
@@ -711,6 +754,7 @@ describe('baseSummary', () => {
       simple: 2,
       medianDevPct: 7.5,
       medianDevBasePct: 4,
+      autoBase: 0,
       wrongBase: 0,
       brokenByBase: 0,
     });
@@ -723,6 +767,7 @@ describe('baseSummary', () => {
       simple: 0,
       medianDevPct: null,
       medianDevBasePct: null,
+      autoBase: 0,
       wrongBase: 0,
       brokenByBase: 0,
     });

@@ -58,6 +58,8 @@ const foodSchema = z
       .optional(),
     /** The built-in food the `base` hint should name, with `simple`. */
     food: z.string().startsWith('usda:').optional(),
+    /** Edible grams of the portion, weighed: a check-model column only, a photo never fails by it. */
+    grams: z.number().positive().optional(),
   })
   .refine((p) => (p.ref === undefined) !== (p.per100 === undefined), {
     message: 'exactly one of ref and per100',
@@ -419,9 +421,31 @@ export function checkPhoto(
   };
 }
 
-/** Signed % of `kcal` off `ref`, to 0.1. */
-const pct = (kcal: number, ref: number) =>
-  Math.round(((kcal - ref) / ref) * 1000) / 10;
+/** Signed % of `got` off `ref`, to 0.1. */
+const pct = (got: number, ref: number) =>
+  Math.round(((got - ref) / ref) * 1000) / 10;
+
+/** The check-model weight columns: all rows' grams against the weighed ones, and what the edible part came from. */
+export function weightCheck(
+  expected: Expected | undefined,
+  dishes: Recognition['dishes'],
+) {
+  const grams = dishes.reduce((sum, d) => sum + d.grams, 0);
+  const weighed = expected && 'dishes' in expected ? expected.grams : undefined;
+  return {
+    grams: Math.round(grams),
+    ...(weighed !== undefined && {
+      weighed,
+      gramsPct: pct(grams, weighed),
+    }),
+    // A gross weight on a photo without a readable one is made up by the model.
+    edible: dishes
+      .flatMap((d) =>
+        d.edible ? [`${d.edible.grossG} g × ${d.edible.pct}%`] : [],
+      )
+      .join(', '),
+  };
+}
 
 /**
  * The base columns of a photo with `ref` (ADR-0056 §4): the deviation as the model answered and
@@ -459,7 +483,7 @@ const median = (xs: number[]) => {
 
 /**
  * The numbers for the AC-9.3 threshold: median |deviation| over the `simple` photos without and
- * with the base, auto hints on them naming another food, and photos the base turned from ok to failed.
+ * with the base, auto hints on them and those naming another food, and photos the base turned from ok to failed.
  */
 export function baseSummary(photos: AiTestPhoto[], expected: Expected[]) {
   const simple = photos.flatMap((p) => {
@@ -474,6 +498,7 @@ export function baseSummary(photos: AiTestPhoto[], expected: Expected[]) {
     medianDevBasePct: median(
       simple.map(({ p }) => Math.abs(p.devBasePct ?? p.devPct!)),
     ),
+    autoBase: simple.filter(({ p }) => p.base?.auto).length,
     wrongBase: simple.filter(
       ({ p, e }) => p.base?.auto && p.base.foodId !== e.food,
     ).length,

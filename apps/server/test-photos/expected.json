@@ -22,6 +22,38 @@
       "dishes": [{ "words": ["egg"], "count": 3 }]
     },
     {
+      "file": "banana-weighed.jpg",
+      "groups": [],
+      "level": "exact",
+      "ref": 80,
+      "simple": true,
+      "food": "usda:173944",
+      "grams": 90.1,
+      "what": false,
+      "dishes": [{ "words": ["banana"], "count": 1 }]
+    },
+    {
+      "file": "orange-weighed.jpg",
+      "groups": [],
+      "level": "exact",
+      "ref": 158,
+      "simple": true,
+      "food": "usda:169097",
+      "grams": 335.3,
+      "what": false,
+      "dishes": [{ "words": ["orange"], "count": 1 }]
+    },
+    {
+      "file": "rice-weighed.jpg",
+      "groups": [],
+      "level": "notExact",
+      "ref": 245,
+      "simple": true,
+      "food": "usda:168878",
+      "grams": 188.4,
+      "dishes": [{ "words": ["rice"] }]
+    },
+    {
       "file": "bread-slice.jpg",
       "level": "exact",
       "ref": 90,
