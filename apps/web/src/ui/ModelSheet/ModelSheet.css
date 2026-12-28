@@ -59,6 +59,10 @@
   font: inherit;
   font-size: var(--text-body-size);
   outline: none; /* the box shows focus */
+  /* Always in view: takes back the sheet's scroll-padding, or focus moves the list under it. */
+  scroll-margin-block-start: calc(
+    -1 * (var(--focus-ring-width) + var(--focus-ring-offset))
+  );
 }
 
 .model-sheet__input::-webkit-search-cancel-button {

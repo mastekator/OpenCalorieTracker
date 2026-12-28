@@ -105,6 +105,10 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* What Tab scrolls to stops with its focus ring in view, not against the edge (OCT-1401). */
+  scroll-padding-block: calc(
+    var(--focus-ring-width) + var(--focus-ring-offset)
+  );
   padding: 0 var(--screen-gutter) var(--space-4);
 }
 
