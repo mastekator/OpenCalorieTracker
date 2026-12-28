@@ -37,6 +37,8 @@ type Props = {
     answered?: boolean;
     /** The answer was one of the user's recipes: «· by recipe» (OCT-352 3.2). */
     byRecipe?: boolean;
+    /** A dish became one of the user's own drinks: «· my drink» (OCT-1448). */
+    byOwn?: boolean;
   };
 };
 
@@ -112,6 +114,7 @@ export function RefineBar({
               {[
                 delta,
                 result.byRecipe && t('edit.refine.by_recipe'),
+                result.byOwn && t('edit.refine.by_own'),
                 result.removed.length > 0 &&
                   t('edit.refine.removed', {
                     names: result.removed.join(', '),

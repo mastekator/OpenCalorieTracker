@@ -64,8 +64,16 @@ export const LongTextsDark: Story = { args: long, globals: dark };
 const recipe = {
   text: 'Is it your recipe?',
   options: [
-    { label: 'My cheesecake', hint: '160\u00a0kcal/100\u00a0g' },
-    { label: 'Light cheesecake', hint: '160\u00a0kcal/100\u00a0g' },
+    {
+      label: 'My cheesecake',
+      hint: '160\u00a0kcal/100\u00a0g',
+      icon: 'recipe' as const,
+    },
+    {
+      label: 'Light cheesecake',
+      hint: '160\u00a0kcal/100\u00a0g',
+      icon: 'recipe' as const,
+    },
     { label: 'Regular cheesecake' },
   ],
   guess: 2,
@@ -77,6 +85,43 @@ export const RecipeChosenDark: Story = {
   args: { ...recipe, chosen: 0 },
   globals: dark,
 };
+/** OCT-1448: the user's own drink with the volume it logs; the app's question has no «Other…». */
+const own = {
+  text: 'What is it?',
+  options: [
+    {
+      label: 'Magic coffee',
+      hint: 'My drink\u00a0· 160\u00a0ml',
+      spoken: 'Magic coffee, my drink, 160\u00a0ml',
+      icon: 'own' as const,
+    },
+    { label: 'Cappuccino' },
+    { label: 'Latte' },
+  ],
+  guess: 1,
+};
+export const OwnDrink: Story = { args: own };
+export const OwnDrinkDark: Story = { args: own, globals: dark };
+export const OwnDrinkChosen: Story = { args: { ...own, chosen: 0 } };
+export const OwnDrinkChosenDark: Story = {
+  args: { ...own, chosen: 0 },
+  globals: dark,
+};
+const app = {
+  text: 'Is this your drink?',
+  app: true,
+  options: [
+    { ...own.options[0]!, label: 'Iced Americano' },
+    {
+      label: 'Iced Americano',
+      hint: 'From the photo\u00a0· 300\u00a0ml',
+      spoken: 'Iced Americano, from the photo, 300\u00a0ml',
+    },
+  ],
+  guess: 1,
+};
+export const App: Story = { args: app };
+export const AppDark: Story = { args: app, globals: dark };
 export const FocusVisible: Story = {
   parameters: { pseudo: { focusVisible: true } },
 };

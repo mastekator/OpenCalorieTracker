@@ -4,7 +4,9 @@ import type { Meal } from '@oct/shared';
 import { expect, fireEvent, fn, screen, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
+  cutValues,
   largerText,
+  largestText,
   pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
@@ -25,7 +27,7 @@ import {
   LONG_WORD,
   lastWhole,
 } from './parts.fixtures';
-import { CHEESECAKE, MAGIC, QUESTION_CASES } from './questions.fixtures';
+import { CHEESECAKE, ICED, MAGIC, QUESTION_CASES } from './questions.fixtures';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
 import { ideaRows } from '../ideas/draft';
 import { IDEAS } from '../ideas/fixtures';
@@ -33,6 +35,8 @@ import { IDEAS } from '../ideas/fixtures';
 type Props = ComponentProps<typeof MealEditScreen>;
 
 const LONG_DRINK = 'Ristretto with oat milk and maple syrups';
+const GUESS_80 =
+  'Iced double cappuccino with oat milk, vanilla syrup, cinnamon and whipped cream!';
 
 /** Close navigates like the app, so the leave guard asks (4.7); `leave` opens it, `deleteAll` shows 4.6. */
 function Screen({
@@ -256,6 +260,106 @@ export const OwnDrinkLongLargeTextRussianDark: Story = {
   ...ownLong,
   globals: { ...small, ...dark, locale: 'ru' },
 };
+
+/**
+ * OCT-1454: what each option logs, before a tap; «Is this your drink?» comes from the app. Nothing
+ * is cut or runs past the window on the narrowest phone.
+ */
+const notes = (args: Story['args'], volume?: string): Story => ({
+  args: {
+    waterEnabled: true,
+    recognition: 'ready',
+    onSaveDrink: fn(),
+    ownDrinks: [MAGIC, ICED],
+    ...args,
+  },
+  globals: small,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.ai-question')).toBeTruthy(),
+    );
+    if (volume)
+      await fireEvent.change(
+        (await c.findAllByRole('textbox', { name: /^(Volume of|Объём)/ }))[0]!,
+        { target: { value: volume } },
+      );
+    await expect(pastBox(canvasElement, '.ai-question__chip')).toEqual([]);
+    await expect(
+      pastWindow(canvasElement, '.ai-question__chip, .dish-row'),
+    ).toEqual([]);
+    await expect(cutValues(canvasElement, '.stepper__input')).toEqual([]);
+  },
+});
+const { own: ownCase, iced } = QUESTION_CASES;
+const ruDark = (story: Story): Story => ({
+  ...story,
+  globals: { ...small, ...dark, locale: 'ru' },
+});
+/** The model's question and the app's one on the same photo. */
+export const DrinkQuestions: Story = notes({
+  dishes: [...ownCase.dishes, ...iced.dishes],
+  questions: [
+    ...ownCase.questions,
+    ...iced.questions.map((q) => ({ ...q, dish: 1 })),
+  ],
+});
+export const DrinkQuestionsRussianDark: Story = ruDark(DrinkQuestions);
+/** The volume is the user's: the note of the own drink shows it, «From the photo» has none. */
+export const DrinkVolumeByHand: Story = notes(iced, '200');
+export const DrinkVolumeByHandRussianDark: Story = ruDark(DrinkVolumeByHand);
+export const DrinkFluidOunces: Story = {
+  ...notes({ ...iced, units: 'us' }),
+  decorators: [largestText],
+};
+export const DrinkFluidOuncesRussianDark: Story = ruDark(DrinkFluidOunces);
+/** An own name of 40 characters, spaced and as one word, beside a guess of 80; the largest numbers. */
+const longCase = (name: string) => ({
+  dishes: ownCase.dishes.map((d) => ({ ...d, name: GUESS_80, grams: 5000 })),
+  questions: ownCase.questions.map((q) => ({
+    ...q,
+    options: q.options.map((o, i) =>
+      i === 0
+        ? { ...o, name, grams: 9999, kcal: 12000 }
+        : i === q.guess
+          ? { ...o, name: GUESS_80, label: GUESS_80.slice(0, 25), grams: 5000 }
+          : o,
+    ),
+  })),
+  ownDrinks: [{ ...MAGIC, name }],
+});
+export const DrinkLongNames: Story = {
+  ...notes(longCase(LONG_DRINK)),
+  decorators: [largerText],
+};
+export const DrinkLongNamesRussianDark: Story = ruDark(DrinkLongNames);
+export const DrinkLongWord: Story = {
+  ...notes(longCase('Donaudampfschifffahrtselektrizitaetenhau')),
+  decorators: [largestText],
+};
+export const DrinkLongWordRussianDark: Story = ruDark(DrinkLongWord);
+/** Both the old name and the old volume are struck through, whole. */
+const answeredLong = notes(longCase(LONG_DRINK));
+export const DrinkAnsweredLong: Story = {
+  ...answeredLong,
+  play: async (context) => {
+    await answeredLong.play!(context);
+    const { canvasElement } = context;
+    await fireEvent.click(
+      canvasElement.querySelector('.ai-question [role="radio"]')!,
+    );
+    const was = await waitFor(() => {
+      const el = canvasElement.querySelector('.dish-row__was');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    await expect(was.scrollHeight).toBeLessThanOrEqual(was.clientHeight + 1);
+    await expect(
+      pastWindow(canvasElement, '.dish-row__was, .refine *'),
+    ).toEqual([]);
+  },
+};
+export const DrinkAnsweredLongRussianDark: Story = ruDark(DrinkAnsweredLong);
 
 /**
  * OCT-313 §2: a package found by barcode, an own product and a label beside the AI's dish —

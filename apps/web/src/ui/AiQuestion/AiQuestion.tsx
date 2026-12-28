@@ -1,18 +1,30 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
-import { Check, ChefHat, Sparkle } from 'lucide-react';
+import { Bookmark, Check, ChefHat, Sparkle } from 'lucide-react';
 import { useT } from '../../i18n';
 import './AiQuestion.css';
 
+const ICONS = { recipe: ChefHat, own: Bookmark };
+
 type Props = {
   text: string;
-  /** `hint`: one of the user's recipes, «160 kcal/100 g» under its name (OCT-352 3.1). */
-  options: readonly { label: string; hint?: string }[];
+  /**
+   * `hint`: a line under the name, «160 kcal/100 g» of the user's recipe (OCT-352 3.1) or
+   * «My drink · 160 ml» (OCT-1448); `spoken`: name and hint as one phrase for a screen reader.
+   */
+  options: readonly {
+    label: string;
+    hint?: string;
+    spoken?: string;
+    icon?: keyof typeof ICONS;
+  }[];
   /** The AI's guess: checked until the user picks (OCT-234 H.1). */
   guess: number;
   /** The option the user tapped; none: not answered yet. */
   chosen?: number;
   /** A tap on an option that is not checked; works offline (ADR-0020 §4). */
   onChoose: (option: number) => void;
+  /** The app asks, not the AI: no «Not sure», no «Other…» (OCT-1448). */
+  app?: boolean;
   /** «Other…»: the free-text field takes over. */
   onOther: () => void;
   /** Why «Other…» waits (offline, limit): it stays focusable and says so (WCAG 4.1.2). */
@@ -26,6 +38,7 @@ export function AiQuestion({
   guess,
   chosen,
   onChoose,
+  app,
   onOther,
   otherOff,
 }: Props) {
@@ -53,13 +66,19 @@ export function AiQuestion({
   return (
     <div className="ai-question">
       <p className="ai-question__text" id={`${id}q`}>
-        <Sparkle aria-hidden="true" className="ai-question__icon" />
-        <span>
-          <span className="ai-question__label">
-            {t('edit.question.not_sure')}
-          </span>{' '}
-          {text}
-        </span>
+        {app ? (
+          text
+        ) : (
+          <>
+            <Sparkle aria-hidden="true" className="ai-question__icon" />
+            <span>
+              <span className="ai-question__label">
+                {t('edit.question.not_sure')}
+              </span>{' '}
+              {text}
+            </span>
+          </>
+        )}
       </p>
       <div
         ref={group}
@@ -68,47 +87,50 @@ export function AiQuestion({
         aria-labelledby={`${id}q`}
         onKeyDown={onKeyDown}
       >
-        {options.map((option, i) => (
+        {options.map((option, i) => {
+          const Icon =
+            i === checked ? Check : option.icon && ICONS[option.icon];
+          return (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={i === checked}
+              tabIndex={i === checked ? 0 : -1}
+              className="ai-question__chip"
+              aria-label={
+                option.spoken ??
+                (i === guess
+                  ? t('edit.question.guess', { option: option.label })
+                  : undefined)
+              }
+              onClick={() => pick(i)}
+            >
+              {Icon && <Icon aria-hidden="true" />}
+              {option.hint ? (
+                <span className="ai-question__recipe">
+                  {option.label}
+                  <span className="ai-question__hint">{option.hint}</span>
+                </span>
+              ) : (
+                option.label
+              )}
+            </button>
+          );
+        })}
+        {!app && (
           <button
-            key={i}
             type="button"
-            role="radio"
-            aria-checked={i === checked}
-            tabIndex={i === checked ? 0 : -1}
-            className="ai-question__chip"
-            aria-label={
-              i === guess
-                ? t('edit.question.guess', { option: option.label })
-                : undefined
-            }
-            onClick={() => pick(i)}
+            className="ai-question__chip ai-question__chip--other"
+            aria-disabled={!!otherOff || undefined}
+            aria-describedby={otherOff ? `${id}off` : undefined}
+            title={otherOff}
+            onClick={() => !otherOff && onOther()}
           >
-            {i === checked ? (
-              <Check aria-hidden="true" />
-            ) : (
-              option.hint && <ChefHat aria-hidden="true" />
-            )}
-            {option.hint ? (
-              <span className="ai-question__recipe">
-                {option.label}
-                <span className="ai-question__hint">{option.hint}</span>
-              </span>
-            ) : (
-              option.label
-            )}
+            {t('edit.question.something_else')}
           </button>
-        ))}
-        <button
-          type="button"
-          className="ai-question__chip ai-question__chip--other"
-          aria-disabled={!!otherOff || undefined}
-          aria-describedby={otherOff ? `${id}off` : undefined}
-          title={otherOff}
-          onClick={() => !otherOff && onOther()}
-        >
-          {t('edit.question.something_else')}
-        </button>
-        {otherOff && (
+        )}
+        {!app && otherOff && (
           <span id={`${id}off`} hidden>
             {otherOff}
           </span>

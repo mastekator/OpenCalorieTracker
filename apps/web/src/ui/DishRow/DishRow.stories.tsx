@@ -472,6 +472,17 @@ const juice = {
   source: 'barcode',
 } as const;
 export const Millilitres: Story = { args: { dish: juice } };
+/** OCT-1448: another drink in another cup — both the name and the volume it had. */
+export const MarkDrink: Story = {
+  args: {
+    mark: { kind: 'changed', name: 'Cappuccino', grams: 220 },
+    dish: { ...juice, grams: 160 },
+  },
+};
+export const MarkDrinkDark: Story = {
+  ...MarkDrink,
+  globals: { theme: 'dark' },
+};
 export const MillilitresDark: Story = {
   ...Millilitres,
   globals: { theme: 'dark' },

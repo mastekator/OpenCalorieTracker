@@ -515,6 +515,7 @@ export function MealEditScreen({
   ownDrinks = [],
 }: Props) {
   const { t, num, locale } = useT();
+  const volume = useWeight(units, 'ml');
   const online = useOnline();
   const offered = ready?.filter((r) => r.person === fridge);
   const [opened] = useState(now);
@@ -924,6 +925,8 @@ export function MealEditScreen({
               amount: amount ?? { mode: 'weight', value: grams ?? r.shown },
               fixed: withFixed(r.fixed, 'grams'),
               byDish: undefined,
+              // While the field is invalid `shown` is what it was.
+              byHand: grams === null ? r.byHand : true,
             }
           : r,
       ),
@@ -1109,6 +1112,7 @@ export function MealEditScreen({
                 recipeId: swap.recipeId,
                 foodId: swap.foodId,
                 partOf: r.partOf,
+                byHand: grams !== r.grams || r.byHand,
                 before: r.before ?? r,
               }
             : r,
@@ -1169,7 +1173,10 @@ export function MealEditScreen({
               ...(renamed && { edible: undefined }),
               grams,
               shown: grams,
-              ...(grams !== r.grams && { byDish: undefined }),
+              ...(grams !== r.grams && {
+                byDish: undefined,
+                byHand: edible ? undefined : true,
+              }),
               amount,
               // Another product after «Replace»: what was typed was about the old one.
               pack: replaced?.dish ? pack : { ...r.pack, ...pack },
@@ -1240,6 +1247,7 @@ export function MealEditScreen({
       ...toRow(dish, dish.foodId ? 'food' : 'manual'),
       amount,
       pack,
+      byHand: true as const,
       ...(dish.foodId && { foodId: dish.foodId }),
     };
     focusRow.current = row.id;
@@ -1305,6 +1313,7 @@ export function MealEditScreen({
               edible: undefined,
               grams,
               shown: grams,
+              byHand: undefined,
               fixed: [],
               previous: undefined,
               question: undefined,
@@ -1423,20 +1432,26 @@ export function MealEditScreen({
     const before = rows;
     const res = await refine.run(input, { rows, recalced, rescanned });
     if (!res) return;
-    const next = (input.mode === 'again' ? applyAgain : applyRefine)(
+    const answered = [
       before,
       res.dishes,
       res.questions,
       res.wholeQuestions,
-    );
+    ] as const;
+    const next =
+      input.mode === 'again'
+        ? applyAgain(...answered)
+        : applyRefine(...answered, input.text, ownDrinks);
     setRows(next.rows);
     setApplied(next);
     // Saved with the current model on its AI dishes, like a recalculation (AC-4.3).
     setRecalced(true);
     if (input.mode === 'again') setRescanned(true);
     setRefineText('');
-    // Hints work for the dishes the AI added or changed too (AC-3.5).
-    const fresh = next.rows.filter((r) => next.marks[r.id]).slice(0, 20);
+    // Hints work for the dishes the AI added or changed too (AC-3.5); an own drink has its numbers.
+    const fresh = next.rows
+      .filter((r) => next.marks[r.id] && r.drinkId === undefined)
+      .slice(0, 20);
     if (fresh.length) findHints('refine', fresh);
   }
   // Local, no request: works offline and costs no refinement (ADR-0020 §4).
@@ -1928,12 +1943,28 @@ export function MealEditScreen({
     rows.filter((_, i) => unanswered(i)).length +
     groups.filter(wholeAsked).length;
   const chips = (options: ShownQuestion['options']) =>
-    options.map((o) => ({
-      label: o.label,
-      ...(o.recipe && {
-        hint: t('recipes.per100', { k: num(per100(o.recipe).kcal) }),
-      }),
-    }));
+    options.map(({ label, recipe, drink, ml }) => {
+      if (recipe)
+        return {
+          label,
+          icon: 'recipe' as const,
+          hint: t('recipes.per100', { k: num(per100(recipe).kcal) }),
+        };
+      if (!drink) return { label };
+      if (ml === undefined)
+        return {
+          label,
+          hint: t('edit.question.photo_only'),
+          spoken: t('edit.question.photo_only_label', { name: label }),
+        };
+      const amount = volume.text(ml);
+      return {
+        label,
+        hint: t(`edit.question.${drink}`, { amount }),
+        spoken: t(`edit.question.${drink}_label`, { name: label, amount }),
+        ...(drink === 'own' && { icon: 'own' as const }),
+      };
+    });
 
   /** A dish as the sum of its parts; ml count as grams (E-3). */
   const groupDish = ({ partOf, at }: Group) => {
@@ -2167,6 +2198,7 @@ export function MealEditScreen({
               guess={shown[i].guess}
               chosen={shown[i].chosen}
               onChoose={(o) => answerRow(row, shown[i]!, o)}
+              app={shown[i].app}
               onOther={() => other(row.original.name)}
               otherOff={otherOff}
             />
@@ -2757,6 +2789,7 @@ export function MealEditScreen({
                       onUndo: undoRefine,
                       answered: applied.answered,
                       byRecipe: applied.byRecipe,
+                      byOwn: applied.byOwn,
                     }
                   : undefined
               }
@@ -3549,6 +3582,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
   const online = useOnline();
   const [recalc] = useState(() => recalcState());
   const recipes = useRecipes();
+  const ownDrinks = useOwnDrinks();
   const products = useProducts();
   const [copying, setCopying] = useState(false);
   const dismissToast = useDismissToast();
@@ -3571,6 +3605,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         key={meal.clientId}
         meal={meal}
         recipes={recipes}
+        ownDrinks={ownDrinks.own}
         products={products}
         onBarcode={(code) => lookupProduct(db, code)}
         barcodePhoto={barcodePhoto}

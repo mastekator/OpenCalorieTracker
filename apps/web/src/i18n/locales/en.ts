@@ -3950,6 +3950,12 @@ export const en = {
     question: {
       not_sure: 'Not sure:',
       guess: '{option}, AI guess',
+      own: 'My drink\u00a0· {amount}',
+      own_label: '{name}, my drink, {amount}',
+      photo: 'From the photo\u00a0· {amount}',
+      photo_label: '{name}, from the photo, {amount}',
+      photo_only: 'From the photo',
+      photo_only_label: '{name}, from the photo',
       something_else: 'Other…',
       count: {
         one: 'AI estimate\u00a0· {count} question below',
@@ -3983,6 +3989,7 @@ export const en = {
       updated: 'List updated',
       answered: 'Answer applied',
       by_recipe: 'by recipe',
+      by_own: 'my drink',
       undo: 'Undo',
       removed: 'Removed: {names}',
       offline: 'Needs a connection',
@@ -3991,7 +3998,12 @@ export const en = {
         'The photo isn’t sent yet — you can refine with text once you’re online',
       gone: 'The photo is no longer stored',
       limit: 'Refinement limit reached — edit by hand',
-      mark: { new: 'new', changed: 'changed', was: 'was {what}' },
+      mark: {
+        new: 'new',
+        changed: 'changed',
+        was: 'was {what}',
+        was_drink: '{name}, {amount}',
+      },
       err: {
         unavailable: {
           title: 'AI is unavailable right now',

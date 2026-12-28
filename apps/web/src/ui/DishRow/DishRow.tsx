@@ -130,11 +130,19 @@ export function DishRow({
   const shareMode =
     share && share.amount.mode !== 'weight' ? share.amount.mode : null;
   const step = shareMode ? t(`edit.amount.step.${shareMode}`) : '';
+  const renamed = mark?.kind === 'changed' && mark.name !== dish.name;
+  // Another drink in another cup: both struck through (OCT-1448).
+  const refilled = renamed && unit === 'ml' && mark.grams !== dish.grams;
   const was =
     mark?.kind !== 'changed'
       ? null
-      : mark.name !== dish.name
-        ? mark.name
+      : renamed
+        ? refilled
+          ? t('edit.refine.mark.was_drink', {
+              name: mark.name,
+              amount: text.weight(mark.grams),
+            })
+          : mark.name
         : mark.grams === dish.grams && mark.kcal !== undefined
           ? t('meal.kcal', { n: num(mark.kcal) }).replace(' ', '\u00a0') // «was 420 kcal» never splits
           : text.weight(mark.grams);
@@ -295,7 +303,7 @@ export function DishRow({
                 )}
                 {was && (
                   <p
-                    className={`dish-row__was${mark?.kind === 'changed' && mark.name !== dish.name ? ' dish-row__was--name' : ''}`}
+                    className={`dish-row__was${renamed ? ' dish-row__was--name' : ''}${refilled ? ' dish-row__was--full' : ''}`}
                   >
                     {t('edit.refine.mark.was', { what: was })}
                   </p>

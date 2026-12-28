@@ -198,6 +198,18 @@ const byRecipe = {
 } satisfies Partial<Props>;
 export const AnsweredByRecipe: Story = { args: byRecipe };
 export const AnsweredByRecipeDark: Story = { args: byRecipe, globals: dark };
+/** OCT-1448: the drink became the user's own one — «· my drink». */
+const byOwn = {
+  result: {
+    kcalDelta: -20,
+    removed: [],
+    onUndo: fn(),
+    answered: true,
+    byOwn: true,
+  },
+} satisfies Partial<Props>;
+export const AnsweredByOwn: Story = { args: byOwn };
+export const AnsweredByOwnDark: Story = { args: byOwn, globals: dark };
 const added = {
   result: { kcalDelta: 48, removed: [], onUndo: fn() },
 } satisfies Partial<Props>;
@@ -293,6 +305,8 @@ export const Answered320At200EnDark = fit(byRecipe, largestText, {
   ...en,
   ...dark,
 });
+export const Own320At200Ru = fit(byOwn, largestText, ru);
+export const Own320At200EnDark = fit(byOwn, largestText, { ...en, ...dark });
 export const Removed320At150Ru = fit(removedLong, largeText, ru);
 export const Removed320At150RuDark = fit(removedLong, largeText, {
   ...ru,
