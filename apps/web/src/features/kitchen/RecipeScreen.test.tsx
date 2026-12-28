@@ -224,6 +224,26 @@ describe('RecipeView', () => {
     expect(history.state).toMatchObject({ compose: true });
   });
 
+  it('the photo opens whole, someone else’s recipe from its own address', async () => {
+    const theirs = { personId: 7, author: 'Ann' };
+    for (const [more, base] of [
+      [{}, '/api/photos/r1'],
+      [theirs, '/api/people/7/photos/r1'],
+    ] as const) {
+      await view({ recipe: { ...PILAF, photoId: 'r1', ...more } }).result;
+      expect(document.querySelector('.viewer img')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open photo full screen' }),
+      );
+      expect(
+        [...document.querySelectorAll('.viewer img')].map((i) =>
+          i.getAttribute('src'),
+        ),
+      ).toEqual([base, `${base}?size=full`]);
+      cleanup();
+    }
+  });
+
   it('a step photo that fails to load is left out', async () => {
     await view().result;
     const img = document.querySelector('.recipe__step-photo')!;

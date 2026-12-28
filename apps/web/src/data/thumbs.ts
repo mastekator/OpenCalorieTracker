@@ -68,7 +68,7 @@ export const BROKEN_SRC = 'data:,';
  * The app build's photo (ADR-0048 §1, §3): from `thumbs-v1`, else a Bearer fetch of the saved
  * server; everything but `size=full`, offers and photos of other people's recipes is kept for offline, as the SW keeps it in the web build.
  */
-async function nativePhoto(path: string) {
+async function nativePhoto(path: string, signal?: AbortSignal) {
   const cache =
     /^\/api\/people\/|size=full$|offer=1$/.test(path) ||
     typeof caches === 'undefined'
@@ -76,7 +76,7 @@ async function nativePhoto(path: string) {
       : await caches.open(THUMBS_CACHE);
   const hit = await cache?.match(path);
   if (hit) return hit;
-  const res = await apiFetch(path);
+  const res = await apiFetch(path, { signal });
   if (res.status !== 200) throw new Error(`photo ${res.status}`);
   const blob = await res.blob();
   // Rebuilt: the cross-origin answer's CORS and Vary headers can break put or a later match.
@@ -102,13 +102,27 @@ export function usePhotoSrc(
   return useNativePhotoSrc(url);
 }
 
-function useNativePhotoSrc(path: string | undefined) {
+/**
+ * The viewer's full photo: undefined stops the request, the same `url` after that asks again.
+ * `attempt` counts the failed ones: browsers join a new `<img>` to a hung request of the same address.
+ */
+export function useFullPhotoSrc(url: string | undefined, attempt: number) {
+  // Anything else (a queued photo, an offer's preview, the demo) is ready to show.
+  const remote = url?.startsWith('/api/');
+  if (!NATIVE) return remote && attempt ? `${url}&retry=${attempt}` : url;
+  const src = useNativePhotoSrc(remote ? url : undefined, true);
+  return remote ? src : url;
+}
+
+/** `abortable`: leaving stops the request; without it a thumbnail still gets into the cache. */
+function useNativePhotoSrc(path: string | undefined, abortable = false) {
   const [loaded, setLoaded] = useState<{ path: string; src: string }>();
   useEffect(() => {
     if (!path) return;
     let live = true;
     let url: string | undefined;
-    nativePhoto(path)
+    const request = new AbortController();
+    nativePhoto(path, abortable ? request.signal : undefined)
       .then((res) => res.blob())
       .then(
         (blob) => {
@@ -120,9 +134,11 @@ function useNativePhotoSrc(path: string | undefined) {
       );
     return () => {
       live = false;
+      request.abort();
       if (url) URL.revokeObjectURL(url);
+      // Revoked: the same photo opened again must not start with it.
+      setLoaded(undefined);
     };
-  }, [path]);
-  // A src kept from the previous photo is already revoked.
+  }, [path, abortable]);
   return path && loaded?.path === path ? loaded.src : undefined;
 }
