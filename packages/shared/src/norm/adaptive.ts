@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from '../dates.js';
 import { summarize, type DayTotals } from '../diary/summarize.js';
-import { weightTrend } from '../weight/trend.js';
+import { changeStart, weightTrend } from '../weight/trend.js';
 import type { Weighing } from '../weight/schemas.js';
 import { calculateNorm, KCAL_PER_KG, macrosFor } from './calculate.js';
 import { KCAL_FLOOR, type Profile } from './schemas.js';
@@ -147,20 +147,23 @@ const pointsOf = (weighings: readonly Weighing[], today: string) =>
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .filter((p) => p.date < today);
 
+const median = (values: readonly number[]) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2
+    ? sorted[mid]!
+    : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
 /** Median slope of all pairs (Theil–Sen), kg a day: a few days of extra water barely move it. */
-const medianSlope = (points: readonly Weighing[]) => {
-  const slopes = points
-    .flatMap((a, i) =>
+const medianSlope = (points: readonly Weighing[]) =>
+  median(
+    points.flatMap((a, i) =>
       points
         .slice(i + 1)
         .map((b) => (b.weightKg - a.weightKg) / daysBetween(a.date, b.date)),
-    )
-    .sort((a, b) => a - b);
-  const mid = slopes.length >> 1;
-  return slopes.length % 2
-    ? slopes[mid]!
-    : (slopes[mid - 1]! + slopes[mid]!) / 2;
-};
+    ),
+  );
 
 export type WeightWindow =
   | {
@@ -230,6 +233,11 @@ export const weightWindow = (
   };
 };
 
+const burnOf = (avgKcal: number, kgPerWeek: number) =>
+  round10(avgKcal - (kgPerWeek * KCAL_PER_KG) / 7);
+const isPlausible = (kcal: number) =>
+  kcal >= PLAUSIBLE.min && kcal <= PLAUSIBLE.max;
+
 /**
  * Actual daily expenditure over the longest window of 42 to 21 days before `today` that has
  * enough data (ADR-0087 §1): average kcal on the days with meals minus the energy of the weight's
@@ -271,9 +279,8 @@ export const actualExpenditure = (
   const { from, to, kgPerWeek } = w;
   const window = days.filter((d) => d.date >= from && d.date <= to);
   const avgKcal = summarize(window, null, today).average!.kcal;
-  const kcal = round10(avgKcal - (kgPerWeek * KCAL_PER_KG) / 7);
-  if (kcal < PLAUSIBLE.min || kcal > PLAUSIBLE.max)
-    return { status: 'implausible', kcal, days: w.days };
+  const kcal = burnOf(avgKcal, kgPerWeek);
+  if (!isPlausible(kcal)) return { status: 'implausible', kcal, days: w.days };
   return {
     status: 'ok',
     kcal,
@@ -346,6 +353,136 @@ export const MIN_OFFER_DIFF = 100;
 /** Days between offers: after «Apply» and after «Not now». */
 export const OFFER_PAUSE_DAYS = 7;
 
+/** A spike: this far from the usual weight, at least twice in the last 14 days (ADR-0087 §3). */
+const SPIKE_KG = 1;
+const SPIKE_DAYS = 14;
+/** Eating more than this over the norm is not trying it yet. */
+const TRIED_KCAL = 100;
+
+/**
+ * A jump of the weight that is at least halfway back. The usual weight is the median of the 14 days
+ * before the last 14, carried on at the window's pace, so a planned loss does not hide a jump.
+ */
+const spikeOf = (
+  points: readonly Weighing[],
+  kgPerWeek: number,
+  today: string,
+): 'spike_up' | 'spike_down' | null => {
+  const recentFrom = addDays(today, -SPIKE_DAYS);
+  const usualFrom = addDays(today, -2 * SPIKE_DAYS);
+  const level = (p: Weighing) =>
+    p.weightKg + (kgPerWeek / 7) * daysBetween(p.date, today);
+  const usual = points
+    .filter((p) => p.date >= usualFrom && p.date < recentFrom)
+    .map(level);
+  if (usual.length < 3) return null;
+  const usualKg = median(usual);
+  // To 10 g, so exactly 1 kg counts.
+  const off = (p: Weighing) => Math.round((level(p) - usualKg) * 100) / 100;
+  const recent = points.filter((p) => p.date >= recentFrom).map(off);
+  const now = median(points.slice(-3).map(off));
+  const jumped = (sign: 1 | -1) =>
+    recent.filter((d) => d * sign >= SPIKE_KG).length >= 2 &&
+    now * sign <= Math.max(...recent.map((d) => d * sign)) / 2;
+  return jumped(1) ? 'spike_up' : jumped(-1) ? 'spike_down' : null;
+};
+
+export type NormWaitReason =
+  'spike_up' | 'spike_down' | 'not_tried' | 'not_repeated';
+
+export type NormAdvice =
+  /** No expenditure or no calculated norm. */
+  | { kind: 'insufficient' }
+  | { kind: 'norm_fits' }
+  | { kind: 'suggestion'; suggestion: NormSuggestion }
+  /** `avgKcal`: a day over the last 21 days, what `not_tried` compares with the norm. */
+  | { kind: 'wait'; reason: NormWaitReason; avgKcal: number };
+
+/**
+ * The only conclusion about the current norm (ADR-0087 §3): the check-in, «Weight» and the AI
+ * explanation all take it from here. A lower norm also waits until the current one was tried and
+ * the result was the same a week ago and by the smoothed trend. `expenditure` is
+ * `actualExpenditure` of the same days, weighings and date.
+ */
+export const normAdvice = ({
+  days,
+  weighings,
+  expenditure,
+  profile,
+  currentKcal,
+  today,
+}: {
+  days: readonly DayTotals[];
+  weighings: readonly Weighing[];
+  expenditure: Expenditure;
+  profile: Profile;
+  currentKcal: number;
+  today: string;
+}): NormAdvice => {
+  const suggest = (e: Expenditure) =>
+    suggestNorm(e, profile, currentKcal, today);
+  const suggestion = suggest(expenditure);
+  if (expenditure.status !== 'ok' || !suggestion)
+    return { kind: 'insufficient' };
+  if (Math.abs(suggestion.kcal - currentKcal) < MIN_OFFER_DIFF)
+    return { kind: 'norm_fits' };
+
+  const { from, to } = windowOf(today);
+  const avgKcal = Math.round(
+    summarize(
+      days.filter((d) => d.date >= from && d.date <= to),
+      null,
+      today,
+    ).average!.kcal,
+  );
+  const wait = (reason: NormWaitReason): NormAdvice => ({
+    kind: 'wait',
+    reason,
+    avgKcal,
+  });
+  const points = pointsOf(weighings, today);
+  const spike = spikeOf(points, expenditure.kgPerWeek, today);
+  if (spike) return wait(spike);
+  if (suggestion.kcal > currentKcal) return { kind: 'suggestion', suggestion };
+
+  if (avgKcal - currentKcal > TRIED_KCAL) return wait('not_tried');
+  const lowers = (e: Expenditure) => {
+    const s = suggest(e);
+    return s !== null && currentKcal - s.kcal >= MIN_OFFER_DIFF;
+  };
+  const byTrend = (): Expenditure => {
+    const trend = weightTrend(points)!;
+    const start = changeStart(points, expenditure.from);
+    const kgPerWeek =
+      ((trend.at(-1)! - trend[start]!) /
+        daysBetween(points[start]!.date, points.at(-1)!.date)) *
+      7;
+    const kcal = burnOf(expenditure.avgKcal, kgPerWeek);
+    return isPlausible(kcal)
+      ? { ...expenditure, kcal, kgPerWeek }
+      : { status: 'implausible', kcal, days: expenditure.days };
+  };
+  return lowers(
+    actualExpenditure(days, weighings, addDays(today, -OFFER_PAUSE_DAYS)),
+  ) && lowers(byTrend())
+    ? { kind: 'suggestion', suggestion }
+    : wait('not_repeated');
+};
+
+/** Whether suggestions are on and the last applied one is at least a week old. */
+export const adviceVisible = (
+  {
+    enabled,
+    adaptiveAt,
+  }: {
+    enabled: boolean | null | undefined;
+    adaptiveAt: string | null | undefined;
+  },
+  today: string,
+) =>
+  enabled !== false &&
+  !(adaptiveAt && today < addDays(adaptiveAt, OFFER_PAUSE_DAYS));
+
 /**
  * Whether to offer `suggestion` (ADR-0045 §3): suggestions are on (null = on), not snoozed
  * («no suggestion until» that day), the last applied one is at least a week old, and the new
@@ -367,7 +504,6 @@ export const offerVisible = (
 ): suggestion is NormSuggestion =>
   suggestion !== null &&
   currentKcal !== null &&
-  enabled !== false &&
+  adviceVisible({ enabled, adaptiveAt }, today) &&
   !(snoozedUntil && today < snoozedUntil) &&
-  !(adaptiveAt && today < addDays(adaptiveAt, OFFER_PAUSE_DAYS)) &&
   Math.abs(suggestion.kcal - currentKcal) >= MIN_OFFER_DIFF;

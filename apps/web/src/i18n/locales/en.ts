@@ -1720,7 +1720,8 @@ export const en = {
       'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.',
     how_window:
       'We take 21 to 42 days up to yesterday: the more you’ve logged, the longer the period and the better the estimate. Days without entries are left out of the average.',
-    how_lower: 'Your target changes only when you tap Apply.',
+    how_lower:
+      'Your target changes only when you tap Apply. We suggest a lower target only when the result repeats two weeks in a row and you ate close to your target.',
     kcal: '{n} kcal',
     offer_label: 'Suggested target change',
     offer_aria: 'New target {new} instead of {old} kcal',
@@ -1790,6 +1791,7 @@ export const en = {
     card_offer: 'A target suggestion is ready',
     card_goal: 'Goal reached',
     card_few: 'Not enough data for a conclusion',
+    card_wait: 'Keeping your target for now',
     card_open: 'Open',
     card_dismiss: 'Dismiss weekly check-in',
     card_dismissed: 'The check-in stays on the Weight screen',
@@ -1872,6 +1874,15 @@ export const en = {
     },
     verdict: 'Conclusion',
     fits: 'Your target fits',
+    wait: 'Keeping your target for now',
+    wait_spike_up:
+      'Your weight recently went up and is coming back, probably water. We’ll wait a week and check again.',
+    wait_spike_down:
+      'Your weight recently dipped and is coming back, probably water. We’ll wait a week and check again.',
+    wait_not_tried:
+      'You averaged {avg} kcal a day over 3 weeks, with a target of {target}. Try keeping to {target} first: that will show whether it fits.',
+    wait_not_repeated:
+      'You may be burning less than we estimated, but one week isn’t enough to tell. We’ll check again in the next check-in.',
     fits_deficit:
       'You burn ≈ {kcal} kcal and your target is {target} kcal: that’s your planned deficit. No change needed.',
     fits_surplus:

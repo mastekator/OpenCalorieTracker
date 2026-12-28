@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import {
   actualExpenditure,
   addDays,
+  adviceVisible,
   EXPENDITURE_RULES,
+  goalProgress,
   nextCheckinDay,
+  normAdvice,
   offerVisible,
-  suggestNorm,
   type DayTotals,
   type NormSuggestion,
   type Profile,
@@ -33,6 +35,7 @@ import {
   type MaintenancePlan,
 } from '../profile/goalReached';
 import { saveProfile } from '../../api/profile';
+import { NormWait } from './NormWait';
 import { OfferCard } from './OfferCard';
 
 /** Day totals for «Actual expenditure», enough for its longest window; undefined while loading. */
@@ -145,7 +148,7 @@ export function useMaintenance(today: string) {
   return plan && { kcal: plan.kcal, maintain: () => maintain(plan) };
 }
 
-/** The norm offer inside BurnCard with its actions (ADR-0045 §3), or nothing to show. */
+/** The norm offer inside BurnCard with its actions (ADR-0045 §3), why to wait (ADR-0087 §4), or nothing. */
 export function NormOffer({
   today,
   days,
@@ -159,25 +162,45 @@ export function NormOffer({
   const { apply, keep } = useNormActions(today);
   const settings = useSettings();
   const profile = useProfile();
-  const norm = useNorm(today);
-  const currentKcal = norm?.kcal ?? null;
+  const currentKcal = useNorm(today)?.kcal ?? null;
+  const weighings = useWeighings();
   const expenditure = useExpenditure(today, days);
-  if (!expenditure || expenditure.status !== 'ok' || !profile || !settings)
-    return null;
-  const s = suggestNorm(expenditure, profile.profile, currentKcal, today);
   if (
-    !offerVisible(
-      s,
-      currentKcal,
-      {
-        enabled: settings.normSuggestEnabled,
-        snoozedUntil: settings.normSnoozedUntil,
-        adaptiveAt: profile.manual?.adaptiveAt,
-      },
-      today,
-    )
+    expenditure?.status !== 'ok' ||
+    !days ||
+    !weighings ||
+    !profile ||
+    !settings ||
+    currentKcal === null
   )
     return null;
+  const advice = normAdvice({
+    days,
+    weighings,
+    expenditure,
+    profile: profile.profile,
+    currentKcal,
+    today,
+  });
+  const shown = {
+    enabled: settings.normSuggestEnabled,
+    snoozedUntil: settings.normSnoozedUntil,
+    adaptiveAt: profile.manual?.adaptiveAt,
+  };
+  if (advice.kind === 'wait') {
+    // The check-in says «Goal reached» until it is answered.
+    const goal = goalProgress(profile.profile, weighings, today);
+    const goalAsked = goal?.reached && settings.goalKeptAtKg !== goal.targetKg;
+    return goalAsked || !adviceVisible(shown, today) ? null : (
+      <NormWait wait={advice} currentKcal={currentKcal} />
+    );
+  }
+  if (
+    advice.kind !== 'suggestion' ||
+    !offerVisible(advice.suggestion, currentKcal, shown, today)
+  )
+    return null;
+  const s = advice.suggestion;
 
   const later = () => {
     keep();
@@ -187,7 +210,7 @@ export function NormOffer({
   return (
     <OfferCard
       suggestion={s}
-      currentKcal={currentKcal!}
+      currentKcal={currentKcal}
       burnKcal={expenditure.kcal}
       burnDays={expenditure.days}
       online={online}

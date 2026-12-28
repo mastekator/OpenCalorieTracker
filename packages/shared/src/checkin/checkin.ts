@@ -3,11 +3,11 @@ import { addDays, ageYears, weekOf } from '../dates.js';
 import { summarize, type DayTotals, type Summary } from '../diary/summarize.js';
 import {
   actualExpenditure,
-  MIN_OFFER_DIFF,
+  normAdvice,
   offerVisible,
-  suggestNorm,
   weightWindow,
   type Expenditure,
+  type NormAdvice,
   type NormSuggestion,
   type WeightWindow,
 } from '../norm/adaptive.js';
@@ -65,8 +65,7 @@ export type CheckinConclusion =
   | { kind: 'goal_reached'; targetKg: number; trendKg: number }
   /** `answered`: «Not now» or a recent «Apply» holds it back; the screen hides the buttons. */
   | { kind: 'suggestion'; suggestion: NormSuggestion; answered: boolean }
-  | { kind: 'norm_fits' }
-  | { kind: 'insufficient' };
+  | Exclude<NormAdvice, { kind: 'suggestion' }>;
 
 export interface WeekCheckin {
   /** The past Monday–Sunday week. */
@@ -220,24 +219,31 @@ export function weekCheckin({
       trendKg: goal.trendKg,
     };
   else if (profile && norm) {
-    const s = suggestNorm(expenditure, profile, norm.kcal, today);
-    if (!s) conclusion = { kind: 'insufficient' };
-    else if (Math.abs(s.kcal - norm.kcal) < MIN_OFFER_DIFF)
-      conclusion = { kind: 'norm_fits' };
-    else {
-      // The switch only hides the card; the screen opened from «Weight» still shows the offer.
-      const open = offerVisible(
-        s,
-        norm.kcal,
-        {
-          enabled: true,
-          snoozedUntil: settings.normSnoozedUntil,
-          adaptiveAt: settings.adaptiveAt,
-        },
-        today,
-      );
-      conclusion = { kind: 'suggestion', suggestion: s, answered: !open };
-    }
+    const advice = normAdvice({
+      days,
+      weighings,
+      expenditure,
+      profile,
+      currentKcal: norm.kcal,
+      today,
+    });
+    conclusion =
+      advice.kind === 'suggestion'
+        ? {
+            ...advice,
+            // The switch only hides the card; the screen opened from «Weight» still shows the offer.
+            answered: !offerVisible(
+              advice.suggestion,
+              norm.kcal,
+              {
+                enabled: true,
+                snoozedUntil: settings.normSnoozedUntil,
+                adaptiveAt: settings.adaptiveAt,
+              },
+              today,
+            ),
+          }
+        : advice;
   }
 
   const empty = !count && weekDays.every((d) => d.meals === 0 && d.kcal === 0);

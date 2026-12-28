@@ -33,6 +33,7 @@ describe('CheckinCard (OCT-895 §1)', () => {
   it.each([
     ['norm_fits', 'Your target fits'],
     ['suggestion', 'A target suggestion is ready'],
+    ['wait', 'Keeping your target for now'],
     ['goal_reached', 'Goal reached'],
     ['insufficient', 'Not enough data for a conclusion'],
     [null, 'Not enough data for a conclusion'],
