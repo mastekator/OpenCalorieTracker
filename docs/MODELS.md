@@ -23,7 +23,7 @@ The settings test and `check-model` print the same ready row: provider, model, p
 | --------- | --------------------- | ------ | ---------- | ----------------------------------------- |
 | anthropic | claude-sonnet-5-6     | 8/22   | 2026-12-28 | 7.3 s/photo; OCT v0.9.0, prompt 30, set 9 |
 | anthropic | claude-sonnet-5-6     | 10/22  | 2026-12-27 | 5.4 s/photo; OCT v0.9.0, prompt 28, set 9 |
-| google    | gemini-3.5-flash-lite | 11/22  | 2026-12-27 | 3.1 s/photo; OCT v0.9.0, prompt 29, set 9 |
+| google    | gemini-3.5-flash-lite | 10/22  | 2026-12-28 | 3.2 s/photo; OCT v0.9.0, prompt 30, set 9 |
 | google    | gemini-3.5-flash-lite | 12/20  | 2026-12-27 | 4.7 s/photo; OCT v0.9.0, prompt 27, set 8 |
 | anthropic | claude-haiku-5-5      | 10/20  | 2026-12-27 | 6.2 s/photo; OCT v0.9.0, prompt 27, set 8 |
 | anthropic | claude-sonnet-5-6     | 9/20   | 2026-12-27 | 5.6 s/photo; OCT v0.9.0, prompt 27, set 8 |
