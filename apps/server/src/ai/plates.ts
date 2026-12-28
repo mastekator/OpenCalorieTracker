@@ -4,6 +4,7 @@ import {
   normalizeParts,
   type AiQuestion,
   type PackageModelRecognition,
+  type RecognizedDish,
   type WholeQuestion,
 } from '@oct/shared';
 import {
@@ -14,7 +15,15 @@ import {
   type QuestionStats,
   type RecipeName,
 } from './questions.js';
-import type { SanitizedPackageDish } from './recognize.js';
+
+type PlateDish = PackageModelRecognition['dishes'][number];
+/** The parts of a photo or a refine answer the grouping reads; refine has no package fields. */
+type PlatesOutput = Pick<PackageModelRecognition, 'plates' | 'questions'> & {
+  dishes: (Pick<PlateDish, 'plate'> &
+    Partial<
+      Pick<PlateDish, 'barcode' | 'printedBarcode' | 'label' | 'packG'>
+    >)[];
+};
 
 /** What makes foods one dish with parts (ADR-0084 §3): signs to look for, not a list of names. */
 export const PLATES_RULE = `First fill "plates": every plate that is one dish made of several foods.
@@ -28,7 +37,7 @@ export const PLATES_RULE = `First fill "plates": every plate that is one dish ma
 Then list the foods in "dishes". Every food of a plate is its own entry with its own name, weight and nutrients: never return one entry for the whole plate or for a set, and never add the whole plate as one more entry. Several pieces of one food stay as many entries as they would be without the plate. At most 10 entries per plate: join the smallest ones above that.
 For every entry set "plate" to the index of its plate in "plates", or to -1 when it is a dish of its own.`;
 
-/** After QUESTIONS_PROMPT, which refine shares: there no answer has plates yet (ADR-0084 §4). */
+/** After QUESTIONS_PROMPT (ADR-0084 §4). */
 export const PLATE_QUESTIONS_PROMPT = `
 For an entry of "plates" the similar dish goes to its own "confusedWith" in "plates": the rule above about a mixed plate or a national dish is about the whole plate there, never about its parts. For the parts the other rules stay as they are.
 "What is it?" is required for every plate with a non-empty "confusedWith", and comes before the other questions; the limit of 3 questions is for all of them together:
@@ -48,22 +57,38 @@ Judge every part of a plate on its own by its usual ingredients: being next to o
 /**
  * Puts the rows of one plate into a dish (ADR-0084 §3). An index out of the list, a plate without a name,
  * a drink or a package leaves the row on its own: bad grouping never fails the answer (AC-I.5).
- * `dishes` are the sanitized rows of `output.dishes`; `ids` are the dishes' ids by plate.
+ * `dishes` are the sanitized rows of `output.dishes`; `ids` are the dishes' ids by plate. `wasIn` is
+ * the id of the dish a row came from: its first part keeps it, for one plate only (ADR-0084 §6).
  */
-export function groupPlates<D extends SanitizedPackageDish>(
-  output: PackageModelRecognition,
+export function groupPlates<D extends RecognizedDish>(
+  output: PlatesOutput,
   dishes: D[],
+  wasIn: (dish: D) => string | undefined = () => undefined,
 ) {
   const names = output.plates.map((p) => p.name.trim().slice(0, 80).trim());
-  const ids = names.map(() => randomUUID());
-  const rows = dishes.map((dish, i): D => {
+  const plateOf = dishes.map((dish, i) => {
     // The model's own fields: a code dropped as unreadable still means a package.
     const raw = output.dishes[i]!;
-    const name = names[raw.plate];
     const pack =
       raw.barcode || raw.printedBarcode || raw.label === true || raw.packG;
-    if (!name || dish.drink || pack) return dish;
-    return { ...dish, partOf: { id: ids[raw.plate]!, name } };
+    // Milk already in a dish (put there by an assistant) stays: only the note takes a part out.
+    const drink = dish.drink && !wasIn(dish);
+    return names[raw.plate] && !drink && !pack ? raw.plate : -1;
+  });
+  const used = new Set<string>();
+  const ids = names.map((_, plate) => {
+    const parts = dishes.filter((_, i) => plateOf[i] === plate);
+    // A single row is no dish: it must not take the id from the one it left.
+    const old = parts.length > 1 && parts.map(wasIn).find(Boolean);
+    if (!old || used.has(old)) return randomUUID();
+    used.add(old);
+    return old;
+  });
+  const rows = dishes.map((dish, i): D => {
+    const plate = plateOf[i]!;
+    return plate < 0
+      ? dish
+      : { ...dish, partOf: { id: ids[plate]!, name: names[plate]! } };
   });
   return { dishes: normalizeParts(rows), ids };
 }
@@ -75,13 +100,16 @@ export function groupPlates<D extends SanitizedPackageDish>(
  * drink, never a part, when the guess has its name: «latte with a croissant» would bring the croissant.
  */
 export function splitQuestions(
-  output: PackageModelRecognition,
-  dishes: SanitizedPackageDish[],
+  output: PlatesOutput,
+  dishes: RecognizedDish[],
   ids: string[],
   recipes: RecipeName[],
   drinks: OwnDrink[],
   locale: string,
   stats: QuestionStats,
+  /** Rows, and dishes by id, the user already answered for: not asked about. */
+  isFixed?: (dish: RecognizedDish) => boolean,
+  isNamed: (id: string) => boolean = () => false,
 ): { questions: AiQuestion[]; wholeQuestions?: WholeQuestion[] } {
   const whole: AiQuestion[] = [];
   const single: AiQuestion[] = [];
@@ -104,6 +132,7 @@ export function splitQuestions(
     else if (!dishes.some((d) => d.partOf?.id === ids[plate]))
       drop('plate_split');
     else if (!q.what) drop('plate_not_what');
+    else if (isNamed(ids[plate])) drop('plate_named');
     else whole.push({ ...q, dish: plate });
   }
   // The checks of a row's «What is it?» fit a plate too; its numbers are unused, so zeros.
@@ -129,7 +158,7 @@ export function splitQuestions(
   const questions = sanitizeQuestions(
     single,
     dishes,
-    undefined,
+    isFixed,
     recipes,
     drinks,
     locale,

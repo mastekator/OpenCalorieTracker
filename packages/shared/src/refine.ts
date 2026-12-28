@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dishItemInputSchema } from './meals.js';
+import { dishItemInputSchema, partOfSchema } from './meals.js';
 import { recognitionSchema } from './recognition.js';
 
 /** What the user set on a dish by hand; the AI keeps it unless the note is about it (ADR-0020 §2). */
@@ -19,6 +19,11 @@ export const refineDishInSchema = z.object({
   carbsG: item.carbsG,
   unit: item.unit,
   fixed: z.array(fixedFieldSchema),
+  /** The dish it is a part of (ADR-0084 §6); `fixed`: the user set that dish's name. */
+  partOf: partOfSchema
+    .pick({ id: true, name: true })
+    .extend({ fixed: z.boolean().optional() })
+    .nullish(),
 });
 export type RefineDishIn = z.infer<typeof refineDishInSchema>;
 

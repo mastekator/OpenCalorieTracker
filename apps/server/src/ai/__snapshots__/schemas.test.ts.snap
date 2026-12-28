@@ -2056,6 +2056,9 @@ exports[`model response schemas (OCT-437) > refine with diet and ingredients: no
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "proteinG": {
             "type": "number",
           },
@@ -2099,8 +2102,32 @@ exports[`model response schemas (OCT-437) > refine with diet and ingredients: no
           "confusedWith",
           "ref",
           "named",
+          "plate",
           "mayContain",
           "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "grams": {
+            "type": "number",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
+          "grams",
         ],
         "type": "object",
       },
@@ -2173,6 +2200,9 @@ exports[`model response schemas (OCT-437) > refine with diet and ingredients: no
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -2189,6 +2219,7 @@ exports[`model response schemas (OCT-437) > refine with diet and ingredients: no
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -2196,6 +2227,7 @@ exports[`model response schemas (OCT-437) > refine with diet and ingredients: no
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],
@@ -2308,6 +2340,9 @@ exports[`model response schemas (OCT-437) > refine with ingredients: no optional
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "proteinG": {
             "type": "number",
           },
@@ -2351,7 +2386,31 @@ exports[`model response schemas (OCT-437) > refine with ingredients: no optional
           "confusedWith",
           "ref",
           "named",
+          "plate",
           "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "grams": {
+            "type": "number",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
+          "grams",
         ],
         "type": "object",
       },
@@ -2424,6 +2483,9 @@ exports[`model response schemas (OCT-437) > refine with ingredients: no optional
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -2440,6 +2502,7 @@ exports[`model response schemas (OCT-437) > refine with ingredients: no optional
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -2447,6 +2510,7 @@ exports[`model response schemas (OCT-437) > refine with ingredients: no optional
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],
@@ -2529,6 +2593,9 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
               "null",
             ],
           },
+          "plate": {
+            "type": "number",
+          },
           "proteinG": {
             "type": "number",
           },
@@ -2572,6 +2639,30 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "confusedWith",
           "ref",
           "named",
+          "plate",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "plates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "confusedWith": {
+            "type": "string",
+          },
+          "grams": {
+            "type": "number",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "confusedWith",
+          "grams",
         ],
         "type": "object",
       },
@@ -2644,6 +2735,9 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
             },
             "type": "array",
           },
+          "plate": {
+            "type": "number",
+          },
           "text": {
             "type": "string",
           },
@@ -2660,6 +2754,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "guess",
           "what",
           "options",
+          "plate",
         ],
         "type": "object",
       },
@@ -2667,6 +2762,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
     },
   },
   "required": [
+    "plates",
     "dishes",
     "questions",
   ],

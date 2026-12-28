@@ -956,6 +956,7 @@ export function MealEditScreen({
           ? {
               ...r,
               partOf: { ...r.partOf, name },
+              ...(name !== r.partOf.name && { dishNamed: true as const }),
               // Named by hand: «What is it?» is answered (E-10.a).
               whole: name === r.partOf.name ? r.whole : undefined,
             }
@@ -1426,6 +1427,7 @@ export function MealEditScreen({
       before,
       res.dishes,
       res.questions,
+      res.wholeQuestions,
     );
     setRows(next.rows);
     setApplied(next);

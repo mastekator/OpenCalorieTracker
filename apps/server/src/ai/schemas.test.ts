@@ -307,20 +307,26 @@ describe('model response schemas (OCT-437)', () => {
     );
   });
 
-  it('ADR-0084: plates come before the dishes, only in photo recognition, and garbage never fails the answer', () => {
+  it('ADR-0084: plates come before the dishes, in recognition and refining, and garbage never fails the answer', () => {
     for (const schema of [
       packageModelSchema,
       packageModelDietSchema,
       packageModelIngredientsSchema,
       packageModelDietIngredientsSchema,
+      refineModelSchema,
+      refineModelDietSchema,
+      refineModelIngredientsSchema,
+      refineModelDietIngredientsSchema,
     ])
       expect(Object.keys(schema.shape)).toEqual([
         'plates',
         'dishes',
         'questions',
       ]);
-    for (const schema of [labelModelSchema, refineModelSchema])
-      expect(Object.keys(schema.shape)).toEqual(['dishes', 'questions']);
+    expect(Object.keys(labelModelSchema.shape)).toEqual([
+      'dishes',
+      'questions',
+    ]);
 
     const dish = {
       name: 'Tea',
@@ -343,6 +349,18 @@ describe('model response schemas (OCT-437)', () => {
       expect(packageModelSchema.parse({ plates, dishes: [] }).plates).toEqual(
         [],
       );
+  });
+
+  it('ADR-0084 §6: a weight of the whole dish only in refining, no number reads as 0', () => {
+    const plates = [{ name: 'Set', grams: '470' }, { grams: 470 }, {}];
+    expect(
+      refineModelSchema
+        .parse({ plates, dishes: [] })
+        .plates.map((p) => p.grams),
+    ).toEqual([0, 470, 0]);
+    expect(
+      packageModelSchema.parse({ plates, dishes: [] }).plates[1],
+    ).not.toHaveProperty('grams');
   });
 
   it('ADR-0074: bad ingredient rows are dropped and never fail the answer', () => {

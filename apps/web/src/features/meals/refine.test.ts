@@ -1201,7 +1201,7 @@ describe('a part of a dish (ADR-0084)', () => {
     expect(done).toMatchObject({ source: 'recipe', partOf });
   });
 
-  it('«Refine» keeps a changed part in its dish, a new dish stands alone', () => {
+  it('«Refine» of an older server, without `partOf`, keeps a changed part in its dish', () => {
     const rows = toRows([
       { ...dish('Rice', 180, 234), partOf },
       { ...dish('Egg', 55, 115), partOf },
@@ -1212,6 +1212,116 @@ describe('a part of a dish (ADR-0084)', () => {
       ai('Tea', 200, 2),
     ]).rows;
     expect(next.map((r) => r.partOf)).toEqual([partOf, partOf, undefined]);
+  });
+
+  describe('«Refine» and «Recognize again» with `partOf` in the answer (ADR-0084 §6)', () => {
+    const illustration = 'soup' as const;
+    const picked = { ...partOf, illustration };
+    const bowl = () => [
+      ...toRows([
+        { ...dish('Rice', 180, 234), partOf: picked },
+        { ...dish('Egg', 55, 115), partOf: picked },
+        { ...dish('Greens', 30, 10), partOf: picked },
+      ]),
+      bread(),
+    ];
+    const same = [
+      ai('Rice', 180, 234, 'd1'),
+      ai('Egg', 55, 115, 'd2'),
+      ai('Greens', 30, 10, 'd3'),
+      ai('Bread', 40, 100, 'd4'),
+    ];
+    const grouped = (of: RecognizedDish['partOf'][]) =>
+      same.map((d, i) => ({ ...d, partOf: of[i] }));
+
+    it('sends the dish of each part and that the user named it; one part alone is a row', () => {
+      const rows = bowl();
+      expect(toRequest(rows).map((d) => d.partOf)).toEqual([
+        partOf,
+        partOf,
+        partOf,
+        undefined,
+      ]);
+      const [rice, ...rest] = rows;
+      const named = [{ ...rice!, dishNamed: true as const }, ...rest];
+      expect(toRequest(named)[1]!.partOf).toEqual({ ...partOf, fixed: true });
+      expect(toRequest([rows[0]!, rows[3]!])[0]).not.toHaveProperty('partOf');
+    });
+
+    it('null takes a part out, the rows themselves stay; nothing is marked', () => {
+      const rows = bowl();
+      const next = applyRefine(rows, grouped([partOf, null, partOf, null]));
+      expect(next.rows.map((r) => r.partOf)).toEqual([
+        picked,
+        undefined,
+        picked,
+        undefined,
+      ]);
+      expect(next.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+      expect(next.marks).toEqual({});
+    });
+
+    it('a manual row joins a dish and leaves it', () => {
+      const joined = applyRefine(
+        bowl(),
+        grouped([partOf, partOf, partOf, partOf]),
+      ).rows;
+      expect(joined[3]).toMatchObject({ source: 'manual', partOf: picked });
+      const left = applyRefine(
+        joined,
+        grouped([partOf, partOf, partOf, null]),
+      ).rows;
+      expect(left[3]).toMatchObject({ source: 'manual', partOf: undefined });
+    });
+
+    it('a renamed dish loses its picture, the name set by the user stays marked', () => {
+      const rows = bowl().map((r) =>
+        r.partOf ? { ...r, dishNamed: true as const } : r,
+      );
+      const other = { id: 'a', name: 'Bibimbap' };
+      const next = applyRefine(rows, grouped([other, other, other, null])).rows;
+      expect(next[0]).toMatchObject({ partOf: other, dishNamed: true });
+      expect(next[0]!.partOf).not.toHaveProperty('illustration');
+      expect(next[3]!.dishNamed).toBeUndefined();
+    });
+
+    it('questions about the dish are the new answer’s', () => {
+      const q = {
+        partOfId: 'a',
+        guess: 0,
+        options: ['Bowl', 'Poke'].map((name) => ({ label: name, name })),
+      };
+      const rows = applyRefine(
+        bowl(),
+        grouped([partOf, partOf, partOf, null]),
+        [],
+        [q],
+      ).rows;
+      expect(rows.map((r) => !!r.whole)).toEqual([true, true, true, false]);
+      const next = applyRefine(rows, grouped([partOf, partOf, partOf, null]));
+      expect(next.rows.some((r) => r.whole)).toBe(false);
+    });
+
+    it('«Recognize again» takes the dishes of the answer, a kept row stays in its own', () => {
+      const rows = [
+        ...bowl().slice(0, 2),
+        { ...bread(), partOf },
+        { ...usual(), partOf },
+      ];
+      const fresh = { id: 'b', name: 'Bowl' };
+      const next = applyAgain(rows, [
+        { ...ai('Rice', 200, 260), partOf: fresh },
+        { ...ai('Egg', 55, 115), partOf: fresh },
+        { ...ai('Tea', 200, 2), partOf: null },
+      ]).rows;
+      expect(next.map((r) => r.partOf)).toEqual([
+        partOf,
+        partOf,
+        fresh,
+        fresh,
+        undefined,
+      ]);
+    });
   });
 });
 

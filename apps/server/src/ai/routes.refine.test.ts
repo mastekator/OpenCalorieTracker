@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RefineRequest } from '@oct/shared';
+import { refineResponseSchema, type RefineRequest } from '@oct/shared';
 import { photoPath } from '../photos/store.js';
 import { REFINE_TIMEOUT_MS } from './refine.js';
 import { aiSetup, apiError, mockModel, reply } from '../test/ai.js';
@@ -565,4 +565,34 @@ it('asks for ingredients only with the micros module on; a retry joins its own a
   }
   expect(asked(1)).toEqual([true, true]);
   expect(model.doGenerateCalls).toHaveLength(2);
+});
+
+it('470 g in total stays 470 with a part weighed in its shell; a request without `partOf` works (ADR-0084 §6)', async () => {
+  const answer = {
+    plates: [{ name: 'Siomay', confusedWith: '', grams: 470 }],
+    dishes: [
+      { ...egg, grams: 60, grossG: 60, ediblePct: 50, ref: 'd1', plate: 0 },
+      { ...egg, name: 'Tofu', grams: 90, plate: 0 },
+      { ...egg, name: 'Potato', grams: 71, plate: 0 },
+    ],
+  };
+  const model = mockModel(answer, answer);
+  const t = await setup(model);
+  const res = await t.refine({ text: 'one dish, siomay, 470 g in total' });
+  const { dishes } = refineResponseSchema.parse(await res.json());
+  expect(dishes.reduce((s, d) => s + d.grams, 0)).toBeCloseTo(470, 5);
+  expect(dishes.every((d) => d.partOf?.name === 'Siomay')).toBe(true);
+  expect(dishes[0]!.edible).toBeUndefined();
+
+  // The dish a row is a part of keeps its id on the way through.
+  const partOf = { id: 'uuid-1', name: 'Siomay' };
+  const again = await t.refine({
+    dishes: [
+      { ...dishIn, partOf: { ...partOf, fixed: true } },
+      { ...dishIn, id: 'd2', partOf },
+    ],
+  });
+  expect(
+    refineResponseSchema.parse(await again.json()).dishes[0]!.partOf,
+  ).toEqual(partOf);
 });

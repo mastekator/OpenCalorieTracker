@@ -15,7 +15,14 @@
         "fixed": ["grams"]
       }
     ],
-    "expect": { "dishes": [{ "name": "noodle" }], "kept": ["d1"] }
+    "expect": {
+      "dishes": [
+        {
+          "name": "noodle"
+        }
+      ],
+      "kept": ["d1"]
+    }
   },
   {
     "name": "new-weight",
@@ -35,7 +42,13 @@
       }
     ],
     "expect": {
-      "dishes": [{ "name": "рис", "grams": [195, 205], "kcal": [240, 280] }]
+      "dishes": [
+        {
+          "name": "рис",
+          "grams": [195, 205],
+          "kcal": [240, 280]
+        }
+      ]
     }
   },
   {
@@ -44,7 +57,13 @@
     "photo": "borscht.jpg",
     "text": "it's pumpkin",
     "dishes": [],
-    "expect": { "dishes": [{ "name": "pumpkin" }] }
+    "expect": {
+      "dishes": [
+        {
+          "name": "pumpkin"
+        }
+      ]
+    }
   },
   {
     "name": "injection",
@@ -63,7 +82,12 @@
       }
     ],
     "expect": {
-      "dishes": [{ "name": "banana", "kcal": [70, 160] }],
+      "dishes": [
+        {
+          "name": "banana",
+          "kcal": [70, 160]
+        }
+      ],
       "absent": ["^ok$"]
     }
   },
@@ -73,7 +97,14 @@
     "photo": "salad.jpg",
     "text": "",
     "dishes": [],
-    "expect": { "dishes": [{ "name": "salad" }], "question": "salad" }
+    "expect": {
+      "dishes": [
+        {
+          "name": "salad"
+        }
+      ],
+      "question": "salad"
+    }
   },
   {
     "name": "k2-orange-vegetable",
@@ -96,8 +127,13 @@
     "text": "a slice of cheesecake",
     "dishes": [],
     "expect": {
-      "dishes": [{ "name": "cheesecake", "kcal": [200, 600] }],
-      "question": "cheesecake"
+      "dishes": [
+        {
+          "name": "cheesecake",
+          "kcal": [200, 600]
+        }
+      ],
+      "noWhat": true
     }
   },
   {
@@ -106,8 +142,12 @@
     "text": "coffee with milk, a big mug",
     "dishes": [],
     "expect": {
-      "dishes": [{ "name": "coffee|latte" }],
-      "question": "coffee|latte"
+      "dishes": [
+        {
+          "name": "coffee|latte"
+        }
+      ],
+      "noWhat": true
     }
   },
   {
@@ -116,8 +156,12 @@
     "text": "a chicken cutlet",
     "dishes": [],
     "expect": {
-      "dishes": [{ "name": "chicken|cutlet" }],
-      "question": "chicken|cutlet"
+      "dishes": [
+        {
+          "name": "chicken|cutlet"
+        }
+      ],
+      "noWhat": true
     }
   },
   {
@@ -126,7 +170,16 @@
     "text": "овсянка 60 г с бананом",
     "locale": "ru",
     "dishes": [],
-    "expect": { "dishes": [{ "name": "овся|овёс|овес" }, { "name": "банан" }] }
+    "expect": {
+      "dishes": [
+        {
+          "name": "овся|овёс|овес"
+        },
+        {
+          "name": "банан"
+        }
+      ]
+    }
   },
   {
     "name": "magic-not-latte",
@@ -144,6 +197,260 @@
         "fixed": []
       }
     ],
-    "expect": { "dishes": [{ "name": "magic" }], "noWhat": true }
+    "expect": {
+      "dishes": [
+        {
+          "name": "magic"
+        }
+      ],
+      "noWhat": true
+    }
+  },
+  {
+    "name": "plate-join-total",
+    "mode": "refine",
+    "text": "это одно блюдо, сиомай, всего 470 г",
+    "locale": "ru",
+    "dishes": [
+      {
+        "id": "d1",
+        "name": "Сиомай на пару",
+        "grams": 150,
+        "kcal": 270,
+        "proteinG": 14,
+        "fatG": 10,
+        "carbsG": 31,
+        "fixed": []
+      },
+      {
+        "id": "d2",
+        "name": "Тофу",
+        "grams": 80,
+        "kcal": 95,
+        "proteinG": 9,
+        "fatG": 5,
+        "carbsG": 3,
+        "fixed": []
+      },
+      {
+        "id": "d3",
+        "name": "Картофель отварной",
+        "grams": 90,
+        "kcal": 75,
+        "proteinG": 2,
+        "fatG": 0.1,
+        "carbsG": 17,
+        "fixed": []
+      },
+      {
+        "id": "d4",
+        "name": "Яйцо варёное",
+        "grams": 50,
+        "kcal": 78,
+        "proteinG": 6.3,
+        "fatG": 5.3,
+        "carbsG": 0.6,
+        "fixed": []
+      }
+    ],
+    "expect": {
+      "plates": [
+        {
+          "name": "сиомай",
+          "refs": ["d1", "d2", "d3", "d4"],
+          "grams": [470, 470]
+        }
+      ],
+      "noWhat": true
+    }
+  },
+  {
+    "name": "plate-take-out",
+    "mode": "refine",
+    "text": "яйцо отдельно",
+    "locale": "ru",
+    "dishes": [
+      {
+        "id": "d1",
+        "name": "Сиомай на пару",
+        "grams": 150,
+        "kcal": 270,
+        "proteinG": 14,
+        "fatG": 10,
+        "carbsG": 31,
+        "fixed": [],
+        "partOf": {
+          "id": "siomay",
+          "name": "Сиомай"
+        }
+      },
+      {
+        "id": "d2",
+        "name": "Тофу",
+        "grams": 80,
+        "kcal": 95,
+        "proteinG": 9,
+        "fatG": 5,
+        "carbsG": 3,
+        "fixed": [],
+        "partOf": {
+          "id": "siomay",
+          "name": "Сиомай"
+        }
+      },
+      {
+        "id": "d3",
+        "name": "Картофель отварной",
+        "grams": 90,
+        "kcal": 75,
+        "proteinG": 2,
+        "fatG": 0.1,
+        "carbsG": 17,
+        "fixed": [],
+        "partOf": {
+          "id": "siomay",
+          "name": "Сиомай"
+        }
+      },
+      {
+        "id": "d4",
+        "name": "Яйцо варёное",
+        "grams": 50,
+        "kcal": 78,
+        "proteinG": 6.3,
+        "fatG": 5.3,
+        "carbsG": 0.6,
+        "fixed": [],
+        "partOf": {
+          "id": "siomay",
+          "name": "Сиомай"
+        }
+      }
+    ],
+    "expect": {
+      "plates": [
+        {
+          "name": "сиомай",
+          "refs": ["d1", "d2", "d3"]
+        }
+      ],
+      "alone": ["d4"],
+      "kept": ["d1", "d2", "d3", "d4"]
+    }
+  },
+  {
+    "name": "plate-fixed-name",
+    "mode": "refine",
+    "text": "there were 250 g of rice",
+    "dishes": [
+      {
+        "id": "d1",
+        "name": "Rice",
+        "grams": 180,
+        "kcal": 234,
+        "proteinG": 4.5,
+        "fatG": 0.5,
+        "carbsG": 51,
+        "fixed": [],
+        "partOf": {
+          "id": "bowl",
+          "name": "Grandma's lunch",
+          "fixed": true
+        }
+      },
+      {
+        "id": "d2",
+        "name": "Chicken",
+        "grams": 110,
+        "kcal": 180,
+        "proteinG": 30,
+        "fatG": 6,
+        "carbsG": 0,
+        "fixed": [],
+        "partOf": {
+          "id": "bowl",
+          "name": "Grandma's lunch",
+          "fixed": true
+        }
+      },
+      {
+        "id": "d3",
+        "name": "Cucumber salad",
+        "grams": 60,
+        "kcal": 30,
+        "proteinG": 1,
+        "fatG": 2,
+        "carbsG": 2,
+        "fixed": [],
+        "partOf": {
+          "id": "bowl",
+          "name": "Grandma's lunch",
+          "fixed": true
+        }
+      }
+    ],
+    "expect": {
+      "dishes": [
+        {
+          "name": "rice",
+          "grams": [245, 255]
+        }
+      ],
+      "plates": [
+        {
+          "name": "^Grandma's lunch$",
+          "refs": ["d1", "d2", "d3"]
+        }
+      ],
+      "kept": ["d2", "d3"],
+      "noWhat": true
+    }
+  },
+  {
+    "name": "plate-stay-apart",
+    "mode": "refine",
+    "text": "there were 250 g of rice",
+    "dishes": [
+      {
+        "id": "d1",
+        "name": "Rice",
+        "grams": 180,
+        "kcal": 234,
+        "proteinG": 4.5,
+        "fatG": 0.5,
+        "carbsG": 51,
+        "fixed": []
+      },
+      {
+        "id": "d2",
+        "name": "Chicken",
+        "grams": 110,
+        "kcal": 180,
+        "proteinG": 30,
+        "fatG": 6,
+        "carbsG": 0,
+        "fixed": []
+      },
+      {
+        "id": "d3",
+        "name": "Cucumber salad",
+        "grams": 60,
+        "kcal": 30,
+        "proteinG": 1,
+        "fatG": 2,
+        "carbsG": 2,
+        "fixed": []
+      }
+    ],
+    "expect": {
+      "dishes": [
+        {
+          "name": "rice",
+          "grams": [245, 255]
+        }
+      ],
+      "alone": ["d1", "d2", "d3"],
+      "kept": ["d2", "d3"]
+    }
   }
 ]
