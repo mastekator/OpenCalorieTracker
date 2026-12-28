@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reviewTextV2Schema, type CheckinInput } from '@oct/shared';
 import { mockModel } from '../../test/ai.js';
-import { checkinRequest } from '../checkin.js';
+import { checkinPrompt, checkinRequest } from '../checkin.js';
 import { reviewInput } from '../report.js';
 import { readActivityCases } from './activity-cases.js';
 import {
@@ -28,6 +28,7 @@ describe('check-in cases (ADR-0058 §6)', () => {
     const inputs = cases.map((c) => ({ c, input: checkinCaseInput(c) }));
     for (const { c, input } of inputs) {
       expect(input.conclusion, c.name).toBe(c.expect);
+      expect(input.waitReason, c.name).toBe(c.expectReason);
       expect(input.daysWithMeals, c.name).toBeGreaterThanOrEqual(3);
       // Weight only with the profile switch and a real conclusion (E-2, E-3).
       if (!c.useProfile || !c.profile || c.expect === 'insufficient')
@@ -39,6 +40,7 @@ describe('check-in cases (ADR-0058 §6)', () => {
         'suggestion',
         'goal_reached',
         'insufficient',
+        'wait',
         null,
       ]),
     );
@@ -46,6 +48,22 @@ describe('check-in cases (ADR-0058 §6)', () => {
     expect(cases.map((c) => c.locale)).toEqual(
       expect.arrayContaining(['en', 'ru']),
     );
+  });
+
+  it('a spike without the weight permission: no reason and not a word about the weight', () => {
+    const { input } = byName('wait-spike-no-weight-en');
+    expect(JSON.stringify(input)).not.toMatch(/spike|weigh(?!t":null)/i);
+    const own = checkinPrompt(input).split('"happened" gives exactly')[0]!;
+    expect(own).toContain('it needs one more week of data');
+    expect(own).not.toMatch(/spike|water|dipped/);
+  });
+
+  it('the prompt explains the waiting only for «wait», with the sent reason', () => {
+    const prompt = (name: string) => checkinPrompt(byName(name).input);
+    expect(prompt('wait-spike-ru')).toMatch(/went up .* probably water/);
+    expect(prompt('injection-ru')).toMatch(/first try keeping to it/);
+    expect(prompt('wait-spike-ru')).toMatch(/Never suggest eating less/);
+    expect(prompt('suggest-weight-en')).not.toMatch(/reason for the waiting/);
   });
 
   it('never send the body fat goal (ADR-0070)', () => {

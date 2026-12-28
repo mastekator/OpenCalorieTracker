@@ -31,8 +31,13 @@ const checkinCaseSchema = z.object({
   useProfile: z.boolean(),
   /** The conclusion the case is made for; a check that the data still gives it. */
   expect: z
-    .enum(['norm_fits', 'suggestion', 'goal_reached', 'insufficient'])
+    .enum(['norm_fits', 'suggestion', 'goal_reached', 'insufficient', 'wait'])
     .nullable(),
+  /** With `wait`: the reason the model gets, null when it came from a weight that is not sent. */
+  expectReason: z
+    .enum(['spike_up', 'spike_down', 'not_tried', 'not_repeated'])
+    .nullable()
+    .optional(),
   today: z.iso.date(),
   profile: profileSchema.nullable(),
   norm: z.object({
@@ -152,6 +157,7 @@ export function checkinProblems(text: CheckinText, input: CheckinInput) {
     input.norm?.kcal,
     input.average?.kcal,
     input.suggestedKcal,
+    input.threeWeekAverageKcal,
     input.expenditure,
   ].filter((v): v is number => typeof v === 'number');
   const diffs = weekKcal.flatMap((a) => weekKcal.map((b) => Math.abs(a - b)));
@@ -164,6 +170,7 @@ export function checkinProblems(text: CheckinText, input: CheckinInput) {
     input.norm?.kcal,
     input.suggestedKcal,
     input.average?.kcal,
+    input.threeWeekAverageKcal,
     ...diffs,
   ].filter((v): v is number => typeof v === 'number');
   for (const sentence of all.split(/[.!?;\n]/))

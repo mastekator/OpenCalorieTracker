@@ -1,6 +1,8 @@
 /* «Actual expenditure» block and «How it works» (OCT-590). */
 .burn {
   display: grid;
+  /* The big number does not widen the other rows past the card (OCT-1445). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
@@ -161,9 +163,10 @@
 /* The weekly check-in link (OCT-895): sits on the footer's separator. */
 .burn__link {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   min-height: var(--tap-min);
   margin-bottom: calc(-1 * var(--space-3));
   border-top: 1px solid var(--color-separator);

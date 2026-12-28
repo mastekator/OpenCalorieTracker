@@ -6,6 +6,7 @@ import {
   type DayTotals,
   type EffectiveNorm,
   type EnergyDay,
+  type NormWaitReason,
   type Profile,
   type Weighing,
 } from '@oct/shared';
@@ -107,6 +108,12 @@ export const checkinOf = (o: Partial<Parameters<typeof weekCheckin>[0]> = {}) =>
     today: CHECKIN_TODAY,
     ...o,
   })!;
+
+/** «Keeping your target for now» with this reason; the other numbers of the week stay. */
+export const checkinWaits = (reason: NormWaitReason, avgKcal = 2612) => ({
+  ...checkinOf({ days: checkinDays(avgKcal) }),
+  conclusion: { kind: 'wait', reason, avgKcal } as const,
+});
 
 /** Story text of the AI explanation (OCT-923), in the toolbar's language. */
 export const explainText = (locale: string) =>

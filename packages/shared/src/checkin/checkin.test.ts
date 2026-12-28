@@ -21,10 +21,10 @@ const today = '2026-03-04';
 const MONDAY = '2026-02-23';
 const SUNDAY = '2026-03-01';
 
-/** Every day from 21 days before today to today, as `periodDays` builds them. */
+/** Every day from 28 days before today to today, as `periodDays` builds them. */
 const days = (kcal: number, meals = 2, on = today): DayTotals[] =>
-  Array.from({ length: 22 }, (_, i) => ({
-    date: addDays(on, i - 21),
+  Array.from({ length: 29 }, (_, i) => ({
+    date: addDays(on, i - 28),
     meals,
     kcal: meals ? kcal : 0,
     proteinG: 0,
@@ -323,6 +323,20 @@ describe('weekCheckin', () => {
     ).toEqual({
       kind: 'norm_fits',
     });
+  });
+
+  it('takes «wait» from normAdvice, after «Goal reached» (ADR-0087 §3)', () => {
+    const o = { days: days(2600), weighings: weighings(60) };
+    const c = run(o);
+    expect(c.conclusion).toEqual({
+      kind: 'wait',
+      reason: 'not_tried',
+      avgKcal: 2600,
+    });
+    expect(c.card).toEqual({ show: true, state: 'wait' });
+    expect(
+      run({ ...o, profile: { ...LOSE, targetWeightKg: 91 } }).conclusion?.kind,
+    ).toBe('goal_reached');
   });
 
   it('an answered suggestion stays a suggestion; the switch does not answer it', () => {

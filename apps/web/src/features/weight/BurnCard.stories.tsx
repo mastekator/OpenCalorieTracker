@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
+import { largestText, pastBox } from '../../../.storybook/largeText';
 import { addDays } from '@oct/shared';
 import { BurnCard } from './BurnCard';
+import { NormWait } from './NormWait';
 import { OfferCard } from './OfferCard';
 import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
 
@@ -60,6 +62,53 @@ export const WithOfferDark: Story = { ...WithOffer, globals: dark };
 export const WithOfferRussian: Story = {
   ...WithOffer,
   globals: { locale: 'ru' },
+};
+/** The target stays for now (ADR-0087 §4): the reason, no new number, no buttons. */
+export const Waiting: Story = {
+  args: {
+    normKcal: 1850,
+    offer: (
+      <NormWait
+        wait={{ kind: 'wait', reason: 'not_tried', avgKcal: 2000 }}
+        currentKcal={1850}
+      />
+    ),
+    checkinHref: '/weight/checkin',
+  },
+};
+export const WaitingDark: Story = { ...Waiting, globals: dark };
+export const WaitingRussian: Story = {
+  ...Waiting,
+  globals: { locale: 'ru' },
+};
+export const WaitingRussianDark: Story = {
+  ...Waiting,
+  globals: { ...dark, locale: 'ru' },
+};
+export const WaitingSpike: Story = {
+  args: {
+    ...Waiting.args,
+    offer: (
+      <NormWait
+        wait={{ kind: 'wait', reason: 'spike_up', avgKcal: 2000 }}
+        currentKcal={1850}
+      />
+    ),
+  },
+};
+/** The longest reason at 320 px and the largest text: nothing is cut. */
+export const Waiting320LargestTextRussian: Story = {
+  ...Waiting,
+  decorators: [largestText],
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/За 3 недели|over 3 weeks/);
+    await expect(pastBox(canvasElement, '.offer')).toEqual([]);
+    const right = (selector: string) =>
+      canvasElement.querySelector(selector)!.getBoundingClientRect().right;
+    await expect(right('.offer')).toBeLessThanOrEqual(right('.burn'));
+    await expect(right('.burn__v b')).toBeLessThanOrEqual(right('.burn'));
+  },
 };
 export const Matches: Story = { args: { normKcal: 2200 } };
 export const MatchesDark: Story = { ...Matches, globals: dark };

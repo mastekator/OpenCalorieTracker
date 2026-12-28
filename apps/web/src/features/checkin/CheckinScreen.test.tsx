@@ -38,6 +38,7 @@ import {
   checkinAfterGap,
   checkinDays,
   checkinOf,
+  checkinWaits,
   checkinWeighings,
 } from './checkinFixtures';
 
@@ -143,6 +144,39 @@ describe('CheckinView (OCT-895)', () => {
     });
     expect(conclusion()).toContain('Target set to 2,150 kcal');
     expect(conclusion()).toMatch(/Based on actual expenditure, November\s23/);
+  });
+
+  it.each([
+    ['spike_up', 'Your weight recently went up and is coming back'],
+    ['spike_down', 'Your weight recently dipped and is coming back'],
+    ['not_tried', 'You averaged 2,612 kcal a day over 3 weeks'],
+    ['not_repeated', 'You may be burning less than we estimated'],
+  ] as const)('wait, %s: the reason, no buttons', async (reason, text) => {
+    await show({ c: checkinWaits(reason) });
+    expect(conclusion()).toContain('Keeping your target for now');
+    expect(conclusion()).toContain(text);
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep as is' })).toBeNull();
+  });
+
+  it('after «Apply» the untried new target reads «Target set to», for 7 days (OCT-1445)', async () => {
+    const at = async (ago: number) => {
+      const adaptiveAt = addDays(CHECKIN_TODAY, -ago);
+      const c = checkinOf({
+        days: checkinDays(2400),
+        weighings: checkinWeighings(60, 0),
+        norm: { ...CHECKIN_NORM, kcal: 2150 },
+        settings: { ...CHECKIN_SETTINGS, adaptiveAt },
+      });
+      expect(c.conclusion).toMatchObject({ kind: 'wait', reason: 'not_tried' });
+      await show({ c, normKcal: 2150, adaptiveAt });
+      const text = conclusion();
+      cleanup();
+      return text;
+    };
+    for (const ago of [0, 3, 6])
+      expect(await at(ago), `${ago}`).toContain('Target set to 2,150 kcal');
+    expect(await at(7)).toContain('Keeping your target for now');
   });
 
   it('the target fits: no buttons', async () => {

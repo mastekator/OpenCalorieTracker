@@ -3,6 +3,7 @@ import {
   Check,
   Clock,
   Flag,
+  Hourglass,
   Info,
   SlidersHorizontal,
   TriangleAlert,
@@ -12,6 +13,7 @@ import { Redirect, useLocation } from 'wouter';
 import {
   addDays,
   nextCheckinDay,
+  OFFER_PAUSE_DAYS,
   type ActivityResult,
   type NormSuggestion,
   type Profile,
@@ -48,6 +50,7 @@ import {
 import { useNormActions } from '../weight/NormOffer';
 import { GOAL_PATH } from '../profile/goalPath';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
+import { WaitReason } from '../weight/NormWait';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
 import '../weight/OfferCard.css';
@@ -359,7 +362,11 @@ export function CheckinView({
     normKcal !== null &&
     !kept &&
     ((!!adaptiveAt && adaptiveAt >= thisMonday) ||
-      (con?.kind === 'suggestion' && con.answered));
+      (con?.kind === 'suggestion' && con.answered) ||
+      // After «Apply» the new target is not tried yet; the answer stays, as on «Weight».
+      (con?.kind === 'wait' &&
+        !!adaptiveAt &&
+        today < addDays(adaptiveAt, OFFER_PAUSE_DAYS)));
   let verdict: [icon: ReactNode, title: string, body: ReactNode];
   if (maintained && normKcal !== null)
     verdict = [
@@ -472,6 +479,12 @@ export function CheckinView({
           onLater={onKeep}
         />
       </>,
+    ];
+  else if (con.kind === 'wait')
+    verdict = [
+      <Hourglass key="i" />,
+      t('checkin.wait'),
+      <WaitReason wait={con} currentKcal={normKcal} />,
     ];
   else if (con.kind === 'norm_fits' && e.status === 'ok') {
     const d = e.kcal - normKcal;

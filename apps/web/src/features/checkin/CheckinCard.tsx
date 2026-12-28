@@ -1,5 +1,12 @@
 import type { MouseEvent } from 'react';
-import { Check, Clock, Flag, SlidersHorizontal, X } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Flag,
+  Hourglass,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { useLocation } from 'wouter';
 import type { WeekCheckin } from '@oct/shared';
 import { useDb } from '../../data/DataContext';
@@ -20,6 +27,7 @@ type State = WeekCheckin['card']['state'];
 const LINE = {
   norm_fits: [Check, 'checkin.card_ok'],
   suggestion: [SlidersHorizontal, 'checkin.card_offer'],
+  wait: [Hourglass, 'checkin.card_wait'],
   goal_reached: [Flag, 'checkin.card_goal'],
   insufficient: [Clock, 'checkin.card_few'],
 } as const;

@@ -34,6 +34,11 @@ export const OfferRussianDark: Story = { globals: { ...dark, ...ru } };
 export const Fits: Story = { args: { state: 'norm_fits' } };
 export const FitsDark: Story = { ...Fits, globals: dark };
 export const FitsRussian: Story = { ...Fits, globals: ru };
+/** The target stays for now. */
+export const Wait: Story = { args: { state: 'wait' } };
+export const WaitDark: Story = { ...Wait, globals: dark };
+export const WaitRussian: Story = { ...Wait, globals: ru };
+export const WaitRussianDark: Story = { ...Wait, globals: { ...dark, ...ru } };
 /** The goal weight is reached. */
 export const Goal: Story = { args: { state: 'goal_reached' } };
 export const GoalDark: Story = { ...Goal, globals: dark };

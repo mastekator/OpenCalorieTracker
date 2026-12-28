@@ -20,6 +20,7 @@ import {
   checkinDays,
   checkinEnergy,
   checkinOf,
+  checkinWaits,
   checkinWeighings,
   EXPLAIN_LONG,
   explainMove,
@@ -108,6 +109,25 @@ export const Fits: Story = {
 };
 export const FitsDark: Story = { ...Fits, globals: dark };
 export const FitsRussian: Story = { ...Fits, globals: ru };
+/** The target stays for now, one story per reason (OCT-1443). */
+export const WaitSpikeUp: Story = { args: { c: checkinWaits('spike_up') } };
+export const WaitSpikeUpDark: Story = { ...WaitSpikeUp, globals: dark };
+export const WaitSpikeUpRussian: Story = { ...WaitSpikeUp, globals: ru };
+export const WaitSpikeDown: Story = { args: { c: checkinWaits('spike_down') } };
+export const WaitSpikeDownRussian: Story = { ...WaitSpikeDown, globals: ru };
+export const WaitNotTried: Story = { args: { c: checkinWaits('not_tried') } };
+export const WaitNotTriedRussian: Story = { ...WaitNotTried, globals: ru };
+export const WaitNotTriedRussianDark: Story = {
+  ...WaitNotTried,
+  globals: { ...dark, ...ru },
+};
+export const WaitNotRepeated: Story = {
+  args: { c: checkinWaits('not_repeated') },
+};
+export const WaitNotRepeatedRussian: Story = {
+  ...WaitNotRepeated,
+  globals: ru,
+};
 /** After «Keep as is»: until next Monday. */
 export const Kept: Story = {
   args: {
@@ -545,6 +565,20 @@ export const ActivityHow320LargestTextRussian: Story = {
 export const ActivityHow320LargestTextRussianDark: Story = {
   ...ActivityHow320LargestTextRussian,
   globals: { ...ru, ...dark, ...phone320 },
+};
+/** The longest reason at 320 px and the largest text: nothing is cut. */
+export const Wait320LargestTextRussian: Story = {
+  args: { c: checkinWaits('not_tried', 12345), normKcal: 11111 },
+  decorators: [largestText],
+  globals: { ...ru, ...phone320 },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/За 3 недели|over 3 weeks/);
+    await expect(pastBox(canvasElement, '.offer')).toEqual([]);
+  },
+};
+export const Wait320LargestText: Story = {
+  ...Wait320LargestTextRussian,
+  globals: phone320,
 };
 /** The same sheet of the expenditure row (`BurnCard`). */
 export const BurnHow320LargestTextRussian: Story = {
