@@ -986,6 +986,78 @@ describe('«What is it?» (ADR-0062)', () => {
     expect(res[0]).toBe(rows[0]);
   });
 
+  describe('the link to an own drink (ADR-0062 §3a)', () => {
+    const [q] = what.questions;
+    const magic = { ...q!.options[1]!, drinkId: 9 };
+    const withOwn = {
+      ...q!,
+      options: q!.options.map((o, i) => (i === 1 ? magic : o)),
+    };
+    const link = (rows: Row[]) => rows[0]!.drinkId;
+
+    it('comes with its option and goes with any other, the guess and a recipe included', () => {
+      const rows = toRows(what.dishes, [withOwn]);
+      const id = rows[0]!.id;
+      expect(link(rows)).toBeUndefined();
+      const own = answer(rows, id, 1).rows;
+      expect(link(own)).toBe(9);
+      expect(link(answer(own, id, 0).rows)).toBeUndefined();
+      expect(link(answer(own, id, 2).rows)).toBeUndefined();
+
+      const recipe = { ...PILAF, id: 5 };
+      const cooked = own.map((r, i) =>
+        i
+          ? r
+          : {
+              ...r,
+              question: {
+                ...r.question!,
+                options: [{ ...magic, drinkId: undefined, recipeId: 5 }, magic],
+              },
+            },
+      );
+      expect(link(answer(cooked, id, 0, recipe).rows)).toBeUndefined();
+    });
+
+    it('«from the photo» of the same name as the own drink drops it', () => {
+      const same = {
+        ...withOwn,
+        options: withOwn.options.map((o) => ({ ...o, name: 'Latte' })),
+      };
+      const rows = toRows(what.dishes, [same]);
+      const own = answer(rows, rows[0]!.id, 1).rows;
+      expect(link(own)).toBe(9);
+      expect(link(answer(own, rows[0]!.id, 0).rows)).toBeUndefined();
+    });
+
+    it('saved on this screen: an answer about the volume keeps it, another name drops it', () => {
+      const [row] = toRows(what.dishes, [
+        {
+          ...q!,
+          options: [
+            q!.options[0]!,
+            { ...q!.options[0]!, grams: 300 },
+            q!.options[2]!,
+          ],
+        },
+      ]);
+      const saved = [{ ...row!, drinkId: 4 }];
+      const bigger = answer(saved, row!.id, 1).rows;
+      expect(bigger[0]).toMatchObject({ shown: 300, drinkId: 4 });
+      expect(link(answer(saved, row!.id, 2).rows)).toBeUndefined();
+    });
+
+    it('«Refine» keeps it with the name and drops it with another one', () => {
+      const rows = [{ ...toRows(what.dishes)[0]!, drinkId: 9 }];
+      const refined = (name: string) =>
+        applyRefine(rows, [
+          { ...ai(name, 240, 60, 'd1'), unit: 'ml', drink: true },
+        ]).rows;
+      expect(link(refined('Latte'))).toBe(9);
+      expect(link(refined('Mocha'))).toBeUndefined();
+    });
+  });
+
   it('a dish the note named gets «name» fixed once, and the next request sends it', () => {
     const rows = toRows(what.dishes);
     const named = { ...ai('Magic', 150, 110, 'd1'), named: true };

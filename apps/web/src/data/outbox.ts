@@ -734,19 +734,25 @@ export function createDrinkEntry(
         deleted: false,
       };
     else {
-      const source = await drinkSource(tx, body.drinkKey);
-      if (!source) throw new Error(`unknown drink ${body.drinkKey}`);
-      const { ml, ...snapshot } = entryFrom(source, body.ml);
+      // Numbers from the screen: the own drink may be gone from this device by now (ADR-0062 §3a).
+      let logged: Omit<ReturnType<typeof entryFrom>, 'ml'> | undefined =
+        body.snapshot;
+      if (!logged) {
+        const source = await drinkSource(tx, body.drinkKey);
+        if (!source) throw new Error(`unknown drink ${body.drinkKey}`);
+        const { ml: _, ...snapshot } = entryFrom(source, body.ml);
+        logged = snapshot;
+        // The server keeps what was logged here, even if the drink changes before the send.
+        if (snapshot.name !== undefined)
+          body.snapshot = { ...snapshot, name: snapshot.name };
+      }
       entry = {
-        ...snapshot,
+        ...logged,
         ...base,
-        ml,
+        ml: body.ml,
         drinkKey: body.drinkKey,
         deleted: false,
       };
-      // The server keeps what was logged here, even if the drink changes before the send.
-      if (snapshot.name !== undefined)
-        body.snapshot = { ...snapshot, name: snapshot.name };
     }
     await tx.objectStore('drinkEntries').put(entry);
     await tx

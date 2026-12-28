@@ -37,6 +37,7 @@ import { z } from 'zod';
 import {
   amountGrams,
   drinkFromRecognized,
+  findOwnDrink,
   defaultAmount,
   entryDay,
   matchIllustration,
@@ -373,9 +374,9 @@ type Props = {
     photo?: Blob,
     drinks?: (PhotoDrink | OwnDrink)[],
   ) => Promise<void>;
-  /** «Save to my drinks» on a drink row (OCT-660); its entry then goes as `custom:<id>`. */
+  /** «Save to my drinks» on a drink row (OCT-660), which is then linked to the new drink. */
   onSaveDrink?: (input: DrinkInput) => Promise<Drink>;
-  /** The user's live own drinks: their names are taken (ADR-0062 §3a). */
+  /** The user's live own drinks: for «In my drinks», and their names are taken (ADR-0062 §3a). */
   ownDrinks?: readonly Drink[];
   /**
    * The water module is on: a drink row gets the «Drink ↔ Food» chip and is passed to `onSave`
@@ -517,8 +518,7 @@ export function MealEditScreen({
   const online = useOnline();
   const offered = ready?.filter((r) => r.person === fridge);
   const [opened] = useState(now);
-  // Drink rows saved to the user's drinks, by row id; and the row whose sheet is open.
-  const [own, setOwn] = useState<Record<string, Drink>>({});
+  // The row whose «Save to my drinks» sheet is open.
   const [toDrink, setToDrink] = useState<Row | null>(null);
   // 00:00-03:59: the two choices give different days, a late snack goes to yesterday (AC-0.1a).
   const late =
@@ -730,12 +730,22 @@ export function MealEditScreen({
   }, []);
 
   const items = normalizeParts(rows.map(itemOf));
-  // Follows the name live (AC-3.6, AC-4.5): hand-picked, then remembered for the name, then matched.
-  const illustrationOf = ({ original: { name, illustration } }: Row) =>
-    illustration ?? choices?.[nameKey(name)] ?? matchIllustration(name);
   // A saved meal stays a meal: its dishes cannot leave it as drink entries.
   const chip = (r: Row) => waterEnabled && !meal && r.drink !== undefined;
   const isDrink = (r: Row) => chip(r) && r.drink === true;
+  /** The own drink a drink row is linked to; none once it is deleted. */
+  const linkedDrink = (r: Row) =>
+    isDrink(r) ? ownDrinks.find((d) => d.id === r.drinkId) : undefined;
+  // Follows the name live (AC-3.6, AC-4.5): hand-picked, then the own drink's, then remembered for the name, then matched.
+  const illustrationOf = (r: Row) => {
+    const { name, illustration } = r.original;
+    return (
+      illustration ??
+      linkedDrink(r)?.illustration ??
+      choices?.[nameKey(name)] ??
+      matchIllustration(name)
+    );
+  };
   const total = (k: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') =>
     items.reduce((s, i) => s + i[k], 0);
   // The list as shown: ordinary rows and dishes with parts; `at` — indexes into `rows`.
@@ -1177,6 +1187,7 @@ export function MealEditScreen({
                 }),
               // A question about another dish (E-10.a).
               question: other ? undefined : r.question,
+              drinkId: other ? undefined : r.drinkId,
             }
           : r,
       ),
@@ -1327,6 +1338,7 @@ export function MealEditScreen({
               },
               source: 'recipe',
               recipeId: recipe.id,
+              drinkId: undefined,
               edible: undefined,
               fixed: [],
               recipe: undefined,
@@ -1572,9 +1584,17 @@ export function MealEditScreen({
           const item = items[i]!;
           // A quick dish is never a drink: it has no volume.
           if (!isDrink(r) || item.source === 'quick') return [];
-          const d = drinkOf(item, illustrationOf(r), r.alcohol);
-          const o = own[r.id];
-          return [o ? { ml: d.ml, drinkKey: `custom:${o.id}` } : d];
+          const own = linkedDrink(r);
+          const { photo, ...d } = drinkOf(
+            item,
+            illustrationOf(r),
+            own ? !own.countsWater : r.alcohol,
+          );
+          return [
+            r.drinkId
+              ? { ...d, drinkKey: `custom:${r.drinkId}`, snapshot: photo }
+              : { ...d, photo },
+          ];
         }),
       );
       return true;
@@ -2130,7 +2150,10 @@ export function MealEditScreen({
           )}
           {onSaveDrink && isDrink(row) && row.source !== 'quick' && (
             <SaveDrinkButton
-              saved={!!own[row.id]}
+              saved={
+                !!linkedDrink(row) ||
+                !!findOwnDrink(row.original.name, ownDrinks)
+              }
               name={row.original.name}
               onClick={() => setToDrink(row)}
             />
@@ -2941,10 +2964,14 @@ export function MealEditScreen({
           onSave={async (input) => {
             const drink = await onSaveDrink(input);
             const id = toDrink.id;
+            // The button that opened the sheet is gone.
+            focusRow.current = id;
             // The toast must not land in the closing sheet.
             flushSync(() => {
               setToDrink(null);
-              setOwn((o) => ({ ...o, [id]: drink }));
+              setRows((rs) =>
+                rs.map((r) => (r.id === id ? { ...r, drinkId: drink.id } : r)),
+              );
             });
             toast({ text: t('water.saved_drink_toast'), ms: 4000 });
           }}
@@ -3468,7 +3495,7 @@ export function MealEditRoute() {
           toast({ text: t('today.remembered', { name: names.join(', ') }) });
         // Drinks only: nothing new in the list says where they went (OCT-147 4.5).
         else if (!meal) {
-          // What the diary got: an own drink is rebuilt from its saved values (OCT-689).
+          // What the diary got: the numbers that were on the screen.
           let kcal = 0;
           for (const id of ids)
             kcal += (await db.get('drinkEntries', id))?.kcal ?? 0;

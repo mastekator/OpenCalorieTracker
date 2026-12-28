@@ -134,6 +134,8 @@ export type Row = {
   edible?: RowEdible;
   /** Saved as a drink entry, not a dish (ADR-0028 §6); false: a drink the user made food; none: never a drink. */
   drink?: boolean;
+  /** The user's own drink it is logged as (ADR-0062 §3a): goes with a new name, not with new numbers. */
+  drinkId?: number;
   /** A drink with alcohol (ADR-0051 §6): saved as not counting toward water. */
   alcohol?: true;
   /** The dish it is a part of (ADR-0084 §1); the picture only when picked by hand. */
@@ -548,8 +550,11 @@ export type PhotoDrink = Pick<
   'ml' | 'photo' | 'micros' | 'barcode'
 >;
 
-/** A drink row saved to the user's drinks first (OCT-660): logged as `custom:<id>`. */
-export type OwnDrink = { ml: number; drinkKey: string };
+/** A row linked to the user's own drink: logged as `custom:<id>` with the numbers on the screen (ADR-0062 §3a). */
+export type OwnDrink = Omit<PhotoDrink, 'photo'> & {
+  drinkKey: string;
+  snapshot: PhotoDrink['photo'];
+};
 
 const clamp = (n: number, max: number, min = 0) =>
   Math.min(max, Math.max(min, n));
@@ -748,6 +753,7 @@ export function answer(
         },
         source: 'recipe' as const,
         recipeId: recipe.id,
+        drinkId: undefined,
         edible: undefined,
         // As «Use the recipe»: a weight edit recalculates from the recipe.
         fixed: [],
@@ -796,6 +802,10 @@ export function answer(
       },
       source: 'ai' as const,
       recipeId: undefined,
+      // An answer about the volume alone keeps the link; next to an own drink it means «from the photo».
+      drinkId:
+        o.drinkId ??
+        (same && !q.options.some((x) => x.drinkId) ? row.drinkId : undefined),
       // Another product: the gross weight was about the old one.
       edible: e
         ? { ...e, chosen: true as const }
@@ -953,6 +963,7 @@ export function applyRefine(
     row.fixed = fixedOf(old).filter((f) => !changes[f]);
     if (!changes.name && old.original.illustration)
       row.original.illustration = old.original.illustration;
+    if (!changes.name && old.drinkId) row.drinkId = old.drinkId;
     // Refine does not send the flag: the dish stays what it was, the user's switch included.
     if (old.drink !== undefined) row.drink = old.drink;
     if (!dish.drink && old.alcohol) row.alcohol = true;

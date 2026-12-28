@@ -965,7 +965,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       expect(posted('/api/meals')).toEqual([]);
     });
 
-    it('saved to my drinks with other kcal: the toast says what the diary got (OCT-689)', async () => {
+    it('saved to my drinks with other kcal: the diary and the toast keep the numbers on the screen (OCT-1453)', async () => {
       await save([latte], false, async () => {
         fireEvent.click(button('Save to my drinks: Latte'));
         const sheet = within(screen.getByRole('dialog'));
@@ -977,11 +977,16 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         );
         await screen.findByText('In my drinks');
       });
-      await screen.findByText(/^\+1 drink · 0.kcal$/);
+      await screen.findByText(/^\+1 drink · 120.kcal$/);
       const db = await openUserDb(9);
       const [entry] = await db.getAll('drinkEntries');
       db.close();
-      expect(entry).toMatchObject({ drinkKey: 'custom:9', kcal: 0 });
+      expect(entry).toMatchObject({
+        drinkKey: 'custom:9',
+        name: 'Latte',
+        ml: 250,
+        kcal: 120,
+      });
     });
   });
 
