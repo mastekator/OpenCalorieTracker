@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Weekly check-in: the AI explanation gets the calories of your drinks as one number, so the week's average and the meals add up for it. What you drank and when is not sent
 - A saved drink on a photo: its option says «My drink» with the volume it will log, a volume you corrected stays with any option, and «it’s a magic» in «What should I fix?» takes the calories and usual volume of your saved drink, or the volume you name
 - With a gluten restriction, pizza, pasta, bread, pastry and noodles always get «May contain: gluten», even when the AI misses it, unless the name says the dish is gluten-free. A restriction in your own words, such as «no gluten» or «celiac disease», works like «Gluten-free». Meals already saved stay as they are: recognize them again to get the mark
 - Period report: calories and macros of drinks count in the average, the day marks and everything built on them, as on the Week screen, and «By meal» has a row for drinks. A saved report with such drinks in its period is marked «Diary changed»; create it again to get the new numbers. Days without meals say «no food entries» instead of «no data»
