@@ -411,6 +411,74 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
     expect(screen.queryByText('new')).toBeNull();
   });
 
+  it.each([
+    {
+      locale: 'en',
+      word: 'changed',
+      wasIn: 'was in “Siomay”',
+      was: 'was Siomay',
+      ask: 'What should I fix?',
+      send: 'Refine',
+      undo: 'Undo',
+    },
+    {
+      locale: 'ru',
+      word: 'изменено',
+      wasIn: 'было в блюде «Siomay»',
+      was: 'было Siomay',
+      ask: 'Что поправить?',
+      send: 'Уточнить',
+      undo: 'Отменить',
+    },
+  ])(
+    'OCT-1461 ($locale): a renamed dish is marked once, folded and open; a part taken out says where it was',
+    async ({ locale, word, wasIn, was, ask, send, undo }) => {
+      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+      const siomay = { id: 'a', name: 'Siomay' };
+      const parts = [noodles, egg, chicken].map((d) => ({
+        ...d,
+        partOf: siomay,
+      }));
+      const step = async (partOf: (typeof siomay | null)[]) => {
+        fireEvent.change(screen.getByRole('textbox', { name: ask }), {
+          target: { value: 'fix' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: send }));
+        await waitFor(() => expect(calls).toHaveLength(1));
+        const { settle } = calls.pop()!;
+        const dishes = parts.map((d, i) => ({
+          ...d,
+          ref: `d${i + 1}`,
+          partOf: partOf[i]!,
+        }));
+        await act(async () => settle(answer(dishes)));
+      };
+      await setup({ dishes: parts });
+      const toggle = (name: string) =>
+        document.querySelector<HTMLElement>(
+          `.dish-group__toggle[aria-label^="${name}"]`,
+        )!;
+
+      const other = { id: 'a', name: 'Batagor' };
+      await step([other, other, other]);
+      expect(screen.getAllByText(word)).toHaveLength(1);
+      expect(screen.getByText(was)).toBeTruthy();
+      fireEvent.click(toggle('Batagor'));
+      expect(names()).toHaveLength(3);
+      expect(screen.getAllByText(word)).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: undo }));
+      expect(toggle('Siomay')).toBeTruthy();
+      expect(screen.queryByText(word)).toBeNull();
+      expect(screen.queryByText(was)).toBeNull();
+
+      await step([siomay, null, siomay]);
+      expect(screen.getAllByText(word)).toHaveLength(1);
+      expect(
+        screen.getByText(wasIn).closest('.dish-row')!.textContent,
+      ).toContain('Fried egg');
+    },
+  );
+
   it('a weight edit after the step drops the marks and the strip', async () => {
     await setup();
     await refine(

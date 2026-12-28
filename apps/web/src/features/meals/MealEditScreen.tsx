@@ -1448,7 +1448,13 @@ export function MealEditScreen({
     setRefineText('');
     // Hints work for the dishes the AI added or changed too (AC-3.5); an own drink has its numbers.
     const fresh = next.rows
-      .filter((r) => next.marks[r.id] && r.drinkId === undefined)
+      .filter(
+        (r) =>
+          next.marks[r.id] &&
+          r.drinkId === undefined &&
+          // Only taken out of its dish: the row itself is the same.
+          !before.some((b) => b.id === r.id),
+      )
       .slice(0, 20);
     if (fresh.length) findHints('refine', fresh);
   }
@@ -2663,6 +2669,7 @@ export function MealEditScreen({
                         hint={dishHint(g)}
                         mayContain={mayContainOf(g.at)}
                         mark={groupMark(g.at)}
+                        change={applied?.dishMarks?.[g.partOf.id]}
                         units={units}
                         weight={weightOf(g)}
                         onGramsChange={(grams) =>

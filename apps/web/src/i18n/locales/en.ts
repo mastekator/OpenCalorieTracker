@@ -4003,6 +4003,7 @@ export const en = {
         changed: 'changed',
         was: 'was {what}',
         was_drink: '{name}, {amount}',
+        was_in: 'was in “{dish}”',
       },
       err: {
         unavailable: {

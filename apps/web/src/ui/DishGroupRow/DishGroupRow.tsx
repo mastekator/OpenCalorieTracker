@@ -43,6 +43,8 @@ type Props = {
   mayContain?: MayContain;
   /** After «Refine»: a part changed, or all are new; the parts say it themselves once open. */
   mark?: 'new' | 'changed';
+  /** After «Refine»: the dish itself changed, said open too; `was`: its old name. */
+  change?: { was?: string };
   units: Units;
   /** The weight field of the open dish: null while invalid; `limits` — what the parts allow. */
   weight: { grams: number | null; limits: { min: number; max: number } };
@@ -71,6 +73,7 @@ export function DishGroupRow({
   hint,
   mayContain,
   mark,
+  change,
   units,
   weight,
   onGramsChange,
@@ -94,7 +97,7 @@ export function DishGroupRow({
   // «Exact» is said of a part only.
   const level =
     dish.confidence === undefined ? null : confidenceLevel(dish.confidence);
-  const marked = !open && mark;
+  const marked = change ? 'changed' : !open && mark;
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
   return (
     <>
@@ -185,6 +188,11 @@ export function DishGroupRow({
               </div>
               <ChevronDown aria-hidden="true" className="dish-group__chevron" />
             </div>
+            {change?.was !== undefined && change.was !== dish.name && (
+              <p className="dish-row__was dish-row__was--name">
+                {t('edit.refine.mark.was', { what: change.was })}
+              </p>
+            )}
           </div>
           {open && (
             <div className="dish-group__weight">

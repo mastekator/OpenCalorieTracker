@@ -4255,6 +4255,7 @@ const ru: DeepPartial<typeof en> = {
         changed: 'изменено',
         was: 'было {what}',
         was_drink: '{name}, {amount}',
+        was_in: 'было в блюде «{dish}»',
       },
       err: {
         unavailable: {

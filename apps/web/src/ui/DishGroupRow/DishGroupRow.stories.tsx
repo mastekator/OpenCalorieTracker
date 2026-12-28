@@ -119,6 +119,16 @@ export const Check: Story = {
 export const Changed: Story = { args: { mark: 'changed' } };
 export const ChangedDark: Story = { args: { mark: 'changed' }, globals: dark };
 export const New: Story = { args: { mark: 'new' } };
+/** «Refine» put the dish together: said open too. */
+export const Joined: Story = { args: { change: {}, open: true } };
+/** «Refine» gave the dish another name (OCT-1461). */
+export const Renamed: Story = { args: { change: { was: 'Siomay' } } };
+export const RenamedDark: Story = { ...Renamed, globals: dark };
+export const RenamedRussian: Story = { ...Renamed, globals: ru };
+export const RenamedOpen: Story = {
+  args: { change: { was: 'Siomay' }, open: true },
+};
+export const RenamedOpenDark: Story = { ...RenamedOpen, globals: dark };
 
 const fits: Story['play'] = async ({ canvas, canvasElement }) => {
   await canvas.findByRole('button', { name: /10 (parts|частей)/ });
@@ -146,6 +156,26 @@ export const LongWord320: Story = {
 export const Long320LargeText: Story = {
   ...LongWord320,
   decorators: [largerText],
+};
+/** The old name of 80 characters or a word of 40 stays inside the row. */
+export const RenamedLong320: Story = {
+  ...Long320,
+  args: { ...long, change: { was: `${LONG_NAME}.` } },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(/^(was|было) /);
+    await expect(pastBox(canvasElement, '.dish-group')).toEqual([]);
+    const root = document.documentElement;
+    await expect(root.scrollWidth).toBe(root.clientWidth);
+  },
+};
+export const RenamedLongWord320: Story = {
+  ...RenamedLong320,
+  args: { ...long, change: { was: `${LONG_WORD}.` } },
+};
+export const RenamedLongWord320LargestTextRussian: Story = {
+  ...RenamedLongWord320,
+  globals: { viewport: { value: 'phone320' }, ...ru },
+  decorators: [largestText],
 };
 /** 200 %: «2 questions» wraps inside its pill instead of running onto the chevron. */
 export const Questions320LargestText: Story = {
