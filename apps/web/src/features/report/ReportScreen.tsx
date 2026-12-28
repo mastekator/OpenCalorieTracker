@@ -501,6 +501,7 @@ function Draft({
             data={data}
             text={null}
             units={units}
+            today={today}
             onEnableWeight={() =>
               navigate(reportSettingsFrom(reportPath(from, to)))
             }
@@ -516,6 +517,7 @@ function Draft({
             data={data}
             weighings={weighings}
             units={units}
+            today={today}
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate(GOAL_PATH)}
           />
@@ -924,6 +926,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             text={textV2(report, card)}
             units={units}
+            today={today}
             onEnableWeight={() =>
               navigate(
                 reportSettingsFrom(
@@ -952,6 +955,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             weighings={weighings}
             units={units}
+            today={today}
             text={text?.weight}
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate(GOAL_PATH)}

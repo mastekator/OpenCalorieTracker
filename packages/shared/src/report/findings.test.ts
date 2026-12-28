@@ -652,6 +652,38 @@ describe('unknown pace of the plan (OCT-971)', () => {
     });
   });
 
+  it('a preliminary change: no weight verdict or finding, no block under 18 (ADR-0085)', () => {
+    const of = (more: Partial<ReportInput>) =>
+      report({
+        meals: days([2600, 2600, 2600, 2600, 2600, 2600, 2600]),
+        weighings: [1, 2, 3, 4, 5, 6].map((d) => ({
+          date: addDays(FROM, d),
+          weightKg: 80 - d / 5,
+        })),
+        plan: { goal: 'lose', kgPerWeek: 0.4 },
+        ...more,
+      });
+    const r = of({});
+    expect(r.weight).toMatchObject({ preliminary: true, few: true });
+    expect(r.weightBlock).toEqual({ verdict: 'none', why: 'few' });
+    expect(r.findings.filter((f) => f.topic === 'weight')).toEqual([]);
+    expect(r.takeaway).toBe('days.above');
+    const person = {
+      sex: null,
+      age: 17,
+      heightCm: null,
+      weightKg: null,
+      activity: null,
+    };
+    expect(of({ person }).weightBlock).toMatchObject({ why: 'minor' });
+    expect(of({ person, plan: null }).weightBlock).toMatchObject({
+      why: 'minor',
+    });
+    expect(of({ person, weighings: [] }).weightBlock).toMatchObject({
+      why: 'few',
+    });
+  });
+
   describe('withoutFalsePace: a stored snapshot', () => {
     const stored = (r: ReportData) =>
       JSON.parse(JSON.stringify(r)) as ReportData;

@@ -8,6 +8,7 @@ import {
   EVEN,
   REVIEW_RETRO,
   REVIEW_V2,
+  WEIGHT_GAP,
   WEEK,
 } from '../fixtures';
 import { reportSections } from '../ReportNumbers';
@@ -116,6 +117,12 @@ describe('exportDoc (ADR-0059 §6)', () => {
           'why',
         );
       }
+  });
+
+  it('a preliminary change is marked, and left out of an impersonal share (ADR-0085)', () => {
+    const { data } = WEIGHT_GAP.preliminary;
+    expect(plain(data, null)).toMatch(/By trend: -0\.\d kg, preliminary/);
+    expect(plain(data, null, false)).not.toMatch(/preliminary|\bkg\b/);
   });
 
   it('switched off: no body composition finding (ADR-0065 §5)', () => {

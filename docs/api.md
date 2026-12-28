@@ -233,7 +233,10 @@ estimated from a photo, for a composite dish by summing its likely ingredients; 
 With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
 (`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. The same switch keeps
 the activity in `get_reports`: without it the report comes with `activity: null` and no findings or weight reasons about it,
-and with `text: null` when the AI got the activity for that text. The AI explanation of the weekly check-in is not available through MCP. Recipe, fridge and
+and with `text: null` when the AI got the activity for that text. In the weight of a report
+`preliminary: true` marks a `change` over 5 days only: too short to judge the pace, so `few` is `true` and there is no verdict.
+`span` has the first and the last weighing the change counts from (`from`, `to`) and their `count`; `null` without any,
+absent in older reports. The AI explanation of the weekly check-in is not available through MCP. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly. Recipes, the fridge and ready
 dishes are the user's own only: what other people opened to them is not available through MCP or `/api/v1`.
 

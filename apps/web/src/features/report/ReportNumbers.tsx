@@ -191,7 +191,11 @@ export function ReportNumbers({
                 title={t('report.weight.title')}
                 value={
                   data.weight?.change != null
-                    ? f.signed(data.weight.change)
+                    ? data.weight.preliminary
+                      ? t('report.weight.preliminary', {
+                          change: f.signed(data.weight.change),
+                        })
+                      : f.signed(data.weight.change)
                     : null
                 }
               >

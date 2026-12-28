@@ -559,6 +559,45 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     });
   });
 
+  it('get_reports marks a preliminary weight change (ADR-0085)', async () => {
+    const t = await setup();
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    const { input } = reportInput(
+      t.db,
+      userId,
+      '2026-03-01',
+      '2026-03-07',
+      '2026-03-07',
+    );
+    const data = buildReport({
+      ...input,
+      weight: true,
+      weighings: [2, 3, 4, 5, 6, 7].map((d) => ({
+        date: `2026-03-0${d}`,
+        weightKg: 80 - d / 10,
+      })),
+    });
+    const id = Number(
+      t.db
+        .prepare(
+          "INSERT INTO reports (user_id, from_date, to_date, use_profile, status, data, text, locale, input_hash, created_at, updated_at) VALUES (?, '2026-03-01', '2026-03-07', 0, 'ready', ?, '{\"v\":2}', 'en', '', 1, 1)",
+        )
+        .run(userId, JSON.stringify(data)).lastInsertRowid,
+    );
+    const report = (await tool(t, 'get_reports', { id })).structuredContent;
+    expect(report.data.weight).toMatchObject({
+      preliminary: true,
+      few: true,
+      change: expect.any(Number),
+      perWeek: null,
+      verdict: null,
+      span: { from: '2026-03-02', to: '2026-03-07', count: 6 },
+    });
+  });
+
   it('get_reports names a dish with parts, not its parts (ADR-0084 §9)', async () => {
     const t = await setup();
     const part = (name: string) => ({

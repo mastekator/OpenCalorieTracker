@@ -13,6 +13,7 @@ import {
   SKEWED,
   WEEK,
   weightMonth,
+  WEIGHT_GAP,
 } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 import { ReportNumbers } from './ReportNumbers';
@@ -35,6 +36,7 @@ const meta = {
       <WeightPeriodCard
         {...BY_MONTH}
         units="metric"
+        today="2026-11-16"
         onOpenWeight={fn()}
         onSetGoal={fn()}
       />
@@ -276,4 +278,33 @@ export const ActivityAndroid: Story = {
 export const ActivityAndroidRussian: Story = {
   ...ActivityAndroid,
   globals: { ...dark, locale: 'ru' },
+};
+
+/** Weigh-ins over 5 days: the change in the row is marked as preliminary (ADR-0085). */
+export const WeightPreliminary: Story = {
+  args: {
+    data: WEIGHT_GAP.preliminary.data,
+    mode: 'week',
+    weight: (
+      <WeightPeriodCard
+        {...WEIGHT_GAP.preliminary}
+        units="metric"
+        today="2026-11-08"
+        onOpenWeight={fn()}
+        onSetGoal={fn()}
+      />
+    ),
+  },
+};
+export const WeightPreliminaryDark: Story = {
+  ...WeightPreliminary,
+  globals: dark,
+};
+export const WeightPreliminaryNarrow: Story = {
+  ...WeightPreliminary,
+  globals: w320,
+};
+export const WeightPreliminaryNarrowRussian: Story = {
+  ...WeightPreliminary,
+  globals: { ...w320, locale: 'ru' },
 };

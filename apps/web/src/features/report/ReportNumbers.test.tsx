@@ -10,6 +10,7 @@ import {
   NO_NORM,
   OCTOBER,
   SKEWED,
+  WEIGHT_GAP,
 } from './fixtures';
 import { ReportDraftView } from './ReportScreen';
 import { ReportNumbers } from './ReportNumbers';
@@ -29,6 +30,22 @@ const numbers = (data: typeof OCTOBER, onOpenDay = vi.fn()) =>
   );
 
 describe('ReportNumbers', () => {
+  it('marks a preliminary weight change in its row (ADR-0085)', async () => {
+    const { data } = WEIGHT_GAP.preliminary;
+    await renderLoaded(
+      <I18nProvider>
+        <ReportNumbers
+          data={data}
+          mode="week"
+          units="metric"
+          onOpenDay={vi.fn()}
+          weight={<p />}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/^−0\.\d\skg, preliminary$/)).toBeTruthy();
+  });
+
   it('marks a macro off the target share in words', async () => {
     await numbers(SKEWED);
     expect(

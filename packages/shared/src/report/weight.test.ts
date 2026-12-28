@@ -180,9 +180,56 @@ describe('weightOf: few weighings (E-2.2)', () => {
     });
   });
 
-  it('is few over a span under 7 days', () => {
-    expect(run(series(0, '2026-11-20').slice(0, 7), null).few).toBe(true);
-    expect(run(series(0, '2026-11-20').slice(0, 8), null).few).toBe(false);
+  /** Weighings on these days after FROM (negative: before it). */
+  const on = (...offsets: number[]) =>
+    offsets.map((d, i) => ({ date: addDays(FROM, d), weightKg: 80 - i / 10 }));
+
+  // Offsets of the weighings, state.
+  it.each([
+    [[1, 2, 3, 5], 'few'], // 4 days
+    [[1, 3, 6], 'few'], // 5 days, 3 weighings
+    [[1, 3, 4, 6], 'preliminary'], // 5 days, 4 weighings
+    [[1, 7], 'few'], // 6 days, 2 weighings
+    [[1, 3, 7], 'full'], // 6 days, 3 weighings
+    [[1, 3, 8], 'full'], // 7 days
+    [[0, 1, 2, 3, 4, 5, 6], 'full'], // every day from Monday to Sunday
+    [[0, 1, 2, 5], 'preliminary'], // starts on `from`
+    [[-7, 1, 2], 'full'], // 7 days before: the start
+    [[-8, 1, 2, 3], 'few'], // 8 days before: dropped
+    [[-1, 2, 3], 'few'], // 3 counted over 4 days, 2 of them in the period
+  ] as const)('%j → %s (ADR-0085)', (offsets, state) => {
+    const w = run(on(...offsets), lose(0.5));
+    expect(w.few).toBe(state !== 'full');
+    expect(w.preliminary).toBe(state === 'preliminary' ? true : undefined);
+    expect(w.change === null).toBe(state === 'few');
+    expect(w.perWeek === null).toBe(state !== 'full');
+    expect(w.verdict === null).toBe(state !== 'full');
+  });
+
+  it('preliminary: the change by trend and its span, no pace, plan or diary check', () => {
+    const all = on(-8, 1, 2, 3, 4, 5, 6);
+    const trend = weightTrend(all)!;
+    expect(run(all, lose(0.5))).toMatchObject({
+      few: true,
+      preliminary: true,
+      span: { from: '2026-11-02', to: '2026-11-07', count: 6 },
+      count: 6,
+      change: trend.at(-1)! - trend[1]!,
+      perWeek: null,
+      verdict: null,
+      fastWarn: false,
+      diary: null,
+      startKg: null,
+      endKg: null,
+    });
+  });
+
+  it('the span counts the start before the period, `count` does not', () => {
+    expect(run(on(-1, 2, 3), null)).toMatchObject({
+      span: { from: '2026-10-31', to: '2026-11-04', count: 3 },
+      count: 2,
+    });
+    expect(run(on(-30), null).span).toBeNull();
   });
 
   it('counts the last weighing before the period', () => {

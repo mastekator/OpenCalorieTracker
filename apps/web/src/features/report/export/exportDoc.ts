@@ -263,6 +263,11 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
           t('report.share.trend'),
           `${f.weight(w.startKg)} → ${f.weight(w.endKg)}`,
         ],
+      !!w.preliminary &&
+        w.change !== null && [
+          t('report.weight.by_trend'),
+          t('report.weight.preliminary', { change: f.signed(w.change) }),
+        ],
       !!w.diary && [t('report.share.expected'), f.signed(w.diary.expectedKg)],
       !!w.count && [t('report.share.weighings'), num(w.count)],
       // Body composition (ADR-0065 §5); an impersonal share has no weightBlock.body.
