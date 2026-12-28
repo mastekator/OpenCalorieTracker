@@ -14,6 +14,8 @@ import {
 import {
   brokenWords,
   largerText,
+  largeText,
+  largestText,
   pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
@@ -27,6 +29,7 @@ import { SplitOffers } from './SplitOffers';
 
 const NAME_80 =
   'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside';
+const NAME_60 = 'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and sisters';
 const DISH_80 =
   'Homemade wholegrain pancakes with cottage cheese, wild berries and salted caramel';
 const WORD_40 = 'Superlongnamewithoutanyspacesatallforty0';
@@ -465,6 +468,56 @@ export const LongDetailsLargeText: Story = {
   ...LongLargeText,
   play: fitsDetails,
 };
+
+/** A long name is cut in the title: two lines at most (three at 200 %), the rest of the phrase whole, the full name read aloud (OCT-1357). */
+const shortTitle =
+  (name: string, cut: boolean, lines: number): Play =>
+  async (context) => {
+    await openDetails(context);
+    const { canvasElement, globals } = context;
+    const root = canvasElement.ownerDocument.body;
+    await within(root).findByRole('dialog', {
+      name: tr(globals, 'split_offer.from', { name }),
+    });
+    const title = root.querySelector('.sheet__title')!;
+    const line = parseFloat(getComputedStyle(title).lineHeight);
+    await expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(
+      line * lines + 1,
+    );
+    const short = title.querySelector('.short-name')!;
+    await expect(short.scrollWidth > short.clientWidth).toBe(cut);
+    await expect(pastBox(root, '.sheet__title')).toEqual([]);
+    await expect(pastWindow(root, '.sheet *')).toEqual([]);
+  };
+const titled = (
+  fromName: string,
+  decorator: typeof largeText,
+  globals = {},
+): Story => ({
+  beforeEach: serve({ offers: [offer(1, { fromName })] }),
+  globals: { ...phone320, ...globals },
+  decorators: [decorator],
+  play: shortTitle(
+    fromName,
+    fromName.length > 4,
+    decorator === largestText ? 3 : 2,
+  ),
+});
+export const TitleLargeText = titled(NAME_60, largeText);
+export const TitleLargeTextRussianDark = titled(NAME_60, largeText, {
+  locale: 'ru',
+  theme: 'dark',
+});
+export const TitleWordLargeText = titled(WORD_40, largeText);
+export const TitleWordLargestText = titled(WORD_40, largestText);
+export const TitleLargestTextRussian = titled(NAME_60, largestText, {
+  locale: 'ru',
+});
+/** A short name stays whole. */
+export const TitleShort = titled('Anna', largeText);
+export const TitleShortLargestText = titled('Анна', largestText, {
+  locale: 'ru',
+});
 
 export const NewsLong320: Story = {
   ...Long320,

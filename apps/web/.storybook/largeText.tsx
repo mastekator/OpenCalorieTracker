@@ -53,9 +53,15 @@ export const pastBox = (root: HTMLElement, box: string) =>
   [...root.querySelectorAll(box)].flatMap((outer) => {
     const edge = outer.getBoundingClientRect();
     return [outer, ...outer.querySelectorAll('*')].flatMap((el) => {
-      const content = document.createRange();
-      content.selectNodeContents(el);
-      const rects = [el.getBoundingClientRect(), ...content.getClientRects()];
+      const rects = [el.getBoundingClientRect()];
+      // Text cut with an ellipsis does not show past its own box.
+      if (getComputedStyle(el).textOverflow !== 'ellipsis')
+        for (const text of el.childNodes) {
+          if (text.nodeType !== Node.TEXT_NODE) continue;
+          const content = document.createRange();
+          content.selectNodeContents(text);
+          rects.push(...content.getClientRects());
+        }
       const past = Math.max(
         ...rects
           .filter((r) => r.width > 0)

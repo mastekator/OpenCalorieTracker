@@ -29,6 +29,7 @@ import { Button } from '../Button/Button';
 import { List, ListRow } from '../List/List';
 import { PersonMark } from '../PersonMark/PersonMark';
 import { Sheet } from '../Sheet/Sheet';
+import { ShortName } from '../ShortName/ShortName';
 import { Switch } from '../Switch/Switch';
 import { usePressRepeat } from '../usePressRepeat';
 import { useWeight } from '../weightUnits';
@@ -165,7 +166,9 @@ export function SplitSheet({
             {warned && (
               <p id={warningId} className="split__warning split__note">
                 <TriangleAlert aria-hidden="true" />
-                <span>{t('split.photo_whole', { name: person.name })}</span>
+                <span>
+                  <ShortName text={t('split.photo_whole')} name={person.name} />
+                </span>
               </p>
             )}
             <Button
@@ -176,7 +179,7 @@ export function SplitSheet({
               {t(sending.busy ? 'split.sending' : 'split.send')}
             </Button>
             <p className="split__note">
-              {t('split.notice', { name: person.name })}
+              <ShortName text={t('split.notice')} name={person.name} />
             </p>
           </div>
         ) : (
@@ -260,9 +263,13 @@ export function SplitSheet({
                 <p className="split__who">
                   <i className={`split__key split__key--${s.key}`} />
                   <span>
-                    {s.key === 'mine'
-                      ? t('split.me')
-                      : (person?.name ?? t('split.rest'))}
+                    {s.key === 'mine' ? (
+                      t('split.me')
+                    ) : person ? (
+                      <span className="split__name">{person.name}</span>
+                    ) : (
+                      t('split.rest')
+                    )}
                   </span>
                 </p>
                 <p className="split__kcal">
@@ -330,7 +337,7 @@ function Who({
   const row = (
     id: number | null,
     mark: ReactNode,
-    name: string,
+    name: ReactNode,
     note?: string,
     disabled?: boolean,
   ) => (
@@ -366,7 +373,7 @@ function Who({
             row(
               p.id,
               <PersonMark name={p.name} />,
-              p.name,
+              <span className="split__name">{p.name}</span>,
               block && t(`split.block.${block}`),
               !!block,
             ),

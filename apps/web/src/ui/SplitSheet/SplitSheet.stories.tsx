@@ -4,6 +4,8 @@ import type { MealItemInput, Person } from '@oct/shared';
 import {
   brokenWords,
   largerText,
+  largeText,
+  largestText,
   pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
@@ -138,6 +140,7 @@ const person = (id: number, name: string): Person => ({
 });
 const LONG_NAME =
   'Aleksandra Konstantinovna Verkhnepokrovskaya-Zagorodnaya from the third floor, 8';
+const NAME_60 = 'Aleksandra Konstantinovna Verkhnepokrovskaya from floor four';
 const WORD_NAME = 'Aleksandrakonstantinovnaverkhnepokrovska';
 const sending: Sending = {
   people: [person(1, 'Sasha')],
@@ -296,3 +299,45 @@ export const SendLong320LargeTextRussian: Story = {
   ...SendLong320LargeText,
   globals: { ...phone320, ...ru },
 };
+
+/** The name is cut under and above «Send», one line each; the button is in view (OCT-1357). */
+const shortFoot: Story['play'] = async (ctx) => {
+  await fits(ctx);
+  const root = ctx.canvasElement.ownerDocument.body;
+  const names = [...root.querySelectorAll('.split__foot .short-name')];
+  await expect(names).toHaveLength(2);
+  const name = ctx.args.sending!.people[0]!.name;
+  for (const el of names) {
+    await expect(el.textContent).toBe(name);
+    await expect(el.scrollWidth > el.clientWidth).toBe(name !== 'Sasha');
+    const line = parseFloat(getComputedStyle(el).lineHeight);
+    await expect(el.getBoundingClientRect().height).toBeLessThan(line * 1.5);
+  }
+  const foot = root.querySelector('.sheet__footer')!.getBoundingClientRect();
+  const send = root.querySelector('.split__foot .button')!;
+  const { top, bottom } = send.getBoundingClientRect();
+  await expect(top).toBeGreaterThanOrEqual(foot.top);
+  await expect(bottom).toBeLessThanOrEqual(foot.bottom);
+};
+const foot = (
+  name: string,
+  decorator: typeof largeText,
+  globals = {},
+): Story => ({
+  args: {
+    ...SendDish.args,
+    sending: { ...sending, partial: true, people: [person(1, name)] },
+  },
+  globals: { ...phone320, ...globals },
+  decorators: [decorator],
+  play: shortFoot,
+});
+export const FootLargeText = foot(NAME_60, largeText);
+export const FootLargeTextRussianDark = foot(NAME_60, largeText, {
+  ...ru,
+  ...dark,
+});
+export const FootWordLargestText = foot(WORD_NAME, largestText);
+export const FootWordLargestTextRussian = foot(WORD_NAME, largestText, ru);
+/** A short name stays whole. */
+export const FootShort = foot('Sasha', largeText);

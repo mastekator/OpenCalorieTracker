@@ -1,0 +1,15 @@
+/* One line, cut with an ellipsis; the whole name stays in the text for screen readers. */
+.short-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A clipped box has its baseline at the bottom edge, which would make the line taller. */
+  vertical-align: bottom;
+}
+
+/* Leaves room for a word beside the name, so the title takes two lines; at 200 % a short name still stays whole. */
+.sheet__title > .short-name {
+  max-width: max(100% - 4em, 3.25em);
+}
