@@ -67,10 +67,16 @@ type Props = {
   onDelete?: () => void;
   /** Tap on the illustration: the «Dish picture» sheet (OCT-33 4.1); none: decorative only. */
   onIllustration?: () => void;
-  /** After «Refine» / «Recognize again» / an answer (OCT-234 C, H): «new», or «changed, was …» with the old name, weight or kcal. */
+  /** After «Refine» / «Recognize again» / an answer (OCT-234 C, H): «new», or «changed, was …» with the old name, weight or kcal; `from`: «was in “…”», the dish it was a part of. */
   mark?:
     | { kind: 'new' }
-    | { kind: 'changed'; name: string; grams: number; kcal?: number };
+    | {
+        kind: 'changed';
+        name: string;
+        grams: number;
+        kcal?: number;
+        from?: string;
+      };
   /** Under the row's weight: the AI's question (OCT-234 H). */
   children?: ReactNode;
   /** A package share instead of grams: «1 pack · 120 g», ± in its mode (OCT-380 1.1). */
@@ -130,7 +136,9 @@ export function DishRow({
   const shareMode =
     share && share.amount.mode !== 'weight' ? share.amount.mode : null;
   const step = shareMode ? t(`edit.amount.step.${shareMode}`) : '';
-  const renamed = mark?.kind === 'changed' && mark.name !== dish.name;
+  const from = mark?.kind === 'changed' ? mark.from : undefined;
+  const renamed =
+    mark?.kind === 'changed' && from === undefined && mark.name !== dish.name;
   // Another drink in another cup: both struck through (OCT-1448).
   const refilled = renamed && unit === 'ml' && mark.grams !== dish.grams;
   const was =
@@ -224,9 +232,12 @@ export function DishRow({
               </button>
             )}
             {/* A recipe answer: its «recipe» badge says it instead (OCT-352 3.2). */}
-            {mark && !(mark.kind === 'changed' && dish.source === 'recipe') && (
-              <MarkBadge kind={mark.kind} />
-            )}
+            {mark &&
+              !(
+                mark.kind === 'changed' &&
+                dish.source === 'recipe' &&
+                from === undefined
+              ) && <MarkBadge kind={mark.kind} />}
             {dish.readyDishId != null ? (
               <Badge>
                 <CookingPot aria-hidden="true" />
@@ -301,12 +312,18 @@ export function DishRow({
                     onChange={onGramsChange}
                   />
                 )}
-                {was && (
-                  <p
-                    className={`dish-row__was${renamed ? ' dish-row__was--name' : ''}${refilled ? ' dish-row__was--full' : ''}`}
-                  >
-                    {t('edit.refine.mark.was', { what: was })}
+                {from !== undefined ? (
+                  <p className="dish-row__was dish-row__was--name dish-row__was--from">
+                    {t('edit.refine.mark.was_in', { dish: from })}
                   </p>
+                ) : (
+                  was && (
+                    <p
+                      className={`dish-row__was${renamed ? ' dish-row__was--name' : ''}${refilled ? ' dish-row__was--full' : ''}`}
+                    >
+                      {t('edit.refine.mark.was', { what: was })}
+                    </p>
+                  )
                 )}
                 {edible &&
                   (edible.unlinked ? (

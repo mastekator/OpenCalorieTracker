@@ -1307,11 +1307,13 @@ describe('«What is it?» (ADR-0062)', () => {
       expect(res.rows[0]).toMatchObject({ shown: 160, drinkId: 9 });
       expect(dishOf(res.rows[0]!).kcal).toBe(150);
       expect(res.marks).toEqual({});
+      expect(res.byOwn).toBe(false);
       // Not linked yet: it becomes the own drink even when the model changed nothing.
       const free = { ...typed, drinkId: undefined };
       const now = say('a magic', [free], [echo]);
       expect(now.rows[0]!.drinkId).toBe(9);
       expect(now.marks[free.id]).toMatchObject({ kind: 'changed', kcal: 150 });
+      expect(now.byOwn).toBe(true);
       // A package has exact numbers.
       const pack: Row = {
         ...free,
@@ -1319,6 +1321,25 @@ describe('«What is it?» (ADR-0062)', () => {
         original: { ...free.original, barcode: '4006381333931' },
       };
       expect(say('a magic', [pack], [echo]).rows[0]!.drinkId).toBeUndefined();
+    });
+
+    it('OCT-1461: the own drink again, another volume in the answer: nothing changed, no mark', () => {
+      const row = start();
+      const linked = answer([row], row.id, 0).rows[0]!;
+      const res = say('это меджик', [linked], [drink('Magic coffee', 220)]);
+      expect(res.rows[0]).toMatchObject({ shown: 160, drinkId: 9 });
+      expect(dishOf(res.rows[0]!).kcal).toBeCloseTo(90, 0);
+      expect(res.marks).toEqual({});
+      expect(res.byOwn).toBe(false);
+      expect(res.kcalDelta).toBeCloseTo(0, 0);
+      // Another volume in the note is a change.
+      const more = say(
+        'a magic, 200 ml',
+        [linked],
+        [drink('Magic coffee', 200)],
+      );
+      expect(more.marks[more.rows[0]!.id]).toMatchObject({ grams: 160 });
+      expect(more.byOwn).toBe(true);
     });
 
     it('a volume by hand the answer left alone stays marked, a changed one does not', () => {
@@ -1521,7 +1542,7 @@ describe('a part of a dish (ADR-0084)', () => {
       expect(toRequest([rows[0]!, rows[3]!])[0]).not.toHaveProperty('partOf');
     });
 
-    it('null takes a part out, the rows themselves stay; nothing is marked', () => {
+    it('null takes a part out, the rows themselves stay; only that part is marked', () => {
       const rows = bowl();
       const next = applyRefine(rows, grouped([partOf, null, partOf, null]));
       expect(next.rows.map((r) => r.partOf)).toEqual([
@@ -1531,7 +1552,118 @@ describe('a part of a dish (ADR-0084)', () => {
         undefined,
       ]);
       expect(next.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
-      expect(next.marks).toEqual({});
+      expect(next.marks).toEqual({
+        [rows[1]!.id]: {
+          kind: 'changed',
+          name: 'Egg',
+          grams: 55,
+          kcal: 115,
+          from: 'Bowl',
+        },
+      });
+      expect(next.dishMarks).toEqual({});
+    });
+
+    describe('what changed about the dish (OCT-1461)', () => {
+      const of = (id: string, name = 'Bowl') => ({ id, name });
+      const run = (
+        parts: RecognizedDish['partOf'][],
+        rows = bowl(),
+        dishes = same,
+      ) => {
+        const { marks, dishMarks } = applyRefine(
+          rows,
+          dishes.map((d, i) => ({ ...d, partOf: parts[i] })),
+        );
+        return { marks: Object.values(marks), dishMarks };
+      };
+      const none = { marks: [], dishMarks: {} };
+
+      it('the same dish, under a new id too: no marks', () => {
+        const a = of('a');
+        const b = of('b');
+        expect(run([a, a, a, null])).toEqual(none);
+        expect(run([b, b, b, null])).toEqual(none);
+      });
+
+      it.each(['name', 'grams', 'kcal', 'proteinG', 'fatG', 'carbsG'] as const)(
+        'another %s of a part marks the part, not the dish',
+        (field) => {
+          const a = of('a');
+          const [rice, ...rest] = same;
+          const other =
+            field === 'name'
+              ? { ...rice!, name: 'Noodles' }
+              : { ...rice!, [field]: rice![field] + 1 };
+          const res = run([a, a, a, null], bowl(), [other, ...rest]);
+          expect(res.marks).toEqual([
+            { kind: 'changed', name: 'Rice', grams: 180, kcal: 234 },
+          ]);
+          expect(res.dishMarks).toEqual({});
+        },
+      );
+
+      it('a new name marks the dish once, with the old one', () => {
+        const a = of('a', 'Bibimbap');
+        expect(run([a, a, a, null])).toEqual({
+          marks: [],
+          dishMarks: { a: { was: 'Bowl' } },
+        });
+      });
+
+      it('a row that joins a dish, or rows put together, mark the dish', () => {
+        const a = of('a');
+        expect(run([a, a, a, a])).toEqual({ marks: [], dishMarks: { a: {} } });
+        const loose = bowl().map((r) => ({ ...r, partOf: undefined }));
+        expect(run([a, a, null, null], loose)).toEqual({
+          marks: [],
+          dishMarks: { a: {} },
+        });
+      });
+
+      it('one of two parts taken out: the dish is gone, both say where they were', () => {
+        const rows = bowl().slice(0, 2);
+        const res = run([of('a'), null], rows, same.slice(0, 2));
+        expect(res.marks).toMatchObject([{ from: 'Bowl' }, { from: 'Bowl' }]);
+        expect(res.dishMarks).toEqual({});
+      });
+
+      it('split in two, the old id at the other half: the name finds the dish', () => {
+        const [a, b] = [of('a', 'Sides'), of('b')];
+        expect(run([b, b, a, a])).toEqual({ marks: [], dishMarks: { a: {} } });
+      });
+
+      it('two dishes of one name keep their own ids; one old dish is one new', () => {
+        const [a, b] = [of('a'), of('b')];
+        const rows = bowl().map((r, i) => ({ ...r, partOf: i < 2 ? a : b }));
+        expect(run([a, a, b, b], rows)).toEqual(none);
+        // Answered in the other order.
+        const back = [rows[2]!, rows[3]!, rows[0]!, rows[1]!];
+        const dishes = [same[2]!, same[3]!, same[0]!, same[1]!].map((d, i) => ({
+          ...d,
+          ref: `d${i + 1}`,
+        }));
+        expect(run([b, b, a, a], back, dishes)).toEqual(none);
+        // One dish split under its own name: only the second half is another dish.
+        expect(run([a, a, b, b], bowl())).toEqual({
+          marks: [],
+          dishMarks: { b: {} },
+        });
+      });
+
+      it('a dish of new rows only is not «changed»; with one row from before it is', () => {
+        const c = of('c', 'Soup');
+        const fresh = [ai('Broth', 200, 40), ai('Leek', 20, 6)];
+        const a = of('a');
+        const all = [a, a, a, null, c, c];
+        const res = run(all, bowl(), [...same, ...fresh]);
+        expect(res.marks).toEqual([{ kind: 'new' }, { kind: 'new' }]);
+        expect(res.dishMarks).toEqual({});
+        all[3] = c;
+        expect(run(all, bowl(), [...same, ...fresh]).dishMarks).toEqual({
+          c: {},
+        });
+      });
     });
 
     it('a manual row joins a dish and leaves it', () => {

@@ -370,6 +370,11 @@
   overflow: hidden;
 }
 
+/* «was in “…”»: the dish is still there, nothing to strike out. */
+.dish-row__was--from {
+  text-decoration: none;
+}
+
 /* The volume after the name must not be cut off (OCT-1448). */
 .dish-row__was--full {
   display: block;

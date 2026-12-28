@@ -87,8 +87,10 @@ export function RefineBar({
   const text = value.trim();
   // A.1: one line until used; the buttons show once there is something to send or explain.
   const open = focused || !!value || !!error;
+  // The sign follows the number shown: under half a kcal is «±0», not «+0».
+  const kcal = Math.round(result?.kcalDelta ?? 0);
   const delta = result
-    ? `${result.kcalDelta > 0 ? '+' : result.kcalDelta < 0 ? '−' : '±'}${num(Math.abs(result.kcalDelta))} ${t('today.kcal')}`
+    ? `${kcal > 0 ? '+' : kcal < 0 ? '−' : '±'}${num(Math.abs(kcal))} ${t('today.kcal')}`
     : '';
   // Clicking a button must not blur the field first: its row would fold under the pointer.
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
