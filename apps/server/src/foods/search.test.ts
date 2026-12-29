@@ -163,6 +163,16 @@ describe('searchFoods', () => {
     expect(names('сыр').length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ['домашний бульон', 'ru', 'Говяжий бульон, домашний'],
+    ['домашний бульон', 'ru', 'Куриный бульон, домашний'],
+    ['куриный бульон', 'ru', 'Куриный бульон, домашний'],
+    ['chicken stock', 'en', 'Chicken stock, homemade'],
+    ['beef stock', 'en', 'Beef stock, homemade'],
+  ] as const)('homemade stock (OCT-1473): "%s" (%s) finds %s', (q, l, name) => {
+    expect(names(q, l)).toContain(name);
+  });
+
   it('searches 3 000 foods in under 50 ms', () => {
     const base = index.map((f) => f.food);
     const many: Food[] = Array.from({ length: 3000 }, (_, i) => {
@@ -493,6 +503,11 @@ describe('matchFood (ADR-0056 §2)', () => {
     expect(real('buckwheat, boiled')).toBe('Buckwheat groats, cooked');
     expect(real('tuna, raw') ?? '').not.toMatch(/canned/i);
   });
+
+  it.each(['chicken stock', 'beef stock', 'chicken stock, boiled'])(
+    'real database: "%s" does not pick a homemade stock (OCT-1473)',
+    (q) => expect(matchFood(index, q, 'g')).toBeNull(),
+  );
 });
 
 describe('matchIngredient (ADR-0074 §2)', () => {

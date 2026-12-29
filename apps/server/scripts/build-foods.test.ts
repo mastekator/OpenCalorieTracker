@@ -159,6 +159,26 @@ describe('foods.json', () => {
     expect(micros('usda:172217')).toMatchObject({ calciumMg: 117 });
   });
 
+  it('has the homemade stocks per 100 g (OCT-1473)', () => {
+    const cup = [{ kind: 'cup', g: 240 }];
+    expect(foods.find((f) => f.id === 'usda:172883')).toMatchObject({
+      kcal: 13,
+      protein: 2,
+      fat: 0.1,
+      carbs: 1.2,
+      per: 'g',
+      portions: cup,
+    });
+    expect(foods.find((f) => f.id === 'usda:172884')).toMatchObject({
+      kcal: 36,
+      protein: 2.5,
+      fat: 1.2,
+      carbs: 3.5,
+      per: 'g',
+      portions: cup,
+    });
+  });
+
   it('has no key for an unknown value', () => {
     expect(micros('usda:170554')).not.toHaveProperty('vitDMcg');
     expect(micros('usda:170554')).toMatchObject({ fiberG: 34 });
