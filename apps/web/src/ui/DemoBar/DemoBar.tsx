@@ -46,41 +46,45 @@ export function DemoBar({ framed, noStore, siteUrl, onReset }: Props) {
   return (
     <>
       <header className="demo-bar" aria-label={t('demo.tag')}>
-        {!framed && (
-          <a
-            className="demo-bar__back"
-            href={siteUrl}
-            aria-label={t('demo.back')}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </a>
-        )}
-        <div className="demo-bar__txt">
-          <span className="demo-bar__tag">{t('demo.tag')}</span>
-          {/* The warning says the opposite: no «stays in this browser» with it. */}
-          {!noStore && (
-            <>
-              <span className="demo-bar__sub demo-bar__sub--long">
-                {t('demo.sub')}
-              </span>
-              <span className="demo-bar__sub demo-bar__sub--short">
-                {t('demo.sub_short')}
-              </span>
-            </>
+        <div className="demo-bar__lead">
+          {!framed && (
+            <a
+              className="demo-bar__back"
+              href={siteUrl}
+              aria-label={t('demo.back')}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </a>
           )}
+          <div className="demo-bar__txt">
+            <span className="demo-bar__tag">{t('demo.tag')}</span>
+            {/* The warning says the opposite: no «stays in this browser» with it. */}
+            {!noStore && (
+              <>
+                <span className="demo-bar__sub demo-bar__sub--long">
+                  {t('demo.sub')}
+                </span>
+                <span className="demo-bar__sub demo-bar__sub--short">
+                  {t('demo.sub_short')}
+                </span>
+              </>
+            )}
+          </div>
         </div>
-        <button
-          type="button"
-          className="demo-bar__btn"
-          onClick={() => setConfirm(true)}
-        >
-          {t('demo.reset')}
-        </button>
-        <DemoInstall
-          framed={framed}
-          siteUrl={siteUrl}
-          className="demo-bar__btn demo-bar__btn--fill"
-        />
+        <div className="demo-bar__actions">
+          <button
+            type="button"
+            className="demo-bar__btn"
+            onClick={() => setConfirm(true)}
+          >
+            {t('demo.reset')}
+          </button>
+          <DemoInstall
+            framed={framed}
+            siteUrl={siteUrl}
+            className="demo-bar__btn demo-bar__btn--fill"
+          />
+        </div>
       </header>
       {noStore && (
         <div className="demo-bar__warn" role="status">
