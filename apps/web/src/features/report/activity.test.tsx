@@ -46,6 +46,7 @@ const format = (locale: Locale): ExportFormat => ({
   locale,
   weight: (kg) => `${kg.toFixed(1)} kg`,
   signed: (kg) => `${kg.toFixed(1)} kg`,
+  weightChange: (w) => `${(w?.change ?? 0).toFixed(1)} kg`,
   units: 'metric',
   title: 'October 2026',
   mode: 'month',

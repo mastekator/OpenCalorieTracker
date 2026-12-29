@@ -25,7 +25,8 @@ export interface WeightWhyItem {
 export interface WeightWhy {
   warn: boolean;
   title: string;
-  bars: { label: string; kg: number }[];
+  /** `kg` is the length, `text` the number as shown. */
+  bars: { label: string; kg: number; text: string }[];
   /** The warning's text, or «no clear reason». */
   text: string | null;
   items: WeightWhyItem[];
@@ -52,7 +53,7 @@ export function weightWhy(
       title: t(gain ? 'report.why.fast_gain' : 'report.why.fast_lose'),
       bars: [],
       text: [
-        t('report.why.fast_change', { change: f.signed(change) }),
+        t('report.why.fast_change', { change: f.weightChange(weight) }),
         weight?.fastWarn && t('report.why.fast_percent'),
         t(gain ? 'report.why.fast_gain_text' : 'report.why.fast_lose_text'),
       ]
@@ -132,7 +133,14 @@ export function weightWhy(
               : 'report.why.slower',
           ),
     bars: expected
-      ? [expected, { label: t('report.why.by_trend'), kg: change }]
+      ? [
+          { ...expected, text: f.signed(expected.kg) },
+          {
+            label: t('report.why.by_trend'),
+            kg: change,
+            text: f.weightChange(weight),
+          },
+        ]
       : [],
     text: !onPlan && !items.length ? t('report.why.no_reasons') : null,
     items,

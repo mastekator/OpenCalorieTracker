@@ -5,6 +5,7 @@ import {
   type ActivityResult,
   type Finding,
   type ReportDataV2,
+  type ReportWeight,
   type ReviewRef,
   type ReviewTextV2,
   type Units,
@@ -24,7 +25,19 @@ export interface ReviewFormat {
   weight: (kg: number) => string;
   /** «−1.3 kg» */
   signed: (kg: number) => string;
+  /** The weight change by trend as shown, «−1.3 kg» */
+  weightChange: (weight: ReportWeight | null) => string;
 }
+
+/** The change by trend in the user's units: the difference of the shown ends (OCT-1419). */
+export const shownWeightChange = (
+  weight: ReportWeight | null,
+  f: Pick<ReturnType<typeof useWeightFormat>, 'change' | 'shown'>,
+) =>
+  weight?.startKg != null && weight.endKg != null
+    ? f.change(weight.startKg, weight.endKg)
+    : // A preliminary change and old snapshots have no ends.
+      f.shown(weight?.change ?? 0);
 
 export function useReviewFormat(units: Units): ReviewFormat {
   const { t, num, locale } = useT();
@@ -35,6 +48,8 @@ export function useReviewFormat(units: Units): ReviewFormat {
     locale,
     weight: f.weight,
     signed: (kg) => `${f.signed(f.shown(kg))}${NB}${f.unit}`,
+    weightChange: (weight) =>
+      `${f.signed(shownWeightChange(weight, f))}${NB}${f.unit}`,
   };
 }
 
@@ -217,7 +232,7 @@ function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
 
 function weightTakeaway(data: ReportDataV2, f: ReviewFormat) {
   const { weightBlock, weight, findings } = data;
-  const params = { change: f.signed(weight?.change ?? 0) };
+  const params = { change: f.weightChange(weight) };
   // The weight stands or lags, but the fat went down (ADR-0065 §5, AC-3.3).
   if (weightBlock.fatDown && weightBlock.body)
     return f.t('report.weight.fat_down', {

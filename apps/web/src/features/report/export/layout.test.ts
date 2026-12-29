@@ -53,6 +53,7 @@ const f: ExportFormat = {
   locale: 'en',
   weight: (kg) => `${kg} kg`,
   signed: (kg) => `${kg} kg`,
+  weightChange: (w) => `${(w?.change ?? 0).toFixed(1)} kg`,
   units: 'metric',
   title: 'October 2026',
   mode: 'custom',
