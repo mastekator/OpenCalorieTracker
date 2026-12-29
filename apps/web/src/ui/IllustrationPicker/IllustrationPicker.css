@@ -95,7 +95,8 @@
   padding: var(--space-1);
   margin: 0 calc(-1 * var(--space-1));
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Four at most (20% and the gaps leave no room for a fifth), fewer with large text (OCT-1506). */
+  grid-template-columns: repeat(auto-fill, minmax(max(20%, 3.75rem), 1fr));
   /* A height-limited grid would squeeze auto rows down to the tiles' min-height. */
   grid-auto-rows: max-content;
   align-content: start;
@@ -118,6 +119,10 @@
   /* «Мороженое» in bold is wider than a 64 px tile at 320 px. */
   overflow-wrap: anywhere;
   hyphens: auto;
+  /* WebKit also hyphenates a short word that fits in the next line: «вы-печка» (OCT-1506). */
+  hyphenate-limit-chars: 8 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
   line-height: var(--text-caption-lh);
   text-align: center;
   cursor: pointer;

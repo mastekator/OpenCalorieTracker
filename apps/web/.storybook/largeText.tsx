@@ -130,8 +130,8 @@ export const checkWords = async (
   }
 };
 
-/** Broken words of `el` that would fit its whole line (OCT-1504). */
-export const brokenFitting = (el: HTMLElement) => {
+/** Words of `el` that break though they fit in a line of the `line` width. */
+export const brokenShortWords = (el: HTMLElement, line: number) => {
   const width = (word: string) => {
     const probe = document.createElement('span');
     probe.style.cssText = 'position: absolute; white-space: nowrap';
@@ -141,18 +141,19 @@ export const brokenFitting = (el: HTMLElement) => {
     probe.remove();
     return width;
   };
-  const line = el.getBoundingClientRect().width;
   return brokenWords(el).filter((word) => width(word) <= line);
 };
 
 /** A word of `el` breaks only when it is wider than the whole line, and with a hyphen;
     English breaks at any letter, WebKit lets it run past the edge otherwise (OCT-1503). */
 export const checkWideWords = async (el: HTMLElement) => {
-  await expect(brokenFitting(el)).toEqual([]);
-  const broken = brokenWords(el);
+  const line = el.getBoundingClientRect().width;
+  await expect(brokenShortWords(el, line)).toEqual([]);
   // The style itself too: a browser without a hyphenation dictionary passes otherwise.
   await expect(getComputedStyle(el).hyphens).toBe(
-    broken.length && document.documentElement.lang === 'ru' ? 'auto' : 'manual',
+    brokenWords(el).length && document.documentElement.lang === 'ru'
+      ? 'auto'
+      : 'manual',
   );
 };
 
@@ -258,6 +259,23 @@ export const textRect = (el: Element, hidden = '.micros-sr') => {
     top: Math.min(...rects.map((r) => r.top)),
     bottom: Math.max(...rects.map((r) => r.bottom)),
   };
+};
+
+/** Pairs of `selector` matches whose texts overlap: a text may run out of its own box (OCT-1506). */
+export const overlappingTexts = (root: HTMLElement, selector: string) => {
+  const texts = [...root.querySelectorAll(selector)]
+    .filter((el) => el.textContent)
+    .map((el) => ({ name: el.textContent, r: textRect(el) }));
+  return texts.flatMap((a, i) =>
+    texts
+      .slice(i + 1)
+      .filter(
+        ({ r }) =>
+          Math.min(a.r.right, r.right) - Math.max(a.r.left, r.left) > 0.5 &&
+          Math.min(a.r.bottom, r.bottom) - Math.max(a.r.top, r.top) > 0.5,
+      )
+      .map((b) => `${a.name} / ${b.name}`),
+  );
 };
 
 /** Swipes `row` left by touch: it opens by the whole width of `action`, whose label isn't cut. Returns that width (OCT-1399). */

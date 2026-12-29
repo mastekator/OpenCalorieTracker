@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import type { AiTestRun } from '@oct/shared';
 import {
-  brokenFitting,
+  brokenShortWords,
   checkWords,
   largestText,
   providerText,
@@ -283,7 +283,14 @@ const checkStart = async () => {
       '.model-test, .model-test > .button',
       async (size) => {
         if (size === '200%' && card.offsetWidth < 304) return;
-        await expect({ phone, size, broken: brokenFitting(button) }).toEqual({
+        await expect({
+          phone,
+          size,
+          broken: brokenShortWords(
+            button,
+            button.getBoundingClientRect().width,
+          ),
+        }).toEqual({
           phone,
           size,
           broken: [],
