@@ -138,7 +138,6 @@ export function CheckinView({
   const short = dates({ day: 'numeric', month: 'short' });
   const kcal = (n: number) => t('adaptive.kcal', { n: num(Math.round(n)) });
   const kg2 = (kg: number) => `${f.n2(kg)}${NB}${f.unit}`;
-  const kg1 = (kg: number) => `${f.signed(f.shown(kg))}${NB}${f.unit}`;
   const vsNorm = (d: number) => {
     const n = Math.abs(Math.round(d));
     return n === 0
@@ -197,6 +196,10 @@ export function CheckinView({
   );
 
   const { week, activity, weight, pace, expenditure: e, conclusion: con } = c;
+  const weightDelta =
+    weight.status === 'ok'
+      ? `${f.signed(f.change(weight.startKg, weight.endKg))}${NB}${f.unit}`
+      : '';
   const avg = week.average?.kcal ?? 0;
   const days = week.daysWithMeals;
   // Above usual or below it, kcal; null while either is unknown.
@@ -271,7 +274,7 @@ export function CheckinView({
       ? row(
           'weight',
           t('checkin.weight'),
-          t('checkin.weight_delta', { delta: kg1(weight.changeKg) }),
+          t('checkin.weight_delta', { delta: weightDelta }),
           t('checkin.weight_trend', {
             from: f.n1(f.shown(weight.startKg)),
             to: f.n1(f.shown(weight.endKg)),
@@ -635,7 +638,7 @@ export function CheckinView({
         ],
         [
           t('checkin.how_change'),
-          kg1(weight.changeKg),
+          weightDelta,
           t('checkin.how_weighings', { count: weight.count }),
           true,
         ],

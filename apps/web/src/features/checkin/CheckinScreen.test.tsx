@@ -343,6 +343,37 @@ describe('CheckinView (OCT-895)', () => {
     expect(sheet.textContent).toContain('14,000 ÷ 7');
   });
 
+  it.each([
+    // Rounded on its own the change is 0.0 here, next to «87.2 → 87.1».
+    ['metric', 87.15, 87.14, '87.2', '87.1', '−0.1', 'kg'],
+    ['metric', 87.44, 87.06, '87.4', '87.1', '−0.3', 'kg'],
+    ['metric', 87.14, 87.06, '87.1', '87.1', '0.0', 'kg'],
+    // 192.04 → 191.96 lb.
+    ['us', 87.108, 87.072, '192.0', '192.0', '0.0', 'lb'],
+    // 192.06 → 192.04 lb.
+    ['us', 87.117, 87.108, '192.1', '192.0', '−0.1', 'lb'],
+    ['us', 87.5, 87.1, '192.9', '192.0', '−0.9', 'lb'],
+  ] as const)(
+    'the weight change equals the shown ends: %s %f → %f (OCT-1418)',
+    async (units, startKg, endKg, from, to, delta, unit) => {
+      const c = checkinOf();
+      if (c.weight.status !== 'ok') throw new Error('weight');
+      const weight = { ...c.weight, startKg, endKg, changeKg: endKg - startKg };
+      await show({ c: { ...c, weight }, units });
+      const row = screen.getByRole('button', { name: /^Weight/ });
+      const text = row.textContent!.replaceAll('\u00a0', ' ');
+      expect(text).toContain(`Weight${delta} ${unit} this week`);
+      expect(text).toContain(`${from} → ${to} ${unit}`);
+      fireEvent.click(row);
+      const s = (
+        await screen.findByRole('dialog', { name: 'How it works' })
+      ).textContent!.replaceAll('\u00a0', ' ');
+      expect(s).toContain(`${from} ${unit}`);
+      expect(s).toContain(`${to} ${unit}`);
+      expect(s).toContain(`Change this week${delta} ${unit}`);
+    },
+  );
+
   it('the pace sheet: the window, the plan and what is left, from the check-in itself', async () => {
     const c = checkinOf();
     if (c.pace.status !== 'ok') throw new Error('pace');

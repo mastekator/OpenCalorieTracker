@@ -55,6 +55,9 @@ export function useWeightFormat(units: Units) {
   });
   /** kg → the user's units, as shown: one decimal. */
   const shown = (kg: number) => round1(weightFromKg(kg, units));
+  /** The change in the user's units, equal to the difference of the two weights as shown (OCT-1418). */
+  const change = (fromKg: number, toKg: number) =>
+    round1(shown(toKg) - shown(fromKg));
   /** Signed number, no color or arrow (AC-9.17); «0.0» has no sign. */
   const signed = (v: number) => {
     const d = round1(v);
@@ -73,6 +76,7 @@ export function useWeightFormat(units: Units) {
     /** The same without the sign. */
     abs2: (kg: number) => n2(Math.abs(kg)).replace('+', ''),
     shown,
+    change,
     signed,
     short,
     shortYear,
@@ -106,7 +110,7 @@ export function useWeightFormat(units: Units) {
     since: (latest: Weighing, prev: Weighing | undefined) =>
       prev
         ? t('weight_card.since', {
-            diff: `${signed(shown(latest.weightKg) - shown(prev.weightKg))}${NB}${unit}`,
+            diff: `${signed(change(prev.weightKg, latest.weightKg))}${NB}${unit}`,
             date: short(prev.date),
           })
         : t('weight_card.first'),
