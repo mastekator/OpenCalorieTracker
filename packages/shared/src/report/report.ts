@@ -151,7 +151,7 @@ export interface ReportDataBase {
   mealTimes: ReportMealTimes;
   /** Null without any weighing on or before the last day. */
   weight: ReportWeight | null;
-  /** Set by the server: the average is below the sex floor (AC-3.5); absent in drafts and old snapshots. */
+  /** The average of the finished days is below the sex floor (AC-3.5); absent in old snapshots. */
   lowIntake?: boolean;
 }
 
@@ -392,15 +392,15 @@ export function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
 /** Activity of the period and what decides its findings; null without counted days. */
 function reportActivity(
   { activity, from, to, today, norm, plan }: ReportInput,
-  { days, summary, weight }: ReportDataBase,
+  { days, weight }: ReportDataBase,
   useWeight: boolean,
+  lowIntake: boolean,
 ) {
   if (!activity) return null;
   const { energy, profile, weighings } = activity;
   const pace = useWeight
     ? weight
     : weightOf(weighings, from, to < today ? to : today, days, norm, plan);
-  const lowIntake = isLowIntake(summary.average, profile.sex);
   const result = activityOf({
     energy,
     from,
@@ -434,6 +434,16 @@ export function buildReport(input: ReportInput): ReportDataV2 {
     sumDay(input.drinks.filter((d) => eaten.has(d.date))).kcal /
     summary.daysWithMeals;
   const useWeight = input.weight ?? true;
+  // Today is not over: a breakfast alone must not look like eating too little.
+  // A safety flag, so the sex counts even with "Profile" off.
+  const lowIntake = isLowIntake(
+    summarize(
+      days.filter((d) => d.date < today),
+      norm,
+      today,
+    ).average,
+    input.person?.sex ?? null,
+  );
   const base: ReportDataBase = {
     from,
     to,
@@ -456,13 +466,15 @@ export function buildReport(input: ReportInput): ReportDataV2 {
     weight: useWeight
       ? weightOf(input.weighings, from, last, days, norm, input.plan)
       : null,
+    lowIntake,
   };
-  const activity = reportActivity(input, base, useWeight);
+  const activity = reportActivity(input, base, useWeight, lowIntake);
   return {
     v: 2,
     ...base,
     activity: activity?.result ?? null,
     ...buildFindings(base, {
+      today,
       meals,
       weighings: useWeight ? input.weighings : [],
       plan: input.plan,

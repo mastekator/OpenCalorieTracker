@@ -13,7 +13,6 @@ import {
   ageYears,
   buildReport,
   isCountedDay,
-  isLowIntake,
   reportPlan,
   REPORT_MIN_DAYS,
   wholeMeals,
@@ -413,7 +412,7 @@ function Draft({
       return undefined;
     const p = profile.profile;
     // The same input as the server's snapshot (reports/routes.ts reportInput).
-    const report = buildReport({
+    return buildReport({
       from,
       to,
       today,
@@ -442,10 +441,6 @@ function Draft({
       // The real weighings even with «Weight» off: they only forbid advice (E-12).
       activity: withActivity ? { energy, profile: p, norm, weighings } : null,
     });
-    return {
-      ...report,
-      lowIntake: isLowIntake(report.summary.average, p.sex),
-    };
   }, [
     from,
     to,

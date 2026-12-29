@@ -133,6 +133,7 @@ export interface ReportPerson {
 }
 
 export interface FindingsInput {
+  today: string;
   meals: readonly ReportMeal[];
   weighings: readonly Weighing[];
   plan: ReportPlan | null;
@@ -386,8 +387,9 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       details: 'meals',
     });
 
-  // Gaps.
-  const empty = data.days.filter((d) => d.meals === 0).map((d) => d.date);
+  // Gaps. Today is not over, so it is neither empty nor underlogged yet.
+  const finished = data.days.filter((d) => d.date < input.today);
+  const empty = finished.filter((d) => d.meals === 0).map((d) => d.date);
   if (empty.length)
     add({
       id: 'gap.empty',
@@ -398,7 +400,9 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       details: 'calendar',
     });
   const partial = norm
-    ? logged.filter((d) => d.kcal < PARTIAL_DAY * norm.kcal).map((d) => d.date)
+    ? finished
+        .filter((d) => d.meals > 0 && d.kcal < PARTIAL_DAY * norm.kcal)
+        .map((d) => d.date)
     : [];
   if (partial.length)
     add({

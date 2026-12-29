@@ -572,6 +572,39 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
     expect(prompt(other).system).not.toMatch(/never suggest eating less/);
   });
 
+  it.each([
+    ['1650 kcal and a breakfast today', 1650, 200, false],
+    ['1400 kcal and a feast today', 1400, 4000, true],
+  ])(
+    'today does not decide the low intake: %s (OCT-1494)',
+    async (_, kcal, today, low) => {
+      const base = byName('week-no-profile');
+      const lunch = base.input.meals[0]!;
+      const c: ReportCase = {
+        ...base,
+        input: {
+          ...base.input,
+          today: base.input.to,
+          drinks: [],
+          meals: Array.from({ length: 7 }, (_, i) => {
+            const localDate = addDays(base.input.to, -i);
+            return {
+              ...lunch,
+              localDate,
+              eatenAt: `${localDate}T12:00:00Z`,
+              kcal: i ? kcal : today,
+            };
+          }),
+        },
+      };
+      const model = mockModel(answer(c));
+      await review(c, model);
+      const { system, user } = prompt(model);
+      expect(/never suggest eating less/.test(system)).toBe(low);
+      expect(user).toContain(`"lowIntake":${low}`);
+    },
+  );
+
   it('without the pace of the plan the model gets no verdict and is told not to judge the weight (OCT-971)', async () => {
     const c = byName('no-pace-ru');
     expect(caseData(c).weight).toMatchObject({ few: false, verdict: null });

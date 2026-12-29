@@ -5,7 +5,6 @@ import {
   activityForAi,
   ageYears,
   buildReport,
-  isLowIntake,
   LOCALES,
   profileSchema,
   type ReportDataV2,
@@ -87,7 +86,7 @@ export async function testReportCase(
 /** The snapshot the server would store for a case: "Data in the report" from the case's flags. */
 export function caseData(c: ReportCase) {
   const p = c.profile;
-  const data = buildReport({
+  return buildReport({
     ...c.input,
     weight: c.useWeight,
     body: c.useBody,
@@ -100,8 +99,6 @@ export function caseData(c: ReportCase) {
       activity: p.activity,
     },
   });
-  data.lowIntake = isLowIntake(data.summary.average, p.sex);
-  return data;
 }
 
 /** The options periodReview gets for a case; the activity, only in the activity cases, goes as if allowed. */
