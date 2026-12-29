@@ -4,6 +4,27 @@
   gap: var(--space-2);
 }
 
+/* «Find» or the camera goes under the digits, in the same box, when large text leaves no room for 13 of them (OCT-1483). */
+.barcode-field > .field > .field__box {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.barcode-field > .field > .field__box > .field__input {
+  /* A little over 13 digits from 125 % text on; at the default size less, so «Searching» stays beside them. */
+  flex-basis: calc(11em - 70px);
+  min-height: var(--control-height);
+  /* On a line of their own, 13 digits still fit a 320 px screen. */
+  font-size: min(1em, 10vw);
+}
+
+.barcode-field > .field > .field__box > .field__end {
+  /* As far from the box's edge above and below as in one row. */
+  margin-block: calc(
+    (var(--control-height-lg) - var(--control-height)) / 2 - 1px
+  );
+}
+
 .barcode-field__note {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

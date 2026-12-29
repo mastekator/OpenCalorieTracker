@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
 import type { Product, Recipe, Units } from '@oct/shared';
 import {
   brokenWords,
@@ -8,6 +8,7 @@ import {
   checkSegments,
   largerText,
   largestText,
+  largeText,
   overlapping,
   pastBox,
 } from '../../../.storybook/largeText';
@@ -578,3 +579,32 @@ export const Weight320LargestTextRuDark = weightLarge(largestText, {
   locale: 'ru',
   theme: 'dark',
 });
+
+/** 13 digits of a barcode with large text at 320 px, then while they are looked up: «Find» goes under them (OCT-1483). */
+const barcodeLarge = (size: typeof largeText): Story => ({
+  args: {
+    ...withBarcode,
+    barcodePhoto: photoOf(),
+    lookup: () => new Promise<never>(() => {}),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    const input = await within(body).findByLabelText(/^(Barcode|Штрихкод)/);
+    fireEvent.change(input, { target: { value: '4006381333931' } });
+    // Not the button behind the sheet.
+    const sheet = body.querySelector('dialog')!;
+    const find = await within(body).findByRole('button', {
+      name: /^(Find|Найти)$/,
+    });
+    await checkFields(sheet);
+    fireEvent.click(find);
+    await waitFor(() => expect(find).toHaveAttribute('aria-busy', 'true'));
+    await checkFields(sheet);
+  },
+});
+export const Barcode320LargeText = barcodeLarge(largeText);
+export const Barcode320LargerText = barcodeLarge(largerText);
+export const Barcode320LargestText = barcodeLarge(largestText);
+export const Barcode320LargestTextDark = darkOf(Barcode320LargestText);
