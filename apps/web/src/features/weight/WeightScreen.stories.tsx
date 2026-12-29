@@ -4,10 +4,14 @@ import { expect, fn } from 'storybook/test';
 import { addDays, daysBetween } from '@oct/shared';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import {
+  brokenNumbers,
   brokenWords,
+  largerText,
+  largestText,
   largeText,
   pastBox,
   pastWindow,
+  textRect,
 } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
@@ -500,4 +504,90 @@ export const GoalNarrowNoReadings: Story = {
   globals: { ...narrow, ...ru },
   decorators: [largeText],
   play: fitsNarrow,
+};
+
+/** OCT-1480: 320 px, large text: nothing runs past the card's inner edge, every switch option reads whole. */
+const fitsCard = async (root: HTMLElement) => {
+  const card = root.querySelector<HTMLElement>('.weight-screen__card')!;
+  await expect(pastWindow(card, '*')).toEqual([]);
+  const right =
+    card.getBoundingClientRect().right -
+    parseFloat(getComputedStyle(card).paddingRight);
+  // The chart's box only: its axis labels may enter the padding, not leave the card.
+  for (const el of card.querySelectorAll(
+    '.weight-card__big, .segment, .wchart',
+  ))
+    await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+      right + 0.5,
+    );
+  const big = card.querySelector('.weight-card__big')!;
+  await expect(textRect(big).right).toBeLessThanOrEqual(right + 0.5);
+  await expect(pastBox(root, '.weight-screen__card')).toEqual([]);
+  await expect(pastBox(card, '.segment__option')).toEqual([]);
+  for (const el of card.querySelectorAll('.segment__option'))
+    await expect(brokenWords(el)).toEqual([]);
+  // The number keeps its unit: «278.2 lb», «25.4%».
+  await expect(brokenNumbers(big)).toEqual([]);
+  const unit = document.createRange();
+  const text = big.querySelector('span')!.firstChild!;
+  unit.setStart(text, 0);
+  unit.setEnd(text, 1);
+  if (big.matches('.weight-screen__big'))
+    await expect(unit.getBoundingClientRect().top).toBeLessThan(
+      big.querySelector('b')!.getBoundingClientRect().bottom,
+    );
+};
+const yesterday = (weighings: CardWeighing[]) =>
+  weighings.filter((w) => w.date !== TODAY);
+export const FatNarrowLarger: Story = {
+  args: { weighings: FAT },
+  globals: narrow,
+  decorators: [largerText],
+  play: async (context) => {
+    await fatTab(context);
+    await fitsCard(context.canvasElement);
+  },
+};
+export const FatNarrowLargest: Story = {
+  ...FatNarrowLarger,
+  decorators: [largestText],
+};
+export const FatNarrowLargestDark: Story = {
+  ...FatNarrowLargest,
+  globals: { ...narrow, ...dark },
+};
+export const FatNarrowYesterdayLarger: Story = {
+  ...FatNarrowLarger,
+  args: { weighings: yesterday(FAT) },
+};
+export const FatNarrowYesterdayLargest: Story = {
+  ...FatNarrowLargest,
+  args: { weighings: yesterday(FAT) },
+};
+/** The longest weight: three digits and tenths in pounds, yesterday. */
+export const WeightNarrowLarger: Story = {
+  args: {
+    weighings: yesterday(FAT).map((w) => ({
+      ...w,
+      weightKg: Math.round((w.weightKg + 45) * 10) / 10,
+    })),
+    units: 'us',
+  },
+  globals: narrow,
+  decorators: [largerText],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    // The screen remembers the tab: another story may have left it on body fat.
+    await userEvent.click(
+      await canvas.findByRole('radio', { name: /^(Weight|Вес)$/ }),
+    );
+    await fitsCard(canvasElement);
+  },
+};
+export const WeightNarrowLargest: Story = {
+  ...WeightNarrowLarger,
+  decorators: [largestText],
+};
+export const WeightNarrowLargestDark: Story = {
+  ...WeightNarrowLargest,
+  globals: { ...narrow, ...dark },
 };

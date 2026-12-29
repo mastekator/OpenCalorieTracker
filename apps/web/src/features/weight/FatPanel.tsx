@@ -102,7 +102,7 @@ export function FatPanel({
         />
       ) : (
         <div className="weight-card__now">
-          <p className="weight-card__big">
+          <p className="weight-card__big weight-screen__fat-now">
             <b>{f.fat(latest.bodyFatPct!)}</b>
             <span>
               {t('weight_screen.fat_when', {

@@ -86,6 +86,26 @@
   border-top: 2px dashed var(--color-text-secondary);
 }
 
+/* OCT-1480: with large text the date goes under the number; plain text keeps the unit beside it. */
+.weight-screen__big {
+  display: block;
+}
+.weight-screen__big b {
+  margin-inline-end: var(--space-1);
+}
+
+/* OCT-1480: the words go under the number only when their longest one leaves no room. */
+.weight-screen__fat-now {
+  flex-wrap: wrap;
+}
+.weight-screen__fat-now b {
+  white-space: nowrap;
+}
+.weight-screen__fat-now span {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
 /* OCT-1240: at 320 px the words go under the number instead of squeezing beside it. */
 .weight-screen__fat-big {
   flex-wrap: wrap;
@@ -176,7 +196,10 @@
 }
 .weight-screen__values {
   display: flex;
-  gap: var(--space-3);
+  /* OCT-1480: with large text the change goes under the weight, both at the right edge. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  column-gap: var(--space-3);
   margin-inline-start: auto;
 }
 .weight-screen__row[data-selected] {
