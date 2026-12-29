@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { addDays, weightTrend, type Weighing } from '@oct/shared';
+import {
+  brokenNumbers,
+  largerText,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { axisStart, periodStart } from './weightScale';
 import { WeightChart } from './WeightChart';
 
@@ -239,3 +245,96 @@ export const NoRoomForGoal: Story = {
   },
 };
 export const NoRoomForGoalDark: Story = { ...NoRoomForGoal, globals: dark };
+
+/** OCT-1450: the longest values, the highest weighing first. */
+const HEAVY: Weighing[] = POINTS.map((p, i) => ({
+  ...p,
+  weightKg: Math.round((128.8 - i * 0.1) * 10) / 10,
+  bodyFatPct: Math.round((38.8 - i * 0.1) * 10) / 10,
+}));
+/** Large text: the tip of any weighing wraps inside the card, off the title and over the axis. */
+const tipsFit: Story['play'] = async ({ args, canvasElement, userEvent }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelectorAll('.wchart__tip')).toHaveLength(3),
+  );
+  for (const card of canvasElement.querySelectorAll<HTMLElement>('section')) {
+    await expect(pastBox(canvasElement, 'section')).toEqual([]);
+    const tip = card.querySelector<HTMLElement>('.wchart__tip')!;
+    const box = tip.getBoundingClientRect();
+    await expect(pastBox(card, '.wchart__tip')).toEqual([]);
+    await expect(brokenNumbers(tip)).toEqual([]);
+    await expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(box.top).toBeGreaterThanOrEqual(
+      card.querySelector('h2')!.getBoundingClientRect().bottom,
+    );
+    // Nothing lies over the tip, the axis labels included, and every line of it opens the weighing.
+    tip.scrollIntoView({ block: 'center' });
+    const seen = tip.getBoundingClientRect();
+    for (const x of [seen.left + 8, seen.right - 8])
+      for (const y of [seen.top + 8, seen.bottom - 8])
+        await expect(tip.contains(document.elementFromPoint(x, y))).toBe(true);
+    await userEvent.click(tip);
+    await expect(args.onEdit).toHaveBeenLastCalledWith(card.dataset.date);
+  }
+};
+export const Tips320LargestText: Story = {
+  args: {
+    points: HEAVY,
+    trend: weightTrend(HEAVY),
+    target: null,
+    // Every weighing's day is before today, the last one at the right edge.
+    today: HEAVY.at(-1)!.date,
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  parameters: { layout: 'fullscreen' },
+  // The first, a middle and the last weighing, each in its own card.
+  render: (args) => (
+    <>
+      {[0, 20, 39].map((i) => (
+        <section
+          key={i}
+          data-date={HEAVY[i]!.date}
+          style={{ margin: 'var(--space-4)', padding: 'var(--space-4)' }}
+        >
+          <h2 style={{ marginBottom: 'var(--space-12)' }}>Title</h2>
+          <WeightChart {...args} selected={HEAVY[i]!.date} />
+        </section>
+      ))}
+    </>
+  ),
+  play: tipsFit,
+};
+export const Tips320LargestTextRussian: Story = {
+  ...Tips320LargestText,
+  globals: { ...Tips320LargestText.globals, locale: 'ru' },
+};
+export const Tips320LargerText: Story = {
+  ...Tips320LargestText,
+  decorators: [largerText],
+};
+export const Tips320LargerTextRussian: Story = {
+  ...Tips320LargestTextRussian,
+  decorators: [largerText],
+};
+export const Tips390LargestText: Story = {
+  ...Tips320LargestText,
+  globals: { viewport: { value: 'iphone390' } },
+};
+export const Tips390LargestTextRussian: Story = {
+  ...Tips320LargestText,
+  globals: { viewport: { value: 'iphone390' }, locale: 'ru' },
+};
+const FAT_ARGS = { fat: true, trend: fatTrend(HEAVY) };
+export const FatTips320LargestText: Story = {
+  ...Tips320LargestText,
+  args: { ...Tips320LargestText.args, ...FAT_ARGS },
+};
+export const FatTips320LargestTextRussian: Story = {
+  ...Tips320LargestTextRussian,
+  args: { ...Tips320LargestText.args, ...FAT_ARGS },
+};
+export const FatTips390LargestText: Story = {
+  ...Tips390LargestText,
+  args: { ...Tips320LargestText.args, ...FAT_ARGS },
+};

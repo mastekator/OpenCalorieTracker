@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
+import { largestText, pastBox } from '../../../.storybook/largeText';
 import { fatMonth, lose, WEIGHT_GAP, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
@@ -141,3 +142,17 @@ export const BodyOff: Story = {
   args: fatMonth(0, lose(0.4), -0.15, { body: false }),
 };
 export const BodyOffRussian: Story = { ...BodyOff, globals: ru };
+
+/** OCT-1450: 320 px, 200 % text: the tip of the last weighing stays inside the card. */
+export const TipNarrowLargestText: Story = {
+  ...Slower,
+  globals: w320,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = await canvas.findByRole('img', { name: /weigh/i });
+    plot.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(canvasElement.querySelector('.wchart__tip')).toBeVisible();
+    await expect(pastBox(canvasElement, '.report-details__card')).toEqual([]);
+  },
+};
