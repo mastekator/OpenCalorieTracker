@@ -27,7 +27,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 8;
+export const REPORT_PROMPT_VERSION = 9;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -267,7 +267,7 @@ The code already found what matters: "findings" (each with "id", "kind" good / i
 Answer:
 - "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.${
     withWeight
-      ? ' The weight, its pace and the numbers are facts: state them plainly. Any cause it names for them, activity or anything else, is a hypothesis, also when the weight goes to plan: "may have slowed", "likely because", never a plain "because of" or "due to".'
+      ? ` The weight, its pace and the numbers are facts: state them plainly. Any cause it names for them${activity ? ', activity or anything else,' : ''} is a hypothesis, also when the weight goes to plan: "may have slowed", "likely because", never a plain "because of" or "due to".`
       : ''
   }
 - "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".
