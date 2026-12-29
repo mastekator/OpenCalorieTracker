@@ -885,7 +885,11 @@ test.describe('every screen fits the window', () => {
             });
           }),
       );
-      await page.request.delete(`/api/meals/${id}`);
+      // With a body: the server refuses a bare DELETE without an Origin (CSRF).
+      const removed = await page.request.delete(`/api/meals/${id}`, {
+        data: {},
+      });
+      expect.soft(removed.ok(), 'meal removed').toBe(true);
       expect(outside, 'lines outside their column').toEqual([]);
     });
 
@@ -1010,9 +1014,13 @@ test.describe('every screen fits the window', () => {
           await page.request.put(`/api/weighings/${day(ago)}`, {
             data: { weightKg: 80 + ago },
           });
-        for (const ago of weighed)
-          await page.request.delete(`/api/weighings/${day(ago)}`);
-        for (const id of meals) await page.request.delete(`/api/meals/${id}`);
+        for (const path of [
+          ...weighed.map((ago) => `weighings/${day(ago)}`),
+          ...meals.map((id) => `meals/${id}`),
+        ]) {
+          const res = await page.request.delete(`/api/${path}`, { data: {} });
+          expect.soft(res.ok(), `${path} removed`).toBe(true);
+        }
       }
     });
 
