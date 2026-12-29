@@ -299,7 +299,8 @@ for (const locale of ['en', 'ru'])
         const [b, s] = [await banner.boundingBox(), await body.boundingBox()];
         return b && s ? Math.round(b.y - s.y) : null;
       })
-      .toBe(0);
+      // Whole, under the sheet's top padding.
+      .toBe(4);
   });
 
 // OCT-1326: a sheet with only text in it scrolls from the keyboard and follows the window's height.
