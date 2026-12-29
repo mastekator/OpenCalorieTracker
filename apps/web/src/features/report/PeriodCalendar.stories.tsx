@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import {
+  brokenNumbers,
+  largestText,
+  largeText,
+  pastBox,
+} from '../../../.storybook/largeText';
+import { addDays } from '@oct/shared';
 import '../week/WeekCards.css';
 import { draftOf, DRINKS, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
 import { PeriodCalendar } from './PeriodCalendar';
@@ -13,7 +20,7 @@ type Args = Parameters<typeof PeriodCalendar>[0] & {
 const meta = {
   title: 'Report/PeriodCalendar',
   render: ({ series, ...args }) => (
-    <section className="wcard" style={{ maxWidth: 420, marginTop: 80 }}>
+    <section className="wcard" style={{ maxWidth: 420, marginTop: '5rem' }}>
       <PeriodCalendar {...args} />
       <SeriesList {...series} />
     </section>
@@ -154,3 +161,72 @@ export const NarrowLargeTextRussianDark = narrow({
   locale: 'ru',
   theme: 'dark',
 });
+
+/** `n` days from `from`: 12,345 kcal eaten, every eighth from the third with drinks only. */
+const longDays = (from: string, n: number) => {
+  const kcals = Array.from({ length: n }, (_, i) =>
+    i % 8 === 2 ? null : 12345,
+  );
+  return draftOf(from, kcals, {
+    drinks: kcals.flatMap((k, i) =>
+      k === null
+        ? [
+            {
+              date: addDays(from, i),
+              kcal: 12345,
+              proteinG: 9,
+              fatG: 6,
+              carbsG: 22,
+            },
+          ]
+        : [],
+    ),
+  });
+};
+const LONG_MONTH = longDays('2026-10-01', 31);
+const LONG_WEEK = longDays('2026-11-02', 7);
+
+/** OCT-1457: every day's tip is whole inside the window and holds its text; numbers stay with their unit. */
+const tipsFit: Story = {
+  args: { days: LONG_MONTH.days, end: '2026-10-31', series: LONG_MONTH },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    for (const day of await within(canvasElement).findAllByRole('button')) {
+      await userEvent.hover(day);
+      const tip = await within(canvasElement).findByRole('tooltip');
+      const { left, right } = tip.getBoundingClientRect();
+      await expect(left).toBeGreaterThanOrEqual(0);
+      await expect(right).toBeLessThanOrEqual(innerWidth);
+      await expect(pastBox(canvasElement, '.pcal__tip')).toEqual([]);
+      await expect(brokenNumbers(tip)).toEqual([]);
+      await expect(document.documentElement.scrollWidth).toBe(innerWidth);
+    }
+  },
+};
+const week = {
+  days: LONG_WEEK.days,
+  end: '2026-11-08',
+  series: LONG_WEEK,
+};
+export const TipsNarrow = tipsFit;
+export const TipsNarrowLargeText: Story = {
+  ...tipsFit,
+  decorators: [largeText],
+};
+export const TipsNarrowLargestText: Story = {
+  ...tipsFit,
+  decorators: [largestText],
+};
+export const TipsNarrowLargestTextDark: Story = {
+  ...TipsNarrowLargestText,
+  globals: { ...tipsFit.globals, ...dark },
+};
+export const TipsNarrowWeek: Story = { ...tipsFit, args: week };
+export const TipsNarrowWeekLargeText: Story = {
+  ...TipsNarrowLargeText,
+  args: week,
+};
+export const TipsNarrowWeekLargestText: Story = {
+  ...TipsNarrowLargestText,
+  args: week,
+};
