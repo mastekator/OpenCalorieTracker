@@ -1,13 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 import base from './playwright.config';
 
-// Every Storybook story at 320px: `pnpm --filter @oct/web build-storybook` first.
+// Every Storybook story at 320px, and the period calendar in WebKit too:
+// `pnpm --filter @oct/web build-storybook` first.
 const PORT = 4180;
+const RANGE_SPEC = 'range-picker.spec.ts';
 
 export default defineConfig({
   ...base,
   testIgnore: undefined,
-  testMatch: 'stories.spec.ts',
+  testMatch: ['stories.spec.ts', RANGE_SPEC],
   fullyParallel: true,
   // The pages mostly wait for their stories: more than one per core.
   workers: process.env.CI ? 4 : undefined,
@@ -16,7 +18,14 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/`,
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'webkit',
+      testMatch: RANGE_SPEC,
+      use: { ...devices['Desktop Safari'] },
+    },
+  ],
   webServer: {
     command: `pnpm --filter @oct/web exec vite preview --outDir storybook-static --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/index.json`,

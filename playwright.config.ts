@@ -68,7 +68,12 @@ const aiLimitServer = {
 };
 
 // README screenshots, the demo and the Storybook stories run through their own configs.
-const NOT_HERE = ['readme/**', 'demo.spec.ts', 'stories.spec.ts'];
+const NOT_HERE = [
+  'readme/**',
+  'demo.spec.ts',
+  'stories.spec.ts',
+  'range-picker.spec.ts',
+];
 
 export default defineConfig({
   testDir: 'e2e',
