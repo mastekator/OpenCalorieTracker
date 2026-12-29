@@ -65,12 +65,12 @@ Parts marked _optional_ are off until you turn them on in Settings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/data-path-dark.png">
-  <img alt="Data path. Your phone shrinks the photo and strips location, sends it to your server, which keeps the diary. Only the photo, and goal chat answers if you use the chat, go on to an AI provider, if you set one up. No telemetry." src="docs/assets/readme/data-path-light.png">
+  <img alt="Data path. Your phone shrinks the photo, strips EXIF and location, and sends it to your server, which keeps your diary, goals and weight. The server sends out only what a feature needs, for example to an AI provider if you set one up: cloud, local or none at all. Features that send data are optional. No telemetry, no analytics, no ads." src="docs/assets/readme/data-path-light.png">
 </picture>
 
 |                         | Stays on your server                             | Leaves it                                                                                                                                                                                     |
 | ----------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diary, weight history   | Yes                                              | Never                                                                                                                                                                                         |
+| Diary, weight history   | Yes                                              | Only the part a feature you use needs. For example, the weekly AI explanation gets totals, frequent dishes and weight change; a webhook you add gets your meals. Otherwise nothing.           |
 | Goal assistant chat     | Yes                                              | Your answers (age, height, weight, goal, target body fat), only if you set your goal by chatting. Measured body fat and lean mass go only if you allow it separately. The form sends nothing. |
 | Food photo              | A small preview; originals as long as you choose | A resized copy, only to the AI provider you set up. With a local model or without AI — nothing.                                                                                               |
 | Diet restrictions       | Yes                                              | The list goes with a food photo and when you refine a meal, so the model can mark what may contain it, with ingredient names when you check a recipe, and when you ask for meal ideas.        |
