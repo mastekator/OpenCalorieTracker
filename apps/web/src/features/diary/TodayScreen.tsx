@@ -117,9 +117,11 @@ import { useToday } from './useToday';
 import { useUndoDelete } from './undoDelete';
 import './TodayScreen.css';
 
-/** Where a meal opens for editing (screen 4). */
-export const mealPath = (clientId: string) =>
-  `/meal/${encodeURIComponent(clientId)}`;
+/**
+ * Where a meal opens for editing (screen 4). Not encoded: the router leaves %3A in the parameter,
+ * and an imported meal has the number `import:3:1`.
+ */
+export const mealPath = (clientId: string) => `/meal/${clientId}`;
 
 /** `history.state` after saving a meal: Today flashes that row (OCT-16 A.6). */
 export type TodayState = { saved?: string };

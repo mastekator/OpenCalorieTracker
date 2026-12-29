@@ -1514,6 +1514,13 @@ describe('recalculation from the photo (OCT-62)', () => {
     expect((weight() as HTMLInputElement).value).toBe('400');
   });
 
+  it('an imported meal is recalculated and comes back to its screen (OCT-1493)', async () => {
+    await setup(withPhoto({ clientId: 'import:3:1' }));
+    fireEvent.click(button('Recalculate'));
+    expect(await screen.findByText('Porridge')).toBeTruthy();
+    expect(location.pathname).toBe('/meal/import:3:1');
+  });
+
   it('saving sends one PATCH with the AI dishes and the offer cleared (AC-10.10)', async () => {
     await setup(withPhoto());
     fireEvent.click(button('Recalculate'));
