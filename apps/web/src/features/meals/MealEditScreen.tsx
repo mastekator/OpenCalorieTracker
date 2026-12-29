@@ -250,7 +250,13 @@ const keyOf = (meal: Meal) =>
   JSON.stringify(normalizeParts(meal.items.map(savedRow).map(itemOf)));
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
-export type Draft = { rows: Row[]; mealType: MealType; when: string };
+export type Draft = {
+  rows: Row[];
+  mealType: MealType;
+  when: string;
+  /** Ids of the rows whose history lookup had no answer yet. */
+  waiting?: string[];
+};
 /**
  * `history.state` of /meal/:clientId and its /recalc: the draft before the recalculation,
  * and once the AI answered its dishes.
@@ -610,6 +616,8 @@ export function MealEditScreen({
   const capture = useCapture();
   // Pending history lookups by key; a new one with the same key cancels the old (AC-11.6).
   const lookups = useRef(new Map<string, AbortController>());
+  // Names still looked up in the history, by row id.
+  const waiting = useRef(new Map<string, string>());
   // «Refine» / «Recognize again» (ADR-0020 §9); «Undo» brings back the list and both marks.
   const refine = useRefine<{
     rows: Row[];
@@ -669,11 +677,18 @@ export function MealEditScreen({
   // A label or Open Food Facts answer replaces rows: an edit or a save meanwhile would be lost.
   const locked = working || packages.reading || packages.offLoading;
 
+  /** Hints are not edits: a new or closed one also changes the lists «Undo» brings back. */
+  const setHints = (change: (row: Row) => Row) => {
+    setRows((rs) => rs.map(change));
+    refine.patch((s) => ({ ...s, rows: s.rows.map(change) }));
+  };
+
   /** The hint is optional (AC-11.3): errors and offline show nothing. */
   function findPrevious(key: string, wanted: Lookup[], ms = 0) {
     lookups.current.get(key)?.abort();
     const ctl = new AbortController();
     lookups.current.set(key, ctl);
+    for (const { id, name } of wanted) waiting.current.set(id, name);
     const timer = setTimeout(() => {
       api('/api/dishes/previous', previousSchema, {
         method: 'POST',
@@ -682,9 +697,12 @@ export function MealEditScreen({
         },
         signal: ctl.signal,
       }).then(
-        (found) =>
-          setRows((rs) =>
-            rs.map((r) => {
+        (found) => {
+          for (const { id, name } of wanted)
+            if (waiting.current.get(id) === name) waiting.current.delete(id);
+          // Rendered at once: a tap before the render would write the rows back without the hints.
+          flushSync(() =>
+            setHints((r) => {
               const i = wanted.findIndex((w) => w.id === r.id);
               const prev = found[i];
               // A renamed row waits for its own answer.
@@ -694,7 +712,8 @@ export function MealEditScreen({
                 ? { ...r, previous: prev }
                 : r;
             }),
-          ),
+          );
+        },
         () => {},
       );
     }, ms);
@@ -1280,10 +1299,8 @@ export function MealEditScreen({
   // The hint unmounts with the focused button, so focus goes back to the dish row.
   const keepEstimate = (id: string) => {
     focusRow.current = id;
-    setRows((rs) =>
-      rs.map((r) =>
-        r.id === id ? { ...r, previous: undefined, recipe: undefined } : r,
-      ),
+    setHints((r) =>
+      r.id === id ? { ...r, previous: undefined, recipe: undefined } : r,
     );
   };
 
@@ -1427,9 +1444,10 @@ export function MealEditScreen({
     setApplied(null);
     // Its «Undo» would put the whole back under the answer about the part.
     if (meal) dismissToast(splitToastKey(meal.clientId));
-    const before = rows;
     const res = await refine.run(input, { rows, recalced, rescanned });
     if (!res) return;
+    // The list as sent, with the hints that came meanwhile.
+    const before = refine.asked.current!.rows;
     const answered = [
       before,
       res.dishes,
@@ -1754,7 +1772,11 @@ export function MealEditScreen({
         label: t('recalc.undo'),
         // Back to the draft right before the recalculation, edits included (OCT-62 design).
         onClick: () => {
-          setRows(recalc.draft.rows);
+          const { rows: before, waiting: ids } = recalc.draft;
+          setRows(before);
+          // Leaving for the recalculation dropped their lookup.
+          const unasked = before.filter((r) => ids?.includes(r.id));
+          if (unasked.length) findHints('ai', unasked);
           setRecalced(false);
           setRescanned(false);
         },
@@ -2070,7 +2092,17 @@ export function MealEditScreen({
       }
     />
   );
-  const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
+  const startRecalc = () =>
+    ifWhole(() => {
+      onRecalc?.({
+        rows,
+        mealType,
+        when,
+        waiting: rows
+          .filter((r) => waiting.current.get(r.id) === r.original.name)
+          .map((r) => r.id),
+      });
+    });
   const pickingRow = rows.find((r) => r.id === picking);
   const pickingDish = groupOf(picking)?.partOf;
   /** Under a dish with parts, folded or open: its question and «Same as last time». */
