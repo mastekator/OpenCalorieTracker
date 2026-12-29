@@ -354,10 +354,12 @@
   gap: var(--space-4);
 }
 
-/* OCT-187 §5: webhooks. The address has no spaces: it wraps anywhere. */
+/* OCT-187 §5: webhooks. The address has no spaces: it wraps anywhere.
+   With the row's automatic hyphens WebKit lets an English one run past the edge (OCT-1485). */
 .webhooks__url {
   display: block;
   font-family: var(--font-mono);
+  hyphens: manual;
   overflow-wrap: anywhere;
 }
 
