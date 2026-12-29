@@ -4,10 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 export const CLICK_WAIT_MS = 350;
 
 /**
- * Search results for `q` that stay as they are while anything is pressed: an answer that moves
- * or replaces a row before the release would lose the click (OCT-1332). New text is not held.
+ * Data that stays as it is on screen during a press: an update that moves or replaces the pressed
+ * button before the release would lose the click (OCT-1332, OCT-1475). A new `q` (the search text,
+ * the day) is not held. With `within`, a CSS selector, only a press inside it holds; without it,
+ * any press does.
  */
-export function useHeld<T>(q: string, value: T): T {
+export function useHeld<T>(q: string, value: T, within?: string): T {
   const [held, setHeld] = useState<{ q: string; value: T } | null>(null);
   // What is on screen: a second press keeps what the first one held.
   const shown = useRef({ q, value });
@@ -16,7 +18,9 @@ export function useHeld<T>(q: string, value: T): T {
   });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const hold = () => {
+    const hold = ({ target }: PointerEvent) => {
+      if (within && !(target instanceof Element && target.closest(within)))
+        return;
       clearTimeout(timer);
       setHeld(shown.current);
     };
@@ -43,6 +47,6 @@ export function useHeld<T>(q: string, value: T): T {
       window.removeEventListener('pointercancel', free);
       window.removeEventListener('contextmenu', free);
     };
-  }, []);
+  }, [within]);
   return held?.q === q ? held.value : value;
 }
