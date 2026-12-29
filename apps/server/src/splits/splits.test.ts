@@ -21,6 +21,7 @@ import {
 } from '@oct/shared';
 import { saveDayMicros, type DayDish } from '../ai/dayMicros.js';
 import { createSession } from '../auth/session.js';
+import { commitMeals } from '../imports/commit.js';
 import { photoPath, savePhoto } from '../photos/store.js';
 import { sweepPhotos } from '../photos/sweep.js';
 import { testApp } from '../test/app.js';
@@ -406,6 +407,9 @@ describe('sending', () => {
     await refused({ personId: t.bobs }, 409, 'split_not_allowed');
     await refused({ personId: 999 }, 409, 'split_not_allowed');
     await refused({ mealClientId: uuid() }, 404, 'not_found');
+    await refused({ mealClientId: 'import:999:1' }, 404, 'not_found');
+    await refused({ mealClientId: 'import:1:x' }, 400, 'validation_failed');
+    await refused({ mealClientId: 'gone:1' }, 400, 'validation_failed');
     await refused({ mine: 2 }, 400, 'validation_failed');
     await refused({ parts: 13 }, 400, 'validation_failed');
     await t.ann.call('PATCH', `/people/${t.personId}`, { shareDishes: false });
@@ -1661,5 +1665,110 @@ describe('the recipient', () => {
     const res = await accept(t, split.id);
     expect(res.status).toBe(201);
     expect(res.body.photo).toBeNull();
+  });
+});
+
+describe('an imported meal', () => {
+  type T = Awaited<ReturnType<typeof setup>>;
+
+  /** Exports a meal of Ann's with these dishes and imports it back in place of the original. */
+  const importMeal = async (t: T, items: MealItemInput[]) => {
+    const own = await t.addMeal(items);
+    const file = (await t.ann.call('GET', '/export?format=json')).body;
+    await t.ann.call('DELETE', `/meals/${own.id}`);
+    const draft = await t.ann.call<{ id: number }>(
+      'POST',
+      '/imports?source=oct',
+      file,
+    );
+    const importId = draft.body.id;
+    expect(
+      await t.ann.call('POST', `/imports/${importId}/commit`, {}),
+    ).toMatchObject({ status: 200, body: { records: items.length } });
+    const meal = (await t.ann.sync()).meals.find(
+      (m) => m.clientId === `import:${importId}:1`,
+    )!;
+    return { importId, meal };
+  };
+  const accept = (t: T, id: number) =>
+    t.bob.call<Meal>('POST', `/offers/${id}/accept`, {
+      eatenAt: '2026-05-01T19:00:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-05-01',
+      mealType: 'dinner',
+    });
+
+  it.each([
+    ['whole', {}, ['Secret pizza', 'Tea']],
+    ['one dish', { dish: 0 }, ['Secret pizza']],
+  ])('is split like any other: %s', async (_, over, given) => {
+    const t = await setup();
+    const { meal } = await importMeal(t, [pizza, tea]);
+    const first = await t.send(meal, over);
+    const taken = await t.act(first.split.id, 'recall', { restore: true });
+    expect(taken.status).toBe(200);
+    expect(dishes(taken.body.meal!)).toEqual(dishes(meal));
+
+    const second = await t.send(taken.body.meal!, over);
+    const accepted = await accept(t, second.split.id);
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.items.map((i) => i.name)).toEqual(given);
+  });
+
+  it("is not another person's to split", async () => {
+    const t = await setup();
+    const { meal } = await importMeal(t, [pizza]);
+    const res = await t.bob.call(
+      'POST',
+      '/splits',
+      t.input(meal, { personId: t.bobs }),
+    );
+    expect(res).toMatchObject({ status: 404, body: code('not_found') });
+  });
+
+  it('is left alone by offers of a deleted import that had its number', async () => {
+    const t = await setup();
+    const old = await importMeal(t, [pizza]);
+    const declined = await t.send(old.meal);
+    await t.bob.call('POST', `/offers/${declined.split.id}/decline`);
+    const waiting = await t.send(declined.meal);
+    await t.ann.call('DELETE', `/imports/${old.importId}`);
+    const { rev } = await t.ann.sync();
+
+    const next = await importMeal(t, [tea]);
+    expect(next.meal.clientId).toBe(old.meal.clientId);
+    // The sender's devices learn that the offers are not of this meal.
+    expect(
+      (await t.ann.sync(rev)).splits!.map((s) => [s.id, s.mealClientId]),
+    ).toEqual(
+      [declined, waiting].map(({ split }) => [split.id, `gone:${split.id}`]),
+    );
+    const gone = { status: 409, body: code('split_meal_gone') };
+    expect(await t.act(declined.split.id, 'restore')).toMatchObject(gone);
+    expect(
+      await t.act(waiting.split.id, 'recall', { restore: true }),
+    ).toMatchObject(gone);
+    expect(await t.readMeal(next.meal.id)).toEqual(next.meal);
+
+    const accepted = await accept(t, waiting.split.id);
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.items.map((i) => i.name)).toEqual(['Secret pizza']);
+  });
+
+  it('keeps its offer when the same import is written again', async () => {
+    const t = await setup();
+    const { importId, meal } = await importMeal(t, [pizza]);
+    const { split } = await t.send(meal);
+    const again = {
+      localDate: meal.localDate,
+      eatenAt: Date.parse(meal.eatenAt),
+      tzOffsetMin: 0,
+      mealType: meal.mealType,
+      dishes: [{ ...tea, grams: 200, unit: 'ml' as const }],
+    };
+    await commitMeals(t.db, t.ann.id, importId, [again], true);
+    const res = await t.act(split.id, 'recall', { restore: true });
+    expect(res.status).toBe(200);
+    expect(dishes(res.body.meal!)).toEqual(dishes(meal));
   });
 });

@@ -7,6 +7,7 @@ import {
   screen,
 } from '@testing-library/react';
 import { z } from 'zod';
+import type { Meal } from '@oct/shared';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { api, ME_PATH, SLOW_TIMEOUT_MS } from '../api/client';
@@ -18,6 +19,7 @@ import {
   pendingOf,
   setLastUser,
 } from '../data/user';
+import { localToday } from '../features/diary/day';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { forgetToken } from '../native/server';
 import { AUTO_RETRY_MS } from './BootState';
@@ -532,6 +534,60 @@ describe('AuthGate', () => {
     // Not in the local copy: Today.
     location = renderAt('/meal/abc');
     await vi.waitFor(() => expect(location.history).toEqual(['/']));
+  });
+
+  it('opens an imported meal from Today (OCT-1493)', async () => {
+    serve(me);
+    const served = vi.mocked(fetch).getMockImplementation()!;
+    const meal: Meal = {
+      id: 1,
+      clientId: 'import:3:1',
+      kcal: 300,
+      proteinG: 10,
+      fatG: 10,
+      carbsG: 30,
+      eatenAt: new Date().toISOString(),
+      tzOffsetMin: -new Date().getTimezoneOffset(),
+      localDate: localToday(),
+      mealType: 'lunch',
+      photo: null,
+      recalcOffer: false,
+      items: [
+        {
+          name: 'Imported soup',
+          grams: 300,
+          unit: 'g',
+          kcal: 300,
+          proteinG: 10,
+          fatG: 10,
+          carbsG: 30,
+          source: 'manual',
+          aiProvider: null,
+          aiModel: null,
+          confidence: null,
+          recipeId: null,
+          barcode: null,
+          illustration: 'soup',
+          illustrationManual: false,
+        },
+      ],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string, init?: RequestInit) =>
+        path === '/api/sync?since=0'
+          ? Promise.resolve(
+              Response.json({ ...emptySync, rev: 1, meals: [meal] }),
+            )
+          : served(path, init),
+      ),
+    );
+    const location = renderAt('/');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Imported soup/ }),
+    );
+    expect(await screen.findByLabelText('Date and time')).toBeTruthy();
+    expect(location.history).toEqual(['/', '/meal/import:3:1']);
   });
 
   /** /me hangs like on a weak network until its signal aborts; the rest as `serve(session)`. */
