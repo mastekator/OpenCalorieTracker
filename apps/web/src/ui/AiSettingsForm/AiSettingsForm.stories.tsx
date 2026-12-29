@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { AdminAiStatus, AiProviderId } from '@oct/shared';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { ProviderStatus } from '../ProviderStatus/ProviderStatus';
 import { AiSettingsForm, type AiDraftState } from './AiSettingsForm';
 
@@ -378,4 +379,16 @@ export const ReportCheckLongDark: Story = { ...ReportCheckLong, ...dark };
 export const ReportCheckLongRu: Story = {
   ...ReportCheckLong,
   globals: { locale: 'ru' },
+};
+/** OCT-1503: «Checking…» stays a word at every text size; the two buttons go one under the other when it needs the room. */
+export const Checking320LargeText: Story = {
+  args: { ...FirstConnection.args, busy: 'check' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement,
+      '.ai-form__row .button',
+      '.ai-form__row, .ai-form__row .button',
+    ),
 };

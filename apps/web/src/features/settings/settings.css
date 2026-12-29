@@ -740,3 +740,16 @@
 .settings__name {
   hyphens: manual;
 }
+
+/* «Клетчатка и микроэлементы»: the long word moves to its own line whole (OCT-1503). */
+.settings__micros {
+  display: block;
+  hyphens: manual;
+}
+
+/* Only a word wider than the column (8.2rem) gets a hyphen; 137px: the row's padding, icon, switch and gaps. */
+@container list (max-width: calc(8.2rem + 137px)) {
+  .settings__micros:not(:lang(en)) {
+    hyphens: auto;
+  }
+}

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
+  checkWords,
   largerText,
   largestText,
   pastBox,
@@ -649,4 +650,16 @@ export const AdaptiveFatGoalChanged320LargestText: Story = {
   ...Filled320LargestTextPadded,
   args: AdaptiveFatGoalChanged.args,
   play: AdaptiveFatGoalChanged.play,
+};
+/** OCT-1503: the dates of the form at every text size: whole words inside their rows, the age too. */
+export const Dates320LargeText: Story = {
+  parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement,
+      '.inline-field--date .inline-field__text',
+      '.form-row:has(.inline-field--date)',
+    ),
 };

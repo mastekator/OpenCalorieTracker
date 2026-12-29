@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
-import { largerText, trackerLines } from '../../.storybook/largeText';
+import {
+  checkWideWords,
+  checkWords,
+  largerText,
+  largestText,
+  trackerLines,
+} from '../../.storybook/largeText';
 import type { AdminAiStatus, ConfigResponse } from '@oct/shared';
 import { AuthLayout } from './AuthLayout';
 import { SetupScreen } from './SetupScreen';
@@ -305,4 +311,30 @@ export const Default320LargeText: Story = {
 export const Default320LargeTextRussian: Story = {
   ...Default320LargeText,
   globals: { ...narrow, locale: 'ru' },
+};
+
+/** OCT-1503: the rows and the title at every text size; «администратор» breaks only when wider than the line. */
+export const Ready320LargeText: Story = {
+  args: { step: 3, ai: AI_OFF },
+  globals: narrow,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('link', { name: /^(Set up AI|Настроить ИИ)$/ });
+    await checkWords(
+      canvasElement,
+      '.setup__lead, .setup__next h2, .setup__next p, .setup > .button, .setup__next .button',
+      '.setup, .setup__next li',
+      () => checkWideWords(canvasElement.querySelector('.setup__title')!),
+    );
+  },
+};
+/** The same title style on step 2. */
+export const Admin320LargeText: Story = {
+  args: { step: 2 },
+  globals: narrow,
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(canvasElement, '.setup__lead', '.setup__title', () =>
+      checkWideWords(canvasElement.querySelector('.setup__title')!),
+    ),
 };
