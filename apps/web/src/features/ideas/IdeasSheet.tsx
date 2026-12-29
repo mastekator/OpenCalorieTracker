@@ -83,7 +83,7 @@ type Props = {
   ideas: readonly MealIdea[];
   /** The form `ideas` were asked with, for their title; none: `form`. */
   asked?: IdeasForm;
-  /** The form or what is left changed since the last request: its ideas dim, the footer offers «Update ideas». */
+  /** The form or what is left changed since the last request: a note says so, the footer offers «Update ideas». */
   stale: boolean;
   onRetry: () => void;
   /** `fridge_empty`: «Add foods» opens Kitchen › Fridge instead of «Try again» (OCT-873). */
@@ -251,6 +251,7 @@ export function IdeasSheet({
     ...(form.fridge && form.rest ? (['rest'] as const) : []),
     ...(form.fridge ? (['fridge'] as const) : []),
   ];
+  const outdated = stale && ideas.length > 0;
   const full = ideas.length > EXCLUDE_MAX;
   // The hint took the place of a focused «More ideas»: the focus goes to it, not to the page.
   useLayoutEffect(() => {
@@ -516,6 +517,10 @@ export function IdeasSheet({
                 </p>
               )}
               {lock}
+              {/* Always here, so a screen reader hears it appear. */}
+              <p role="status" className={outdated ? 'ideas__hint' : 'sr-only'}>
+                {outdated ? t('ideas.outdated') : ''}
+              </p>
               {ideas.length > 0 && (
                 <div className="ideas__ai">
                   {ideas.map((idea) => (
@@ -523,7 +528,6 @@ export function IdeasSheet({
                       key={idea.name}
                       idea={idea}
                       kcalOnly={kcalOnly}
-                      dim={stale}
                       onLog={() => onLogIdea(idea)}
                       onRecipe={() => onRecipe(idea)}
                     />

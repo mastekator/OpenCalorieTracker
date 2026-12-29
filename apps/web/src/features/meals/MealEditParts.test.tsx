@@ -148,14 +148,14 @@ describe('a dish with parts (OCT-1423)', () => {
 
   it('«2 questions» opens it at the first one; an answer changes the dish and leaves one', async () => {
     const { saved } = await setup();
-    click('Show questions about parts: 2');
+    click('2 questions: Rice with chicken and fried egg');
     const rice = screen.getByRole('radio', { name: /^Medium/ });
     await waitFor(() => expect(document.activeElement).toBe(rice));
     fireEvent.click(screen.getByRole('radio', { name: /^Large/ }));
     expect(plain(toggle().getAttribute('aria-label'))).toBe(
       'Rice with chicken and fried egg, 470 g, 772 kcal, 6 parts, 1 question',
     );
-    click('Show questions about parts: 1');
+    click('1 question: Rice with chicken and fried egg');
     await waitFor(() =>
       expect(document.activeElement!.textContent).toBe('Moderately oily'),
     );
@@ -164,9 +164,31 @@ describe('a dish with parts (OCT-1423)', () => {
     );
   });
 
+  it.each([
+    ['en', BOWL_MEAL, '2 questions'],
+    ['en', CAMPUR_MEAL, '2 more questions'],
+    ['ru', BOWL_MEAL, '2 вопроса'],
+    ['ru', CAMPUR_MEAL, 'Ещё 2 вопроса'],
+  ])(
+    '%s: the questions button starts with its text',
+    async (locale, of, text) => {
+      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+      await setup(of);
+      const button = await waitFor(() => {
+        const found = document.querySelector('.dish-group__asks');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(plain(button.textContent)).toBe(text);
+      expect(button.getAttribute('aria-label')).toBe(
+        `${button.textContent}: ${of.dishes[0]!.partOf!.name}`,
+      );
+    },
+  );
+
   it('«Undo» of an answer opens the folded dish and returns to the question', async () => {
     await setup();
-    click('Show questions about parts: 2');
+    click('2 questions: Rice with chicken and fried egg');
     fireEvent.click(screen.getByRole('radio', { name: /^Large/ }));
     click('Collapse');
     expect(screen.getByText('changed')).toBeTruthy();

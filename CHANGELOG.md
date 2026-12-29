@@ -57,6 +57,8 @@ All notable changes to this project are documented in this file.
 - Burned calories: the mobile app also sends the days you did not open it, up to 30, and the server knows which days are complete; the export has it as `final`
 - With a keyboard, the focused item no longer hides under the top bar, the tab bar or a block pinned to the bottom of the screen
 - Large text: an empty fridge no longer runs past the edge of the screen, and «Throw out» under a swiped row is shown whole
+- «What to eat?»: after you change the request, the earlier ideas stay readable, with a note that they are for the previous one, instead of fading. The crossed-out calories of an edited drink are easier to read too
+- Keyboard and voice control: Tab no longer gets stuck on the photo button of forms with a photo, your own drink opened offline scrolls with the arrow keys, and the buttons «2 more questions» and «Log a serving» are found by the words on them
 
 ## 0.9.0 — 2026-12-21
 
