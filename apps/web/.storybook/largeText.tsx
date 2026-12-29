@@ -192,12 +192,22 @@ export const swipeOpen = async (row: HTMLElement, action: string) => {
   return width;
 };
 
-/** Pairs of `selector` matches whose boxes overlap: a tap there may hit the wrong one (OCT-1437). */
+/** Pairs of `selector` matches whose boxes overlap: a tap there may hit the wrong one (OCT-1437).
+    What is scrolled out of a sheet's body is hidden under its header or footer, so only the visible part counts. */
 export const overlapping = (root: HTMLElement, selector: string) => {
-  const boxes = [...root.querySelectorAll(selector)].map((el) => ({
-    name: el.getAttribute('aria-label') ?? el.className,
-    r: el.getBoundingClientRect(),
-  }));
+  const boxes = [...root.querySelectorAll(selector)].map((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const body = el.closest('.sheet__body')?.getBoundingClientRect();
+    return {
+      name: el.getAttribute('aria-label') ?? el.className,
+      r: {
+        left,
+        right,
+        top: Math.max(top, body?.top ?? top),
+        bottom: Math.min(bottom, body?.bottom ?? bottom),
+      },
+    };
+  });
   return boxes.flatMap((a, i) =>
     boxes.slice(i + 1).flatMap((b) => {
       const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);

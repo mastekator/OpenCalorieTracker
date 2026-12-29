@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, within } from 'storybook/test';
 import {
   checkFields,
+  cutValues,
   largerText,
   largestText,
 } from '../../../.storybook/largeText';
@@ -111,6 +112,17 @@ const macrosLarge = (size: typeof largerText): Story => ({
     await checkFields(ctx.canvasElement.ownerDocument.body);
   },
 });
+/** Five digits, over the limit: the number and the error fit the sheet. */
+export const FiveDigits320LargestText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async (ctx) => {
+    await fill({ kcal: '12000' })(ctx);
+    const body = ctx.canvasElement.ownerDocument.body;
+    await checkFields(body);
+    await expect(cutValues(body, '.quick__input')).toEqual([]);
+  },
+};
 export const Macros320LargerText = macrosLarge(largerText);
 export const Macros320LargestText = macrosLarge(largestText);
 export const Macros320LargestTextDark: Story = {

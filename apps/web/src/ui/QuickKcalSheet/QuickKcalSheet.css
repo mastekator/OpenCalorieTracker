@@ -29,7 +29,8 @@
   border: none;
   background: none;
   color: var(--color-text);
-  font: var(--text-display-weight) var(--text-display-size) /
+  /* Five digits fit a 320 px sheet with large text (OCT-1446). */
+  font: var(--text-display-weight) min(var(--text-display-size), 27vw) /
     var(--text-display-lh) var(--font-sans);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);

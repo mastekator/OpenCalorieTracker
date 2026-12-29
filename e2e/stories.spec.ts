@@ -266,6 +266,10 @@ for (const [name, id] of [
   ['manual dish macros 200 %', 'ui-manualdishsheet--macros-320-largest-text'],
   ['quick calories macros 175 %', 'ui-quickkcalsheet--macros-320-larger-text'],
   ['quick calories macros 200 %', 'ui-quickkcalsheet--macros-320-largest-text'],
+  [
+    'quick calories, five digits 200 %',
+    'ui-quickkcalsheet--five-digits-320-largest-text',
+  ],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])
