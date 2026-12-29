@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { ToastProvider } from '../Toast/Toast';
@@ -57,4 +58,15 @@ export const OtherBrowserDark: Story = {
 export const OtherBrowserRussian: Story = {
   args: { variant: 'other-browser' },
   globals: { locale: 'ru' },
+};
+/** OCT-1500: with large text «Add to Home Screen» wraps inside its key. */
+export const Safari320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.syskey',
+      '.syskey, .install-sheet__steps',
+    ),
 };

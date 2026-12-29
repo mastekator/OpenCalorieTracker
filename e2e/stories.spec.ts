@@ -311,6 +311,22 @@ for (const [name, id] of [
     'calendar tips, week 200 %',
     'report-periodcalendar--tips-narrow-week-largest-text',
   ],
+  // OCT-1500: whole words in badges, the install steps and the cooking buttons, from 100 to 200 %.
+  ['meal row badges', 'diary-mealrow--badges-320-large-text'],
+  ['install steps', 'ui-installsheet--safari-320-large-text'],
+  ['cooking buttons', 'screens-kitchen-cookmode--buttons-320-large-text'],
+  [
+    'cooking buttons, last step',
+    'screens-kitchen-cookmode--last-step-320-large-text',
+  ],
+  [
+    'supplement dose badge',
+    'screens-supplements-supplementdaysheet--offline-320-large-text',
+  ],
+  ['drink badges', 'screens-water-waterdaysheet--badges-320-large-text'],
+  ['own dish badges', 'ideas-ideassheet--own-badges-320-large-text'],
+  ['hidden recipe badge', 'ui-reciperow--hidden-320-large-text'],
+  ['no ingredients badge', 'ui-reciperow--no-ingredients-320-large-text'],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])

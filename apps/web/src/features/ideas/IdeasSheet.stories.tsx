@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { useState } from 'react';
 import { fn, userEvent, within } from 'storybook/test';
 import { FRIDGE } from '../kitchen/fixtures';
@@ -431,3 +432,16 @@ export const WhichFridgeRu: Story = {
   globals: { ...phone320, locale: 'ru' },
 };
 export const WhichFridgeDesktop: Story = { ...WhichFridge, globals: desktop };
+
+/** OCT-1500: with large text «Log» goes under the own dish, the word in its badge stays whole. */
+export const OwnBadges320LargeText: Story = {
+  args: { ideas: [] },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.ideas .list__item--action .badge',
+      '.ideas .list__item--action',
+    ),
+};
