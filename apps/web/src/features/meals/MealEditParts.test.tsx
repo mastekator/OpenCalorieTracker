@@ -21,6 +21,7 @@ import { illustrationLabel } from '../../ui/DishIllustration/DishIllustration';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
 import { BOWL_MEAL, CAMPUR_MEAL, lastWhole } from './parts.fixtures';
+import { QUESTION_CASES } from './questions.fixtures';
 import { PILAF } from '../kitchen/fixtures';
 
 beforeEach(() => {
@@ -870,5 +871,155 @@ describe('the whole dish: «What is it?» and «Same as last time» (OCT-1427)',
       },
     });
     expect(what()).toBeTruthy();
+  });
+});
+
+describe('a history hint that comes late (OCT-1487)', () => {
+  const HINT = {
+    mealId: 1,
+    eatenAt: '2026-11-10T12:00:00Z',
+    grams: 333,
+    kcal: 260,
+    proteinG: 5,
+    fatG: 1,
+    carbsG: 56,
+    illustration: 'grains',
+  };
+  /** Not a real Response: its body takes a task to read, and React would render meanwhile. */
+  const json = (body: unknown) =>
+    ({ ok: true, status: 200, json: async () => body }) as Response;
+  /** History lookups and refinements answered by hand, `previous-whole` finds nothing. */
+  const serve = () => {
+    const lookups: { names: string[]; hint: () => void }[] = [];
+    const refines: ((body: unknown) => void)[] = [];
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      const { dishes = [], names = [] } = JSON.parse(
+        String(init?.body ?? '{}'),
+      ) as { dishes?: { name: string }[]; names?: string[] };
+      if (url === '/api/dishes/previous')
+        return new Promise((done) =>
+          lookups.push({
+            names: dishes.map((d) => d.name),
+            hint: () => done(json(dishes.map(() => HINT))),
+          }),
+        );
+      if (url === '/api/ai/refine')
+        return new Promise((done) => refines.push((body) => done(json(body))));
+      return Promise.resolve(json(names.map(() => null)));
+    });
+    return { lookups, refines };
+  };
+  const hints = () => document.querySelectorAll('.history-hint').length;
+  const pick = (name: RegExp) =>
+    fireEvent.click(screen.getByRole('radio', { name }));
+  const campur = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^Nasi campur, / }));
+  const { k1 } = QUESTION_CASES;
+  const asked = async (lookups: unknown[], n = 1) =>
+    waitFor(() => expect(lookups).toHaveLength(n));
+
+  it('right before «What is it?» is answered: the parts keep theirs', async () => {
+    const { lookups } = serve();
+    await setup({ ...CAMPUR_MEAL, questions: [] });
+    campur();
+    await asked(lookups);
+    lookups[0]!.hint();
+    // Microtasks only: the answer is in, React's own task has not run.
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    pick(/^Nasi kuning$/);
+    await waitFor(() => expect(hints()).toBe(5));
+  });
+
+  it('between an answer about the whole dish and «Undo»', async () => {
+    const { lookups } = serve();
+    await setup({ ...CAMPUR_MEAL, questions: [] });
+    campur();
+    await asked(lookups);
+    pick(/^Nasi kuning$/);
+    await act(async () => lookups[0]!.hint());
+    await waitFor(() => expect(hints()).toBe(5));
+    click('Undo');
+    await waitFor(() => expect(hints()).toBe(5));
+  });
+
+  it('for the name a dish had before the answer: «Undo» shows it, a closed one stays closed', async () => {
+    const { lookups } = serve();
+    await setup(k1);
+    await asked(lookups);
+    pick(/^Yogurt$/);
+    await act(async () => lookups[0]!.hint());
+    // Not for «with yogurt», only for the chicken; that one is closed.
+    expect(hints()).toBe(1);
+    click('Keep estimate');
+    expect(hints()).toBe(0);
+    click('Undo');
+    expect(hints()).toBe(1);
+    expect(
+      screen
+        .getByText('Vegetable salad with mayo')
+        .closest('[data-row]')!
+        .querySelector('.history-hint'),
+    ).toBeTruthy();
+  });
+
+  it('while «Refine» is waiting: the dishes left alone have it, «Undo» all of them', async () => {
+    const { lookups, refines } = serve();
+    await setup({ dishes: k1.dishes, questions: [] });
+    await asked(lookups);
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'What should I fix?' }),
+      { target: { value: 'less salad' } },
+    );
+    click('Refine');
+    await asked(refines);
+    await act(async () => lookups[0]!.hint());
+    const [salad, chicken] = k1.dishes;
+    await act(async () =>
+      refines[0]!({
+        dishes: [
+          { ...salad, ref: 'd1', grams: 100, kcal: 104 },
+          { ...chicken, ref: 'd2' },
+        ],
+        questions: [],
+        left: null,
+      }),
+    );
+    expect(screen.getByText('changed')).toBeTruthy();
+    expect(hints()).toBe(1);
+    click('Undo');
+    expect(hints()).toBe(2);
+  });
+
+  it('dropped by a recalculation: «Undo» asks again, only for what had no answer', async () => {
+    const { lookups } = serve();
+    const onRecalc = vi.fn<NonNullable<Props['onRecalc']>>();
+    const saved = {
+      meal: { ...meal(false), recalcOffer: true },
+      dishes: [],
+      questions: [],
+    };
+    await setup({ ...saved, onRecalc });
+    await asked(lookups);
+    click('Recalculate');
+    const draft = onRecalc.mock.calls[0]![0];
+    expect(draft.waiting).toEqual(draft.rows.map((r) => r.id));
+    await act(async () => lookups[0]!.hint());
+    click('Recalculate');
+    expect(onRecalc.mock.calls[1]![0].waiting).toEqual([]);
+    cleanup();
+
+    const waiting = draft.waiting!.slice(0, 1);
+    await setup({
+      ...saved,
+      recalc: { draft: { ...draft, waiting }, dishes: k1.dishes },
+    });
+    await asked(lookups, 2);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Restore my numbers' }),
+    );
+    await asked(lookups, 3);
+    expect(lookups[2]!.names).toEqual([draft.rows[0]!.original.name]);
+    await act(async () => lookups[2]!.hint());
+    expect(hints()).toBe(1);
   });
 });

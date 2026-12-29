@@ -12,6 +12,28 @@ test('a crashed screen shows the error screen, the tab bar stays and leads away'
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await signIn(page);
+  // «Today» shows before the first sync is stored; without it the profile only waits for one.
+  const synced = () =>
+    page.evaluate(async () => {
+      const name = (await indexedDB.databases()).find((d) =>
+        d.name?.startsWith('oct-'),
+      )?.name;
+      // Opening would create an empty one.
+      if (!name) return false;
+      const db = await new Promise<IDBDatabase>((ok, fail) => {
+        const open = indexedDB.open(name);
+        open.onsuccess = () => ok(open.result);
+        open.onerror = () => fail(open.error);
+      });
+      const at = await new Promise((ok, fail) => {
+        const get = db.transaction('kv').objectStore('kv').get('fullSyncAt');
+        get.onsuccess = () => ok(get.result);
+        get.onerror = () => fail(get.error);
+      });
+      db.close();
+      return !!at;
+    });
+  await expect.poll(synced).toBe(true);
   await page.route('**/api/**', (route) => route.fulfill({ status: 503 }));
   await page.evaluate(async () => {
     const name = (await indexedDB.databases()).find((d) =>

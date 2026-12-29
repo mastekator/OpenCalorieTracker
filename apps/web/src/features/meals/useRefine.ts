@@ -41,6 +41,8 @@ export function useRefine<S>() {
   const withConsent = useAiConsent();
   const [state, setState] = useState<RefineState>(IDLE);
   const [undoTo, setUndoTo] = useState<{ snapshot: S } | null>(null);
+  // What the last request was sent with, `patch`es since included.
+  const asked = useRef<S | null>(null);
   // Refinements left in this session from the last answer; null: no limit or not known yet (ADR-0020 §6).
   const [left, setLeft] = useState<number | null>(null);
   const current = useRef<AbortController | null>(null);
@@ -62,6 +64,7 @@ export function useRefine<S>() {
     current.current?.abort();
     const ctrl = new AbortController();
     current.current = ctrl;
+    asked.current = snapshot;
     const key = JSON.stringify(input);
     const requestId =
       timedOut.current?.key === key ? timedOut.current.requestId : uuid();
@@ -110,7 +113,7 @@ export function useRefine<S>() {
     try {
       const res = await call();
       if (ctrl.signal.aborted) return null;
-      setUndoTo({ snapshot });
+      setUndoTo({ snapshot: asked.current! });
       setLeft(res.left);
       setState(IDLE);
       return res;
@@ -151,6 +154,12 @@ export function useRefine<S>() {
   /** A local step (an answer chip): «Undo» brings `snapshot` back, no request (ADR-0020 §4). */
   const remember = (snapshot: S) => setUndoTo({ snapshot });
 
+  /** A change that is not an edit, so «Undo» keeps it: applied to every kept snapshot. */
+  const patch = (change: (snapshot: S) => S) => {
+    if (asked.current) asked.current = change(asked.current);
+    setUndoTo((to) => to && { snapshot: change(to.snapshot) });
+  };
+
   return {
     sessionId,
     state,
@@ -158,6 +167,8 @@ export function useRefine<S>() {
     cancel,
     undo,
     remember,
+    patch,
+    asked,
     canUndo: !!undoTo,
     limitReached: left === 0,
   };
