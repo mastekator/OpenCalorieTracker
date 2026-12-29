@@ -205,6 +205,19 @@ for (const [name, id] of [
     'body fat goal recalculation 200 %',
     'screens-profile--adaptive-fat-goal-changed-320-largest-text',
   ],
+  // OCT-1480: the big number and its words on the weight screen.
+  ['body fat 175 %', 'screens-weight-weightscreen--fat-narrow-larger'],
+  ['body fat 200 %', 'screens-weight-weightscreen--fat-narrow-largest'],
+  [
+    'body fat yesterday 175 %',
+    'screens-weight-weightscreen--fat-narrow-yesterday-larger',
+  ],
+  [
+    'body fat yesterday 200 %',
+    'screens-weight-weightscreen--fat-narrow-yesterday-largest',
+  ],
+  ['weight 175 %', 'screens-weight-weightscreen--weight-narrow-larger'],
+  ['weight 200 %', 'screens-weight-weightscreen--weight-narrow-largest'],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])
