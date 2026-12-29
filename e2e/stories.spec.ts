@@ -333,6 +333,11 @@ for (const [name, id] of [
   ['recipe from text', 'screens-kitchen-aipastescreen--typed-320-large-text'],
   ['streak days', 'week-streaks-streaksscreen--days-320-large-text'],
   ['dish picture buttons', 'ui-illustrationpicker--actions-320-large-text'],
+  // OCT-1506: past months, the labels under the weeks, challenges, dish picture names.
+  ['past months', 'week-streaks-streaksscreen--months-320-large-text'],
+  ['week labels', 'week-streaks-streaksscreen--trail-320-large-text'],
+  ['challenges', 'week-streaks-streaksscreen--challenges-320-large-text'],
+  ['dish picture names', 'ui-illustrationpicker--names-320-large-text'],
   ['AI settings buttons', 'ui-aisettingsform--checking-320-large-text'],
   ['profile dates', 'screens-profile--dates-320-large-text'],
   ['micros setting name', 'settings-screens--micros-name-320-large-text'],

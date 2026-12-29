@@ -45,7 +45,7 @@ export function PastMonths({ months, month, today }: Props) {
           );
           return (
             <li key={m.month} className="past__row">
-              <span>{`${label} ${sub}`}</span>
+              <span className="past__name">{`${label} ${sub}`}</span>
               <span className="past__count">
                 {t('streaks.past.count', { done: n })}
                 <span className="past__dots" aria-hidden="true">

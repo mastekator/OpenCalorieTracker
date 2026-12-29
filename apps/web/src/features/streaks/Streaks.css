@@ -219,6 +219,17 @@
   white-space: nowrap;
 }
 
+/* A label starts at its week; one that the label before it (--chars, --weeks earlier) reaches goes a line lower.
+   0.6em: a letter of a short month name with room to spare (OCT-1506). */
+.streak__trail-x span {
+  padding-top: clamp(
+    0px,
+    (var(--chars) * 0.6em - var(--weeks) * (100cqw + var(--space-1)) / 10) *
+      1000,
+    1lh
+  );
+}
+
 .streak__legend {
   display: flex;
   flex-wrap: wrap;
@@ -428,9 +439,9 @@
 .challenge {
   position: relative;
   display: grid;
-  grid-template-columns: calc(var(--icon-size) * 1.25) minmax(0, 1fr) auto;
+  grid-template-columns: calc(var(--icon-size) * 1.25) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  column-gap: var(--space-3);
   padding: var(--space-3) 0;
   color: inherit;
   text-decoration: none;
@@ -450,8 +461,14 @@ li + li .challenge::before {
   cursor: pointer;
 }
 
+.challenge__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
 .challenge__icon {
-  grid-row: span 2;
   display: grid;
   place-items: center;
   width: calc(var(--icon-size) * 1.25);
@@ -471,8 +488,11 @@ li + li .challenge::before {
   color: var(--color-on-accent);
 }
 
+/* The count, «Done» or the chevron goes under the name when its longest word does not fit beside (OCT-1506). */
 .challenge__name {
-  overflow-wrap: anywhere;
+  flex: 1 1 min-content;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .challenge__value {
@@ -501,7 +521,7 @@ svg.challenge__value {
 
 .challenge__bar,
 .challenge__sub {
-  grid-column: 2 / -1;
+  flex-basis: 100%;
 }
 
 .challenge__sub {
@@ -644,14 +664,19 @@ svg.challenge__value {
 }
 
 .past__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 2px var(--space-3);
   padding: var(--space-3) 0;
 }
 
 .past__row + .past__row {
   border-top: 1px solid var(--color-separator);
+}
+
+/* The count stays beside while the longest word of the name fits there, else goes under it (OCT-1506). */
+.past__name {
+  flex: 1 1 min-content;
 }
 
 .past__count {
@@ -680,7 +705,7 @@ svg.challenge__value {
 }
 
 .past__sub {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   font-size: var(--text-footnote-size);
   color: var(--color-text-secondary);
 }
