@@ -25,6 +25,11 @@ export const largerText = textAt('175%');
 /** 200 % (OCT-1368). */
 export const largestText = textAt('200%');
 
+/** Story decorator for `layout: 'fullscreen'`: the sides of a screen in the app, the same with any text size (OCT-1504). */
+export const screenSides = (Story: () => ReactNode) => (
+  <div style={{ paddingInline: 'var(--screen-gutter)' }}>{Story()}</div>
+);
+
 /** Lines the word "Tracker" in `selector` spans: 1 when the product name breaks only at its U+200B (OCT-1180). */
 export const trackerLines = (root: HTMLElement, selector: string) => {
   const text = root.querySelector(selector)!.firstChild!;
@@ -92,8 +97,8 @@ export const brokenWords = (el: Element) => {
   return broken;
 };
 
-/** At 100, 125, 150 and 200 % text: the words of every `words` match are whole, nothing sticks out of a `box`,
-    no sideways scroll. For a story with `largestText`, which resets the size on leaving (OCT-1500). */
+/** At 100, 125, 150 and 200 % text: the words of every `words` match are whole (40 characters without a space
+    may break), nothing sticks out of a `box`, no sideways scroll. For a story with `largestText`, which resets the size on leaving (OCT-1500). */
 export const checkWords = async (
   root: HTMLElement,
   words: string,
@@ -103,7 +108,9 @@ export const checkWords = async (
   await waitFor(() => expect(root.querySelector(words)).not.toBeNull());
   for (const size of ['100%', '125%', '150%', '200%']) {
     document.documentElement.style.fontSize = size;
-    const broken = [...root.querySelectorAll(words)].flatMap(brokenWords);
+    const broken = [...root.querySelectorAll(words)]
+      .flatMap(brokenWords)
+      .filter((word) => word.length < 40);
     await expect({ size, broken }).toEqual({ size, broken: [] });
     await expect({ size, past: pastBox(root, box) }).toEqual({
       size,

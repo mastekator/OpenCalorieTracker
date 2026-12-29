@@ -2,6 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import type { AiTestRun } from '@oct/shared';
 import {
+  checkWords,
+  largestText,
+  screenSides,
+} from '../../../.storybook/largeText';
+import {
   RUNNING_PHOTOS,
   STOPPED_PHOTOS,
   TEST_PHOTOS,
@@ -225,3 +230,27 @@ export const ReportStopped: Story = {
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 export const ReportStoppedDark: Story = { ...ReportStopped, ...dark };
+
+/** OCT-1504: «Stop» goes under the count, the copy buttons stay inside; e2e/stories.spec.ts runs both in RU and EN. */
+export const Running320LargeText: Story = {
+  ...Running,
+  parameters: { layout: 'fullscreen' },
+  decorators: [screenSides, largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.model-test__count, .model-test .button',
+      '.model-test, .model-test .button',
+    ),
+};
+export const Done320LargeText: Story = {
+  ...Running320LargeText,
+  args: Done.args,
+  play: () =>
+    checkWords(
+      document.body,
+      `.model-test__actions .button, .test-photos__name,
+       .test-photos__name + .test-photos__line, .test-photos__got > b, .test-photos__why > span`,
+      '.model-test, .model-test .button',
+    ),
+};

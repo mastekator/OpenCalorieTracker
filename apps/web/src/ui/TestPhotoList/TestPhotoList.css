@@ -10,6 +10,7 @@
   position: relative;
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-3) 0;
 }
@@ -35,7 +36,8 @@
 
 .test-photos__main {
   display: flex;
-  flex: 1;
+  /* 0 with the default text size; with large text all the width, under the picture, so words stay whole (OCT-1504). */
+  flex: 1 1 clamp(0px, 30rem - 480px, 100%);
   flex-direction: column;
   gap: 2px;
   min-width: 0;

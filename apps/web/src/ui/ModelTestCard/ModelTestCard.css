@@ -1,4 +1,5 @@
 .model-test {
+  container: model-test / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -125,5 +126,28 @@
 
 .model-test__actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+}
+
+/* Large text: «Stop» goes under the count (OCT-1504). */
+@container model-test (max-width: 15rem) {
+  .model-test__progress {
+    flex-wrap: wrap;
+  }
+}
+
+/* With large text «Протестировать» (8.3rem) is wider than the whole button: icons go above the text,
+   and only then the word breaks, with a hyphen (OCT-1504). */
+@container model-test (max-width: 9rem) {
+  .model-test > .button,
+  .model-test__actions > .button {
+    flex-wrap: wrap;
+    padding-inline: 0;
+  }
+
+  .model-test > .button {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }

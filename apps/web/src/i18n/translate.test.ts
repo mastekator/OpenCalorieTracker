@@ -22,6 +22,40 @@ describe('translate', () => {
     ).toBe('a {y}');
   });
 
+  it('keeps one full stop after a value that ends with one', () => {
+    const at = Date.UTC(2027, 0, 6, 8);
+    const text = (
+      locale: 'en' | 'ru',
+      key: Parameters<typeof translate>[2],
+      dateStyle: 'medium' | 'long' = 'medium',
+    ) =>
+      translate(locale, locale === 'en' ? en : ru, key, {
+        email: 'a@example.com',
+        name: 'Anna',
+        date: new Intl.DateTimeFormat(locale, { dateStyle }).format(at),
+      });
+    for (const key of [
+      'link_ready.invite_body',
+      'link_ready.recovery_body',
+    ] as const) {
+      expect(text('ru', key)).toMatch(/2027\sг\. Сохраните/);
+      expect(text('en', key)).toContain('until Jan 6, 2027. Save');
+    }
+    expect(text('ru', 'streaks.map_as_of')).toMatch(/2027\sг\. Обновится/);
+
+    const joined = (template: string, x: string) =>
+      translate('en', { common: { loading: template } }, 'common.loading', {
+        x,
+      });
+    expect(joined('{x}.', 'a')).toBe('a.');
+    expect(joined('{x}.', 'a.')).toBe('a.');
+    expect(joined('{x}. {x}.', 'a.')).toBe('a. a.');
+    expect(joined('{x}.', 'a…')).toBe('a….');
+    expect(joined('{x}.', 'a...')).toBe('a....');
+    expect(joined('{x}...', 'a.')).toBe('a....');
+    expect(joined('{x}, b', 'a.')).toBe('a., b');
+  });
+
   it('picks plural forms with Intl.PluralRules', () => {
     const minutes = (locale: 'en' | 'ru', count: number) =>
       translate(locale, locale === 'en' ? en : ru, 'common.tryAgainIn', {

@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
+import {
+  checkWords,
+  largestText,
+  screenSides,
+} from '../../../.storybook/largeText';
 import { VersionCard } from './VersionCard';
 
 const meta = {
@@ -72,4 +77,17 @@ export const ThisRestore: Story = {
     ],
     unchanged: [],
   },
+};
+
+/** OCT-1504: the «updated» badge goes under the time. */
+export const OtherUpdated320LargeText: Story = {
+  ...OtherUpdated,
+  parameters: { layout: 'fullscreen' },
+  decorators: [screenSides, largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.version-card__title, .version-card__edited, .version-card .badge',
+      '.version-card',
+    ),
 };
