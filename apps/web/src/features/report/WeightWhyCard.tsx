@@ -236,10 +236,10 @@ export function WeightWhyCard({
       </h2>
       {why.bars.length > 0 && (
         <Compare
-          rows={why.bars.map(({ label, kg }) => ({
+          rows={why.bars.map(({ label, kg, text }) => ({
             label,
             value: kg,
-            text: f.signed(kg),
+            text,
           }))}
         />
       )}

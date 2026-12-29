@@ -23,7 +23,7 @@ import { ListRow } from '../../ui/List/List';
 import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
 import { NormInvite } from '../diary/NormInvite';
 import { NB, useWeightFormat } from '../weight/format';
-import { signedPp } from './templateReview';
+import { shownWeightChange, signedPp } from './templateReview';
 import { useWeightGap } from './useWeightGap';
 import { WeightChart } from '../weight/WeightChart';
 import '../week/WeekCards.css';
@@ -140,6 +140,8 @@ export function WeightPeriodCard({
     );
 
   const { startKg, endKg, planKgPerWeek, goal, targetKg } = w;
+  const change = shownWeightChange(w, f);
+  const trendText = `${f.signed(change)}${NB}${f.unit}`;
   // The plan line runs from the trend at the span start, as the pace and the verdict do.
   const planAt = (date: string) =>
     startKg! +
@@ -214,7 +216,7 @@ export function WeightPeriodCard({
           <StatGrid>
             <StatTile
               label={t('report.weight.by_trend')}
-              value={f.signed(f.shown(w.change))}
+              value={f.signed(change)}
               unit={f.unit}
               sub={`${f.n1(f.shown(startKg))} → ${f.n1(f.shown(endKg))}`}
             />
@@ -239,7 +241,7 @@ export function WeightPeriodCard({
           <StatGrid>
             <StatTile
               label={t('report.weight.by_trend')}
-              value={f.signed(f.shown(w.change))}
+              value={f.signed(change)}
               unit={f.unit}
               sub={t('report.weight.preliminary_sub')}
             />
@@ -294,11 +296,11 @@ export function WeightPeriodCard({
                 w.change - w.diary.expectedKg < -0.5
                   ? 'report.weight.diary_below'
                   : 'report.weight.diary',
-                { expected: kg(w.diary.expectedKg), trend: kg(w.change) },
+                { expected: kg(w.diary.expectedKg), trend: trendText },
               )
             : t('report.weight.diary_missed', {
                 expected: kg(w.diary.expectedKg),
-                trend: kg(w.change),
+                trend: trendText,
                 kcal: num(roundMissedKcal(w.diary.missedKcalPerDay)),
               })}
         </p>

@@ -28,6 +28,7 @@ const format = (locale: Locale): ReviewFormat => ({
   locale,
   weight: (kg) => `${kg.toFixed(1)} kg`,
   signed: (kg) => `${kg < 0 ? '−' : '+'}${Math.abs(kg).toFixed(1)} kg`,
+  weightChange: (w) => format(locale).signed(w?.change ?? 0),
 });
 const en = format('en');
 

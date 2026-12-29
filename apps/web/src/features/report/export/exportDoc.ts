@@ -199,7 +199,7 @@ function why(
       title: w.title,
       bars: w.bars.map((b) => ({
         label: b.label,
-        value: f.signed(b.kg),
+        value: b.text,
         ratio: ratioOf(Math.abs(b.kg), max),
       })),
       text: w.text,

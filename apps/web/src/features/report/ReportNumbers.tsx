@@ -193,9 +193,9 @@ export function ReportNumbers({
                   data.weight?.change != null
                     ? data.weight.preliminary
                       ? t('report.weight.preliminary', {
-                          change: f.signed(data.weight.change),
+                          change: f.weightChange(data.weight),
                         })
-                      : f.signed(data.weight.change)
+                      : f.weightChange(data.weight)
                     : null
                 }
               >
