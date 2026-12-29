@@ -393,6 +393,12 @@
     flex-basis: 100%;
     hyphens: manual;
   }
+
+  /* The system decides how wide a time field is: with a wide one the switch goes under it. */
+  .webhooks__event {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 /* OCT-187 §6: MCP. A titled group that isn't a list of rows. */
