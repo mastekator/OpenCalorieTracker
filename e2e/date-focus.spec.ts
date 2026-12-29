@@ -34,9 +34,19 @@ async function tabThrough(page: Page, field: Locator, browserName: string) {
   }
 }
 
+/** WebKit scrolls to a focused text field only at the end of the next frame: the one after has it. */
+const scrolled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+
 /** How much of the ring the sheet cuts off, by side; empty when it is seen whole. */
-const cut = (field: Locator) =>
-  field.evaluate((input) => {
+async function cut(field: Locator) {
+  await scrolled(field.page());
+  return field.evaluate((input) => {
     // A text field's box shows focus itself, inside its border.
     const seen =
       input.closest('.field__box') ??
@@ -60,6 +70,7 @@ const cut = (field: Locator) =>
       .filter(([, px]) => px > 0.5)
       .map(([side, px]) => `${side} ${px.toFixed(1)}`);
   });
+}
 
 /** Tabs to the field in its sheet both ways, at window heights that put it at either edge. */
 async function ringInSheet(page: Page, field: Locator, browserName: string) {
@@ -351,10 +362,7 @@ test.describe('the model search', () => {
       expect(await scroll()).toBe(300);
       await page.keyboard.press(key);
       await expect(to).toBeFocused();
-      // A scroll to the focused element is done by the next frame.
-      await page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => done(null))),
-      );
+      await scrolled(page);
       expect(await scroll(), key).toBe(300);
       expect(await cut(to), key).toEqual([]);
     }
