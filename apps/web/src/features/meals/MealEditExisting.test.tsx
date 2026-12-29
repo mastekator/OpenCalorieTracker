@@ -33,6 +33,7 @@ import { isDirty } from '../../app/dirty';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { SessionContext } from '../../app/SessionContext';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { AiConsentProvider } from '../ai/AiConsent';
 import { localToday } from '../diary/day';
 import { UNDO_MS, UndoDeleteProvider } from '../diary/undoDelete';
 import { PILAF_READY } from '../kitchen/fixtures';
@@ -1166,31 +1167,33 @@ describe('recalculation from the photo (OCT-62)', () => {
                 logout: async () => {},
               }}
             >
-              <DataProvider
-                user={{ id: 9, email: 'a@example.com' } as MeResponse}
-              >
-                <UndoDeleteProvider>
-                  <Switch>
-                    <Route path="/meal/:clientId">
-                      {({ clientId }) => (
-                        <MealEditExisting clientId={clientId} />
-                      )}
-                    </Route>
-                    <Route path="/meal/:clientId/recalc">
-                      {({ clientId }) => <MealRecalc clientId={clientId} />}
-                    </Route>
-                    <Route>
-                      <p>Day page</p>
-                    </Route>
-                  </Switch>
-                </UndoDeleteProvider>
-              </DataProvider>
+              <AiConsentProvider>
+                <DataProvider
+                  user={{ id: 9, email: 'a@example.com' } as MeResponse}
+                >
+                  <UndoDeleteProvider>
+                    <Switch>
+                      <Route path="/meal/:clientId">
+                        {({ clientId }) => (
+                          <MealEditExisting clientId={clientId} />
+                        )}
+                      </Route>
+                      <Route path="/meal/:clientId/recalc">
+                        {({ clientId }) => <MealRecalc clientId={clientId} />}
+                      </Route>
+                      <Route>
+                        <p>Day page</p>
+                      </Route>
+                    </Switch>
+                  </UndoDeleteProvider>
+                </DataProvider>
+              </AiConsentProvider>
             </SessionContext>
           </LeaveGuard>
         </ToastProvider>
       </I18nProvider>,
     );
-    await screen.findByLabelText('Date and time');
+    await screen.findByLabelText(/^(Date and time|Дата и время)$/);
     // Asked for every meal: «Refine» works without a photo (AC-4.2).
     await waitFor(() => expect(statusCalls).toBe(1));
     await act(async () => {}); // the status answer renders
@@ -1562,6 +1565,104 @@ describe('recalculation from the photo (OCT-62)', () => {
       const { split } = sent[0]!.body as MealPatch;
       expect(split).toBe(again ? false : undefined);
     }
+  });
+
+  describe('the consent sheet names what «Refine» sends (OCT-1492)', () => {
+    const denied = () =>
+      Response.json(
+        {
+          error: {
+            code: 'ai_consent_required',
+            details: {
+              providerKey: 'openai',
+              provider: 'openai',
+              aiSource: 'server',
+            },
+          },
+        },
+        { status: 403 },
+      );
+    const words = {
+      en: {
+        field: 'What should I fix?',
+        refine: 'Refine',
+        again: 'Recognize again',
+        photo: 'Food photo, the dishes of the meal and your notes',
+        photoSub: 'No location or camera data',
+        text: 'Recipe or dish text and your notes',
+        textSub: 'No photos',
+      },
+      ru: {
+        field: 'Что поправить?',
+        refine: 'Уточнить',
+        again: 'Распознать заново',
+        photo: 'Фото еды, блюда приёма и ваши уточнения',
+        photoSub: 'Без геолокации и данных камеры',
+        text: 'Текст рецепта или блюда и ваши уточнения',
+        textSub: 'Без фото',
+      },
+    };
+    const refineBody = () => {
+      const call = vi
+        .mocked(fetch)
+        .mock.calls.find(([url]) => url === '/api/ai/refine');
+      return JSON.parse(String(call![1]!.body));
+    };
+
+    it.each(
+      (['en', 'ru'] as const).flatMap((locale) => [
+        {
+          locale,
+          action: 'refine' as const,
+          sends: 'photo' as const,
+          recognition: 'ready',
+        },
+        {
+          locale,
+          action: 'again' as const,
+          sends: 'photo' as const,
+          recognition: 'ready',
+        },
+        {
+          locale,
+          action: 'refine' as const,
+          sends: 'text' as const,
+          recognition: 'ready',
+        },
+        // The meal has a photo, but the model reads none.
+        {
+          locale,
+          action: 'refine' as const,
+          sends: 'text' as const,
+          recognition: 'no_vision',
+        },
+      ]),
+    )(
+      '$locale, $action, sends $sends, $recognition',
+      async ({ locale, action, sends, recognition }) => {
+        localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+        const w = words[locale];
+        await setup(
+          withPhoto({
+            recalcOffer: false,
+            ...(sends === 'text' && recognition === 'ready' && { photo: null }),
+          }),
+          { recognition, refine: denied },
+        );
+        if (action === 'refine')
+          fireEvent.change(screen.getByRole('textbox', { name: w.field }), {
+            target: { value: 'porridge' },
+          });
+        fireEvent.click(button(w[action]));
+        const sheet = within(await screen.findByRole('dialog'));
+        const other = sends === 'photo' ? 'text' : 'photo';
+        expect(sheet.getByText(w[sends])).toBeTruthy();
+        expect(sheet.getByText(w[`${sends}Sub`])).toBeTruthy();
+        expect(sheet.queryByText(w[other])).toBeNull();
+        expect(sheet.queryByText(w[`${other}Sub`])).toBeNull();
+        expect(refineBody().photoId).toBe(sends === 'photo' ? 'p1' : undefined);
+      },
+    );
   });
 
   it('leaving after a recalculation asks, and the entry stays (AC-10.9)', async () => {
