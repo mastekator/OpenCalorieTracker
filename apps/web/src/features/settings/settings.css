@@ -25,7 +25,8 @@
 }
 
 .settings__logout .list-row__label {
-  flex: none;
+  flex: 0 1 auto;
+  text-align: center;
 }
 
 .settings__sending {
@@ -384,6 +385,20 @@
 
 .webhooks__time[aria-invalid='true'] {
   border-color: var(--color-danger);
+}
+
+/* Large text on a narrow screen: the time and its switch go under the text, which was left a letter per line (OCT-1481). */
+@container list (max-width: 15rem) {
+  .list-row__label:has(+ .list-row__value .webhooks__time) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* The system decides how wide a time field is: with a wide one the switch goes under it. */
+  .webhooks__event {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 /* OCT-187 §6: MCP. A titled group that isn't a list of rows. */
