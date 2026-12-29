@@ -245,6 +245,32 @@ describe('NormOffer (ADR-0045 §3)', () => {
     });
   });
 
+  it.each([
+    ['lower', 'lose', 85, 2500],
+    ['higher', 'gain', 75, 1700],
+  ] as const)(
+    'a %s target is hidden while «Goal reached» waits for an answer',
+    async (_, goal, targetWeightKg, kcal) => {
+      const manual = { ...MANUAL, kcal };
+      const reached = { goal: { goal, targetWeightKg } };
+      // No answer yet, then an answer for another goal weight.
+      for (const goalKeptAtKg of [null, 90]) {
+        await show(manual, { goalKeptAtKg }, reached);
+        // Long enough for the local copy to load (the same wait shows it when on).
+        await new Promise((r) => setTimeout(r, 50));
+        expect(offer()).toBeNull();
+        cleanup();
+      }
+      await show(manual, { goalKeptAtKg: targetWeightKg }, reached);
+      await waitFor(() => expect(offer()).toBeTruthy());
+    },
+  );
+
+  it('is shown before the goal is reached', async () => {
+    await show(MANUAL, {}, { goal: { goal: 'lose', targetWeightKg: 70 } });
+    await waitFor(() => expect(offer()).toBeTruthy());
+  });
+
   it('is hidden with suggestions turned off', async () => {
     await show(MANUAL, { normSuggestEnabled: false });
     // Long enough for the local copy to load (the same wait shows it when on).

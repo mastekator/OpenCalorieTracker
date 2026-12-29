@@ -174,6 +174,9 @@ export function NormOffer({
     currentKcal === null
   )
     return null;
+  // The check-in says «Goal reached» until it is answered.
+  const goal = goalProgress(profile.profile, weighings, today);
+  if (goal?.reached && settings.goalKeptAtKg !== goal.targetKg) return null;
   const advice = normAdvice({
     days,
     weighings,
@@ -187,14 +190,10 @@ export function NormOffer({
     snoozedUntil: settings.normSnoozedUntil,
     adaptiveAt: profile.manual?.adaptiveAt,
   };
-  if (advice.kind === 'wait') {
-    // The check-in says «Goal reached» until it is answered.
-    const goal = goalProgress(profile.profile, weighings, today);
-    const goalAsked = goal?.reached && settings.goalKeptAtKg !== goal.targetKg;
-    return goalAsked || !adviceVisible(shown, today) ? null : (
+  if (advice.kind === 'wait')
+    return adviceVisible(shown, today) ? (
       <NormWait wait={advice} currentKcal={currentKcal} />
-    );
-  }
+    ) : null;
   if (
     advice.kind !== 'suggestion' ||
     !offerVisible(advice.suggestion, currentKcal, shown, today)
