@@ -65,7 +65,8 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  max-width: var(--chat-bubble-max-width);
+  /* Large text on a narrow screen: the whole feed, so the longest word fits (OCT-1433). */
+  max-width: max(var(--chat-bubble-max-width), min(100%, 14rem));
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
@@ -73,6 +74,7 @@
   color: var(--color-text-secondary);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
 }
 
 .chat-note .lucide {
