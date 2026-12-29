@@ -14,7 +14,7 @@ const browser = await chromium.launch();
 await Promise.all(Object.entries(themes).map(async ([theme, [card, bg, text]]) => {
   const page = await browser.newPage({ viewport: { width: 840, height: 271 }, deviceScaleFactor: 2 });
   const png = readFileSync(`${here}img/before-${theme}.png`).toString('base64');
-  await page.setContent(`<body style="margin:0"><svg width="840" height="271" style="display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif" fill="${text}">
+  await page.setContent(`<body style="margin:0;-webkit-font-smoothing:antialiased"><svg width="840" height="271" style="display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif" fill="${text}">
     <image href="data:image/png;base64,${png}" width="840" height="271"/>
     <rect x="320" y="175" width="212" height="15" fill="${card}"/><rect x="200" y="221" width="440" height="17" fill="${bg}"/>
     <text x="322" y="186" font-size="11">${words[0]}</text>
