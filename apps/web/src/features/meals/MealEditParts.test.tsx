@@ -207,7 +207,7 @@ describe('a dish with parts (OCT-1423)', () => {
     await waitFor(() =>
       expect(document.activeElement!.className).toContain('dish-row__edit'),
     );
-    click('Undo');
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(names()).toHaveLength(2);
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     click('Delete Steamed rice');
