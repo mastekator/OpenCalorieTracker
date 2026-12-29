@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { saveFile } from '../../api/export';
 import { NATIVE } from '../../native/flag';
-import { nativeShare } from '../../native/share';
+import { nativeShare, nativeShareText } from '../../native/share';
 import { useT } from '../../i18n';
 import { useDesktop } from '../../styles/breakpoints';
 import { Button } from '../../ui/Button/Button';
@@ -162,7 +162,8 @@ export function ShareSheet({
             (_, i) => new File(['x'], `${i}.${ext}`, { type }),
           ),
       ));
-  const shareText = !desktop && typeof navigator.share === 'function';
+  const shareText =
+    NATIVE || (!desktop && typeof navigator.share === 'function');
   const send = async (message: ShareData, fallback: () => void) => {
     try {
       await navigator.share(message);
@@ -181,7 +182,19 @@ export function ShareSheet({
   const go = () => {
     if (way === 'text') {
       const text = reportText(doc.blocks, doc.format);
-      if (shareText) void send({ text }, () => void copy(text));
+      if (NATIVE) {
+        setSaving(true);
+        nativeShareText({ text }).then(
+          (sent) => {
+            setSaving(false);
+            if (sent) onClose();
+          },
+          () => {
+            setSaving(false);
+            void copy(text);
+          },
+        );
+      } else if (shareText) void send({ text }, () => void copy(text));
       else void copy(text);
       return;
     }

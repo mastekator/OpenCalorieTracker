@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
+import { NATIVE } from '../native/flag';
+import { nativeShareText } from '../native/share';
 import { useToast } from './Toast/Toast';
 
 /** «Share» and «Copy» for a link shown once; the element with the link takes `linkRef`. */
@@ -23,7 +25,9 @@ export function useLinkShare(url: string) {
 
   async function share() {
     try {
-      await navigator.share({ url });
+      if (NATIVE) {
+        if (!(await nativeShareText({ url }))) return;
+      } else await navigator.share({ url });
       setSaved(true);
     } catch {
       // Cancelled (AbortError) or refused: the link is not out yet.
@@ -43,7 +47,8 @@ export function useLinkShare(url: string) {
   }
 
   return {
-    canShare: typeof navigator.share === 'function',
+    // The app always has the system share menu.
+    canShare: NATIVE || typeof navigator.share === 'function',
     linkRef,
     saved,
     /** The link is selected for copying by hand. */

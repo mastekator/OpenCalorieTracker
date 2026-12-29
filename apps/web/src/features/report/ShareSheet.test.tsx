@@ -12,13 +12,20 @@ import { ShareButton, WAY_KEY } from './ShareSheet';
 
 vi.mock('../../api/export', () => ({ saveFile: vi.fn() }));
 
-const native = vi.hoisted(() => ({ on: false, share: vi.fn() }));
+const native = vi.hoisted(() => ({
+  on: false,
+  share: vi.fn(),
+  shareText: vi.fn(),
+}));
 vi.mock('../../native/flag', () => ({
   get NATIVE() {
     return native.on;
   },
 }));
-vi.mock('../../native/share', () => ({ nativeShare: native.share }));
+vi.mock('../../native/share', () => ({
+  nativeShare: native.share,
+  nativeShareText: native.shareText,
+}));
 
 const render = vi.fn(async () => new Blob(['png'], { type: 'image/png' }));
 const renderFrames = vi.fn<typeof renderStories>(
@@ -73,6 +80,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   native.on = false;
   native.share.mockReset();
+  native.shareText.mockReset();
 });
 
 describe('ShareSheet (OCT-925 §4)', () => {
@@ -234,6 +242,35 @@ describe('ShareSheet (OCT-925 §4)', () => {
     cleanup();
     await open();
     expect((radio(/As text/) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('the app sends the text through the system menu; a closed menu keeps the sheet (OCT-1501)', async () => {
+    native.on = true;
+    const writeText = vi.fn(async () => {});
+    restore = stub({ clipboard: { writeText } });
+    native.shareText.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await open();
+    fireEvent.click(radio(/As text/));
+    fireEvent.click(await button('Send'));
+    await act(async () => {});
+    expect(native.shareText.mock.calls[0]![0].text).toContain('Male, 34');
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
+    fireEvent.click(await button('Send'));
+    await act(async () => {});
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('the app copies the text when the menu fails', async () => {
+    native.on = true;
+    const writeText = vi.fn(async () => {});
+    restore = stub({ clipboard: { writeText } });
+    native.shareText.mockRejectedValueOnce(new Error('no activity'));
+    await open();
+    fireEvent.click(radio(/As text/));
+    fireEvent.click(await button('Send'));
+    expect(await screen.findByText('Copied')).toBeTruthy();
+    expect(writeText).toHaveBeenCalledOnce();
   });
 
   it('no clipboard: the text opens selected in a sheet', async () => {
