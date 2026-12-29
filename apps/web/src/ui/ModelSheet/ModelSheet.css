@@ -24,7 +24,7 @@
 /* Stays on top while the list scrolls under it. */
 .model-sheet__search {
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--sheet-ring)); /* over the sheet's top padding */
   z-index: 1;
   display: flex;
   align-items: center;
@@ -39,6 +39,11 @@
 
 .model-sheet__search:focus-within {
   box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+/* The search is always in view: with the sheet's scroll-padding, focus would move the list under it. */
+.sheet__body:has(.model-sheet__search:focus-within) {
+  scroll-padding-block-start: 0;
 }
 
 .model-sheet__search > svg,
@@ -59,10 +64,6 @@
   font: inherit;
   font-size: var(--text-body-size);
   outline: none; /* the box shows focus */
-  /* Always in view: takes back the sheet's scroll-padding, or focus moves the list under it. */
-  scroll-margin-block-start: calc(
-    -1 * (var(--focus-ring-width) + var(--focus-ring-offset))
-  );
 }
 
 .model-sheet__input::-webkit-search-cancel-button {
@@ -78,9 +79,15 @@
   margin-inline-end: calc(-1 * var(--space-3));
   padding: 0;
   border: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0; /* the ring follows the box */
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+/* Inside the button: the sheet's edge would clip an outer ring. */
+.model-sheet__clear:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .model-sheet__note {
