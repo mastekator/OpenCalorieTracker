@@ -1285,9 +1285,21 @@ export function MealEditScreen({
 
   const addRecipe = (item: DishItemInput) => {
     setPortion(null);
-    const { name, grams, kcal, proteinG, fatG, carbsG, recipeId } = item;
+    const { name, grams, kcal, proteinG, fatG, carbsG, micros, recipeId } =
+      item;
     const row: Row = {
-      ...toRow({ name, grams, kcal, proteinG, fatG, carbsG }, 'recipe'),
+      ...toRow(
+        {
+          name,
+          grams,
+          kcal,
+          proteinG,
+          fatG,
+          carbsG,
+          ...(micros && { micros }),
+        },
+        'recipe',
+      ),
       recipeId,
       ...(item.readyDishId && { readyDishId: item.readyDishId }),
     };

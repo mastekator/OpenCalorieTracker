@@ -34,6 +34,7 @@ import {
   entryFrom,
   illustrationChoiceInputSchema,
   isSimilarDensity,
+  markEstimate,
   matchIllustration,
   mealInputSchema,
   resolveParts,
@@ -845,7 +846,7 @@ function previous(
             proteinG: hit.proteinG,
             fatG: hit.fatG,
             carbsG: hit.carbsG,
-            ...(hit.micros && { micros: hit.micros }),
+            ...(hit.micros && { micros: markEstimate(hit.micros, hit.source) }),
             illustration: hit.illustration as IllustrationId,
           };
       }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  copyItem,
   drinkEntryInputSchema,
+  type MealItem,
   type DishItemInput,
   type RecognizedDish,
 } from '@oct/shared';
@@ -865,6 +867,14 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
     ] as Parameters<typeof toRows>[0]);
     expect(beer!.alcohol).toBe(true);
     expect(juice).not.toHaveProperty('alcohol');
+  });
+
+  it('OCT-1495: a copied old AI dish turned into a drink keeps its fiber estimate', () => {
+    const old = { ...latte, unit: 'ml', micros: { fiberG: 2 } } as MealItem;
+    expect(drinkOf(copyItem(old) as DishItemInput, 'coffee').micros).toEqual({
+      fiberG: 2,
+      photo: {},
+    });
   });
 
   it('OCT-1091: a scanned drink brings its micros on the entry ml and its barcode', () => {

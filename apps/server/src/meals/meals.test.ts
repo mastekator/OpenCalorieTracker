@@ -1617,6 +1617,15 @@ describe('previous dishes', () => {
       fiberG: 4,
       ironMg: 2,
     });
+    // OCT-1495: an old AI estimate stays one without its source, which is not sent.
+    t.db.prepare("UPDATE meal_items SET source = 'ai'").run();
+    const [old] = (await ask(t, t.cookie, [{ name: 'Овсянка' }])).body;
+    expect(old?.micros).toEqual({ fiberG: 4, ironMg: 2, photo: {} });
+    expect(old).not.toHaveProperty('source');
+    set.run(JSON.stringify({ fiberG: 4, label: ['fiberG'] }), id);
+    expect(
+      (await ask(t, t.cookie, [{ name: 'Овсянка' }])).body[0]?.micros,
+    ).toEqual({ fiberG: 4, label: ['fiberG'] });
     set.run(JSON.stringify({ fiberG: -1 }), id);
     const { status, body } = await ask(t, t.cookie, [{ name: 'Овсянка' }]);
     expect(status).toBe(200);

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { entryDay } from '../dates.js';
 import type { Meal, MealItem } from '../meals.js';
+import { dayMicros, type Micros } from '../micros/micros.js';
 import { copyItem, inputItem, planCopy } from './copy.js';
 
 const dish = (name: string, over: Partial<MealItem> = {}): MealItem => ({
@@ -112,6 +113,31 @@ describe('copyItem', () => {
       source: 'history',
     });
   });
+
+  it.each<[string, MealItem['source'], Micros, boolean]>([
+    ['an old AI dish', 'ai', { fiberG: 3 }, true],
+    [
+      'only its sodium is from the label',
+      'ai',
+      { fiberG: 3, sodiumMg: 90, label: ['sodiumMg'] },
+      true,
+    ],
+    [
+      'its fiber is from the label',
+      'ai',
+      { fiberG: 3, label: ['fiberG'] },
+      false,
+    ],
+    ['no fiber', 'ai', { ironMg: 1 }, false],
+    ['a manual dish', 'manual', { fiberG: 3 }, false],
+  ])(
+    'OCT-1495: a copy stays the estimate it was: %s',
+    (_, source, micros, marked) => {
+      const copy = copyItem(dish('Soup', { source, micros })) as MealItem;
+      expect(copy.micros).toEqual(marked ? { ...micros, photo: {} } : micros);
+      expect(dayMicros([copy]).estimated).toEqual(marked ? ['fiberG'] : []);
+    },
+  );
 
   it('keeps a barcode, a recipe and a manual illustration', () => {
     expect(
