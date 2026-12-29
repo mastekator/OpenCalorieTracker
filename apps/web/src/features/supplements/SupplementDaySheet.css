@@ -92,12 +92,19 @@
 
 /* Large text on a narrow screen: the dose and its badge go under the time, beside the trash (OCT-1500). */
 @container supp-doses (max-width: 15rem) {
-  .supp-doses__row:has(.badge) {
+  .supp-doses__row {
     flex-wrap: wrap;
     row-gap: 0;
   }
 
   .supp-doses__main:has(> .badge) {
+    flex-basis: calc(100% - var(--tap-min) - var(--space-3));
+  }
+}
+
+/* 200 %: «8:30 PM» leaves no room for «1 capsule» without a badge either. */
+@container supp-doses (max-width: 10rem) {
+  .supp-doses__main {
     flex-basis: calc(100% - var(--tap-min) - var(--space-3));
   }
 }

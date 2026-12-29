@@ -76,6 +76,6 @@ export const Offline320LargeText: Story = {
     checkWords(
       canvasElement.ownerDocument.body,
       '.supp-doses .badge',
-      '.supp-doses__row:has(.badge), .supp-doses__main:has(.badge) > .supp-doses__dose',
+      '.supp-doses__row, .supp-doses__main:has(.badge) > .supp-doses__dose',
     ),
 };
