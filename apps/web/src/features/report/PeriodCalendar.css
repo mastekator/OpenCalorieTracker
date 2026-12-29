@@ -131,8 +131,14 @@
   outline-offset: 2px;
 }
 
-/* 2.5: the day's tip above it, kept inside the grid at the week's edges. */
+/* 2.5: the day's tip above it, kept inside the grid at the week's edges; elsewhere it may
+   run over the card's padding and half the page's, never to the window's edge (OCT-1457). */
 .pcal__tip {
+  --bleed: calc(var(--space-5) + var(--space-4) / 2);
+  /* From the grid's left edge to the middle of the day's column. */
+  --middle: calc(
+    (var(--column) + 0.5) * (100cqi + var(--space-1)) / 7 - var(--space-1) / 2
+  );
   position: absolute;
   z-index: 3;
   bottom: calc(100% + var(--space-2));
@@ -140,6 +146,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100cqi;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-text);
@@ -147,8 +156,11 @@
   color: var(--color-bg);
   font-size: var(--text-footnote-size);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  translate: -50% 0;
+  translate: clamp(
+    -1 * var(--bleed) - var(--middle),
+    -50%,
+    100cqi + var(--bleed) - 100% - var(--middle)
+  );
   pointer-events: none;
 }
 
