@@ -9,6 +9,7 @@ import {
   groupsText,
   questionSummary,
   readExpected,
+  weightCheck,
 } from '../src/ai/model-test/compare.js';
 import { pendingPhotos, testPhotos } from '../src/ai/model-test/runner.js';
 import { readFile } from 'node:fs/promises';
@@ -48,12 +49,11 @@ const asked: {
   drop: string;
   options: string;
 }[] = [];
-const weights: {
+const weights: ({
   file: string;
   rows: number;
-  grams: number;
   groups: string;
-}[] = [];
+} & ReturnType<typeof weightCheck>)[] = [];
 const fiber: Parameters<typeof fiberSummary>[0] = [];
 const opts: Parameters<typeof testPhotos>[2] = {
   apiKey: settings.apiKey,
@@ -78,14 +78,12 @@ const opts: Parameters<typeof testPhotos>[2] = {
     }),
   onDishes: (file, dishes) => {
     fiber.push({ file, fiber: dishes.map((d) => d.fiberG ?? undefined) });
+    const exp = expected.find((e) => e.file === file);
     weights.push({
       file,
       rows: dishes.length,
-      grams: Math.round(dishes.reduce((sum, d) => sum + d.grams, 0)),
-      groups: groupsText(
-        expected.find((e) => e.file === file),
-        dishes,
-      ),
+      ...weightCheck(exp, dishes),
+      groups: groupsText(exp, dishes),
     });
   },
   onUsage: (u) => {
@@ -127,13 +125,18 @@ console.log(
 // Not in the report or MODELS.md: those stay on the model's own numbers (ADR-0056 §4).
 const b = baseSummary(run.photos, expected);
 console.log(
-  `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
+  `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.autoBase - b.wrongBase} right and ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
 );
 // Not in the report or MODELS.md either; the pass count ignores it (OCT-1225).
 console.log(`\n${fiberSummary(fiber)}`);
 // Rows, total weight and dishes with parts per photo: a split or overweighed dish shows here; the pass count
-// ignores it (OCT-1411, ADR-0084 §11).
-console.table(weights);
+// ignores it (OCT-1411, ADR-0084 §11). Weighed photos also get the real weight and the deviation (OCT-901).
+console.table(
+  weights.map((w) => ({
+    ...w,
+    base: run.photos.find((p) => p.file === w.file)?.base?.foodId,
+  })),
+);
 // AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
 console.table(asked);
 // Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.
