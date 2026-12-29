@@ -162,16 +162,16 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           # Google Play services restart themselves a minute after the boot, and Android kills the apps that use
-          # their fonts, ours among them. Only root turns the fonts off. The provider already published stays in
-          # use until its process dies (OCT-1045), so that process is restarted before the app starts:
-          # force-stop, then wait for a new pid (OCT-1085). The runner runs each line in its own shell.
+          # their fonts, ours among them. Turning off only the font provider does not last: it is on again before the
+          # app starts. The flows need nothing from the services, so the whole package is off. Other Google apps
+          # then ask to turn it on in pop-up notifications that catch the taps, so those are off too (OCT-1431).
+          # The runner runs each line in its own shell.
           # One repeat of the flows, with a warning, as on iOS (ADR-0061, OCT-1085). A failed first attempt keeps
           # the logcat and the app's exit reasons for the report.
           script: |
-            adb root && adb wait-for-device
             adb logcat -G 16M
-            adb shell pm disable com.google.android.gms/.fonts.provider.FontsProvider
-            p=$(adb shell pidof com.google.android.gms.persistent); adb shell am force-stop com.google.android.gms; for i in $(seq 30); do n=$(adb shell pidof com.google.android.gms.persistent); [ -n "$n" ] && [ "$n" != "$p" ] && break; sleep 2; done; echo "GMS persistent pid: '$p' -> '$n'"
+            adb shell pm disable-user --user 0 com.google.android.gms
+            adb shell settings put global heads_up_notifications_enabled 0
             adb reverse tcp:3310 tcp:3310
             adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
