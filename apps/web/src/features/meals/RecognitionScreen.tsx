@@ -194,7 +194,7 @@ export function RecognitionScreen({
 
     const run = async (): Promise<void> => {
       try {
-        const recognized = await withConsent('photo', () =>
+        const recognized = await withConsent('dishes', () =>
           api(`${photo}/recognize`, packageRecognitionSchema, {
             method: 'POST',
             signal: AbortSignal.any([

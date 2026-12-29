@@ -184,7 +184,10 @@ export function RecipeScreen({ id }: { id: string }) {
       lighter={online && hasAi}
       onMicros={
         settings?.microsEnabled && hasAi && missingFiber(recipe)
-          ? () => withConsent('text', () => estimateRecipeMicros(db, recipe.id))
+          ? () =>
+              withConsent('recipe_micros', () =>
+                estimateRecipeMicros(db, recipe.id),
+              )
           : undefined
       }
       onLog={(item, when) => logPortion(db, item, when, recipe.photoId)}
