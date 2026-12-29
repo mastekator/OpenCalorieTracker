@@ -8,6 +8,11 @@
   align-content: start;
 }
 
+/* Takes its place at once: the placeholder comes 300 ms later and must not move the capture buttons (OCT-1478). */
+.today__loading {
+  height: calc(var(--space-12) * 5);
+}
+
 .today__date {
   margin: 0;
   /* A caption right under the large title: cancel the title's bottom padding and the body's top padding. */
