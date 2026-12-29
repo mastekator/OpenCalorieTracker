@@ -152,7 +152,13 @@ export const TipNarrowLargestText: Story = {
     const plot = await canvas.findByRole('img', { name: /weigh/i });
     plot.focus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(canvasElement.querySelector('.wchart__tip')).toBeVisible();
-    await expect(pastBox(canvasElement, '.report-details__card')).toEqual([]);
+    const tip = canvasElement.querySelector('.wchart__tip')!;
+    await expect(tip).toBeVisible();
+    // The tip only: the date labels may enter the card's padding.
+    const card = tip.closest('.report-details__card')!.getBoundingClientRect();
+    const box = tip.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(card.left - 0.5);
+    await expect(box.right).toBeLessThanOrEqual(card.right + 0.5);
+    await expect(pastBox(canvasElement, '.wchart__tip')).toEqual([]);
   },
 };
