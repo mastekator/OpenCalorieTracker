@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { within } from 'storybook/test';
+import { checkUnderText, largestText } from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import type { MeResponse, Webhook, WebhookDelivery } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
@@ -113,6 +114,26 @@ export const DefaultDark: Story = { ...Default, ...dark };
 export const Desktop: Story = {
   ...Default,
   globals: { viewport: { value: 'desktop' } },
+};
+
+/** 320 px: «Rotate» goes under the secret's text (OCT-1486). */
+export const Default320: Story = {
+  ...Default,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement, globals }) => {
+    await canvas.findByRole('button', {
+      name: tr(globals, 'integr.webhooks.rotate_label'),
+    });
+    await checkUnderText(canvasElement, 1);
+  },
+};
+export const Default320LargestText: Story = {
+  ...Default320,
+  decorators: [largestText],
+};
+export const Default320LargestTextRussian: Story = {
+  ...Default320LargestText,
+  globals: { ...Default320.globals, locale: 'ru' },
 };
 
 /** No deliveries yet. */

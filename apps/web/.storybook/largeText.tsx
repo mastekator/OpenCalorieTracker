@@ -89,6 +89,24 @@ export const brokenWords = (el: Element) => {
   return broken;
 };
 
+/** The `count` text buttons in `root` are under their rows, which take the whole width of the card;
+    at 390 px with the default text size they stay beside (OCT-1486). */
+export const checkUnderText = async (root: HTMLElement, count: number) => {
+  const buttons = root.querySelectorAll('.list-row__under');
+  await expect(buttons).toHaveLength(count);
+  const beside = innerWidth >= 390 && !document.documentElement.style.fontSize;
+  for (const button of buttons) {
+    const card = button.parentElement!.getBoundingClientRect();
+    const row = button.previousElementSibling!.getBoundingClientRect();
+    const { top } = button.getBoundingClientRect();
+    if (beside) await expect(top).toBeLessThan(row.bottom);
+    else {
+      await expect(top).toBeGreaterThanOrEqual(row.bottom - 0.5);
+      await expect(row.width).toBeCloseTo(card.width, 0);
+    }
+  }
+};
+
 /** Numbers in `el` torn across lines, from their unit too: «20|27 г.», «0,2|кг» (OCT-1368). */
 export const brokenNumbers = (el: Element) => {
   const broken: string[] = [];
