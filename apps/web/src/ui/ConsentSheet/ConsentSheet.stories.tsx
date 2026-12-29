@@ -33,11 +33,36 @@ export const AgentDark: Story = {
   args: { what: 'agent', details: openai },
   globals: { theme: 'dark' },
 };
-/** «Refine», recipe paste, «Lighter». */
+/** «Refine» without the photo, recipe paste, «Lighter». */
 export const Text: Story = { args: { what: 'text', details: openai } };
 export const TextDark: Story = {
   args: { what: 'text', details: openai },
   globals: { theme: 'dark' },
+};
+/** «Refine» and «Recognize again» with the photo (OCT-1492). */
+export const Refine: Story = { args: { what: 'refine', details: openai } };
+export const RefineDark: Story = { ...Refine, globals: { theme: 'dark' } };
+export const RefineRussian: Story = { ...Refine, globals: { locale: 'ru' } };
+export const RefineRussianDark: Story = {
+  ...Refine,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** 200 % text at 320 px: no sideways scroll, the buttons keep their words. */
+export const RefineLargeText: Story = {
+  args: { what: 'refine' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [textAt('200%')],
+  play: async ({ canvasElement }) => {
+    const { body } = canvasElement.ownerDocument;
+    const sheet = await within(body).findByRole('dialog');
+    await expect(pastWindow(sheet, '*')).toEqual([]);
+    for (const button of sheet.querySelectorAll('.button'))
+      await expect(brokenWords(button)).toEqual([]);
+  },
+};
+export const RefineLargeTextRussianDark: Story = {
+  ...RefineLargeText,
+  globals: { ...RefineLargeText.globals, locale: 'ru', theme: 'dark' },
 };
 /** «What to eat?»: for what is left today, and from the fridge (OCT-1349). */
 export const Ideas: Story = { args: { what: 'ideas', details: openai } };

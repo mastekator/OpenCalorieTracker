@@ -86,7 +86,7 @@ export function useRefine<S>() {
         TIMEOUT_MS,
       );
       try {
-        return await withConsent('text', () =>
+        return await withConsent(input.photoId ? 'refine' : 'text', () =>
           api('/api/ai/refine', refineResponseSchema, {
             method: 'POST',
             body,

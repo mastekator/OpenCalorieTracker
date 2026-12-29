@@ -3379,6 +3379,8 @@ export const en = {
       what_agent_sub: 'Age, height, weight, activity, goal',
       what_text: 'Recipe or dish text and your notes',
       what_text_sub: 'No photos',
+      what_refine: 'Food photo, the dishes of the meal and your notes',
+      what_refine_sub: 'No location or camera data',
       what_check: 'Recipe ingredient names and your dietary restrictions',
       what_check_sub: 'No recipe name, amounts, steps or photos',
       what_ideas:
@@ -5050,7 +5052,6 @@ export const en = {
     },
     above: {
       title: 'Days above target',
-      count: '{n} d',
       more: { one: '{count} more day', other: '{count} more days' },
     },
     dishes: {
@@ -5470,7 +5471,6 @@ export const en = {
     photo: {
       title: 'Grocery photo',
       action: 'Photograph the groceries',
-      sub: 'AI picks out several items from one photo',
       note: 'Check the amounts — defaults come from the pack or an AI estimate. Tap an item to skip it.',
       merge: 'At home {a} → {b}',
       home: 'At home {a}',
