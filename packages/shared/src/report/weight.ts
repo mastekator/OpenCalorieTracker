@@ -57,7 +57,8 @@ export interface ReportWeight {
   fastWarn: boolean;
   /**
    * Weight against the diary: expected = ±kgPerWeek × weeks + Σ(kcal − norm)/7700 over logged
-   * days. Null without a norm or a known pace, when `few`, or with fewer logged days than half the period (E-2.3).
+   * finished days (today is not over). Null without a norm or a known pace, when `few`, without
+   * such days, or when they are fewer than half of the finished ones (E-2.3).
    */
   diary: { expectedKg: number; missedKcalPerDay: number | null } | null;
   jumps: ReportJump[];
@@ -96,7 +97,10 @@ export function weightVerdict(
   return 'on_plan';
 }
 
-/** The weight block of `buildReport`; null without any weighing on or before `last`. */
+/**
+ * The weight block of `buildReport`; null without any weighing on or before `last`.
+ * `days`: the finished days of the period, for `diary`.
+ */
 export function weightOf(
   weighings: readonly Weighing[],
   from: string,
@@ -164,7 +168,12 @@ export function weightOf(
       : null;
   const logged = days.filter((d) => d.meals > 0);
   let diary: ReportWeight['diary'] = null;
-  if (norm && (!plan || pace !== null) && logged.length * 2 >= days.length) {
+  if (
+    norm &&
+    (!plan || pace !== null) &&
+    logged.length &&
+    logged.length * 2 >= days.length
+  ) {
     const expectedKg =
       (signOf(plan) * (pace ?? 0) * spanDays) / 7 +
       logged.reduce((s, d) => s + d.kcal - norm.kcal, 0) / KCAL_PER_KG;

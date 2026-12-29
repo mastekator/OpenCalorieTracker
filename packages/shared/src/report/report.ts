@@ -389,6 +389,10 @@ export function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
   return { byType, peakHour: meals.length ? peak : null, late };
 }
 
+/** Today is not over: a breakfast alone must not look like eating too little. */
+const finishedDays = (days: readonly ReportDay[], today: string) =>
+  days.filter((d) => d.date < today);
+
 /** Activity of the period and what decides its findings; null without counted days. */
 function reportActivity(
   { activity, from, to, today, norm, plan }: ReportInput,
@@ -400,7 +404,14 @@ function reportActivity(
   const { energy, profile, weighings } = activity;
   const pace = useWeight
     ? weight
-    : weightOf(weighings, from, to < today ? to : today, days, norm, plan);
+    : weightOf(
+        weighings,
+        from,
+        to < today ? to : today,
+        finishedDays(days, today),
+        norm,
+        plan,
+      );
   const result = activityOf({
     energy,
     from,
@@ -434,14 +445,10 @@ export function buildReport(input: ReportInput): ReportDataV2 {
     sumDay(input.drinks.filter((d) => eaten.has(d.date))).kcal /
     summary.daysWithMeals;
   const useWeight = input.weight ?? true;
-  // Today is not over: a breakfast alone must not look like eating too little.
+  const finished = finishedDays(days, today);
   // A safety flag, so the sex counts even with "Profile" off.
   const lowIntake = isLowIntake(
-    summarize(
-      days.filter((d) => d.date < today),
-      norm,
-      today,
-    ).average,
+    summarize(finished, norm, today).average,
     input.person?.sex ?? null,
   );
   const base: ReportDataBase = {
@@ -464,7 +471,7 @@ export function buildReport(input: ReportInput): ReportDataV2 {
       drinks: Math.round(drinksKcal) > 0 ? drinksKcal : null,
     },
     weight: useWeight
-      ? weightOf(input.weighings, from, last, days, norm, input.plan)
+      ? weightOf(input.weighings, from, last, finished, norm, input.plan)
       : null,
     lowIntake,
   };
