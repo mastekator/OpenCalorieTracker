@@ -339,6 +339,11 @@ for (const [name, id] of [
   // OCT-1504: cards, chat answers and admin sheets with long words, from 100 to 200 %.
   ['model test, stop', 'ui-modeltestcard--running-320-large-text'],
   ['model test, copy buttons', 'ui-modeltestcard--done-320-large-text'],
+  ['model test, start', 'ui-modeltestcard--start-320-large-text'],
+  [
+    'model test, start reports',
+    'ui-modeltestcard--report-start-320-large-text',
+  ],
   ['model comparison', 'ui-modelcompare--opened-320-large-text'],
   ['fridge idea buttons', 'ideas-ideacard--fridge-320-large-text'],
   ['updated badge', 'sync-versioncard--other-updated-320-large-text'],

@@ -4,6 +4,7 @@ import type { AiTestRunSummary } from '@oct/shared';
 import {
   checkWords,
   largestText,
+  providerText,
   screenSides,
 } from '../../../.storybook/largeText';
 import { REPORT_CASES } from '../ReportCaseList/fixtures';
@@ -192,7 +193,7 @@ export const LoadingDark: Story = { ...Loading, globals: { theme: 'dark' } };
 export const Opened320LargeText: Story = {
   ...Opened,
   parameters: { layout: 'fullscreen' },
-  decorators: [screenSides, largestText],
+  decorators: [providerText, screenSides, largestText],
   play: () =>
     checkWords(
       document.body,

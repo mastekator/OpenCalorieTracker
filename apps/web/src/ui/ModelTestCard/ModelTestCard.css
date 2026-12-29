@@ -85,8 +85,10 @@
   color: var(--color-text-secondary);
 }
 
+/* «Stop» goes under the count when it does not fit beside it (OCT-1504). */
 .model-test__progress {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -130,22 +132,17 @@
   gap: var(--space-2);
 }
 
-/* Large text: «Stop» goes under the count (OCT-1504). */
-@container model-test (max-width: 15rem) {
-  .model-test__progress {
-    flex-wrap: wrap;
-  }
-}
-
-/* With large text «Протестировать» (8.3rem) is wider than the whole button: icons go above the text,
-   and only then the word breaks, with a hyphen (OCT-1504). */
-@container model-test (max-width: 9rem) {
+/* With large text «Протестировать» (8.3rem) needs the whole card: icons go above the text (OCT-1504). */
+@container model-test (max-width: 10.5rem) {
   .model-test > .button,
   .model-test__actions > .button {
     flex-wrap: wrap;
     padding-inline: 0;
   }
+}
 
+/* The word is wider than the card itself: only here it may break, with a hyphen. */
+@container model-test (max-width: 8.4rem) {
   .model-test > .button {
     hyphens: auto;
     overflow-wrap: anywhere;

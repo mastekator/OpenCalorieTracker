@@ -30,6 +30,11 @@ export const screenSides = (Story: () => ReactNode) => (
   <div style={{ paddingInline: 'var(--screen-gutter)' }}>{Story()}</div>
 );
 
+/** Story decorator: «AI provider» lets its texts break at any letter, and so squeezes its buttons (OCT-1504). */
+export const providerText = (Story: () => ReactNode) => (
+  <div style={{ overflowWrap: 'anywhere' }}>{Story()}</div>
+);
+
 /** Lines the word "Tracker" in `selector` spans: 1 when the product name breaks only at its U+200B (OCT-1180). */
 export const trackerLines = (root: HTMLElement, selector: string) => {
   const text = root.querySelector(selector)!.firstChild!;
@@ -125,9 +130,8 @@ export const checkWords = async (
   }
 };
 
-/** A word of `el` breaks only when it is wider than the whole line, and with a hyphen;
-    English breaks at any letter, WebKit lets it run past the edge otherwise (OCT-1503). */
-export const checkWideWords = async (el: HTMLElement) => {
+/** Broken words of `el` that would fit its whole line (OCT-1504). */
+export const brokenFitting = (el: HTMLElement) => {
   const width = (word: string) => {
     const probe = document.createElement('span');
     probe.style.cssText = 'position: absolute; white-space: nowrap';
@@ -138,8 +142,14 @@ export const checkWideWords = async (el: HTMLElement) => {
     return width;
   };
   const line = el.getBoundingClientRect().width;
+  return brokenWords(el).filter((word) => width(word) <= line);
+};
+
+/** A word of `el` breaks only when it is wider than the whole line, and with a hyphen;
+    English breaks at any letter, WebKit lets it run past the edge otherwise (OCT-1503). */
+export const checkWideWords = async (el: HTMLElement) => {
+  await expect(brokenFitting(el)).toEqual([]);
   const broken = brokenWords(el);
-  await expect(broken.filter((word) => width(word) <= line)).toEqual([]);
   // The style itself too: a browser without a hyphenation dictionary passes otherwise.
   await expect(getComputedStyle(el).hyphens).toBe(
     broken.length && document.documentElement.lang === 'ru' ? 'auto' : 'manual',
