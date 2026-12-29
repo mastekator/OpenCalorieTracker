@@ -18,6 +18,7 @@ import {
   largerText,
   largestText,
   pastBox,
+  pastWindow,
 } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
@@ -552,4 +553,52 @@ export const Narrow320ValuesLargestTextRussian: Story = {
       ).toEqual([]);
     });
   },
+};
+
+/** OCT-1436: WebKit hyphenated this English word past the edge of the row; other 40-character words fit. */
+const LONG_NAME = 'Aleksandrakonstantinovnaverkhnepokrovska';
+
+function LongWordRows() {
+  const { t } = useT();
+  return (
+    <List>
+      <ListRow>{LONG_NAME}</ListRow>
+      <ListRow description={LONG_NAME}>{t('people.recipes')}</ListRow>
+      <ListRow icon={<Users />} onClick={noop}>
+        {LONG_NAME}
+      </ListRow>
+      <ListRow value={t('people.on')} onClick={noop}>
+        {LONG_NAME}
+      </ListRow>
+      <ListRow icon={<Users />} value={t('people.on')} onClick={noop}>
+        {LONG_NAME}
+      </ListRow>
+      <ListRow
+        icon={<Users />}
+        value={
+          <Button small variant="plain">
+            {t('split.recall')}
+          </Button>
+        }
+      >
+        {LONG_NAME}
+      </ListRow>
+    </List>
+  );
+}
+
+export const Narrow320LongWordLargestText: Story = {
+  render: () => <LongWordRows />,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findAllByRole('button');
+    await expect(canvasElement.querySelectorAll('.list__item')).toHaveLength(6);
+    await expect(pastWindow(canvasElement, '.list *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.list__item')).toEqual([]);
+  },
+};
+export const Narrow320LongWordLargestTextRussian: Story = {
+  ...Narrow320LongWordLargestText,
+  globals: { ...Narrow320LongWordLargestText.globals, locale: 'ru' },
 };
