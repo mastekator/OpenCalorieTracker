@@ -52,7 +52,7 @@ export function LighterScreen({ id }: { id: string }) {
       online={online}
       units={units}
       load={() =>
-        withConsent('text', () =>
+        withConsent('lighter', () =>
           api(`/api/ai/recipes/${recipe.id}/lighter`, responseSchema, {
             method: 'POST',
           }),

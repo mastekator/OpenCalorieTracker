@@ -11,12 +11,17 @@ import { Sheet } from '../Sheet/Sheet';
 import '../BarcodeConsentSheet/BarcodeConsentSheet.css';
 import './ConsentSheet.css';
 
-/** What the action that asked sends: a photo, the goal chat, recipe/dish text, a refinement with the photo, a recipe check, meal ideas (from the fridge). */
+/** What the action that asked sends. `photo` is any photo but a meal's: that one, `dishes`, goes with the user's names and restrictions. */
 export type ConsentWhat =
+  | 'dishes'
   | 'photo'
   | 'agent'
-  | 'text'
   | 'refine'
+  | 'refine_text'
+  | 'paste'
+  | 'lighter'
+  | 'recipe_micros'
+  | 'day_micros'
   | 'check'
   | 'ideas'
   | 'fridge'
@@ -164,7 +169,11 @@ export function ConsentSheet({
             ? t('ai.consent.fb_lead', { main })
             : only
               ? t(`ai.consent.${only}_lead`, { provider })
-              : t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}
+              : t(
+                  what === 'photo' || what === 'dishes'
+                    ? 'ai.consent.lead'
+                    : 'ai.consent.lead_ai',
+                )}
         </p>
         <dl className="consent-sheet__rows">
           {rows.map(([k, value, sub]) => (
