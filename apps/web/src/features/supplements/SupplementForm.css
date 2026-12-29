@@ -35,6 +35,17 @@
   hyphens: auto;
 }
 
+/* Large text: it has a row of its own, so its words stay whole (OCT-1482). */
+@container segment (max-width: 16em) {
+  .supp-form__times .segment__option:last-child {
+    grid-column: 1 / -1;
+    flex: 1 1 40%;
+    min-width: min-content;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
+
 .supp-form__times {
   display: grid;
   gap: var(--space-2);

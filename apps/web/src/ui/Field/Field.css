@@ -13,8 +13,10 @@
 
 .field__label:has(.field__tag) {
   display: flex;
+  /* Large text: the tag goes under the label instead of past the edge (OCT-1482). */
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
 .field__tag {

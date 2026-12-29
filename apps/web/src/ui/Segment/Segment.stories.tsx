@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import {
+  checkSegments,
+  checkSteadySegment,
+  largerText,
+  largestText,
+  largeText,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Segment } from './Segment';
 
@@ -111,3 +117,29 @@ export const FourOptionsRu320: Story = {
   globals: { ...phone320, locale: 'ru' },
   play: rows(2),
 };
+
+/** Long words at 320 px with large text: whole, and no option on another (OCT-1482). */
+const wordsLarge = (size: typeof largerText, globals = {}): Story => ({
+  args: { count: 4 },
+  globals: { ...phone320, ...globals },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.segment__option').length).toBe(4),
+    );
+    await checkSegments(canvasElement);
+    await checkSteadySegment(canvasElement);
+  },
+});
+const en = { locale: 'en' };
+const ru = { locale: 'ru' };
+export const FourOptions320LargeText = wordsLarge(largeText, en);
+export const FourOptions320LargerText = wordsLarge(largerText, en);
+export const FourOptions320LargestText = wordsLarge(largestText, en);
+export const FourOptionsRu320LargeText = wordsLarge(largeText, ru);
+export const FourOptionsRu320LargerText = wordsLarge(largerText, ru);
+export const FourOptionsRu320LargestText = wordsLarge(largestText, ru);
+export const FourOptionsRu320LargestTextDark = wordsLarge(largestText, {
+  ...ru,
+  theme: 'dark',
+});
