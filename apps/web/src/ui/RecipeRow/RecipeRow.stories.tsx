@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { pastBox } from '../../../.storybook/largeText';
+import {
+  pastBox,
+  checkWords,
+  largestText,
+} from '../../../.storybook/largeText';
 import { List } from '../List/List';
 import {
   CHEESECAKE,
@@ -84,3 +88,16 @@ export const TheirsRussian: Story = { ...Theirs, globals: { locale: 'ru' } };
 export const Hidden: Story = { args: { recipe: { ...PILAF, hidden: true } } };
 export const HiddenDark: Story = { ...Hidden, globals: dark };
 export const HiddenRussian: Story = { ...Hidden, globals: { locale: 'ru' } };
+
+/** OCT-1500: with large text the words in the badge stay whole. */
+export const Hidden320LargeText: Story = {
+  ...Hidden,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(canvasElement.ownerDocument.body, '.badge', '.recipe-row__main'),
+};
+export const NoIngredients320LargeText: Story = {
+  ...Hidden320LargeText,
+  args: { recipe: CHEESECAKE },
+};

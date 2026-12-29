@@ -76,18 +76,46 @@ export const pastBox = (root: HTMLElement, box: string) =>
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
   // An icon may come first, as in a button.
-  const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+  const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE);
+  if (!texts.length) throw new Error(`No text in ${el.className}`);
   const broken: string[] = [];
-  for (const m of text.textContent!.matchAll(/\S+/g)) {
-    const range = document.createRange();
-    range.setStart(text, m.index);
-    range.setEnd(text, m.index + m[0].length);
-    const tops = new Set(
-      [...range.getClientRects()].map((r) => Math.round(r.top)),
-    );
-    if (tops.size > 1) broken.push(m[0]);
-  }
+  for (const text of texts)
+    for (const m of text.textContent!.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(text, m.index);
+      range.setEnd(text, m.index + m[0].length);
+      const tops = new Set(
+        [...range.getClientRects()].map((r) => Math.round(r.top)),
+      );
+      if (tops.size > 1) broken.push(m[0]);
+    }
   return broken;
+};
+
+/** At 100, 125, 150 and 200 % text: the words of every `words` match are whole, nothing sticks out of a `box`,
+    no sideways scroll. For a story with `largestText`, which resets the size on leaving (OCT-1500). */
+export const checkWords = async (
+  root: HTMLElement,
+  words: string,
+  box: string,
+  also: (size: string) => Promise<void> = async () => {},
+) => {
+  await waitFor(() => expect(root.querySelector(words)).not.toBeNull());
+  for (const size of ['100%', '125%', '150%', '200%']) {
+    document.documentElement.style.fontSize = size;
+    const broken = [...root.querySelectorAll(words)].flatMap(brokenWords);
+    await expect({ size, broken }).toEqual({ size, broken: [] });
+    await expect({ size, past: pastBox(root, box) }).toEqual({
+      size,
+      past: [],
+    });
+    for (const el of [
+      document.documentElement,
+      ...root.querySelectorAll('.sheet__body'),
+    ])
+      await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    await also(size);
+  }
 };
 
 /** The `count` text buttons in `root` are under their rows, which take the whole width of the card;
