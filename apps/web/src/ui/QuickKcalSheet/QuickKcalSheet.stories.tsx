@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, within } from 'storybook/test';
+import {
+  checkFields,
+  cutValues,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { MORE_KEY, QuickKcalSheet } from './QuickKcalSheet';
 
 const meta = {
@@ -96,3 +102,30 @@ export const EditWithSplit: Story = {
   args: { ...edit, onSplit: fn() },
 };
 export const EditWithSplitDark: Story = { ...EditWithSplit, globals: dark };
+
+/** Protein, fat and carbs with large text at 320 px (OCT-1446). */
+const macrosLarge = (size: typeof largerText): Story => ({
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async (ctx) => {
+    await fill({ kcal: '600', p: '12.5', f: '12.5', c: '12.5' })(ctx);
+    await checkFields(ctx.canvasElement.ownerDocument.body);
+  },
+});
+/** Five digits, over the limit: the number and the error fit the sheet. */
+export const FiveDigits320LargestText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async (ctx) => {
+    await fill({ kcal: '12000' })(ctx);
+    const body = ctx.canvasElement.ownerDocument.body;
+    await checkFields(body);
+    await expect(cutValues(body, '.quick__input')).toEqual([]);
+  },
+};
+export const Macros320LargerText = macrosLarge(largerText);
+export const Macros320LargestText = macrosLarge(largestText);
+export const Macros320LargestTextDark: Story = {
+  ...Macros320LargestText,
+  globals: { ...Macros320LargestText.globals, ...dark },
+};

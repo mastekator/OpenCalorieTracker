@@ -1,7 +1,12 @@
 import type { MicroKey } from '@oct/shared';
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import {
+  checkFields,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import type { BarcodeResult } from '../../data/products';
@@ -732,4 +737,67 @@ export const FindReplacedRussian: Story = {
     revert: { kcal: 350, onRevert: fn() },
   },
   globals: { locale: 'ru' },
+};
+
+/** Large text at 320 px (OCT-1446): «Find in database» moves under the name, inside the same box. */
+const findLarge = (
+  size: typeof largerText,
+  name = oatmeal.original.name,
+): Story => ({
+  args: { ...oatmeal, original: { ...oatmeal.original, name } },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.body;
+    await within(root).findByRole('button', {
+      name: /^(Find in database|Найти в базе)$/,
+    });
+    await checkFields(root);
+    const input = root.querySelector('.dish-sheet .field__input')!;
+    await expect(input.clientWidth).toBeGreaterThanOrEqual(
+      parseFloat(getComputedStyle(input).fontSize) * 4,
+    );
+  },
+});
+export const Find320LargerText = findLarge(largerText);
+export const Find320LargestText = findLarge(largestText);
+export const Find320LargestTextDark: Story = {
+  ...Find320LargestText,
+  globals: { ...Find320LargestText.globals, theme: 'dark' },
+};
+/** A name of 80 characters. */
+const NAME_80 =
+  'Oatmeal with baked apples, walnuts, cinnamon, honey and a spoon of thick yoghurt';
+export const Find320LongNameLargerText = findLarge(largerText, NAME_80);
+export const Find320LongNameLargestText = findLarge(largestText, NAME_80);
+/** A word of 40 characters. */
+const WORD_40 = 'Haferflockenschokoladenstückchenmeersalz';
+export const Find320LongWordLargerText = findLarge(largerText, WORD_40);
+export const Find320LongWordLargestText = findLarge(largestText, WORD_40);
+/** The error frame goes around the name and the button under it. */
+export const Find320ErrorLargestText: Story = {
+  ...Find320LargestText,
+  play: async (ctx) => {
+    await Find320LargestText.play!(ctx);
+    const root = ctx.canvasElement.ownerDocument.body;
+    const input = root.querySelector<HTMLInputElement>(
+      '.dish-sheet .field__input',
+    )!;
+    await userEvent.clear(input);
+    await userEvent.click(
+      within(root).getByRole('button', { name: /^(Done|Готово)$/ }),
+    );
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await checkFields(root);
+    const box = input.parentElement!.getBoundingClientRect();
+    const button = input
+      .parentElement!.querySelector('button')!
+      .getBoundingClientRect();
+    await expect(button.top).toBeGreaterThan(box.top);
+    await expect(button.bottom).toBeLessThan(box.bottom);
+  },
+};
+export const Find320ErrorLargestTextDark: Story = {
+  ...Find320ErrorLargestText,
+  globals: { ...Find320LargestText.globals, theme: 'dark' },
 };

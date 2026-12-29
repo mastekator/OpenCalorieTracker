@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
+  checkFields,
   largerText,
+  largestText,
   pastWindow,
 } from '../../../.storybook/largeText';
 import { RecipeEditor } from './RecipeEditor';
@@ -274,3 +276,33 @@ export const Totals320LargeTextRussian: Story = {
   ...Totals320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
+
+/** «Calories per 100 g» with large text at 320 px: the macros take as many rows as their labels need (OCT-1446). */
+const per100Large = (
+  size: typeof largerText,
+  name = CHEESECAKE.name,
+): Story => ({
+  args: { recipe: { ...CHEESECAKE, name } },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('textbox', { name: /^(Carbs|Углеводы)/ });
+    await checkFields(canvasElement);
+    await expect(pastWindow(canvasElement, '.recipe-editor *')).toEqual([]);
+  },
+});
+export const Per100Of320LargerText = per100Large(largerText);
+export const Per100Of320LargestText = per100Large(largestText);
+export const Per100Of320LargestTextDark: Story = {
+  ...Per100Of320LargestText,
+  globals: { ...Per100Of320LargestText.globals, ...dark },
+};
+/** A name of 80 characters. */
+const NAME_80 =
+  'Baked cottage cheesecake with vanilla, raspberries, lemon zest and a biscuit rim';
+export const Per100Of320LongNameLargerText = per100Large(largerText, NAME_80);
+export const Per100Of320LongNameLargestText = per100Large(largestText, NAME_80);
+/** A word of 40 characters. */
+const WORD_40 = 'Haferflockenschokoladenstückchenmeersalz';
+export const Per100Of320LongWordLargerText = per100Large(largerText, WORD_40);
+export const Per100Of320LongWordLargestText = per100Large(largestText, WORD_40);

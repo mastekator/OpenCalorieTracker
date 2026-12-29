@@ -4,6 +4,28 @@
   gap: var(--space-4);
 }
 
+/* «Find in database» goes under the name, in the same box, when large text leaves the name no room (OCT-1446). */
+.dish-sheet > .field:first-child > .field__box:has(.field__end) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.dish-sheet
+  > .field:first-child
+  > .field__box
+  > .field__input:not(:only-child) {
+  flex-basis: 4em;
+  min-height: var(--control-height);
+}
+
+.dish-sheet > .field:first-child > .field__box > .field__end {
+  flex-shrink: 1;
+  /* As far from the box's edge above and below as in one row. */
+  margin-block: calc(
+    (var(--control-height-lg) - var(--control-height)) / 2 - 1px
+  );
+}
+
 .dish-sheet__numbers {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

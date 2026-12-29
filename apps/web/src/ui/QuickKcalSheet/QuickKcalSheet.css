@@ -1,10 +1,13 @@
 .quick {
   display: grid;
+  /* Never wider than the sheet: a long row would push every field past the edge (OCT-1446). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
 .quick__big {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-1);
   padding: var(--space-4) 0 var(--space-2);
@@ -12,8 +15,11 @@
 
 .quick__value {
   display: flex;
+  /* «kcal» goes under the number when large text leaves it no room beside. */
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
 }
 
 .quick__input {
@@ -23,7 +29,8 @@
   border: none;
   background: none;
   color: var(--color-text);
-  font: var(--text-display-weight) var(--text-display-size) /
+  /* Five digits fit a 320 px sheet with large text (OCT-1446). */
+  font: var(--text-display-weight) min(var(--text-display-size), 27vw) /
     var(--text-display-lh) var(--font-sans);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);
@@ -88,7 +95,11 @@
 
 .quick__macros {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or fewer once large text needs wider ones: the longest label is «Углеводы» (OCT-1446). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(5.25rem, (100% - 2 * var(--space-2)) / 3 - 1px), 1fr)
+  );
   gap: var(--space-2);
 }
 

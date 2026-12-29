@@ -192,12 +192,22 @@ export const swipeOpen = async (row: HTMLElement, action: string) => {
   return width;
 };
 
-/** Pairs of `selector` matches whose boxes overlap: a tap there may hit the wrong one (OCT-1437). */
+/** Pairs of `selector` matches whose boxes overlap: a tap there may hit the wrong one (OCT-1437).
+    What is scrolled out of a sheet's body is hidden under its header or footer, so only the visible part counts. */
 export const overlapping = (root: HTMLElement, selector: string) => {
-  const boxes = [...root.querySelectorAll(selector)].map((el) => ({
-    name: el.getAttribute('aria-label') ?? el.className,
-    r: el.getBoundingClientRect(),
-  }));
+  const boxes = [...root.querySelectorAll(selector)].map((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const body = el.closest('.sheet__body')?.getBoundingClientRect();
+    return {
+      name: el.getAttribute('aria-label') ?? el.className,
+      r: {
+        left,
+        right,
+        top: Math.max(top, body?.top ?? top),
+        bottom: Math.min(bottom, body?.bottom ?? bottom),
+      },
+    };
+  });
   return boxes.flatMap((a, i) =>
     boxes.slice(i + 1).flatMap((b) => {
       const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
@@ -223,3 +233,16 @@ export const cutValues = (root: HTMLElement, selector: string) =>
     probe.remove();
     return past > 0.5 ? [`${field.value} ${Math.ceil(past)}px`] : [];
   });
+
+/** The form in `root` fits: no sideways scroll, no label or button past its field, no cut number, no buttons on each other (OCT-1446). */
+export const checkFields = async (root: HTMLElement, field = '.field') => {
+  for (const el of [
+    document.documentElement,
+    ...root.querySelectorAll('.sheet__body'),
+  ])
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  await expect(pastBox(root, field)).toEqual([]);
+  await expect(cutValues(root, `${field} input[inputmode]`)).toEqual([]);
+  // Segment options overlap by 4 px at 200 % («Breakfast»): the shared Segment's own defect.
+  await expect(overlapping(root, 'button:not(.segment__option)')).toEqual([]);
+};

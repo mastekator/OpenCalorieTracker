@@ -29,9 +29,10 @@
   place-content: center;
   justify-items: center;
   gap: 2px;
-  width: var(--thumb-size);
+  /* Grows with the word «Photo» in large text (OCT-1446). */
+  min-width: var(--thumb-size);
   height: var(--thumb-size);
-  padding: 0;
+  padding: 0 var(--space-1);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
@@ -43,6 +44,8 @@
 }
 
 .recipe-editor__photo--set {
+  width: var(--thumb-size);
+  padding: 0;
   border: 0;
 }
 
@@ -204,7 +207,11 @@
 
 .recipe-editor__macros {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or fewer once large text needs wider ones: the longest label is «Углеводы» (OCT-1446). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(5.25rem, (100% - 2 * var(--space-3)) / 3 - 1px), 1fr)
+  );
   gap: var(--space-3);
 }
 

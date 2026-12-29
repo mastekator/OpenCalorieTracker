@@ -218,6 +218,58 @@ for (const [name, id] of [
   ],
   ['weight 175 %', 'screens-weight-weightscreen--weight-narrow-larger'],
   ['weight 200 %', 'screens-weight-weightscreen--weight-narrow-largest'],
+  // OCT-1446: the name with «Find in database», and the three macro fields.
+  ['dish name 175 %', 'ui-dishsheet--find-320-larger-text'],
+  ['dish name 200 %', 'ui-dishsheet--find-320-largest-text'],
+  [
+    'dish name, 80 characters 175 %',
+    'ui-dishsheet--find-320-long-name-larger-text',
+  ],
+  [
+    'dish name, 80 characters 200 %',
+    'ui-dishsheet--find-320-long-name-largest-text',
+  ],
+  [
+    'dish name, 40-character word 175 %',
+    'ui-dishsheet--find-320-long-word-larger-text',
+  ],
+  [
+    'dish name, 40-character word 200 %',
+    'ui-dishsheet--find-320-long-word-largest-text',
+  ],
+  ['dish name error 200 %', 'ui-dishsheet--find-320-error-largest-text'],
+  [
+    'per 100 g 175 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-larger-text',
+  ],
+  [
+    'per 100 g 200 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-largest-text',
+  ],
+  [
+    'per 100 g, 80 characters 175 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-long-name-larger-text',
+  ],
+  [
+    'per 100 g, 80 characters 200 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-long-name-largest-text',
+  ],
+  [
+    'per 100 g, 40-character word 175 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-long-word-larger-text',
+  ],
+  [
+    'per 100 g, 40-character word 200 %',
+    'screens-kitchen-recipeeditor--per-100-of-320-long-word-largest-text',
+  ],
+  ['manual dish macros 175 %', 'ui-manualdishsheet--macros-320-larger-text'],
+  ['manual dish macros 200 %', 'ui-manualdishsheet--macros-320-largest-text'],
+  ['quick calories macros 175 %', 'ui-quickkcalsheet--macros-320-larger-text'],
+  ['quick calories macros 200 %', 'ui-quickkcalsheet--macros-320-largest-text'],
+  [
+    'quick calories, five digits 200 %',
+    'ui-quickkcalsheet--five-digits-320-largest-text',
+  ],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])
