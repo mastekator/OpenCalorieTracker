@@ -330,7 +330,7 @@ export function WeightView({
         ) : (
           <>
             <div className="weight-card__now">
-              <p className="weight-card__big">
+              <p className="weight-card__big weight-screen__big">
                 <b>{f.n1(f.shown(latest.weightKg))}</b>
                 <span>
                   {f.unit}
