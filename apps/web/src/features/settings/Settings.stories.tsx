@@ -11,6 +11,8 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import {
   brokenWords,
+  checkStates,
+  largestText,
   largeText,
   pastBox,
   pastWindow,
@@ -564,6 +566,17 @@ export const Integrations: Story = {
   render: () => withData(<IntegrationsScreen />),
 };
 export const IntegrationsDark: Story = { ...Integrations, ...dark };
+/** 320 px, 200 %: «Off» stays beside its icon (OCT-1488). */
+export const Integrations320LargestText: Story = {
+  ...Integrations,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement, globals }) => {
+    await canvas.findAllByText(tr(globals, 'integr.status.off'));
+    await checkStates(canvasElement);
+    await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
+  },
+};
 export const IntegrationsOn: Story = {
   beforeEach: integrations(true, false),
   render: () => withData(<IntegrationsScreen />),

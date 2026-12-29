@@ -64,10 +64,8 @@
   margin-block-start: var(--space-1);
 }
 
-/* The admin's ban and any state of a webhook wrap beside their icon, which stays at the first line (OCT-1488).
-   Not the one-word states of «Integrations»: with large text the word would break beside its icon. */
-.settings__status > .integration-status:has(> .integration-status__lock),
-.webhooks__url + .settings__status > .integration-status {
+/* A long state wraps beside its icon, which stays at the first line (OCT-1488). */
+.settings__status > .integration-status {
   flex-wrap: nowrap;
   align-items: flex-start;
 }
@@ -76,7 +74,7 @@
   margin-block-start: calc((1lh - var(--icon-xs)) / 2);
 }
 
-.webhooks__url + .settings__status > .integration-status > .status-line__dot {
+.settings__status > .integration-status > .status-line__dot {
   margin-block-start: calc((1lh - var(--space-2)) / 2);
 }
 
@@ -422,8 +420,7 @@
 /* Large text on a narrow screen: a one-word state («Выключено») needs the room of the gap before the chevron (OCT-1488). */
 @container list (max-width: 15rem) {
   .list-row__label:has(+ .list-row__chevron)
-    .webhooks__url
-    + .settings__status
+    .settings__status
     > .integration-status {
     margin-inline-end: calc(-1 * var(--space-3));
   }
