@@ -230,12 +230,11 @@ export function TodayView(live: ViewProps) {
   let summary;
   if (loading)
     summary = (
-      <Delayed>
-        <Skeleton
-          height="calc(var(--space-12) * 5)"
-          radius="var(--radius-lg)"
-        />
-      </Delayed>
+      <div className="today__loading">
+        <Delayed>
+          <Skeleton height="100%" radius="var(--radius-lg)" />
+        </Delayed>
+      </div>
     );
   else {
     const eaten = sumDay([...meals, ...drinks]);

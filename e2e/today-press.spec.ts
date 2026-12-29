@@ -26,8 +26,8 @@ for (const { name, width, button } of [
       await r.continue();
     });
     await page.goto('/');
-    // It comes 300 ms later and moves the button too: the press must land on the button.
-    await expect(page.locator('.today__main > .skeleton')).toBeVisible();
+    // The app is waiting for the data, the button is where it stays until then (OCT-1478).
+    await expect(page.locator('.today__loading > .skeleton')).toBeVisible();
     await page.getByRole('button', { name: button, exact: true }).hover();
     await page.mouse.down();
     const synced = page.waitForResponse('**/api/sync?*');
@@ -38,3 +38,56 @@ for (const { name, width, button } of [
     await page.mouse.up();
     await expect(page.getByLabel(/^Name/)).toBeVisible();
   });
+
+test('Today, phone: the loading placeholder does not move the add buttons (OCT-1478)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  // Never answered: the screen keeps loading.
+  await page.route('**/api/sync?*', () => {});
+  await page.addInitScript(() => {
+    const frames: { top: number; shown: boolean }[] = [];
+    Object.assign(window, { frames });
+    const record = () => {
+      const date = document.querySelector('.today__date');
+      const tiles = document.querySelector('.today__capture');
+      if (date && tiles)
+        frames.push({
+          // From the date: the screen itself may slide in.
+          top: Math.round(
+            tiles.getBoundingClientRect().top -
+              date.getBoundingClientRect().top,
+          ),
+          shown: !!document.querySelector('.today__main .skeleton'),
+        });
+      requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+  });
+  await page.goto('/');
+  await expect(page.locator('.today__main .skeleton').first()).toBeVisible();
+  const frames = await page.evaluate(
+    () =>
+      new Promise<{ top: number; shown: boolean }[]>((resolve) =>
+        // Two frames: the recorder has seen the placeholder too.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            resolve(
+              (
+                window as unknown as {
+                  frames: { top: number; shown: boolean }[];
+                }
+              ).frames,
+            ),
+          ),
+        ),
+      ),
+  );
+  const tops = (shown: boolean) => [
+    ...new Set(frames.filter((f) => f.shown === shown).map((f) => f.top)),
+  ];
+  // Still delayed: there are frames without it.
+  expect(tops(false)).toHaveLength(1);
+  expect(tops(true)).toEqual(tops(false));
+});
