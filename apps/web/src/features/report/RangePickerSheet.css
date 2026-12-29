@@ -40,6 +40,8 @@
 .range__grid {
   max-height: 50dvh;
   overflow-y: auto;
+  /* OCT-1476: WebKit first sizes auto rows by min-height, before the days turn square. */
+  grid-auto-rows: max-content;
   gap: var(--space-1) 0;
 }
 
