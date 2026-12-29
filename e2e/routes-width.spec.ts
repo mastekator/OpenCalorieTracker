@@ -14,7 +14,7 @@ import {
   REPORT_LIST,
   REVIEW_V2,
 } from '../apps/web/src/features/report/fixtures';
-import { WIDTH_ADMIN } from './app';
+import { WIDTH_ADMIN, WIDTH_TZ } from './app';
 import { expectFitsWidth } from './width';
 
 // The service worker would answer the API itself, past page.route.
@@ -29,6 +29,10 @@ const NOTE = `${LONG}. ${LONG}.`;
 const HOST = `${'calories'.repeat(5)}.${'kitchen'.repeat(6)}.example.com`;
 const MODEL = 'm'.repeat(80);
 const DAY_MS = 86_400_000;
+
+// The days and offsets below are those of the browser. Only in the worker, which runs no other
+// project: the main process hands its env to all of them.
+if (process.env.TEST_WORKER_INDEX) process.env.TZ = WIDTH_TZ;
 
 /** A local day, `ago` days back. */
 const day = (ago: number) =>

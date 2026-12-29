@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { ADMIN, WIDTH_ADMIN } from './e2e/app';
+import { ADMIN, WIDTH_ADMIN, WIDTH_TZ } from './e2e/app';
 import { PROVIDER_PORT } from './e2e/fake-provider';
 
 // The built server with the built web app, as in production: `pnpm build` first.
@@ -44,6 +44,7 @@ const widthServer = {
     REGISTRATION: 'open',
     ADMIN_EMAIL: WIDTH_ADMIN.email,
     ADMIN_PASSWORD: WIDTH_ADMIN.password,
+    TZ: WIDTH_TZ,
   },
 };
 
@@ -103,6 +104,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Safari'],
         baseURL: `http://localhost:${WIDTH_PORT}`,
+        timezoneId: WIDTH_TZ,
       },
     },
     {
