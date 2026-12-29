@@ -196,7 +196,10 @@
 }
 .weight-screen__values {
   display: flex;
-  gap: var(--space-3);
+  /* OCT-1480: with large text the change goes under the weight, both at the right edge. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  column-gap: var(--space-3);
   margin-inline-start: auto;
 }
 .weight-screen__row[data-selected] {
