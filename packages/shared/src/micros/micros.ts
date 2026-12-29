@@ -194,6 +194,16 @@ export const isEstimate = (
   (!!m.photo || (source === 'ai' && key === 'fiberG'));
 
 /**
+ * The micros for a dish that takes another source: an old AI fiber estimate gets the `photo` mark,
+ * because without the source it would read as exact (OCT-1495).
+ */
+export const markEstimate = <M extends Micros | null | undefined>(
+  m: M,
+  source: string | null | undefined,
+): M =>
+  m && !m.photo && isEstimate(m, 'fiberG', source) ? { ...m, photo: {} } : m;
+
+/**
  * The one sign before a value (ADR-0074 §6): a photo can't show added salt, so estimated sodium is
  * a lower bound; any other estimate is «≈»; exact but incomplete data is a lower bound.
  */

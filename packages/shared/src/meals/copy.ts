@@ -6,6 +6,7 @@ import {
   type MealItemInput,
   type MealType,
 } from '../meals.js';
+import { markEstimate } from '../micros/micros.js';
 import { groupDishes } from './parts.js';
 
 /** A stored dish as the API takes it back; `illustration` only when picked by hand, or it freezes. */
@@ -66,8 +67,12 @@ export function copyItem(i: MealItem): MealItemInput {
   const { readyDishId, givenG, ...item } = input;
   if (item.source !== 'ai') return item;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { confidence, aiGrams, mayContain, ...rest } = item;
-  return { ...rest, source: 'history' };
+  const { confidence, aiGrams, mayContain, micros, ...rest } = item;
+  return {
+    ...rest,
+    ...(micros && { micros: markEstimate(micros, 'ai') }),
+    source: 'history',
+  };
 }
 
 /** The copied dishes, each a block of rows; one with parts gets its own new `id`. */

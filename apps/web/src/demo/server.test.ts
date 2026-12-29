@@ -174,15 +174,21 @@ describe('demoApi', () => {
       body: {
         ...input,
         eatenAt: new Date().toISOString(),
-        items: [{ ...apple!, micros: { fiberG: 4.8 } }, tea!],
+        items: [
+          { ...apple!, micros: { fiberG: 4.8 } },
+          tea!,
+          { ...apple!, name: 'Old', source: 'ai', micros: { fiberG: 2 } },
+        ],
       },
     });
-    const [a, t] = await demoApi('/api/dishes/previous', z.array(any), {
+    const [a, t, old] = await demoApi('/api/dishes/previous', z.array(any), {
       method: 'POST',
-      body: { dishes: [{ name: 'Apple' }, { name: 'Tea' }] },
+      body: { dishes: [{ name: 'Apple' }, { name: 'Tea' }, { name: 'Old' }] },
     });
     expect(a).toMatchObject({ grams: 200, micros: { fiberG: 4.8 } });
     expect(t).not.toHaveProperty('micros');
+    // OCT-1495: an old AI estimate stays one.
+    expect(old).toMatchObject({ micros: { fiberG: 2, photo: {} } });
   });
 
   it('OCT-1427: finds the latest dish with parts by its name', async () => {

@@ -5,8 +5,10 @@ import {
   dayFacts,
   dayMicros,
   mlToFlOz,
+  planCopy,
   streakState,
   waterOfDay,
+  type Meal,
   type MealInput,
   type RecipeInput,
 } from '@oct/shared';
@@ -987,20 +989,36 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
           },
         ],
       };
-      expect((await t.call('POST', '/api/meals', meal)).status).toBe(201);
+      const res = await t.call('POST', '/api/meals', meal);
+      expect(res.status).toBe(201);
+      // OCT-1495: a copy is the same estimate or exact value.
+      const copyDay = '2026-07-02';
+      const [copy] = planCopy([(await res.json()) as Meal], [], copyDay);
+      expect(copy).toMatchObject({ kind: 'create' });
+      expect(
+        (
+          await t.call(
+            'POST',
+            '/api/meals',
+            (copy as { input: MealInput }).input,
+          )
+        ).status,
+      ).toBe(201);
       const tool = async (name: string, args: unknown) =>
         (await t.rpc('tools/call', { name, arguments: args })).result
           .structuredContent;
       const flag = estimated ? { estimated: true } : {};
-      expect((await tool('get_day', { date: day })).micros.fiberG).toEqual({
-        total: 4,
-        reference: 25,
-        ...flag,
-      });
-      expect(
-        (await tool('list_meals', { from: day, to: day })).meals[0].dishes[0]
-          .micros,
-      ).toEqual({ fiberG: 4, ...flag });
+      for (const date of [day, copyDay]) {
+        expect((await tool('get_day', { date })).micros.fiberG).toEqual({
+          total: 4,
+          reference: 25,
+          ...flag,
+        });
+        expect(
+          (await tool('list_meals', { from: date, to: date })).meals[0]
+            .dishes[0].micros,
+        ).toEqual({ fiberG: 4, ...flag });
+      }
     },
   );
 });
