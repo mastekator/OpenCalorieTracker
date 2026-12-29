@@ -20,6 +20,7 @@ import {
   aiStatusSchema,
   effectiveNorm,
   integrationsSchema,
+  markEstimate,
   nameKey,
   readyDishSchema,
   cookSchema,
@@ -1660,7 +1661,9 @@ async function diaryDishes(
           eatenAt: m.eatenAt,
           mealType: m.mealType,
           ...(row?.source === 'food' && row.foodId && { foodId: row.foodId }),
-          ...(row?.micros && { micros: row.micros }),
+          ...(row?.micros && {
+            micros: markEstimate(row.micros, row.source),
+          }),
           ...(parts && { parts }),
         },
       ];

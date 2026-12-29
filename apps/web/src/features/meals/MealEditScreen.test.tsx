@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { useLocation } from 'wouter';
-import { mergePackages } from '@oct/shared';
+import { mergePackages, recipePortion } from '@oct/shared';
 import type {
   DishItemInput,
   DrinkInput,
@@ -2355,6 +2355,57 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const [item] = await save();
     expect(item).toMatchObject({ name: 'Homemade pilaf', readyDishId: 7 });
+  });
+
+  describe('OCT-1495: micros of a serving, as from the recipe card', () => {
+    const micros = { fiberG: 2.4, ironMg: 1.2, known: { ironMg: 0.8 } };
+    const per100 = { ...PILAF_READY.per100, micros };
+    const add = async (
+      over: Partial<ComponentProps<typeof MealEditScreen>>,
+    ) => {
+      const { save } = await open([], true, over);
+      fireEvent.click(screen.getByRole('button', { name: /^Homemade pilaf/ }));
+      const sheet = within(
+        screen.getByRole('dialog', { name: 'Homemade pilaf' }),
+      );
+      // Not the default 350 g; leftovers are always in grams.
+      const inGrams = sheet.queryByRole('radio', { name: 'Grams' });
+      if (inGrams) fireEvent.click(inGrams);
+      fireEvent.change(sheet.getByRole('textbox'), {
+        target: { value: '200' },
+      });
+      fireEvent.click(sheet.getByRole('button', { name: 'Add' }));
+      const [item] = await save();
+      return item as DishItemInput;
+    };
+    const at200 = {
+      fiberG: expect.closeTo(4.8),
+      ironMg: expect.closeTo(2.4),
+      known: { ironMg: 0.8 },
+    };
+
+    it('a recipe', async () => {
+      const recipe = { ...PILAF, per100 };
+      const item = await add({ recipes: [recipe], ready: [] });
+      expect(item).toMatchObject({ source: 'recipe', grams: 200 });
+      expect(item.micros).toEqual(at200);
+      expect(item.micros).toEqual(recipePortion(recipe, 200).micros);
+    });
+
+    it('a dish cooked at home', async () => {
+      const item = await add({
+        recipes: [],
+        ready: [{ dish: { ...PILAF_READY, per100 }, leftG: 2100 }],
+      });
+      expect(item).toMatchObject({ readyDishId: 7, grams: 200 });
+      expect(item.micros).toEqual(at200);
+    });
+
+    it('a recipe without them', async () => {
+      const item = await add({ ready: [] });
+      expect(item.grams).toBe(200);
+      expect(item).not.toHaveProperty('micros');
+    });
   });
 
   it('offers the dishes of the chosen fridge only, with whose it is (AC-C.3)', async () => {

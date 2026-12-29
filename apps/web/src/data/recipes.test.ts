@@ -338,6 +338,37 @@ it('frequentHistoryDishes: most eaten first with the latest values, only since t
   ]);
 });
 
+it('OCT-1495: an old AI fiber estimate from the history stays an estimate, one from the label exact', async () => {
+  db = await openUserDb(7);
+  const dish = (name: string, micros: object) => ({
+    name,
+    grams: 100,
+    kcal: 100,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    source: 'ai',
+    micros,
+  });
+  const label = { fiberG: 3, label: ['fiberG'] };
+  await db.put('meals', {
+    clientId: 'a',
+    eatenAt: '2026-11-01T12:00:00.000Z',
+    mealType: 'lunch',
+    localDate: '2026-11-01',
+    items: [dish('Oat soup', { fiberG: 3 }), dish('Oat bar', label)],
+  } as unknown as Meal);
+  const expected = [{ fiberG: 3, photo: {} }, label];
+  expect((await findHistoryDishes(db, 'oat')).map((d) => d.micros)).toEqual(
+    expected,
+  );
+  expect(
+    (await frequentHistoryDishes(db, '2026-10-01T00:00:00.000Z')).map(
+      (d) => d.micros,
+    ),
+  ).toEqual(expected);
+});
+
 it('a dish with parts: once in frequentHistoryDishes, its parts in findHistoryDishes (ADR-0084 §9)', async () => {
   db = await openUserDb(7);
   const part = (name: string, grams: number, id: string) => ({
