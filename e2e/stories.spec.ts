@@ -191,6 +191,20 @@ for (const [name, id] of [
   ['demo bar 175 %', 'ui-demobar--larger-text'],
   ['demo bar 200 %', 'ui-demobar--largest-text'],
   ['demo bar 200 % in the frame', 'ui-demobar--largest-text-in-frame'],
+  // OCT-1433: the medical notice, the assistant button and the recalculation card.
+  ['chat notice 175 %', 'ui-agentchat--notice-320-larger-text'],
+  ['chat notice 200 %', 'ui-agentchat--notice-320-largest-text'],
+  ['profile 175 %', 'screens-profile--filled-320-larger-text-padded'],
+  ['profile 200 %', 'screens-profile--filled-320-largest-text-padded'],
+  ['profile 200 % in the app', 'screens-profile--filled-320-largest-text'],
+  [
+    'goal recalculation 200 %',
+    'screens-profile--adaptive-goal-changed-320-largest-text',
+  ],
+  [
+    'body fat goal recalculation 200 %',
+    'screens-profile--adaptive-fat-goal-changed-320-largest-text',
+  ],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])

@@ -584,3 +584,22 @@ export const LongAnswerWithMode320: Story = {
   ...LongAnswer320,
   args: { mode: true },
 };
+
+/** OCT-1433: the notice's longest word stays inside its box; e2e/stories.spec.ts runs it in both languages. */
+export const Notice320LargerText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async () => {
+    await waitFor(() =>
+      expect(document.querySelector('.chat-note')?.textContent).toMatch(
+        /not medical advice|не медицинский/,
+      ),
+    );
+    await expect(pastBox(document.body, '.chat-note')).toEqual([]);
+    await expect(pastWindow(document.body, '.chat-note')).toEqual([]);
+  },
+};
+export const Notice320LargestText: Story = {
+  ...Notice320LargerText,
+  decorators: [largestText],
+};
