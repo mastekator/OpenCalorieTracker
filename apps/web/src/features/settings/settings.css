@@ -417,12 +417,17 @@
   }
 }
 
-/* Large text on a narrow screen: a one-word state («Выключено») needs the room of the gap before the chevron (OCT-1488). */
-@container list (max-width: 15rem) {
-  .list-row__label:has(+ .list-row__chevron)
-    .settings__status
-    > .integration-status {
-    margin-inline-end: calc(-1 * var(--space-3));
+/* A state needs the room of the gap before the chevron: «Отключено администратором» beside its icon at 390 px, «Выключено» with large text (OCT-1488). */
+.list-row__label:has(+ .list-row__chevron)
+  .settings__status
+  > .integration-status {
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
+/* Only in a narrower list is a word of a state wider than its column. */
+@container list (min-width: 15.01rem) {
+  .settings__status > .integration-status {
+    hyphens: manual;
   }
 }
 

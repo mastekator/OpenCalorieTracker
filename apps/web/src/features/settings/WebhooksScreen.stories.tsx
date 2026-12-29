@@ -315,17 +315,24 @@ export const CreatedDark: Story = { ...Created, ...dark };
 /** The admin forbade outgoing requests: a lock, no adding, no turning on. */
 export const Blocked: Story = { beforeEach: serve(LIST, { blocked: true }) };
 export const BlockedDark: Story = { ...Blocked, ...dark };
-/** 320 px, 200 %: the long state wraps beside its lock (OCT-1488). */
-export const Blocked320LargestText: Story = {
+/** 320 px: the long state wraps between its words, beside its lock (OCT-1488). */
+export const Blocked320: Story = {
   ...Blocked,
   globals: phone,
-  decorators: [largestText],
   play: async ({ canvas, canvasElement }) => {
     await canvas.findByText('n8n');
     await checkStates(canvasElement);
     await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
     await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
   },
+};
+export const Blocked320Russian: Story = {
+  ...Blocked320,
+  globals: { ...phone, locale: 'ru' },
+};
+export const Blocked320LargestText: Story = {
+  ...Blocked320,
+  decorators: [largestText],
 };
 export const Blocked320LargestTextRussian: Story = {
   ...Blocked320LargestText,

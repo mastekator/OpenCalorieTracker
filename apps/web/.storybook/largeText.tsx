@@ -296,7 +296,7 @@ export const checkSteadySegment = async (root: HTMLElement) => {
 };
 
 /** Each state's icon is at the first line of its text, which does not reach under the chevron;
-    with large text the state takes the room up to the chevron (OCT-1488). */
+    the state takes the room up to the chevron, and its words are whole with the default text size (OCT-1488). */
 export const checkStates = async (root: HTMLElement) => {
   const states = [
     ...root.querySelectorAll('.settings__status > .integration-status'),
@@ -318,11 +318,12 @@ export const checkStates = async (root: HTMLElement) => {
     await expect(
       Math.max(...lines.map((line) => line.right)),
     ).toBeLessThanOrEqual(chevron.left + 0.5);
-    // Whether «Выключено» fits depends on the machine's font, the room it gets does not.
-    if (document.documentElement.style.fontSize)
-      await expect(state.getBoundingClientRect().right).toBeCloseTo(
-        chevron.left,
-        0,
-      );
+    // Whether «Выключено» fits with large text depends on the machine's font, the room it gets does not.
+    await expect(state.getBoundingClientRect().right).toBeCloseTo(
+      chevron.left,
+      0,
+    );
+    if (!document.documentElement.style.fontSize)
+      await expect(brokenWords(state)).toEqual([]);
   }
 };
