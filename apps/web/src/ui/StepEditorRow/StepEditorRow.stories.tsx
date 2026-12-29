@@ -1,5 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+import {
+  largerText,
+  largestText,
+  largeText,
+  overlapping,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { List } from '../List/List';
 import { StepEditorRow } from './StepEditorRow';
 
@@ -51,3 +59,37 @@ export const LongText: Story = {
     text: 'Add the onion, after 5 minutes the carrots. Fry 7 more minutes, salt, add cumin. Pour in boiling water to cover by a finger, simmer 40 minutes on low heat with the lid on, then add the washed rice and level it without stirring.',
   },
 };
+
+/** Large text at 320 px (OCT-1483): the word inside its button, the thumbnail whole, nothing on the handle. */
+const large = (size: typeof largeText, args: Story['args']): Story => ({
+  args,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', {
+      name: /photo|фото/i,
+    });
+    await expect(
+      pastBox(canvasElement, '.step-editor-row__photo-button'),
+    ).toEqual([]);
+    await expect(pastBox(canvasElement, '.step-editor-row')).toEqual([]);
+    await expect(pastWindow(canvasElement, '*')).toEqual([]);
+    await expect(
+      overlapping(
+        canvasElement,
+        '.step-editor-row__photo > *, .step-editor-row__grip',
+      ),
+    ).toEqual([]);
+    const img = canvasElement.querySelector('img');
+    if (img) await expect(img.offsetWidth).toBe(img.offsetHeight);
+  },
+});
+export const Photo320LargeText = large(largeText, WithPhoto.args);
+export const Photo320LargerText = large(largerText, WithPhoto.args);
+export const Photo320LargestText = large(largestText, WithPhoto.args);
+export const Photo320LargestTextDark: Story = {
+  ...Photo320LargestText,
+  globals: { ...Photo320LargestText.globals, ...dark },
+};
+export const NoPhoto320LargestText = large(largestText, {});
+export const Error320LargestText = large(largestText, Error.args);
