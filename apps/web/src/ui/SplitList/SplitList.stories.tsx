@@ -79,7 +79,7 @@ const long: Story = {
       }),
       offer(2, {
         toName: 'Aleksandrakonstantinovnaverkhnepokrovska',
-        dishName: 'Superlongdishnamewithoutanyspacesatall40',
+        dishName: 'Homemadecheeseovercheesecakeandchocolate',
         status: 'canceled',
       }),
     ],
@@ -119,5 +119,23 @@ export const Long320LargestText: Story = {
 };
 export const Long320LargestTextRussian: Story = {
   ...Long320LargestText,
+  globals: { ...phone320, locale: 'ru' },
+};
+
+/** 200 %: no word of any state breaks (OCT-1436). */
+export const All320LargestText: Story = {
+  ...All,
+  globals: phone320,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findAllByRole('button');
+    await expect(pastWindow(canvasElement, '.list *')).toEqual([]);
+    const states = [...canvasElement.querySelectorAll('.badge span')];
+    await expect(states).toHaveLength(all.length);
+    await expect(states.flatMap(brokenWords)).toEqual([]);
+  },
+};
+export const All320LargestTextRussian: Story = {
+  ...All320LargestText,
   globals: { ...phone320, locale: 'ru' },
 };

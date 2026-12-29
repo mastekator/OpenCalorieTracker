@@ -347,6 +347,11 @@
   .list-row__label {
     hyphens: auto;
   }
+
+  /* With automatic hyphens WebKit lets a long English word run past the edge (OCT-1436). */
+  .list-row__label:lang(en) {
+    hyphens: manual;
+  }
 }
 
 /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):

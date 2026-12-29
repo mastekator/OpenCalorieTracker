@@ -31,6 +31,11 @@
   hyphens: manual;
 }
 
+/* A state's word moves to the next line whole (OCT-1436). */
+.split-list__main > .badge {
+  hyphens: manual;
+}
+
 .split-list__note {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
@@ -42,4 +47,19 @@
   margin-block-end: calc(-1 * var(--space-2));
   margin-inline-start: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
+}
+
+/* Large text: the same WebKit overflow for the dish name (OCT-1436). */
+@container list (max-width: 15rem) {
+  .split-list__note:lang(en) {
+    hyphens: manual;
+  }
+}
+
+/* 200 % text at 320 px: the mark goes above the name, or «возвращено» has no room for its line (OCT-1436). */
+@container list (max-width: 10rem) {
+  .split-list__item {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
 }
