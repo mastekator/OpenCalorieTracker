@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Check, Flame, Snowflake } from 'lucide-react';
 import {
   addDays,
@@ -45,6 +46,27 @@ export function useWeekLine(streak: StreakState) {
     ? t('streaks.week_done')
     : t('streaks.week_days', { days, target });
 }
+
+/** Labels under the trail: a month where it starts, «this» under the current week; each with the length
+    of the label before it and the weeks between them, for the CSS to tell whether they meet. */
+const trailLabels = (
+  trail: StreakState['trail'],
+  month: (from: string) => string,
+  current: string,
+) => {
+  let last = { at: 0, chars: 0 };
+  return trail.map(({ from, status }, i) => {
+    const label =
+      status === 'current'
+        ? current
+        : trail[i - 1]?.from.slice(0, 7) !== from.slice(0, 7)
+          ? month(from)
+          : '';
+    const { at, chars } = last;
+    if (label) last = { at: i, chars: label.length };
+    return { from, label, chars, weeks: i - at };
+  });
+};
 
 /** Streak card (OCT-184 §2.1): flame, current and best streak, this week's days, the 10-week trail. */
 export function StreakCard({ streak, days, today }: Props) {
@@ -166,16 +188,18 @@ export function StreakCard({ streak, days, today }: Props) {
             ))}
           </ol>
           <div className="streak__trail streak__trail-x" aria-hidden="true">
-            {streak.trail.map(({ from, status: s }, i) => {
-              const prev = streak.trail[i - 1];
-              const label =
-                s === 'current'
-                  ? t('streaks.trail.this')
-                  : !prev || prev.from.slice(0, 7) !== from.slice(0, 7)
-                    ? fmt(from, { month: 'short' })
-                    : '';
-              return <span key={from}>{label}</span>;
-            })}
+            {trailLabels(
+              streak.trail,
+              (from) => fmt(from, { month: 'short' }),
+              t('streaks.trail.this'),
+            ).map(({ from, label, chars, weeks }) => (
+              <span
+                key={from}
+                style={{ '--chars': chars, '--weeks': weeks } as CSSProperties}
+              >
+                {label}
+              </span>
+            ))}
           </div>
           <div className="streak__legend" aria-hidden="true">
             <span>

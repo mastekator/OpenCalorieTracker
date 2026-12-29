@@ -4,7 +4,9 @@ import {
   checkWords,
   largerText,
   largestText,
+  overlappingTexts,
   pastWindow,
+  textRect,
 } from '../../../.storybook/largeText';
 import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
@@ -19,11 +21,13 @@ import {
   PAST_MONTHS,
   RESTART,
   RUNNING,
+  NEWBIE_CHALLENGES,
   SHORT_YEAR,
   TODAY,
   YEAR,
   streaksOf,
 } from './fixtures';
+import { StreakCard } from './StreakCard';
 import { StreaksScreen } from './StreaksScreen';
 
 const meta = {
@@ -206,6 +210,115 @@ export const Days320LargeText: Story = {
         await expect(new Set(tops).size).toBeLessThanOrEqual(
           size === '100%' ? 1 : 2,
         );
+      },
+    ),
+};
+/** OCT-1506: the count goes under the month's name when it does not fit beside. */
+export const Months320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement, canvas, userEvent }) => {
+    // All four, the one with nothing done too.
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /All months|Все месяцы/ }),
+    );
+    await checkWords(
+      canvasElement,
+      '.past__name',
+      '.past__row',
+      async (size) => {
+        const rows = [...canvasElement.querySelectorAll('.past__row')];
+        await expect(rows).toHaveLength(4);
+        await expect(
+          overlappingTexts(canvasElement, '.past__row > span'),
+        ).toEqual([]);
+        // At 320 px «Сентябрь» and the count do not fit in a line even at 100 %.
+        if (size === '100%' && innerWidth >= 390)
+          for (const row of rows)
+            await expect(textRect(row.children[1]!).top).toBeLessThan(
+              textRect(row.children[0]!).bottom,
+            );
+      },
+    );
+  },
+};
+
+/** The trail with its first week on the given day of September. */
+const trailFrom = (day: number) => ({
+  ...RUNNING,
+  trail: RUNNING.trail.map((week, i) => ({
+    ...week,
+    from: new Date(Date.UTC(2026, 8, day + 7 * i)).toISOString().slice(0, 10),
+  })),
+});
+/** OCT-1506: a label under the weeks goes a line lower when the one before it reaches it:
+    as in the design, two months in a row at the start, a month that starts right before this week. */
+export const Trail320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  render: ({ streaks, today }) => (
+    <>
+      {[14, 28, 7].map((day) => (
+        <StreakCard
+          key={day}
+          streak={trailFrom(day)}
+          days={streaks!.days}
+          today={today}
+        />
+      ))}
+    </>
+  ),
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement,
+      '.streak__trail-x span:not(:empty)',
+      '.streak',
+      async (size) => {
+        await expect(
+          overlappingTexts(canvasElement, '.streak__trail-x span'),
+        ).toEqual([]);
+        if (size !== '100%') return;
+        const tops = [
+          ...canvasElement
+            .querySelector('.streak__trail-x')!
+            .querySelectorAll('span:not(:empty)'),
+        ].map((label) => textRect(label).top);
+        await expect(new Set(tops).size).toBe(1);
+      },
+    ),
+};
+
+/** OCT-1506: the count, «Done» and the chevron go under a challenge's name when they do not fit beside. */
+export const Challenges320LargeText: Story = {
+  args: {
+    streaks: streaksOf(RUNNING, true, {
+      challenges: [...ALL_DONE, ...NEWBIE_CHALLENGES],
+    }),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement,
+      '.challenge__name',
+      '.challenge',
+      async (size) => {
+        for (const row of canvasElement.querySelectorAll('.challenge')) {
+          const box = (selector: string) =>
+            row.querySelector(selector)!.getBoundingClientRect();
+          const icon = box('.challenge__icon');
+          for (const part of row.querySelector('.challenge__main')!.children)
+            await expect(
+              part.getBoundingClientRect().left,
+            ).toBeGreaterThanOrEqual(icon.right);
+          if (size === '100%')
+            await expect(box('.challenge__value').top).toBeLessThan(
+              box('.challenge__name').bottom,
+            );
+        }
+        await expect(
+          overlappingTexts(canvasElement, '.challenge__main > span'),
+        ).toEqual([]);
       },
     ),
 };

@@ -63,44 +63,46 @@ export function ChallengeList({ challenges, month, today, done = {} }: Props) {
               <span className="challenge__icon">
                 <Icon aria-hidden="true" />
               </span>
-              <span className="challenge__name">{name}</span>
-              {c.done ? (
-                <>
-                  <span className="challenge__value challenge__value--done">
-                    <Check aria-hidden="true" />
-                    {t('streaks.challenges.done')}
-                  </span>
-                  {on && (
-                    <span className="challenge__sub">
-                      {t('streaks.challenges.done_on', { date: fmt(on) })}
+              <span className="challenge__main">
+                <span className="challenge__name">{name}</span>
+                {c.done ? (
+                  <>
+                    <span className="challenge__value challenge__value--done">
+                      <Check aria-hidden="true" />
+                      {t('streaks.challenges.done')}
                     </span>
-                  )}
-                </>
-              ) : c.key === 'profile' ? (
-                <>
-                  <ChevronRight
-                    className="challenge__value"
-                    aria-hidden="true"
-                  />
-                  <span className="challenge__sub">
-                    {t('streaks.challenges.profile_hint')}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="challenge__value" aria-hidden="true">
-                    {value}
-                  </span>
-                  <span className="challenge__bar">
-                    <ProgressBar
-                      value={c.value}
-                      max={c.target}
-                      label={name}
-                      valueText={value}
+                    {on && (
+                      <span className="challenge__sub">
+                        {t('streaks.challenges.done_on', { date: fmt(on) })}
+                      </span>
+                    )}
+                  </>
+                ) : c.key === 'profile' ? (
+                  <>
+                    <ChevronRight
+                      className="challenge__value"
+                      aria-hidden="true"
                     />
-                  </span>
-                </>
-              )}
+                    <span className="challenge__sub">
+                      {t('streaks.challenges.profile_hint')}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="challenge__value" aria-hidden="true">
+                      {value}
+                    </span>
+                    <span className="challenge__bar">
+                      <ProgressBar
+                        value={c.value}
+                        max={c.target}
+                        label={name}
+                        valueText={value}
+                      />
+                    </span>
+                  </>
+                )}
+              </span>
             </>
           );
           const cls = `challenge${c.done ? ' challenge--done' : ''}`;
