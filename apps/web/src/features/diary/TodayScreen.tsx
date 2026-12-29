@@ -75,6 +75,7 @@ import {
   QuickKcalSheet,
   type QuickEntry,
 } from '../../ui/QuickKcalSheet/QuickKcalSheet';
+import { useHeld } from '../../ui/useHeld';
 import { useCapture } from '../meals/CaptureContext';
 import { DropZone } from '../meals/DropZone';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
@@ -173,33 +174,38 @@ type ViewProps = {
 
 const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
 
+/** The phone's tiles and the desktop's drop zone. */
+const CAPTURE_BUTTONS = '.today__capture, .today__drop';
+
 /** Screen 2 «Today» (OCT-19 §2, D.1), states 2.1–2.7. */
-export function TodayView({
-  pull,
-  today,
-  meals,
-  drinks = [],
-  norm,
-  weekRemainingKcal,
-  highlight,
-  onOpen,
-  onSetNorm,
-  weight,
-  splitOffers,
-  offer,
-  water,
-  supplements,
-  ready,
-  waterOn = false,
-  onEditDrink,
-  aiOff = false,
-  units = 'metric',
-  onCopyDay,
-  onQuick,
-  ideas,
-  micros,
-  burned,
-}: ViewProps) {
+export function TodayView(live: ViewProps) {
+  // Data that comes while a capture button is pressed must not move it (OCT-1475).
+  const {
+    pull,
+    today,
+    meals,
+    drinks = [],
+    norm,
+    weekRemainingKcal,
+    highlight,
+    onOpen,
+    onSetNorm,
+    weight,
+    splitOffers,
+    offer,
+    water,
+    supplements,
+    ready,
+    waterOn = false,
+    onEditDrink,
+    aiOff = false,
+    units = 'metric',
+    onCopyDay,
+    onQuick,
+    ideas,
+    micros,
+    burned,
+  } = useHeld(live.today, live, CAPTURE_BUTTONS);
   const { t, locale } = useT();
   const desktop = useDesktop();
   const capture = useCapture();
