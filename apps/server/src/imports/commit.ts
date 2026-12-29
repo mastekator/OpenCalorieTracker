@@ -138,6 +138,13 @@ export async function commitMeals(
   const untomb = db.prepare(
     'DELETE FROM meal_tombstones WHERE user_id = ? AND client_id = ?',
   );
+  // For the same reason an offer of the old meal must not find the new one: it would restore into it.
+  const offersOf = db
+    .prepare('SELECT id FROM splits WHERE from_user = ? AND meal_client_id = ?')
+    .pluck();
+  const detachOffer = db.prepare(
+    "UPDATE splits SET meal_client_id = 'gone:' || id, rev = ? WHERE id = ?",
+  );
   const write = db.transaction((batch: [number, ImportMeal][]) => {
     const now = Date.now();
     for (const [n, m] of batch) {
@@ -184,6 +191,8 @@ export async function commitMeals(
         ),
       );
       untomb.run(userId, clientId);
+      for (const offer of offersOf.all(userId, clientId))
+        detachOffer.run(bumpRev(db, userId), offer);
     }
   });
 

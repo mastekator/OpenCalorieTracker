@@ -276,8 +276,7 @@ export function SplitOffers({
       busy.current.delete(split.id);
     }
   };
-  const openMeal = (clientId: string) =>
-    navigate(`/meal/${encodeURIComponent(clientId)}`);
+  const openMeal = (clientId: string) => navigate(`/meal/${clientId}`);
 
   // Not null: the ref tells focusNext that the screen is still open.
   if (!list.length && !news.length) return <div ref={root} hidden />;

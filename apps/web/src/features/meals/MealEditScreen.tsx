@@ -3662,7 +3662,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
           canRecalc
             ? (draft) =>
                 // Replace: the leave guard lets it pass, the draft rides along (OCT-62 grooming).
-                navigate(`/meal/${encodeURIComponent(clientId)}/recalc`, {
+                navigate(`/meal/${clientId}/recalc`, {
                   replace: true,
                   state: { draft } satisfies RecalcState,
                 })
@@ -3761,7 +3761,7 @@ export function MealRecalc({ clientId }: { clientId: string }) {
   const [, navigate] = useLocation();
   const [state] = useState(() => recalcState());
   if (meal === undefined) return null;
-  const to = `/meal/${encodeURIComponent(clientId)}`;
+  const to = `/meal/${clientId}`;
   // Reloaded without the draft, or no photo to read: back to the entry.
   if (!meal?.photo || !state) return <Redirect to={to} replace />;
   const go = (
