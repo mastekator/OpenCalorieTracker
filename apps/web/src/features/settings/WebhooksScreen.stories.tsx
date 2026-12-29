@@ -126,6 +126,43 @@ export const ListDesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 
+const phone = { viewport: { value: 'phone320' } };
+/** 320 px: every address wraps inside its row, one long unbroken part too (OCT-1485). */
+export const List320: Story = {
+  beforeEach: serve([
+    ...LIST,
+    hook(4, 'Long', `https://hooks.example.com/${'notification'.repeat(4)}`),
+  ]),
+  globals: phone,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(/hooks\.example\.com/);
+    const urls = [...canvasElement.querySelectorAll('.webhooks__url')];
+    await expect(urls).toHaveLength(4);
+    // CI runs stories in Chromium only, where automatic hyphens do not push the address out.
+    for (const url of urls)
+      await expect(getComputedStyle(url).hyphens).toBe('manual');
+    await expect(pastBox(canvasElement, '.webhooks__url')).toEqual([]);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+    await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
+  },
+};
+export const List320Russian: Story = {
+  ...List320,
+  globals: { ...phone, locale: 'ru' },
+};
+export const List320LargestText: Story = {
+  ...List320,
+  decorators: [largestText],
+};
+export const List320LargestTextDark: Story = {
+  ...List320LargestText,
+  globals: { ...phone, theme: 'dark' },
+};
+export const List320LargestTextRussian: Story = {
+  ...List320LargestText,
+  globals: { ...phone, locale: 'ru' },
+};
+
 const openNew: Story['play'] = async ({
   canvas,
   canvasElement,
@@ -152,7 +189,6 @@ export const Add: Story = {
 };
 export const AddDark: Story = { ...Add, ...dark };
 
-const phone = { viewport: { value: 'phone320' } };
 /** 320 px with large text (OCT-1481): the time and its switch go under the text, which takes the whole row. */
 export const Add320LargerText: Story = {
   ...Add,
