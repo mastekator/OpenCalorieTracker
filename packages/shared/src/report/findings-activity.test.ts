@@ -121,6 +121,20 @@ const reasons = (r: ReportDataV2) =>
 const reasonIds = (r: ReportDataV2) => reasons(r).map((x) => x.id);
 
 describe('activity findings (AC-4.2, AC-5.1)', () => {
+  it('a breakfast alone today takes away neither the item nor its step (OCT-1494)', () => {
+    const today = addDays(FROM, 6);
+    const r = report({
+      to: today,
+      today,
+      days: energy(300, 500, 6),
+      meals: [...eaten(1650, 100, 6), meal(today, 200)],
+    });
+    expect(Math.round(r.summary.average!.kcal)).toBe(1443);
+    expect(r.lowIntake).toBe(false);
+    expect(found(r)).toEqual(['activity.dropped']);
+    expect(r.activity?.step).toBeTruthy();
+  });
+
   it.each([
     ['dropped', 'lose', ['activity.dropped']],
     ['dropped', 'maintain', ['activity.dropped']],

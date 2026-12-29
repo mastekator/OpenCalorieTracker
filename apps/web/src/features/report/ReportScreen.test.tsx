@@ -68,7 +68,8 @@ const PROFILE = {
     deadline: null,
   },
 };
-vi.mock('../diary/useToday', () => ({ useToday: () => '2026-11-16' }));
+let today = '2026-11-16';
+vi.mock('../diary/useToday', () => ({ useToday: () => today }));
 let db: Db;
 beforeAll(async () => {
   db = await openUserDb(1);
@@ -150,6 +151,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetch);
   fetch.mockClear();
   localStorage.clear();
+  today = '2026-11-16';
   patch = {};
   settings = undefined;
   weighings = [];
@@ -924,6 +926,27 @@ describe('activity in a draft (OCT-1339)', () => {
     expect(await screen.findByText('Key takeaway')).toBeTruthy();
     expect(screen.queryByText(TEXT)).toBeNull();
     expect(document.querySelector('[data-section="activity"]')).toBeNull();
+  });
+
+  it('a breakfast alone today: the item stays, no low intake warning (OCT-1494)', async () => {
+    today = TO;
+    // The floor is 1200 kcal: 1300 a day, 1129 together with today.
+    periodMeals = Array.from({ length: 7 }, (_, i) => {
+      const m = meal(addDays(FROM, i));
+      const kcal = i < 6 ? 1300 : 100;
+      return { ...m, kcal, items: m.items.map((x) => ({ ...x, kcal })) };
+    });
+    await draft();
+    expect(await screen.findByText(/^Less movement than usual/)).toBeTruthy();
+    expect(screen.queryByText(/below the safe minimum/)).toBeNull();
+    cleanup();
+    periodMeals = periodMeals.map((m, i) =>
+      i < 6 ? { ...m, kcal: 1100 } : { ...m, kcal: 3000 },
+    );
+    await draft();
+    expect(
+      (await screen.findAllByText(/below the safe minimum/)).length,
+    ).toBeGreaterThan(0);
   });
 
   it('E-12: with the weight off a fast loss still forbids the step, as on the server', async () => {

@@ -414,3 +414,52 @@ describe('isLowIntake (AC-3.5)', () => {
   it('no days with meals is not low', () =>
     expect(isLowIntake(null, 'female')).toBe(false));
 });
+
+describe('lowIntake counts the finished days only (OCT-1494)', () => {
+  const week = (kcal: number, today: number | null) => [
+    ...[2, 3, 4, 5, 6, 7].map((d) => meal(`2026-11-0${d}`, kcal)),
+    ...(today === null ? [] : [meal('2026-11-08', today)]),
+  ];
+  it.each([
+    ['nothing today', 1650, null, false],
+    ['only a breakfast today', 1650, 200, false],
+    ['low, nothing today', 1400, null, true],
+    ['low, a breakfast today', 1400, 200, true],
+    ['low, a feast today', 1400, 4000, true],
+  ])('%s', (_, kcal, today, low) =>
+    expect(report({ meals: week(kcal, today) }).lowIntake).toBe(low),
+  );
+
+  it('the shown average keeps today', () => {
+    const kcal = (today: number, usual: number) =>
+      Math.round(report({ meals: week(usual, today) }).summary.average!.kcal);
+    expect(kcal(200, 1650)).toBe(1443);
+    expect(kcal(4000, 1400)).toBe(1771);
+  });
+
+  it('no finished day with meals is not low', () =>
+    expect(report({ meals: [meal('2026-11-08', 200)] }).lowIntake).toBe(false));
+
+  it('a past period counts all its days', () =>
+    expect(
+      report({ today: '2026-11-09', meals: week(1650, 200) }).lowIntake,
+    ).toBe(true));
+
+  it('uses the floor of the sex with "Activity" and "Profile" off', () => {
+    const low = (sex: 'male' | 'female') =>
+      report({
+        meals: week(1300, 200),
+        profile: false,
+        activity: null,
+        person: {
+          sex,
+          age: null,
+          heightCm: null,
+          weightKg: null,
+          activity: null,
+        },
+      }).lowIntake;
+    expect(low('female')).toBe(false);
+    expect(low('male')).toBe(true);
+  });
+});

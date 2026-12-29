@@ -9,7 +9,6 @@ import {
   buildReport,
   daysBetween,
   effectiveNorm,
-  isLowIntake,
   reportPlan,
   wholeMeals,
   withoutFalsePace,
@@ -332,15 +331,13 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     const data = buildReport(input);
     if (data.summary.daysWithMeals < REPORT_MIN_DAYS)
       throw new ApiError(422, 'report_too_few_days');
-    // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
-    data.lowIntake = isLowIntake(data.summary.average, rest.profile.sex);
     // What the provider would get; `generate` decides whether it may.
     const activity = activityForAi(data.activity, {
       energy: input.activity?.energy ?? [],
       from,
       to,
       today,
-      lowIntake: data.lowIntake,
+      lowIntake: !!data.lowIntake,
       withWeight: rest.useWeight,
     });
     return { data, hash, fingerprint, ...rest, activity };

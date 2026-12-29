@@ -191,12 +191,34 @@ describe('findings: meals', () => {
 
 describe('findings: gaps and good', () => {
   it('finds empty and underlogged days (< 50 % of the norm)', () => {
-    const r = report({ meals: days([999, 1000, 2000, 2000, 2000, 2000]) });
+    const r = report({
+      today: '2026-11-09',
+      meals: days([999, 1000, 2000, 2000, 2000, 2000]),
+    });
     expect(find(r, 'gap.empty')).toMatchObject({
       values: { count: 1, dates: ['2026-11-08'] },
     });
     expect(find(r, 'gap.partial')).toMatchObject({
       values: { count: 1, dates: ['2026-11-02'] },
+    });
+  });
+
+  it('leaves out today, which is not over; yesterday counts (OCT-1494)', () => {
+    const full = Array<number>(5).fill(2000);
+    for (const kcals of [full, [...full, 200], [...full, 0, 200]]) {
+      const r = report({
+        today: addDays(FROM, kcals.length === 5 ? 5 : kcals.length - 1),
+        meals: days(kcals).filter((m) => m.kcal > 0),
+      });
+      expect(find(r, 'gap.partial')).toBeUndefined();
+      expect(find(r, 'gap.empty')?.values).toEqual(
+        kcals.length === 7 ? { count: 1, dates: ['2026-11-07'] } : undefined,
+      );
+    }
+    const yesterday = report({ meals: days([...full, 200, 200]) });
+    expect(find(yesterday, 'gap.partial')?.values).toEqual({
+      count: 1,
+      dates: ['2026-11-07'],
     });
   });
 
