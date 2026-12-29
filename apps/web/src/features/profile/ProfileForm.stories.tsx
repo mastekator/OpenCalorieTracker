@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
   largerText,
+  largestText,
   pastBox,
   pastWindow,
   wrapped,
@@ -593,4 +594,59 @@ export const FatGoal320LargeTextRussian: Story = {
     await canvas.findByText('Уйдёт и безжировая масса');
     await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
   },
+};
+
+/** OCT-1433: the notice's text clear of its close button, the assistant button in its column, no sideways scroll. */
+const expectLargeTextFits = async (root: HTMLElement) => {
+  await waitFor(() =>
+    expect(root.querySelector('.profile__nowrap')).not.toBeNull(),
+  );
+  // The close button starts where the paragraph's column ends.
+  for (const box of ['.disclaimer p', '.profile__agent']) {
+    await expect(root.querySelector(box)).not.toBeNull();
+    await expect(pastBox(root, box)).toEqual([]);
+  }
+  const button = root.querySelector('.profile__agent .button')!;
+  await expect(pastBox(root, '.profile__agent .button')).toEqual([]);
+  await expect(button.scrollHeight).toBeLessThanOrEqual(button.clientHeight);
+  await expect(pastWindow(root, '.profile *')).toEqual([]);
+};
+// No locale: e2e/stories.spec.ts runs these in both languages.
+export const Filled320LargerTextPadded: Story = {
+  // The canvas padding grows with the text: a narrower column than in the app.
+  parameters: { layout: 'padded' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: ({ canvasElement }) => expectLargeTextFits(canvasElement),
+};
+export const Filled320LargestTextPadded: Story = {
+  ...Filled320LargerTextPadded,
+  decorators: [largestText],
+};
+/** The column as wide as in the app. */
+export const Filled320LargestText: Story = {
+  ...Filled320LargestTextPadded,
+  parameters: { layout: 'fullscreen' },
+};
+export const AdaptiveGoalChanged320LargestText: Story = {
+  ...Filled320LargestTextPadded,
+  args: AdaptiveGoalChanged.args,
+  play: async (context) => {
+    const { canvas, canvasElement } = context;
+    await AdaptiveGoalChanged.play!(context);
+    await canvas.findByRole('button', { name: /^(Recalculate|Пересчитать)$/ });
+    await expect(pastBox(canvasElement, '.profile__ask')).toEqual([]);
+    for (const button of canvasElement.querySelectorAll(
+      '.profile__ask .button',
+    ))
+      await expect(button.scrollHeight).toBeLessThanOrEqual(
+        button.clientHeight,
+      );
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};
+export const AdaptiveFatGoalChanged320LargestText: Story = {
+  ...Filled320LargestTextPadded,
+  args: AdaptiveFatGoalChanged.args,
+  play: AdaptiveFatGoalChanged.play,
 };

@@ -35,7 +35,9 @@
 /* The assistant button with its caption and offline reason: one group. */
 .profile__agent {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .profile__offline,
@@ -62,6 +64,17 @@
 
 .profile__nowrap {
   white-space: nowrap;
+}
+
+/* Large text on a narrow screen: the date tail is wider than the line, so it wraps before the date (OCT-1433). */
+.profile .list__footer:has(> .profile__nowrap) {
+  container: pace / inline-size;
+}
+
+@container pace (max-width: 10rem) {
+  .profile__nowrap {
+    white-space: normal;
+  }
 }
 
 .profile__warn {
@@ -206,11 +219,13 @@
 /* «Recalculate for the new goal?» under the goal group (ADR-0045 §3, OCT-590). */
 .profile__ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-accent-soft);
   font-size: var(--text-subhead-size);
+  overflow-wrap: anywhere;
 }
 
 .profile__ask-sub {
@@ -222,6 +237,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.profile__ask-acts > .button {
+  max-width: 100%;
 }
 
 /* OCT-150: dietary restrictions. */

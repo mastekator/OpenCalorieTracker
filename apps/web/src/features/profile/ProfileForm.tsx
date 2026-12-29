@@ -784,11 +784,17 @@ export function ProfileForm({
       paceText = <span className="profile__warn">{t('goal.overdue')}</span>;
     else if (pace.source === 'deadline' && profile.deadline)
       paceText = keepTail(
-        t('goal.pace', { ...params, date: shortDate(profile.deadline) }),
+        t('goal.pace', {
+          ...params,
+          date: shortDate(profile.deadline).replaceAll(' ', '\u00a0'),
+        }),
       );
     else if (pace.etaDate)
       paceText = keepTail(
-        t('goal.eta', { ...params, date: shortDate(pace.etaDate) }),
+        t('goal.eta', {
+          ...params,
+          date: shortDate(pace.etaDate).replaceAll(' ', '\u00a0'),
+        }),
       );
     else paceText = t('goal.rate', params);
   }

@@ -1,4 +1,5 @@
 .disclaimer {
+  container: disclaimer / inline-size;
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -17,6 +18,14 @@
 .disclaimer p {
   flex: 1;
   min-width: 0;
+}
+
+/* Large text on a narrow screen: a word can be wider than the text's column (OCT-1433). */
+@container disclaimer (max-width: 11rem) {
+  .disclaimer p {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 
 .disclaimer__hide {
