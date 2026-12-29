@@ -31,9 +31,20 @@
 }
 
 .supp-list__resume {
-  display: flex;
   align-items: center;
   padding-inline-end: var(--space-4);
+}
+
+/* Here the button is under the text (`.list-row__under`): the date may wrap, and so may a label wider than the row. */
+@container list (max-width: 19rem) {
+  .supp-list__until {
+    white-space: normal;
+  }
+
+  .supp-list__resume {
+    flex: 0 1 auto;
+    padding: 0 var(--space-4) var(--space-3);
+  }
 }
 
 .supp-list__disclaimer {

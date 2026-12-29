@@ -161,7 +161,7 @@ export function SupplementsList() {
                   </>
                 }
                 action={
-                  <span className="supp-list__resume">
+                  <span className="supp-list__resume list-row__under">
                     <Button
                       variant="tonal"
                       small

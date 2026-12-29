@@ -10,6 +10,8 @@ import type {
 } from '@oct/shared';
 import {
   brokenWords,
+  largerText,
+  largestText,
   largeText,
   pastBox,
   pastWindow,
@@ -372,6 +374,37 @@ export const PersonSharing: Story = {
   render: () => <PersonScreen id={1} />,
 };
 export const PersonSharingDark: Story = { ...PersonSharing, ...dark };
+
+/** 320 px with large text (OCT-1481): «Remove connection» wraps by words inside its card. */
+export const Person320LargerText: Story = {
+  ...PersonSharing,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvas, canvasElement, globals }) => {
+    const label = await canvas.findByText(tr(globals, 'people.remove'));
+    await expect(brokenWords(label)).toEqual([]);
+    await expect(pastBox(canvasElement, '.settings__logout .list-row')).toEqual(
+      [],
+    );
+    await expect(pastWindow(canvasElement, '.settings__logout *')).toEqual([]);
+  },
+};
+export const Person320LargerTextRussian: Story = {
+  ...Person320LargerText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const Person320LargestText: Story = {
+  ...Person320LargerText,
+  decorators: [largestText],
+};
+export const Person320LargestTextDark: Story = {
+  ...Person320LargestText,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+export const Person320LargestTextRussian: Story = {
+  ...Person320LargestText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
 
 /** The two directions are independent. */
 export const PersonNotSharing: Story = {
