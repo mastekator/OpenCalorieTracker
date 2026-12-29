@@ -274,6 +274,15 @@ for (const [name, id] of [
     'quick calories, five digits 200 %',
     'ui-quickkcalsheet--five-digits-320-largest-text',
   ],
+  // OCT-1483: a recipe step's photo row and the 13 digits of a barcode.
+  ['step photo 150 %', 'ui-stepeditorrow--photo-320-large-text'],
+  ['step photo 175 %', 'ui-stepeditorrow--photo-320-larger-text'],
+  ['step photo 200 %', 'ui-stepeditorrow--photo-320-largest-text'],
+  ['step without a photo 200 %', 'ui-stepeditorrow--no-photo-320-largest-text'],
+  ['step error 200 %', 'ui-stepeditorrow--error-320-largest-text'],
+  ['barcode 150 %', 'ui-manualdishsheet--barcode-320-large-text'],
+  ['barcode 175 %', 'ui-manualdishsheet--barcode-320-larger-text'],
+  ['barcode 200 %', 'ui-manualdishsheet--barcode-320-largest-text'],
   // OCT-1486: «Turn on» under a webhook's text, beside it only at 390 px with the default text size.
   ['webhooks', 'settings-webhooks--list-320'],
   ['webhooks 200 %', 'settings-webhooks--list-320-largest-text'],

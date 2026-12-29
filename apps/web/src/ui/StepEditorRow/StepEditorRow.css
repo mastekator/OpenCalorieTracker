@@ -46,11 +46,15 @@
 
 .step-editor-row__photo {
   display: flex;
+  /* Large text: the row runs on under the handle, then «Replace» goes under the photo (OCT-1483). */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  margin-inline-end: calc(-1 * var(--tap-min));
 }
 
 .step-editor-row__photo img {
+  flex: none;
   width: var(--meal-thumb-size);
   height: var(--meal-thumb-size);
   border-radius: var(--radius-md);
