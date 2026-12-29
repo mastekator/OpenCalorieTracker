@@ -7,10 +7,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.idea--dim {
-  opacity: 0.5;
-}
-
 .idea__name {
   margin: 0;
   overflow-wrap: anywhere;

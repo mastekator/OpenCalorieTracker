@@ -55,7 +55,7 @@ export const IdeasDark: Story = { globals: dark };
 export const IdeasDesktop: Story = { globals: desktop };
 export const IdeasDesktopDark: Story = { globals: { ...dark, ...desktop } };
 
-/** F: the wish changed — the ideas dim, «Update ideas» in the footer. */
+/** F: the wish changed — a note above the ideas, «Update ideas» in the footer. */
 export const Stale: Story = {
   args: {
     stale: true,
@@ -69,6 +69,22 @@ export const Stale: Story = {
   },
 };
 export const StaleDark: Story = { ...Stale, globals: dark };
+/** OCT-1502: the note on the narrowest phone with large text. */
+export const Stale320LargeText: Story = {
+  ...Stale,
+  globals: phone320,
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.ideas__block > [role="status"].ideas__hint',
+      '.ideas__block > .ideas__hint',
+    ),
+};
+export const Stale320LargeTextDark: Story = {
+  ...Stale320LargeText,
+  globals: { ...phone320, ...dark },
+};
 
 /** «More ideas» pressed: the shown ideas stay, the loader is under them (OCT-1345). */
 export const MoreLoading: Story = { args: { ai: { state: 'busy' } } };
@@ -338,7 +354,7 @@ export const OtherFridgeRu: Story = {
   globals: { ...phone320, locale: 'ru' },
 };
 
-/** Switched to the own one: the ideas of the other fridge dim under their own title, nothing is asked. */
+/** Switched to the own one: the ideas of the other fridge stay under their own title with a note, nothing is asked. */
 export const FridgeSwitched: Story = {
   args: {
     ...ANNA_FRIDGE.args,

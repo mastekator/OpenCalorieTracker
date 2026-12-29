@@ -55,15 +55,12 @@ export function LeftAfter({
 export function IdeaCard({
   idea,
   kcalOnly,
-  dim,
   onLog,
   onRecipe,
 }: {
   idea: MealIdea;
   /** The norm is kcal only: no P/F/C, no «Most protein» (E-3). */
   kcalOnly: boolean;
-  /** The form changed since: the idea is outdated until «Update ideas». */
-  dim?: boolean;
   /** «Log»: a meal draft of the idea (ADR-0054 §4). */
   onLog: () => void;
   /** «To recipes»: a recipe draft of the idea. */
@@ -73,8 +70,9 @@ export function IdeaCard({
   const r = (n: number) => num(Math.round(n));
   const missing = idea.ingredients.filter((i) => i.missing).map((i) => i.name);
   const named = idea.named;
+  const log = t(idea.servings > 1 ? 'ideas.log_serving' : 'ideas.log');
   return (
-    <article className={`idea${dim ? ' idea--dim' : ''}`}>
+    <article className="idea">
       <h3 className="idea__name">{idea.name}</h3>
       {named && (
         <span className="idea__badge">
@@ -136,10 +134,10 @@ export function IdeaCard({
         <Button
           variant="tonal"
           small
-          aria-label={t('ideas.log_label', { name: idea.name })}
+          aria-label={`${log}: ${idea.name}`}
           onClick={onLog}
         >
-          {t(idea.servings > 1 ? 'ideas.log_serving' : 'ideas.log')}
+          {log}
         </Button>
         <Button
           variant="plain"

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, within } from 'storybook/test';
 import { largerText, pastWindow } from '../../../.storybook/largeText';
 import type { Drink } from '@oct/shared';
 import { CustomDrinkSheet } from './CustomDrinkSheet';
@@ -86,6 +86,22 @@ export const EditDark: Story = { ...Edit, globals: dark };
 /** 3.5 offline: «Save» and «Delete drink» off, the reason above the button. */
 export const Offline: Story = { args: { drink: beer, online: false } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
+/** OCT-1502: every field is off, so the form itself is a Tab stop the arrow keys scroll. */
+export const OfflineScrolls: Story = {
+  ...Offline,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async () => {
+    const form = await within(document.body).findByRole('region');
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(form).toHaveFocus();
+  },
+};
+export const OfflineScrollsDark: Story = {
+  ...OfflineScrolls,
+  globals: { ...OfflineScrolls.globals, ...dark },
+};
 /** The server refused or the network dropped: the sheet stays with an error. */
 export const SaveError: Story = {
   args: { drink: beer, onSave: () => Promise.reject<void>(new Error('500')) },

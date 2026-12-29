@@ -8,8 +8,10 @@ import { viaKeyboard } from './keyboard';
 
 /** Set on a Sheet's scrolling content while it is a Tab stop itself (useScrollStop). */
 export const SCROLL_STOP = 'data-scroll-stop';
+// A hidden file input or a disabled radio with a tabindex can't take the focus: counted, it
+// would hold Tab on the item before it.
 export const FOCUSABLE =
-  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), [href], input:not(:disabled, [hidden]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"], :disabled)';
 
 // Safari (iOS and macOS) doesn't focus a button on click, so the opener would be
 // <body>: remember what was pressed last and return focus there instead.

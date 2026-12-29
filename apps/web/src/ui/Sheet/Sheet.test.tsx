@@ -146,6 +146,54 @@ describe('Sheet', () => {
       expect(screen.queryByRole('region')).toBeNull();
     });
 
+    // The browser refuses to focus these, jsdom does not always (OCT-1502).
+    it('a hidden file field and a disabled radio are no controls: the content is a stop', async () => {
+      render(
+        sheet(
+          <>
+            <button role="radio" aria-checked tabIndex={0} disabled>
+              Per 100 g
+            </button>
+            <input type="file" hidden />
+          </>,
+        ),
+        { wrapper: I18nProvider },
+      );
+      const region = await screen.findByRole('region', { name: 'Terms' });
+      const close = screen.getByRole('button', { name: 'Close' });
+      const done = screen.getByRole('button', { name: 'Done' });
+      expect([tab(), tab(), tab(), tab()]).toEqual([
+        close,
+        region,
+        done,
+        close,
+      ]);
+    });
+
+    it('Tab skips a hidden file field next to working ones', async () => {
+      render(
+        sheet(
+          <>
+            <button>Photo</button>
+            <input type="file" hidden />
+            <input aria-label="Name" />
+          </>,
+        ),
+        { wrapper: I18nProvider },
+      );
+      const photo = await screen.findByRole('button', { name: 'Photo' });
+      const name = screen.getByRole('textbox', { name: 'Name' });
+      const done = screen.getByRole('button', { name: 'Done' });
+      expect(screen.queryByRole('region')).toBeNull();
+      photo.focus();
+      expect([tab(), tab(), tab(true), tab(true)]).toEqual([
+        name,
+        done,
+        name,
+        photo,
+      ]);
+    });
+
     it('follows the content and keeps the focus in the sheet', async () => {
       const { rerender } = render(sheet(<p>Loading</p>), {
         wrapper: I18nProvider,

@@ -51,10 +51,6 @@
   color: var(--color-text);
 }
 
-.drink-entry__kcal s {
-  color: var(--color-text-disabled);
-}
-
 .drink-entry__fields {
   display: flex;
   flex-wrap: wrap;

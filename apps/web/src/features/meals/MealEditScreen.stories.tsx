@@ -1252,7 +1252,7 @@ export const DishWithPartsOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
       await canvas.findByRole('button', {
-        name: /^(Show questions|Показать вопросы)/,
+        name: /^(Ещё )?\d+ (more )?(question|вопрос)/,
       }),
     );
     await waitFor(() =>
@@ -1370,7 +1370,9 @@ const busy = (
 const LAST = /^(Looks like|Похоже на запись)/;
 const wholeShown: Story['play'] = async ({ canvas, canvasElement }) => {
   await canvas.findByRole('group', { name: LAST });
-  await canvas.findByRole('button', { name: /2 more questions|Ещё 2 вопроса/ });
+  await canvas.findByRole('button', {
+    name: /^(2 more questions|Ещё 2 вопроса): /,
+  });
   await expect(
     canvasElement.querySelectorAll('.dish-group__parts'),
   ).toHaveLength(0);

@@ -23,6 +23,21 @@ const show = async (idea: MealIdea) => {
   return (sel: string) => container.querySelector(sel)?.textContent ?? null;
 };
 
+describe('IdeaCard, «Log»', () => {
+  it.each([
+    ['en', FRIDGE_IDEA, 'Log a serving'],
+    ['en', IDEAS[0]!, 'Log'],
+    ['ru', FRIDGE_IDEA, 'Записать порцию'],
+    ['ru', IDEAS[0]!, 'Записать'],
+  ])('%s: its name starts with its text', async (locale, idea, text) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    await show(idea);
+    expect(
+      screen.getByRole('button', { name: `${text}: ${idea.name}` }).textContent,
+    ).toBe(text);
+  });
+});
+
 describe('IdeaCard, the named dish (ADR-0069 §5)', () => {
   it('scaled: «As you asked» instead of «Most protein», usual kcal rounded', async () => {
     const text = await show({ ...NAMED_IDEA, topProtein: true });

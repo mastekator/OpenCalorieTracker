@@ -166,7 +166,7 @@ export function DishGroupRow({
                   <button
                     type="button"
                     className="dish-group__asks"
-                    aria-label={t('edit.group.asks_label', { n: questions })}
+                    aria-label={`${asks}: ${dish.name}`}
                     onClick={onQuestions}
                   >
                     <Sparkle aria-hidden="true" />
