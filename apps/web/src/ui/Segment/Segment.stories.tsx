@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import {
   checkSegments,
+  checkSteadySegment,
   largerText,
   largestText,
   largeText,
@@ -127,6 +128,7 @@ const wordsLarge = (size: typeof largerText, globals = {}): Story => ({
       expect(canvasElement.querySelectorAll('.segment__option').length).toBe(4),
     );
     await checkSegments(canvasElement);
+    await checkSteadySegment(canvasElement);
   },
 });
 const en = { locale: 'en' };

@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactNode } from 'react';
-import { expect, fireEvent, waitFor } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 
 /** Root font at `size`, as with large text in the browser; reset on leaving the story. */
 function LargeText({ size, children }: { size: string; children: ReactNode }) {
@@ -280,4 +280,16 @@ export const checkSegments = async (root: HTMLElement) => {
     ...root.querySelectorAll('.sheet__body'),
   ])
     await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+};
+
+/** Selecting each option in turn never moves an option to another place (OCT-1482). */
+export const checkSteadySegment = async (root: HTMLElement) => {
+  const options = [...root.querySelectorAll<HTMLElement>('.segment__option')];
+  const tops = () => options.map((o) => Math.round(o.offsetTop));
+  const before = tops();
+  for (const option of options) {
+    await userEvent.click(option);
+    await waitFor(() => expect(option).toHaveAttribute('aria-checked', 'true'));
+    await expect(tops()).toEqual(before);
+  }
 };

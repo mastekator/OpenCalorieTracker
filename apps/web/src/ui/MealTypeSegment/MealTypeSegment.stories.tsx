@@ -4,6 +4,7 @@ import { mealTypeAt, type MealType } from '@oct/shared';
 import { expect, waitFor } from 'storybook/test';
 import {
   checkSegments,
+  checkSteadySegment,
   largerText,
   largestText,
 } from '../../../.storybook/largeText';
@@ -55,6 +56,7 @@ const large = (size: typeof largerText, globals = {}): Story => ({
       expect(canvasElement.querySelectorAll('.segment__option').length).toBe(4),
     );
     await checkSegments(canvasElement);
+    await checkSteadySegment(canvasElement);
   },
 });
 export const Narrow320LargerText = large(largerText, { locale: 'en' });

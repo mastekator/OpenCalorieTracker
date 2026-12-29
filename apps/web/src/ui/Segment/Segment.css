@@ -53,19 +53,24 @@
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+.segment__option[aria-checked='true'] {
+  background: var(--color-segment-selected);
+  font-weight: var(--text-headline-weight);
+  color: var(--color-text);
+  box-shadow: var(--shadow-segment);
+}
+
 /* Large text on a small phone: a word may be wider than half the control. Two in a row
    while they fit, else the next one starts a new row instead of covering its neighbour (OCT-1482). */
 @container segment (max-width: 12em) {
   .segment__option {
     flex-basis: 40%;
   }
-}
 
-.segment__option[aria-checked='true'] {
-  background: var(--color-segment-selected);
-  font-weight: var(--text-headline-weight);
-  color: var(--color-text);
-  box-shadow: var(--shadow-segment);
+  /* No bold: a wider selected word would move the options to other rows under the finger. */
+  .segment__option[aria-checked='true'] {
+    font-weight: var(--text-caption-weight);
+  }
 }
 
 .segment__option:disabled {
