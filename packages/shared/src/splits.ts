@@ -20,7 +20,11 @@ export const splitInputSchema = z
     clientId: z.uuid(),
     /** The user's own link, `Person.id`. */
     personId: z.number().int().positive(),
-    mealClientId: z.uuid(),
+    /** An imported meal has the number the import gave it. */
+    mealClientId: z.union([
+      z.uuid(),
+      z.string().regex(/^import:\d{1,15}:\d{1,15}$/),
+    ]),
     /** `editRev` of the meal the user sees; any other version is a conflict. */
     baseRev: z.number().int().nonnegative(),
     /** The only dish to split: the position of a row, or all parts of a dish (ADR-0084 §8);
