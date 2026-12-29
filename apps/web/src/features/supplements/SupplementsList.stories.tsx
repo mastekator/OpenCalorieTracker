@@ -7,6 +7,7 @@ import {
   largestText,
   pastBox,
   pastWindow,
+  textRect,
 } from '../../../.storybook/largeText';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -151,6 +152,57 @@ export const Narrow320LongNamesLargestText: Story = {
 };
 export const Narrow320LongNamesLargestTextRu: Story = {
   ...Narrow320LongNamesLargestText,
+  globals: { ...phone, ...ru },
+};
+
+/** 320 px (OCT-1484): a short name is whole between the handle and the arrow; long ones wrap inside the row. */
+const besideHandle: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findByText(WORD_40);
+  const rows = canvasElement.querySelectorAll(
+    '.list__item:has(> .list-row__lead)',
+  );
+  await expect(rows).toHaveLength(4);
+  for (const row of rows) {
+    const box = (selector: string) =>
+      row.querySelector(selector)!.getBoundingClientRect();
+    const label = row.querySelector('.list-row__label')!;
+    const chevron = box('.list-row__chevron');
+    await expect(box('.list-row__lead').width).toBeGreaterThanOrEqual(44);
+    await expect(box('.list-row__lead').height).toBeGreaterThanOrEqual(44);
+    await expect(textRect(label).right).toBeLessThanOrEqual(chevron.left + 0.5);
+    // On the name's line, not under it.
+    await expect(chevron.top).toBeLessThan(box('.list-row__label').bottom);
+    if (/^(Magnesium|Магний)$/.test(label.firstChild!.textContent!))
+      await expect(brokenWords(label)).toEqual([]);
+  }
+  await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+  await expect(pastWindow(canvasElement, '.supp-list *')).toEqual([]);
+};
+export const Narrow320HandleLargerText: Story = {
+  globals: phone,
+  decorators: [largerText],
+  beforeEach: seed([
+    supp(1, 'Magnesium'),
+    supp(2, 'Магний'),
+    supp(3, NAME_80),
+    supp(4, WORD_40),
+  ]),
+  play: besideHandle,
+};
+export const Narrow320HandleLargerTextRu: Story = {
+  ...Narrow320HandleLargerText,
+  globals: { ...phone, ...ru },
+};
+export const Narrow320HandleLargestText: Story = {
+  ...Narrow320HandleLargerText,
+  decorators: [largestText],
+};
+export const Narrow320HandleLargestTextDark: Story = {
+  ...Narrow320HandleLargestText,
+  globals: { ...phone, ...dark },
+};
+export const Narrow320HandleLargestTextRu: Story = {
+  ...Narrow320HandleLargestText,
   globals: { ...phone, ...ru },
 };
 

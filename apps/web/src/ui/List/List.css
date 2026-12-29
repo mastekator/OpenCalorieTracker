@@ -352,6 +352,12 @@
   .list-row__label:lang(en) {
     hyphens: manual;
   }
+
+  /* Beside a drag handle a short name («Magnesium» at 200 %) needs the room of the gap and of half the end padding (OCT-1484). */
+  .list-row__lead + .list-row {
+    column-gap: 0;
+    padding-inline-end: var(--space-2);
+  }
 }
 
 /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):
