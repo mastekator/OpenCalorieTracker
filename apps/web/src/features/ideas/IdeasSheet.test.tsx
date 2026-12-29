@@ -8,6 +8,9 @@ import { IdeasSheet } from './IdeasSheet';
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
 
+const OUTDATED =
+  'Your request has changed. These ideas are for the previous one.';
+
 const show = (props: Partial<ComponentProps<typeof IdeasSheet>> = {}) => {
   const onLog = vi.fn();
   render(
@@ -235,7 +238,9 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       screen.getByText('AI ideas · one meal, from your foods'),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: `Log: ${FRIDGE_IDEA.name}` }),
+      screen.getByRole('button', {
+        name: `Log a serving: ${FRIDGE_IDEA.name}`,
+      }),
     );
     expect(screen.getByText('Log a serving')).toBeTruthy();
     expect(onLogIdea).toHaveBeenCalledWith(FRIDGE_IDEA);
@@ -261,18 +266,30 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(screen.queryByRole('button', { name: 'Add foods' })).toBeNull();
   });
 
-  it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {
+  it('stale ideas get a note, «Update ideas» and Return in the wish ask again', async () => {
     const onUpdate = vi.fn();
     show({ ai: { state: 'ok' }, ideas: IDEAS, stale: true, onUpdate });
-    expect((await screen.findAllByRole('article'))[0]!.className).toContain(
-      'idea--dim',
-    );
+    const note = await screen.findByText(OUTDATED);
+    expect(note.getAttribute('role')).toBe('status');
+    expect(note.className).toBe('ideas__hint');
     expect(screen.queryByRole('button', { name: 'More ideas' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Wish' }), {
       key: 'Enter',
     });
     expect(onUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['fresh ideas', { ideas: IDEAS }],
+    ['no ideas yet', { ideas: [], stale: true }],
+    ['updating', { ideas: [], ai: { state: 'busy' as const } }],
+  ])('%s: no note about the previous request', async (_, props) => {
+    show({ ai: { state: 'ok' }, ...props });
+    await screen.findByRole('region', { name: 'AI ideas' });
+    expect(screen.queryByText(OUTDATED)).toBeNull();
+    for (const line of screen.getAllByRole('status'))
+      expect(!line.textContent).toBe(line.className === 'sr-only');
   });
 
   it.each([
@@ -360,8 +377,10 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
     return (next: typeof props) => rerender(ui({ ...props, ...next }));
   };
   const more = () => screen.getByRole('button', { name: 'More ideas' });
+  // The last one: the note about outdated ideas comes before the cards.
   const said = () =>
-    screen.getAllByRole('status').find((e) => e.tagName === 'P')!.textContent;
+    screen.getAllByRole('status').findLast((e) => e.tagName === 'P')!
+      .textContent;
 
   it('loading: the ideas can be logged, «More ideas» keeps the focus and does nothing; then says how many came', async () => {
     const onMore = vi.fn();

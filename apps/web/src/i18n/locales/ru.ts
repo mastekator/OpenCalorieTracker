@@ -3746,6 +3746,7 @@ const ru: DeepPartial<typeof en> = {
     most_protein: 'Больше всего белка',
     more: 'Ещё варианты',
     update: 'Обновить идеи',
+    outdated: 'Условия изменились. Это идеи для прежних.',
     added: {
       one: 'Добавлена {count} идея',
       few: 'Добавлены {count} идеи',
@@ -3898,7 +3899,6 @@ const ru: DeepPartial<typeof en> = {
         many: 'Ещё {count} вопросов',
         other: 'Ещё {count} вопроса',
       },
-      asks_label: 'Показать вопросы о частях: {n}',
       what: 'Что это?',
       last_when: 'Похоже на {date}',
       last_what: '{weight}\u00a0· {kcal}\u00a0ккал',
