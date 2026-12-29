@@ -23,7 +23,7 @@
 }
 
 /* Large text on a narrow screen: «Log» goes under the dish, or its badge breaks mid-word (OCT-1500). */
-@container list (max-width: 10rem) {
+@container list (max-width: 12rem) {
   .ideas .list__item--action {
     flex-wrap: wrap;
   }

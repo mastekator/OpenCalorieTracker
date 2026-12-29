@@ -20,9 +20,15 @@
 
 .install-sheet__steps li {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3);
   counter-increment: install-step;
+}
+
+/* Beside the number while its longest word fits, else under it: «Поделиться» at 320 px, 200 % (OCT-1500). */
+.install-sheet__steps li > span {
+  flex: 1 1 min-content;
 }
 
 .install-sheet__steps li::before {
