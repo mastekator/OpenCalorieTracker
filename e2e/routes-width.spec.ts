@@ -14,7 +14,7 @@ import {
   REPORT_LIST,
   REVIEW_V2,
 } from '../apps/web/src/features/report/fixtures';
-import { WIDTH_ADMIN } from './app';
+import { WIDTH_ADMIN, WIDTH_TZ } from './app';
 import { expectFitsWidth } from './width';
 
 // The service worker would answer the API itself, past page.route.
@@ -29,6 +29,10 @@ const NOTE = `${LONG}. ${LONG}.`;
 const HOST = `${'calories'.repeat(5)}.${'kitchen'.repeat(6)}.example.com`;
 const MODEL = 'm'.repeat(80);
 const DAY_MS = 86_400_000;
+
+// The days and offsets below are those of the browser. Only in the worker, which runs no other
+// project: the main process hands its env to all of them.
+if (process.env.TEST_WORKER_INDEX) process.env.TZ = WIDTH_TZ;
 
 /** A local day, `ago` days back. */
 const day = (ago: number) =>
@@ -881,7 +885,11 @@ test.describe('every screen fits the window', () => {
             });
           }),
       );
-      await page.request.delete(`/api/meals/${id}`);
+      // With a body: the server refuses a bare DELETE without an Origin (CSRF).
+      const removed = await page.request.delete(`/api/meals/${id}`, {
+        data: {},
+      });
+      expect.soft(removed.ok(), 'meal removed').toBe(true);
       expect(outside, 'lines outside their column').toEqual([]);
     });
 
@@ -1006,9 +1014,13 @@ test.describe('every screen fits the window', () => {
           await page.request.put(`/api/weighings/${day(ago)}`, {
             data: { weightKg: 80 + ago },
           });
-        for (const ago of weighed)
-          await page.request.delete(`/api/weighings/${day(ago)}`);
-        for (const id of meals) await page.request.delete(`/api/meals/${id}`);
+        for (const path of [
+          ...weighed.map((ago) => `weighings/${day(ago)}`),
+          ...meals.map((id) => `meals/${id}`),
+        ]) {
+          const res = await page.request.delete(`/api/${path}`, { data: {} });
+          expect.soft(res.ok(), `${path} removed`).toBe(true);
+        }
       }
     });
 
