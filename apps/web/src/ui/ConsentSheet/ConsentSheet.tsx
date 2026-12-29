@@ -11,9 +11,16 @@ import { Sheet } from '../Sheet/Sheet';
 import '../BarcodeConsentSheet/BarcodeConsentSheet.css';
 import './ConsentSheet.css';
 
-/** What the action that asked sends: a photo, the goal chat, recipe/dish text, a recipe check, meal ideas (from the fridge). */
+/** What the action that asked sends: a photo, the goal chat, recipe/dish text, a refinement with the photo, a recipe check, meal ideas (from the fridge). */
 export type ConsentWhat =
-  'photo' | 'agent' | 'text' | 'check' | 'ideas' | 'fridge' | 'report';
+  | 'photo'
+  | 'agent'
+  | 'text'
+  | 'refine'
+  | 'check'
+  | 'ideas'
+  | 'fridge'
+  | 'report';
 
 type Props = {
   open: boolean;
