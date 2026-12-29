@@ -215,7 +215,7 @@ export function WebhookScreen({ id }: { id: string }) {
           action={
             <button
               type="button"
-              className="list-row__action"
+              className="list-row__action list-row__under"
               disabled={off}
               aria-label={t('integr.webhooks.rotate_label')}
               onClick={() => setAsking('rotate')}

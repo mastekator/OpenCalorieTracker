@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
   brokenWords,
+  checkUnderText,
   largerText,
   largestText,
   pastBox,
@@ -66,6 +67,13 @@ const serve =
         });
       if (url.startsWith('/api/webhooks')) {
         if ((init?.method ?? 'GET') === 'GET') return Response.json(list);
+        if (init?.method === 'PATCH')
+          return Response.json({
+            ...list.find((w) => url.endsWith(`/${w.id}`)),
+            ...JSON.parse(String(init.body)),
+            disabledReason: null,
+            failStreak: 0,
+          });
         if (error)
           return Response.json({ error: { code: error } }, { status: 400 });
         return Response.json(
@@ -126,12 +134,22 @@ export const ListDesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 
+/** The longest name, 60 characters, with one word of 40. */
+const LONG_NAME = `Hall ${'notification'.repeat(3)}hook and the lamp 2`;
 const phone = { viewport: { value: 'phone320' } };
-/** 320 px: every address wraps inside its row, one long unbroken part too (OCT-1485). */
+/** 320 px: every address wraps inside its row, one long unbroken part too (OCT-1485). «Turn on» goes under
+    the text, which takes the whole row; at 390 px and the default text size it stays beside it (OCT-1486). */
 export const List320: Story = {
   beforeEach: serve([
     ...LIST,
-    hook(4, 'Long', `https://hooks.example.com/${'notification'.repeat(4)}`),
+    hook(
+      4,
+      LONG_NAME,
+      `https://hooks.example.com/${'notification'.repeat(4)}`,
+      {
+        enabled: false,
+      },
+    ),
   ]),
   globals: phone,
   play: async ({ canvas, canvasElement }) => {
@@ -144,6 +162,7 @@ export const List320: Story = {
     await expect(pastBox(canvasElement, '.webhooks__url')).toEqual([]);
     await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
     await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
+    await checkUnderText(canvasElement, 2);
   },
 };
 export const List320Russian: Story = {
@@ -161,6 +180,26 @@ export const List320LargestTextDark: Story = {
 export const List320LargestTextRussian: Story = {
   ...List320LargestText,
   globals: { ...phone, locale: 'ru' },
+};
+
+/** Tab goes from the row to its «Turn on»; the button turns that webhook on and leaves the other off (OCT-1486). */
+export const TurnOn320LargestText: Story = {
+  ...List320LargestText,
+  play: async ({ canvas, canvasElement, globals, userEvent }) => {
+    const button = await canvas.findByRole('button', {
+      name: tr(globals, 'integr.webhooks.turn_on_label', { name: 'n8n' }),
+    });
+    const row = button.previousElementSibling as HTMLElement;
+    row.focus();
+    await userEvent.tab();
+    await expect(button).toHaveFocus();
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.list-row__under')).toHaveLength(
+        1,
+      ),
+    );
+  },
 };
 
 const openNew: Story['play'] = async ({
