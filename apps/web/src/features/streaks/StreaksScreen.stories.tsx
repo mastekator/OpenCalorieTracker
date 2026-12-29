@@ -1,6 +1,11 @@
 import { Info } from 'lucide-react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { pastWindow, largerText } from '../../../.storybook/largeText';
+import {
+  checkWords,
+  largerText,
+  largestText,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
@@ -184,4 +189,23 @@ export const Running320LargeText: Story = {
 export const Running320LargeTextRussian: Story = {
   ...Running320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** OCT-1503: the week's days take two rows when seven do not fit in one. */
+export const Days320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement,
+      '.streak__day span',
+      '.streak__day, .streak__days',
+      async (size) => {
+        const tops = [...canvasElement.querySelectorAll('.streak__day')].map(
+          (day) => Math.round(day.getBoundingClientRect().top),
+        );
+        await expect(new Set(tops).size).toBeLessThanOrEqual(
+          size === '100%' ? 1 : 2,
+        );
+      },
+    ),
 };

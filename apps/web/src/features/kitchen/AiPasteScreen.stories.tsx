@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn } from 'storybook/test';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { ApiError } from '../../api/client';
 import { AiPasteView } from './AiPasteScreen';
 
@@ -61,3 +62,16 @@ export const QuotaDark: Story = { ...quota('server'), globals: dark };
 export const QuotaOwnKey: Story = quota('own_key');
 /** Offline «Parse» is disabled; the app's offline bar says why. */
 export const Offline: Story = { args: { online: false }, play: typed };
+/** OCT-1503: the field, the counter and «Parse» stay inside the screen at every text size. */
+export const Typed320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async (context) => {
+    await typed(context);
+    await checkWords(
+      context.canvasElement,
+      '.ai-paste__label, .ai-paste__hint span, .ai-paste__sent, .ai-paste .button',
+      '.ai-paste',
+    );
+  },
+};

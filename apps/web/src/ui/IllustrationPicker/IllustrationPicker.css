@@ -38,10 +38,14 @@
 }
 
 .illo-picker__actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Equal; with large text on a narrow screen one under the other (OCT-1503). */
+.illo-picker__actions .button {
+  flex: 1;
 }
 
 .illo-picker__actions .button svg {

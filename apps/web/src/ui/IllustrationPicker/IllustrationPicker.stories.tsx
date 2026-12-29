@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fn } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { IllustrationId } from '@oct/shared';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { Button } from '../Button/Button';
 import { IllustrationPicker } from './IllustrationPicker';
 
@@ -98,4 +99,15 @@ export const Desktop: Story = {
 };
 export const DesktopDark: Story = {
   globals: { locale: 'ru', theme: 'dark', viewport: { value: 'desktop' } },
+};
+/** OCT-1503: with large text the photo buttons go one under the other. */
+export const Actions320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.illo-picker__actions .button',
+      '.illo-picker__actions, .illo-picker__actions .button',
+    ),
 };

@@ -12,6 +12,7 @@ import { openUserDb } from '../../data/db';
 import {
   brokenWords,
   checkStates,
+  checkWideWords,
   largestText,
   largeText,
   pastBox,
@@ -202,6 +203,20 @@ export const NameDoubleDark: Story = inDark(NameDouble);
 export const NameLongLargeText: Story = {
   ...NameLong,
   decorators: [largeText],
+};
+/** OCT-1503: «Клетчатка и микроэлементы» moves «микроэлементы» to its own line while it fits there. */
+export const MicrosName320LargeText: Story = {
+  ...User,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement, globals }) => {
+    const name = await canvas.findByText(tr(globals, 'settings.micros.switch'));
+    for (const size of ['100%', '125%', '150%', '200%']) {
+      document.documentElement.style.fontSize = size;
+      await checkWideWords(name);
+      await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+    }
+  },
 };
 /** The sheet with the current name in it. */
 export const NameEdit: Story = {

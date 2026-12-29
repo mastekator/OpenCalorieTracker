@@ -68,6 +68,17 @@
   list-style: none;
 }
 
+/* Large text on a narrow screen: seven day names do not fit in a line, so four and three (OCT-1503). */
+.streak {
+  container: streak / inline-size;
+}
+
+@container streak (max-width: 10rem) {
+  .streak__days {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 .streak__day {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,6 @@
 .ai-paste {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   align-content: start;
 }
@@ -40,12 +41,18 @@
   line-height: var(--text-footnote-lh);
 }
 
+/* The counter goes under the hint when the hint's longest word needs its room (OCT-1503). */
 .ai-paste__hint {
-  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.ai-paste__hint span:first-child {
+  flex: 1 1 min-content;
 }
 
 .ai-paste__hint span:last-child {
   flex: none;
+  margin-inline-start: auto;
   white-space: nowrap;
 }
 

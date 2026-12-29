@@ -256,7 +256,9 @@ export function SetupScreen({
     return (
       <div className="setup">
         {header(2)}
-        <h1 className="setup__title">{t('setup.wizard.admin.title')}</h1>
+        <h1 className="setup__title setup__title--admin">
+          {t('setup.wizard.admin.title')}
+        </h1>
         <p className="setup__lead">{t('setup.wizard.admin.lead')}</p>
         <RegisterForm
           kind="setup"

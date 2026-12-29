@@ -409,7 +409,9 @@ export function SettingsScreen({
               />
             }
           >
-            {t('settings.micros.switch')}
+            <span className="settings__micros">
+              {t('settings.micros.switch')}
+            </span>
           </ListRow>
         </List>
 

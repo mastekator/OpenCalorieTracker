@@ -118,6 +118,27 @@ export const checkWords = async (
   }
 };
 
+/** A word of `el` breaks only when it is wider than the whole line, and with a hyphen;
+    English breaks at any letter, WebKit lets it run past the edge otherwise (OCT-1503). */
+export const checkWideWords = async (el: HTMLElement) => {
+  const width = (word: string) => {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position: absolute; white-space: nowrap';
+    probe.textContent = word;
+    el.append(probe);
+    const { width } = probe.getBoundingClientRect();
+    probe.remove();
+    return width;
+  };
+  const line = el.getBoundingClientRect().width;
+  const broken = brokenWords(el);
+  await expect(broken.filter((word) => width(word) <= line)).toEqual([]);
+  // The style itself too: a browser without a hyphenation dictionary passes otherwise.
+  await expect(getComputedStyle(el).hyphens).toBe(
+    broken.length && document.documentElement.lang === 'ru' ? 'auto' : 'manual',
+  );
+};
+
 /** The `count` text buttons in `root` are under their rows, which take the whole width of the card;
     at 390 px with the default text size they stay beside (OCT-1486). */
 export const checkUnderText = async (root: HTMLElement, count: number) => {

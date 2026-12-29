@@ -327,6 +327,15 @@ for (const [name, id] of [
   ['own dish badges', 'ideas-ideassheet--own-badges-320-large-text'],
   ['hidden recipe badge', 'ui-reciperow--hidden-320-large-text'],
   ['no ingredients badge', 'ui-reciperow--no-ingredients-320-large-text'],
+  // OCT-1503: the audit's large-text places, from 100 to 200 %.
+  ['setup, all set', 'app-setupscreen--ready-320-large-text'],
+  ['setup, admin account', 'app-setupscreen--admin-320-large-text'],
+  ['recipe from text', 'screens-kitchen-aipastescreen--typed-320-large-text'],
+  ['streak days', 'week-streaks-streaksscreen--days-320-large-text'],
+  ['dish picture buttons', 'ui-illustrationpicker--actions-320-large-text'],
+  ['AI settings buttons', 'ui-aisettingsform--checking-320-large-text'],
+  ['profile dates', 'screens-profile--dates-320-large-text'],
+  ['micros setting name', 'settings-screens--micros-name-320-large-text'],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])
