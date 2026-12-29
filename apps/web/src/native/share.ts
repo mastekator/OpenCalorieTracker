@@ -10,6 +10,8 @@ const base64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+const canceled = (err: unknown) => (err as Error).message === 'Share canceled';
+
 /**
  * Hands files to the system share menu in the app (OCT-972): the WebView neither downloads
  * `blob:` links nor, on Android, has Web Share. False when the user closes the menu.
@@ -49,7 +51,22 @@ export async function nativeShare(files: File[]) {
     return true;
   } catch (err) {
     await clean();
-    if ((err as Error).message === 'Share canceled') return false;
+    if (canceled(err)) return false;
+    throw err;
+  }
+}
+
+/** The same menu for a link or a text (OCT-1501). True only when an app took it. */
+export async function nativeShareText(
+  message: { url: string } | { text: string },
+) {
+  if (import.meta.env.MODE !== 'native') return false;
+  const { Share } = await import('@capacitor/share');
+  try {
+    // Android resolves with no app when the menu is closed after a trip to the background.
+    return !!(await Share.share(message)).activityType;
+  } catch (err) {
+    if (canceled(err)) return false;
     throw err;
   }
 }
