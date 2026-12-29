@@ -10,6 +10,16 @@ export const WIDTH_ADMIN = {
   password: ADMIN.password,
 };
 
+/**
+ * The time zone of routes-width.spec.ts, its browser and its server: 12:xx when the run starts, so
+ * no midnight falls between the seeding and a test. Kept in the env: the workers, and those started
+ * for a retry, take the zone of the run. POSIX sign: Etc/GMT-12 is UTC+12.
+ */
+export const WIDTH_TZ = (process.env.E2E_WIDTH_TZ ??= (() => {
+  const west = new Date().getUTCHours() - 12;
+  return `Etc/GMT${west < 0 ? '' : '+'}${west}`;
+})());
+
 /** A name of its own per attempt: a retry or a repeat meets what the earlier one left on the server. */
 export const unique = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
 
