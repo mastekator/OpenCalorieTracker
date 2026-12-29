@@ -75,7 +75,8 @@ export const pastBox = (root: HTMLElement, box: string) =>
 
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
-  const text = el.firstChild!;
+  // An icon may come first, as in a button.
+  const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
   const broken: string[] = [];
   for (const m of text.textContent!.matchAll(/\S+/g)) {
     const range = document.createRange();
@@ -291,5 +292,38 @@ export const checkSteadySegment = async (root: HTMLElement) => {
     await userEvent.click(option);
     await waitFor(() => expect(option).toHaveAttribute('aria-checked', 'true'));
     await expect(tops()).toEqual(before);
+  }
+};
+
+/** Each state's icon is at the first line of its text, which does not reach under the chevron;
+    the state takes the room up to the chevron, and its words are whole with the default text size (OCT-1488). */
+export const checkStates = async (root: HTMLElement) => {
+  const states = [
+    ...root.querySelectorAll('.settings__status > .integration-status'),
+  ];
+  await expect(states).not.toEqual([]);
+  for (const state of states) {
+    const icon = state.firstElementChild!.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(state.lastChild!);
+    const lines = [...text.getClientRects()];
+    const middle = icon.top + icon.height / 2;
+    await expect(middle).toBeGreaterThan(lines[0]!.top);
+    await expect(middle).toBeLessThan(lines[0]!.bottom);
+    await expect(icon.right).toBeLessThanOrEqual(lines[0]!.left);
+    const chevron = state
+      .closest('.list-row')!
+      .querySelector('.list-row__chevron')!
+      .getBoundingClientRect();
+    await expect(
+      Math.max(...lines.map((line) => line.right)),
+    ).toBeLessThanOrEqual(chevron.left + 0.5);
+    // Whether «Выключено» fits with large text depends on the machine's font, the room it gets does not.
+    await expect(state.getBoundingClientRect().right).toBeCloseTo(
+      chevron.left,
+      0,
+    );
+    if (!document.documentElement.style.fontSize)
+      await expect(brokenWords(state)).toEqual([]);
   }
 };

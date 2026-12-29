@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { within } from 'storybook/test';
-import { checkUnderText, largestText } from '../../../.storybook/largeText';
+import { expect, within } from 'storybook/test';
+import {
+  brokenWords,
+  checkUnderText,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import type { MeResponse, Webhook, WebhookDelivery } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
@@ -116,7 +121,7 @@ export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
 };
 
-/** 320 px: «Rotate» goes under the secret's text (OCT-1486). */
+/** 320 px: «Rotate» goes under the secret's text (OCT-1486); «Send test» and «Edit» stay in the column, their words whole (OCT-1488). */
 export const Default320: Story = {
   ...Default,
   globals: { viewport: { value: 'phone320' } },
@@ -125,6 +130,10 @@ export const Default320: Story = {
       name: tr(globals, 'integr.webhooks.rotate_label'),
     });
     await checkUnderText(canvasElement, 1);
+    await expect(pastBox(canvasElement, '.webhook__actions')).toEqual([]);
+    const buttons = canvasElement.querySelectorAll('.webhook__actions .button');
+    await expect(buttons).toHaveLength(2);
+    for (const button of buttons) await expect(brokenWords(button)).toEqual([]);
   },
 };
 export const Default320LargestText: Story = {

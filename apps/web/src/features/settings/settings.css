@@ -64,6 +64,20 @@
   margin-block-start: var(--space-1);
 }
 
+/* A long state wraps beside its icon, which stays at the first line (OCT-1488). */
+.settings__status > .integration-status {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.settings__status > .integration-status > .integration-status__lock {
+  margin-block-start: calc((1lh - var(--icon-xs)) / 2);
+}
+
+.settings__status > .integration-status > .status-line__dot {
+  margin-block-start: calc((1lh - var(--space-2)) / 2);
+}
+
 /* OCT-187 §3: import. */
 .import__note,
 .import__file {
@@ -403,6 +417,20 @@
   }
 }
 
+/* A state needs the room of the gap before the chevron: «Отключено администратором» beside its icon at 390 px, «Выключено» with large text (OCT-1488). */
+.list-row__label:has(+ .list-row__chevron)
+  .settings__status
+  > .integration-status {
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
+/* Only in a narrower list is a word of a state wider than its column. */
+@container list (min-width: 15.01rem) {
+  .settings__status > .integration-status {
+    hyphens: manual;
+  }
+}
+
 /* OCT-187 §6: MCP. A titled group that isn't a list of rows. */
 .mcp__group {
   display: grid;
@@ -467,10 +495,10 @@
   gap: var(--space-2);
 }
 
-/* Buttons split the row evenly but never wrap a label; too narrow, they stack. */
+/* Buttons split the row evenly; too narrow, they stack, and a label wraps only when it is wider than the whole row (OCT-1488). */
 .webhook__actions > .button {
   flex: 1 1 0;
-  min-width: max-content;
+  min-width: fit-content;
 }
 
 /* ChatGPT sign-in sheet (OCT-487): the step's button sits under its text. */

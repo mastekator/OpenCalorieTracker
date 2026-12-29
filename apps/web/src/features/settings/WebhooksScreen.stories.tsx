@@ -7,6 +7,7 @@ import {
   largestText,
   pastBox,
   pastWindow,
+  checkStates,
 } from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import type { MeResponse, Webhook } from '@oct/shared';
@@ -163,6 +164,7 @@ export const List320: Story = {
     await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
     await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
     await checkUnderText(canvasElement, 2);
+    await checkStates(canvasElement);
   },
 };
 export const List320Russian: Story = {
@@ -313,3 +315,26 @@ export const CreatedDark: Story = { ...Created, ...dark };
 /** The admin forbade outgoing requests: a lock, no adding, no turning on. */
 export const Blocked: Story = { beforeEach: serve(LIST, { blocked: true }) };
 export const BlockedDark: Story = { ...Blocked, ...dark };
+/** 320 px: the long state wraps between its words, beside its lock (OCT-1488). */
+export const Blocked320: Story = {
+  ...Blocked,
+  globals: phone,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText('n8n');
+    await checkStates(canvasElement);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+    await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
+  },
+};
+export const Blocked320Russian: Story = {
+  ...Blocked320,
+  globals: { ...phone, locale: 'ru' },
+};
+export const Blocked320LargestText: Story = {
+  ...Blocked320,
+  decorators: [largestText],
+};
+export const Blocked320LargestTextRussian: Story = {
+  ...Blocked320LargestText,
+  globals: { ...phone, locale: 'ru' },
+};
