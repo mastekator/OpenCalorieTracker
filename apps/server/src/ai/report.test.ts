@@ -19,6 +19,7 @@ import {
 } from './model-test/report-cases.js';
 import {
   periodReview,
+  reportPrompt,
   REVIEW_INPUT_MAX_CHARS,
   reviewInput,
   reviewRequest,
@@ -540,7 +541,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=8 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=9 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -788,6 +789,27 @@ describe('activity in the review (ADR-0079 §5–6)', () => {
     const input = JSON.parse(user.replace(/<\/?report_data>/g, ''));
     return { out, system, user, input };
   };
+
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])(
+    'AC-7.9: the prompt never names activity when it is not sent (weight %s, low %s)',
+    (withWeight, low) => {
+      const system = reportPrompt('en', withWeight, low);
+      expect(system).not.toMatch(/activity|movement/i);
+      expect(
+        system.includes('Any cause it names for them is a hypothesis,'),
+      ).toBe(withWeight);
+      expect(
+        reportPrompt('en', withWeight, low, { step: null }).includes(
+          'Any cause it names for them, activity or anything else, is a hypothesis, also when the weight goes to plan:',
+        ),
+      ).toBe(withWeight);
+    },
+  );
 
   it('sends the allowed activity with its rules', async () => {
     const { system, input } = await ask(withReasons('gaps'), sent());
