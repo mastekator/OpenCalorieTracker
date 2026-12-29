@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import type { AiTestRun } from '@oct/shared';
+import {
+  brokenShortWords,
+  checkWords,
+  largestText,
+  providerText,
+  screenSides,
+} from '../../../.storybook/largeText';
 import {
   RUNNING_PHOTOS,
   STOPPED_PHOTOS,
@@ -225,3 +232,81 @@ export const ReportStopped: Story = {
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 export const ReportStoppedDark: Story = { ...ReportStopped, ...dark };
+
+/** OCT-1504: «Stop» goes under the count, the copy buttons stay inside; e2e/stories.spec.ts runs both in RU and EN. */
+export const Running320LargeText: Story = {
+  args: {
+    run: {
+      ...Running.args!.run!,
+      // «Фото 26 из 26», the longest count.
+      photos: Array.from({ length: 26 }, (_, i) => ({
+        ...TEST_PHOTOS[0]!,
+        file: `photo-${i + 1}.jpg`,
+        result: i < 25 ? 'ok' : 'pending',
+      })),
+    },
+  },
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, screenSides, largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.model-test__count, .model-test .button',
+      '.model-test, .model-test .button',
+    ),
+};
+export const Done320LargeText: Story = {
+  ...Running320LargeText,
+  args: Done.args,
+  play: () =>
+    checkWords(
+      document.body,
+      `.model-test__actions .button, .test-photos__name,
+       .test-photos__name + .test-photos__line, .test-photos__got > b, .test-photos__why > span`,
+      '.model-test, .model-test .button',
+    ),
+};
+
+/** The start button on phones from 320 to 390 px: its words are whole, and only a card narrower than
+    «Протестировать» may break them. */
+const checkStart = async () => {
+  await waitFor(() =>
+    expect(document.querySelector('.model-test')).not.toBeNull(),
+  );
+  const card = document.querySelector<HTMLElement>('.model-test')!;
+  const button = card.querySelector<HTMLElement>(':scope > .button')!;
+  for (const phone of [320, 344, 360, 375, 390]) {
+    card.style.maxWidth = `${phone - 40}px`;
+    await checkWords(
+      document.body,
+      '.model-test__head h2',
+      '.model-test, .model-test > .button',
+      async (size) => {
+        if (size === '200%' && card.offsetWidth < 304) return;
+        await expect({
+          phone,
+          size,
+          broken: brokenShortWords(
+            button,
+            button.getBoundingClientRect().width,
+          ),
+        }).toEqual({
+          phone,
+          size,
+          broken: [],
+        });
+        // WebKit hyphenates a word that fits on the next line.
+        await expect(getComputedStyle(button).hyphens).toBe('manual');
+      },
+    );
+  }
+};
+export const Start320LargeText: Story = {
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, screenSides, largestText],
+  play: checkStart,
+};
+export const ReportStart320LargeText: Story = {
+  ...Start320LargeText,
+  args: reports,
+};

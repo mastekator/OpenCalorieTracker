@@ -54,8 +54,14 @@ export function translate(
       plural[new Intl.PluralRules(locale).select(Number(params.count))] ??
       plural.other;
   }
-  return (node as string).replace(/\{(\w+)\}/g, (match, name: string) =>
-    params[name] === undefined ? match : String(params[name]),
+  return (node as string).replace(
+    /\{(\w+)\}(\.(?!\.))?/g,
+    (match, name: string, dot = '') => {
+      if (params[name] === undefined) return match;
+      const value = String(params[name]);
+      // «до 6 янв. 2027 г.» at the end of a sentence: one full stop, not two (OCT-1504).
+      return dot && /(^|[^.])\.$/.test(value) ? value : value + dot;
+    },
   );
 }
 

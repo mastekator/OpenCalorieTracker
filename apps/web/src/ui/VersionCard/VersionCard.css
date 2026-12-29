@@ -8,6 +8,8 @@
 }
 
 .version-card__head {
+  /* Not on the card: a container cannot be the subgrid ConflictSheet.css makes of it. */
+  container: version-card / inline-size;
   display: flex;
   align-items: center;
   /* Large text: the total goes under the device name. */
@@ -61,6 +63,14 @@
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
   color: var(--color-text-secondary);
+}
+
+/* Large text: the badge goes under the time (OCT-1504). */
+@container version-card (max-width: 15rem) {
+  .version-card__edited {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
 }
 
 .version-card__kcal {

@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
+import {
+  checkWords,
+  largestText,
+  screenSides,
+} from '../../../.storybook/largeText';
 import { LONG_NAME, LONG_WORD } from '../supplements/fixtures';
 import { FRIDGE_IDEA, IDEAS, NAMED_IDEA } from './fixtures';
 import { IdeaCard } from './IdeaCard';
@@ -103,4 +108,22 @@ export const WishLong: Story = {
 export const WishLongDark: Story = {
   ...WishLong,
   globals: { ...WishLong.globals, ...dark },
+};
+
+/** OCT-1504: «Log a serving» wraps inside the card, a 40-character word in the name too. */
+export const Fridge320LargeText: Story = {
+  args: {
+    idea: {
+      ...FRIDGE_IDEA,
+      name: `${FRIDGE_IDEA.name} ${LONG_WORD.slice(0, 40)}`,
+    },
+  },
+  parameters: { layout: 'fullscreen' },
+  decorators: [screenSides, largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.idea__name, .idea .button',
+      '.idea, .idea .button',
+    ),
 };

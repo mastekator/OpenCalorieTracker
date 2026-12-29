@@ -341,6 +341,22 @@ for (const [name, id] of [
   ['AI settings buttons', 'ui-aisettingsform--checking-320-large-text'],
   ['profile dates', 'screens-profile--dates-320-large-text'],
   ['micros setting name', 'settings-screens--micros-name-320-large-text'],
+  // OCT-1504: cards, chat answers and admin sheets with long words, from 100 to 200 %.
+  ['model test, stop', 'ui-modeltestcard--running-320-large-text'],
+  ['model test, copy buttons', 'ui-modeltestcard--done-320-large-text'],
+  ['model test, start', 'ui-modeltestcard--start-320-large-text'],
+  [
+    'model test, start reports',
+    'ui-modeltestcard--report-start-320-large-text',
+  ],
+  ['model comparison', 'ui-modelcompare--opened-320-large-text'],
+  ['fridge idea buttons', 'ideas-ideacard--fridge-320-large-text'],
+  ['updated badge', 'sync-versioncard--other-updated-320-large-text'],
+  ['chat answers', 'ui-agentchat--replies-320-large-text'],
+  ['invite link', 'admin-screens--link-ready-invite-320-large-text'],
+  ['recovery link', 'admin-screens--link-ready-recovery-320-large-text'],
+  ['user sheet, long name', 'admin-screens--user-320-large-text'],
+  ['new invite, long email', 'admin-screens--new-invite-320-large-text'],
 ])
   for (const width of [320, 390])
     for (const locale of ['en', 'ru'])
