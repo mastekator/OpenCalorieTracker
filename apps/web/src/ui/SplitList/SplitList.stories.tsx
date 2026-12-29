@@ -79,7 +79,7 @@ const long: Story = {
       }),
       offer(2, {
         toName: 'Aleksandrakonstantinovnaverkhnepokrovska',
-        dishName: 'Superlongdishnamewithoutanyspacesatall40',
+        dishName: 'Homemadecheeseovercheesecakeandchocolate',
         status: 'canceled',
       }),
     ],
