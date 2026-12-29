@@ -463,3 +463,78 @@ describe('lowIntake counts the finished days only (OCT-1494)', () => {
     expect(low('male')).toBe(true);
   });
 });
+
+describe('the diary against the weight and meal gaps count the finished days only (OCT-1498)', () => {
+  const dates = [2, 3, 4, 5, 6, 7].map((d) => `2026-11-0${d}`);
+  const TODAY = '2026-11-08';
+  const breakfast = meal(TODAY, 200, { type: 'breakfast' });
+  /** Lunch every finished day, dinner on the first `dinners` of them; `kcal` a day. */
+  const week = (kcal: number, dinners = 3) =>
+    dates.flatMap((d, i) =>
+      i < dinners
+        ? [meal(d, kcal / 2), meal(d, kcal / 2, { type: 'dinner' })]
+        : [meal(d, kcal)],
+    );
+  // The weight stands.
+  const weighings = [...dates, TODAY].map((date) => ({ date, weightKg: 80 }));
+  const run = (meals: ReportMeal[], input: Partial<ReportInput> = {}) =>
+    report({ meals, weighings, ...input });
+  const mealGaps = (r: ReturnType<typeof report>) =>
+    r.findings.filter((f) => f.id.startsWith('gap.meal.'));
+
+  it.each([
+    // −0.39 kg expected; with the breakfast it would be −0.62, over the 0.5 kg threshold.
+    ['dinner on half of the days, no miss', 1500, 3, false, []],
+    ['a miss and a dinner gap', 1000, 2, true, ['gap.meal.dinner']],
+  ])(
+    'a breakfast today changes nothing: %s',
+    (_, kcal, dinners, miss, gaps) => {
+      const before = run(week(kcal, dinners));
+      const after = run([...week(kcal, dinners), breakfast]);
+      expect(before.weight!.diary!.expectedKg).toBeCloseTo(
+        ((kcal - 2000) * 6) / 7700,
+      );
+      expect(before.weight!.diary!.missedKcalPerDay !== null).toBe(miss);
+      expect(mealGaps(before).map((f) => f.id)).toEqual(gaps);
+      expect(after.weight).toEqual(before.weight);
+      expect(mealGaps(after)).toEqual(mealGaps(before));
+      // What describes the period keeps today.
+      expect(after.summary.daysWithMeals).toBe(7);
+    },
+  );
+
+  it('a meal logged today only is not a gap', () =>
+    expect(
+      mealGaps(run([...week(2000, 0), meal(TODAY, 300, { type: 'snack' })])),
+    ).toEqual([]));
+
+  it('today does not decide whether half of the days are logged (E-2.3)', () => {
+    const three = dates.slice(0, 3).map((d) => meal(d, 2000));
+    expect(run(three).weight!.diary).not.toBeNull();
+    const two = [...three.slice(0, 2), meal(TODAY, 2000)];
+    expect(run(two).weight!.diary).toBeNull();
+  });
+
+  it('no finished day with meals: no diary and no gaps', () => {
+    const r = run([breakfast]);
+    expect(r.weight!.few).toBe(false);
+    expect(r.weight!.diary).toBeNull();
+    expect(mealGaps(r)).toEqual([]);
+    // The first day of the period is today: no finished days at all.
+    const first = run([breakfast], {
+      from: TODAY,
+    });
+    expect(first.weight?.diary ?? null).toBeNull();
+    expect(mealGaps(first)).toEqual([]);
+  });
+
+  it('yesterday and a past period count all their days', () => {
+    const r = run([...week(1500), breakfast], { today: '2026-11-09' });
+    expect(r.weight!.diary!.expectedKg).toBeCloseTo((-500 * 6 - 1800) / 7700);
+    expect(r.weight!.diary!.missedKcalPerDay).not.toBeNull();
+    expect(mealGaps(r)).toMatchObject([
+      { id: 'gap.meal.breakfast', values: { k: 1, n: 7 } },
+      { id: 'gap.meal.dinner', values: { k: 3, n: 7 } },
+    ]);
+  });
+});

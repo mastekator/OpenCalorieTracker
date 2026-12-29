@@ -312,6 +312,24 @@ describe('activity reasons (AC-4.4, AC-5.2)', () => {
 });
 
 describe('case 3 and "Weight" off (AC-4.7, E-12)', () => {
+  it('with "Weight" off a breakfast today changes no activity advice (OCT-1498)', () => {
+    const today = addDays(FROM, 6);
+    const run = (now: ReportMeal[]) =>
+      report({
+        to: today,
+        today,
+        days: energy(500, 500, 6),
+        pace: -0.1,
+        weight: false,
+        meals: [...eaten(1900, 100, 6), ...now],
+      });
+    const before = run([]);
+    const after = run([meal(today, 200)]);
+    expect(before.activity).toBeTruthy();
+    expect(after.activity).toEqual(before.activity);
+    expect(found(after)).toEqual(found(before));
+  });
+
   it('usual activity with the weight behind: a step, not a reason', () => {
     const r = report({ days: LEVELS.usual, pace: -0.1 });
     expect(r.activity?.step).toEqual({ kind: 'any' });
