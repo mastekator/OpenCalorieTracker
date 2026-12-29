@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
+import { largestText, pastBox } from '../../../.storybook/largeText';
 import { fatMonth, lose, WEIGHT_GAP, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
@@ -141,3 +142,23 @@ export const BodyOff: Story = {
   args: fatMonth(0, lose(0.4), -0.15, { body: false }),
 };
 export const BodyOffRussian: Story = { ...BodyOff, globals: ru };
+
+/** OCT-1450: 320 px, 200 % text: the tip of the last weighing stays inside the card. */
+export const TipNarrowLargestText: Story = {
+  ...Slower,
+  globals: w320,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = await canvas.findByRole('img', { name: /weigh/i });
+    plot.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    const tip = canvasElement.querySelector('.wchart__tip')!;
+    await expect(tip).toBeVisible();
+    // The tip only: the date labels may enter the card's padding.
+    const card = tip.closest('.report-details__card')!.getBoundingClientRect();
+    const box = tip.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(card.left - 0.5);
+    await expect(box.right).toBeLessThanOrEqual(card.right + 0.5);
+    await expect(pastBox(canvasElement, '.wchart__tip')).toEqual([]);
+  },
+};

@@ -5331,7 +5331,7 @@ export const en = {
     bar_no_norm: '{day}: {k} kcal',
     future: '{day}: not yet',
     tip: '{day}: {k} of {norm}',
-    tip_no_norm: '{day}: {k} kcal',
+    tip_no_norm: '{day}: {k}\u00a0kcal',
     legend: {
       burned: 'burned',
       eaten: 'eaten',

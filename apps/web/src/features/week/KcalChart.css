@@ -312,7 +312,9 @@
   color: var(--color-bg);
   font-size: var(--text-footnote-size);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  /* One line while it fits; no wider than the plot, so its shift keeps it inside on any day (OCT-1450). */
+  width: max-content;
+  max-width: 100%;
   box-shadow: var(--shadow-toast);
   pointer-events: none;
 }

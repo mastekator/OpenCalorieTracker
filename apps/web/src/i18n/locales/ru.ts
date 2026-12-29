@@ -5758,7 +5758,7 @@ const ru: DeepPartial<typeof en> = {
     bar_no_norm: '{day}: {k} ккал',
     future: '{day}: ещё не наступил',
     tip: '{day}: {k} из {norm}',
-    tip_no_norm: '{day}: {k} ккал',
+    tip_no_norm: '{day}: {k}\u00a0ккал',
     legend: {
       burned: 'потрачено',
       eaten: 'съедено',
