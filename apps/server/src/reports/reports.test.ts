@@ -69,18 +69,23 @@ async function setup(model = mockModel()) {
     source: 'ai',
     confidence: 0.8,
   });
-  const addMeal = async (localDate: string, as = t.cookie) =>
+  const addMeal = async (localDate: string, as = t.cookie, kcal = 500) =>
     (await (
       await call(
         'POST',
         '/meals',
         {
           clientId: randomUUID(),
-          eatenAt: `${localDate}T08:00:00.000Z`,
-          tzOffsetMin: 0,
+          // A meal of today is eaten now: a later hour would be refused.
+          eatenAt:
+            localDate === TODAY
+              ? new Date().toISOString()
+              : `${localDate}T08:00:00.000Z`,
+          tzOffsetMin:
+            localDate === TODAY ? -new Date().getTimezoneOffset() : 0,
           localDate,
           mealType: 'lunch',
-          items: [item(500)],
+          items: [item(kcal)],
         },
         as,
       )
@@ -518,6 +523,19 @@ describe('reports (ADR-0030 §2–3)', () => {
       verdict: 'none',
       why: 'off',
     });
+  });
+
+  it('an unfinished today does not make the intake low (OCT-1494)', async () => {
+    const t = await setup();
+    // With the three days of 500 kcal: 1525 a day, 1260 together with today.
+    await t.addMeal(addDays(TODAY, -5), t.cookie, 4600);
+    await t.addMeal(TODAY, t.cookie, 200);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const { data } = await t.read(id);
+    expect(data.summary.average!.kcal).toBe(1260);
+    expect(data.lowIntake).toBe(false);
+    expect(review.fn.mock.lastCall![1]).toMatchObject({ lowIntake: false });
   });
 
   it('keeps activity in the snapshot, out of the hash, and drops it with the switch (ADR-0079 §3)', async () => {

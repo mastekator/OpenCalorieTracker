@@ -300,7 +300,7 @@ describe('templateReview: items', () => {
         en,
       ).improve[0]!.text;
     expect(of({ ...below, lowIntake: true })).toContain('safe minimum');
-    expect(of(below)).not.toContain('safe minimum');
+    expect(of({ ...below, lowIntake: false })).not.toContain('safe minimum');
   });
 
   const only = (x: ReportDataV2['findings'][number], f: ReviewFormat) =>
