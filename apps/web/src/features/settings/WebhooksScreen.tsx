@@ -211,7 +211,7 @@ export function WebhooksScreen() {
                   !blocked && (
                     <button
                       type="button"
-                      className="list-row__action"
+                      className="list-row__action list-row__under"
                       disabled={!online || busy}
                       aria-label={t('integr.webhooks.turn_on_label', {
                         name: w.name,
