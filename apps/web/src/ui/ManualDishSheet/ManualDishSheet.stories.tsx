@@ -2,6 +2,11 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, fn, within } from 'storybook/test';
 import type { Product, Recipe, Units } from '@oct/shared';
+import {
+  checkFields,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { ApiError } from '../../api/client';
 import type { BarcodePhoto } from '../BarcodeField/BarcodeField';
 import type { BarcodeResult } from '../../data/products';
@@ -526,3 +531,21 @@ export const CameraOfflineRussian: Story = {
   ...CameraOffline,
   globals: { locale: 'ru' },
 };
+
+/** Protein, fat and carbs with large text at 320 px (OCT-1446). */
+const macrosLarge = (size: typeof largerText): Story => ({
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    for (const label of ['Protein|Белки', 'Fat|Жиры', 'Carbs|Углев'])
+      fireEvent.change(
+        await within(body).findByLabelText(new RegExp(`^(${label})`)),
+        { target: { value: '12.5' } },
+      );
+    await checkFields(body, '.manual-dish__macros .field');
+  },
+});
+export const Macros320LargerText = macrosLarge(largerText);
+export const Macros320LargestText = macrosLarge(largestText);
+export const Macros320LargestTextDark = darkOf(Macros320LargestText);

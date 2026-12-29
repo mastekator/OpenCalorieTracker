@@ -204,7 +204,11 @@
 
 .recipe-editor__macros {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or fewer once large text needs wider ones: the longest label is «Углеводы» (OCT-1446). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(5.25rem, (100% - 2 * var(--space-3)) / 3 - 1px), 1fr)
+  );
   gap: var(--space-3);
 }
 
