@@ -387,7 +387,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       details: 'meals',
     });
 
-  // Gaps. Today is not over, so it is neither empty nor underlogged yet.
+  // Gaps. Today is not over, so it is neither empty nor underlogged yet, and a meal may still come.
   const finished = data.days.filter((d) => d.date < input.today);
   const empty = finished.filter((d) => d.meals === 0).map((d) => d.date);
   if (empty.length)
@@ -413,18 +413,21 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       score: partial.length / data.days.length,
       details: 'calendar',
     });
+  const mealDays = finished.filter((d) => d.meals > 0).length;
   for (const type of MEAL_TYPES) {
     const k = new Set(
-      input.meals.filter((m) => m.mealType === type).map((m) => m.localDate),
+      input.meals
+        .filter((m) => m.mealType === type && m.localDate < input.today)
+        .map((m) => m.localDate),
     ).size;
     // Never logged is a habit, not a gap.
-    if (k && k < MEAL_DAYS_MIN * n)
+    if (k && k < MEAL_DAYS_MIN * mealDays)
       add({
         id: `gap.meal.${type}`,
         kind: 'gap',
         topic: 'diary',
-        values: { k, n },
-        score: 1 - k / n,
+        values: { k, n: mealDays },
+        score: 1 - k / mealDays,
         details: 'meals',
       });
   }
