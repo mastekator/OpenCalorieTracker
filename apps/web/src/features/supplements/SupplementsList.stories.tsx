@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
 import type { MeResponse, Supplement } from '@oct/shared';
+import {
+  brokenWords,
+  largerText,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -68,6 +75,85 @@ export const OnlyTaking: Story = { beforeEach: seed(SUPPS) };
 /** An empty list: «Add» and the disclaimer. */
 export const Empty: Story = { beforeEach: seed([]) };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+const NAME_80 =
+  'Magnesium glycinate with vitamin B6 and zinc, evening capsules, a very long name';
+const WORD_40 = 'Superlongnamewithoutanyspacesatallforty0';
+const phone = { viewport: { value: 'phone320' } };
+
+/** «Taking again» goes under the text, which takes the whole row; nothing sticks out. */
+const underText: Story['play'] = async ({ canvas, canvasElement }) => {
+  await canvas.findAllByRole('button', {
+    name: /^(Taking again|Снова принимаю)$/,
+  });
+  for (const item of canvasElement.querySelectorAll(
+    '.supp-list__stopped .list__item',
+  )) {
+    const label = item.querySelector('.list-row__label')!;
+    const row = item.querySelector('.list-row')!;
+    const { paddingLeft, paddingRight } = getComputedStyle(row);
+    await expect(label.getBoundingClientRect().width).toBeCloseTo(
+      item.getBoundingClientRect().width -
+        parseFloat(paddingLeft) -
+        parseFloat(paddingRight),
+      0,
+    );
+    await expect(
+      item.querySelector('.button')!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(row.getBoundingClientRect().bottom - 0.5);
+    // The 40-character word is wider than the row.
+    if (!label.textContent!.startsWith(WORD_40))
+      await expect(brokenWords(label)).toEqual([]);
+  }
+  await expect(
+    pastBox(canvasElement, '.supp-list__stopped .list__rows'),
+  ).toEqual([]);
+  await expect(pastWindow(canvasElement, '.supp-list *')).toEqual([]);
+};
+
+/** 320 px (OCT-1481): already under the text with the default text size, as in the other lists. */
+export const Narrow320: Story = { globals: phone, play: underText };
+export const Narrow320Ru: Story = {
+  ...Narrow320,
+  globals: { ...phone, ...ru },
+};
+export const Narrow320LargerText: Story = {
+  ...Narrow320,
+  decorators: [largerText],
+};
+export const Narrow320LargerTextRu: Story = {
+  ...Narrow320LargerText,
+  globals: { ...phone, ...ru },
+};
+export const Narrow320LargestText: Story = {
+  ...Narrow320,
+  decorators: [largestText],
+};
+export const Narrow320LargestTextDark: Story = {
+  ...Narrow320LargestText,
+  globals: { ...phone, ...dark },
+};
+export const Narrow320LargestTextRu: Story = {
+  ...Narrow320LargestText,
+  globals: { ...phone, ...ru },
+};
+/** The same with an 80-character name and a 40-character word. */
+export const Narrow320LongNamesLargerText: Story = {
+  ...Narrow320LargerText,
+  beforeEach: seed([
+    SUPPS[0]!,
+    { ...STOPPED[0]!, name: NAME_80 },
+    { ...STOPPED[1]!, name: WORD_40 },
+  ]),
+};
+export const Narrow320LongNamesLargestText: Story = {
+  ...Narrow320LongNamesLargerText,
+  decorators: [largestText],
+};
+export const Narrow320LongNamesLargestTextRu: Story = {
+  ...Narrow320LongNamesLargestText,
+  globals: { ...phone, ...ru },
+};
+
 /** 2.6: offline — «Add» and «Taking again» off, the bar says why. */
 export const Offline: Story = { beforeEach: seed(LIST, false) };
 export const OfflineDark: Story = { ...Offline, globals: dark };

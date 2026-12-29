@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
+import {
+  brokenWords,
+  largerText,
+  largestText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import type { MeResponse, Webhook } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
@@ -144,6 +151,51 @@ export const Add: Story = {
   play: openNew,
 };
 export const AddDark: Story = { ...Add, ...dark };
+
+const phone = { viewport: { value: 'phone320' } };
+/** 320 px with large text (OCT-1481): the time and its switch go under the text, which takes the whole row. */
+export const Add320LargerText: Story = {
+  ...Add,
+  globals: phone,
+  decorators: [largerText],
+  play: async (context) => {
+    await Add.play!(context);
+    const body = context.canvasElement.ownerDocument.body;
+    const rows = () => [
+      ...body.querySelectorAll('dialog[open] .list-row:has(input[type=time])'),
+    ];
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    for (const row of rows()) {
+      const label = row.querySelector('.list-row__label')!;
+      const value = row.querySelector('.list-row__value')!;
+      await expect(brokenWords(label)).toEqual([]);
+      await expect(
+        brokenWords(label.querySelector('.list-row__description')!),
+      ).toEqual([]);
+      await expect(value.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        label.getBoundingClientRect().bottom - 0.5,
+      );
+    }
+    await expect(pastBox(body, 'dialog[open] .list__rows')).toEqual([]);
+    await expect(pastWindow(body, 'dialog[open] *:not(.sr-only)')).toEqual([]);
+  },
+};
+export const Add320LargerTextRussian: Story = {
+  ...Add320LargerText,
+  globals: { ...phone, locale: 'ru' },
+};
+export const Add320LargestText: Story = {
+  ...Add320LargerText,
+  decorators: [largestText],
+};
+export const Add320LargestTextDark: Story = {
+  ...Add320LargestText,
+  globals: { ...phone, theme: 'dark' },
+};
+export const Add320LargestTextRussian: Story = {
+  ...Add320LargestText,
+  globals: { ...phone, locale: 'ru' },
+};
 
 /** 5.3: http to an address on the internet. */
 export const HttpError: Story = {
