@@ -3,9 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, fn, within } from 'storybook/test';
 import type { Product, Recipe, Units } from '@oct/shared';
 import {
+  brokenWords,
   checkFields,
+  checkSegments,
   largerText,
   largestText,
+  overlapping,
+  pastBox,
 } from '../../../.storybook/largeText';
 import { ApiError } from '../../api/client';
 import type { BarcodePhoto } from '../BarcodeField/BarcodeField';
@@ -549,3 +553,28 @@ const macrosLarge = (size: typeof largerText): Story => ({
 export const Macros320LargerText = macrosLarge(largerText);
 export const Macros320LargestText = macrosLarge(largestText);
 export const Macros320LargestTextDark = darkOf(Macros320LargestText);
+
+/** «Weight · required» with large text at 320 px: whole, not under the g / ml switch (OCT-1482). */
+const weightLarge = (size: typeof largerText, globals = {}): Story => ({
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    await within(body).findByLabelText(/^(Weight|Вес) ·/);
+    const label = '.manual-dish__amount label';
+    await expect(overlapping(body, `${label}, .segment`)).toEqual([]);
+    await expect(pastBox(body, '.manual-dish__amount .field')).toEqual([]);
+    await expect(brokenWords(body.querySelector(label)!)).toEqual([]);
+    await checkSegments(body);
+  },
+});
+export const Weight320LargerText = weightLarge(largerText, { locale: 'en' });
+export const Weight320LargestText = weightLarge(largestText, { locale: 'en' });
+export const Weight320LargerTextRu = weightLarge(largerText, { locale: 'ru' });
+export const Weight320LargestTextRu = weightLarge(largestText, {
+  locale: 'ru',
+});
+export const Weight320LargestTextRuDark = weightLarge(largestText, {
+  locale: 'ru',
+  theme: 'dark',
+});

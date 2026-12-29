@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  container: manual-dish / inline-size;
 }
 
 .manual-dish__amount {
@@ -22,6 +23,17 @@
     var(--text-subhead-size) * var(--text-subhead-lh) + var(--space-2)
   );
   min-block-size: var(--control-height-lg);
+}
+
+/* Large text: the label needs the whole row, so the switch goes under the field (OCT-1482). */
+@container manual-dish (max-width: 14em) {
+  .manual-dish__amount {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manual-dish__amount .segment {
+    margin-block-start: 0;
+  }
 }
 
 .manual-dish__basis {

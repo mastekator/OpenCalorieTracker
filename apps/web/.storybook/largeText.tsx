@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactNode } from 'react';
-import { expect, fireEvent, waitFor } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 
 /** Root font at `size`, as with large text in the browser; reset on leaving the story. */
 function LargeText({ size, children }: { size: string; children: ReactNode }) {
@@ -261,6 +261,35 @@ export const checkFields = async (root: HTMLElement, field = '.field') => {
     await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
   await expect(pastBox(root, field)).toEqual([]);
   await expect(cutValues(root, `${field} input[inputmode]`)).toEqual([]);
-  // Segment options overlap by 4 px at 200 % («Breakfast»): the shared Segment's own defect.
-  await expect(overlapping(root, 'button:not(.segment__option)')).toEqual([]);
+  await expect(overlapping(root, 'button')).toEqual([]);
+};
+
+/** The segments in `root`: no option on another or past the edge, no word broken, no sideways scroll (OCT-1482). */
+export const checkSegments = async (root: HTMLElement) => {
+  const options = root.querySelectorAll('.segment__option');
+  await expect(options.length).toBeGreaterThan(1);
+  for (const segment of root.querySelectorAll('.segment')) {
+    // What a sheet has scrolled out does not count as overlapping.
+    segment.scrollIntoView({ block: 'center' });
+    await expect(overlapping(root, '.segment__option')).toEqual([]);
+  }
+  await expect(pastBox(root, '.segment')).toEqual([]);
+  await expect([...options].flatMap(brokenWords)).toEqual([]);
+  for (const el of [
+    document.documentElement,
+    ...root.querySelectorAll('.sheet__body'),
+  ])
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+};
+
+/** Selecting each option in turn never moves an option to another place (OCT-1482). */
+export const checkSteadySegment = async (root: HTMLElement) => {
+  const options = [...root.querySelectorAll<HTMLElement>('.segment__option')];
+  const tops = () => options.map((o) => Math.round(o.offsetTop));
+  const before = tops();
+  for (const option of options) {
+    await userEvent.click(option);
+    await waitFor(() => expect(option).toHaveAttribute('aria-checked', 'true'));
+    await expect(tops()).toEqual(before);
+  }
 };
