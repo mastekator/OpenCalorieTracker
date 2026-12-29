@@ -261,6 +261,23 @@ export const checkFields = async (root: HTMLElement, field = '.field') => {
     await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
   await expect(pastBox(root, field)).toEqual([]);
   await expect(cutValues(root, `${field} input[inputmode]`)).toEqual([]);
-  // Segment options overlap by 4 px at 200 % («Breakfast»): the shared Segment's own defect.
-  await expect(overlapping(root, 'button:not(.segment__option)')).toEqual([]);
+  await expect(overlapping(root, 'button')).toEqual([]);
+};
+
+/** The segments in `root`: no option on another or past the edge, no word broken, no sideways scroll (OCT-1482). */
+export const checkSegments = async (root: HTMLElement) => {
+  const options = root.querySelectorAll('.segment__option');
+  await expect(options.length).toBeGreaterThan(1);
+  for (const segment of root.querySelectorAll('.segment')) {
+    // What a sheet has scrolled out does not count as overlapping.
+    segment.scrollIntoView({ block: 'center' });
+    await expect(overlapping(root, '.segment__option')).toEqual([]);
+  }
+  await expect(pastBox(root, '.segment')).toEqual([]);
+  await expect([...options].flatMap(brokenWords)).toEqual([]);
+  for (const el of [
+    document.documentElement,
+    ...root.querySelectorAll('.sheet__body'),
+  ])
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
 };

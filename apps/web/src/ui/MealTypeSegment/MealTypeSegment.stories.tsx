@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { mealTypeAt, type MealType } from '@oct/shared';
+import { expect, waitFor } from 'storybook/test';
+import {
+  checkSegments,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { MealTypeSegment } from './MealTypeSegment';
 
 function Demo({ initial }: { initial: MealType }) {
@@ -38,3 +44,24 @@ export const RussianSE: Story = {
 export const FocusVisible: Story = {
   parameters: { pseudo: { focusVisible: true } },
 };
+
+/** «Breakfast» and «Перекус» at 320 px with large text: whole, not on another option (OCT-1482). */
+const large = (size: typeof largerText, globals = {}): Story => ({
+  args: { initial: 'breakfast' },
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: [size],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.segment__option').length).toBe(4),
+    );
+    await checkSegments(canvasElement);
+  },
+});
+export const Narrow320LargerText = large(largerText, { locale: 'en' });
+export const Narrow320LargestText = large(largestText, { locale: 'en' });
+export const Narrow320LargestTextDark = large(largestText, {
+  locale: 'en',
+  theme: 'dark',
+});
+export const Narrow320LargerTextRu = large(largerText, { locale: 'ru' });
+export const Narrow320LargestTextRu = large(largestText, { locale: 'ru' });

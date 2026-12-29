@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
+import {
+  checkSegments,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import type { ApiToken, MeResponse } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
@@ -115,6 +120,23 @@ export const Create: Story = {
   },
 };
 export const CreateDark: Story = { ...Create, ...dark };
+/** The expiry switch with large text at 320 px (OCT-1482). */
+const createLarge = (size: typeof largerText, locale: string): Story => ({
+  ...Create,
+  globals: { viewport: { value: 'phone320' }, locale },
+  decorators: [size],
+  play: async (ctx) => {
+    await Create.play!(ctx);
+    await waitFor(() =>
+      expect(document.querySelector('.tokens__form .segment')).not.toBeNull(),
+    );
+    await checkSegments(document.body);
+  },
+});
+export const Create320LargerText = createLarge(largerText, 'en');
+export const Create320LargestText = createLarge(largestText, 'en');
+export const Create320LargerTextRu = createLarge(largerText, 'ru');
+export const Create320LargestTextRu = createLarge(largestText, 'ru');
 
 /** 4.3: the token, once. */
 export const Created: Story = {

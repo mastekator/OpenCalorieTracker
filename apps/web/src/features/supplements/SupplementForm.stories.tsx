@@ -2,6 +2,11 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import type { MeResponse, Supplement } from '@oct/shared';
+import {
+  checkSegments,
+  largerText,
+  largestText,
+} from '../../../.storybook/largeText';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -295,6 +300,21 @@ export const LargeTextNarrowRuDark: Story = {
   ...LargeTextNarrow,
   globals: { ...narrow, ...ru, ...dark },
 };
+
+/** «As needed» stays whole at 175 and 200 % (OCT-1482). */
+const timesLarge = (size: typeof largerText, locale: object): Story => ({
+  ...LargeTextNarrow,
+  globals: { ...narrow, ...locale },
+  decorators: [size],
+  play: async () => {
+    await body().findByRole('radio', { name: /As needed|По необходимости/ });
+    await checkSegments(document.body);
+  },
+});
+export const Times320LargerText = timesLarge(largerText, { locale: 'en' });
+export const Times320LargestText = timesLarge(largestText, { locale: 'en' });
+export const Times320LargerTextRu = timesLarge(largerText, ru);
+export const Times320LargestTextRu = timesLarge(largestText, ru);
 
 /** OCT-946 B: the composition right after the dose, per one capsule. */
 const multi = { ...omega, name: 'Multivitamin Daily', composition: MULTI };

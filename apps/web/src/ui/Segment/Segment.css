@@ -22,14 +22,14 @@
   font-size: var(--text-subhead-size);
 }
 
-@container segment (max-width: 22em) {
+@container segment (min-width: 12em) and (max-width: 22em) {
   .segment:not([data-short-labels]) > .segment__track {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container segment (max-width: 15em) {
+@container segment (min-width: 12em) and (max-width: 15em) {
   .segment__track {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -51,6 +51,14 @@
   font-weight: var(--text-caption-weight);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+/* Large text on a small phone: a word may be wider than half the control. Two in a row
+   while they fit, else the next one starts a new row instead of covering its neighbour (OCT-1482). */
+@container segment (max-width: 12em) {
+  .segment__option {
+    flex-basis: 40%;
+  }
 }
 
 .segment__option[aria-checked='true'] {
