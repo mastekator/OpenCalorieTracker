@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor } from 'storybook/test';
 import {
+  checkWords,
   largerText,
   largestText,
   largeText,
   pastBox,
   pastWindow,
+  screenSides,
   wrapped,
 } from '../../../.storybook/largeText';
 import { Hash, Pencil } from 'lucide-react';
@@ -602,4 +604,28 @@ export const Notice320LargerText: Story = {
 export const Notice320LargestText: Story = {
   ...Notice320LargerText,
   decorators: [largestText],
+};
+
+/** OCT-1504: every diet and the user's own 40-character word fit as an answer. */
+function DietReplies() {
+  const { t } = useT();
+  return (
+    <QuickReplies
+      replies={[
+        ...DIET_TYPES.map((d) => ({
+          text: t(`profile.diet.types.${d}`),
+        })),
+        { text: 'Lactose'.padEnd(40, 'e') },
+        { text: 'Lactose'.padEnd(40, 'e'), icon: Pencil },
+      ]}
+      onPick={noop}
+    />
+  );
+}
+export const Replies320LargeText: Story = {
+  render: () => <DietReplies />,
+  parameters: { layout: 'fullscreen' },
+  decorators: [screenSides, largestText],
+  play: () =>
+    checkWords(document.body, '.chat-reply', '.chat-replies, .chat-reply'),
 };

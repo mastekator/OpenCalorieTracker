@@ -1,6 +1,14 @@
+/* A long email or name wraps inside the sheet, whole words stay whole (OCT-1504). */
 .admin-sheet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-4);
+}
+
+/* With large text «восстановления» is as wide as the button. */
+.admin-sheet > .button {
+  padding-inline: clamp(0px, (100% - 8.8rem) / 2, var(--space-4));
 }
 
 .admin-sheet__note {

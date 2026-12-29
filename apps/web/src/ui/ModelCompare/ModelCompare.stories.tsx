@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
+import {
+  checkWords,
+  largestText,
+  providerText,
+  screenSides,
+} from '../../../.storybook/largeText';
 import { REPORT_CASES } from '../ReportCaseList/fixtures';
 import { TEST_PHOTOS } from '../TestPhotoList/fixtures';
 import { ModelCompare } from './ModelCompare';
@@ -182,3 +188,16 @@ export const ReportsDesktopDark: Story = {
 /** The photos are on their way. */
 export const Loading: Story = { args: { openId: 6, openRun: null } };
 export const LoadingDark: Story = { ...Loading, globals: { theme: 'dark' } };
+
+/** OCT-1504: «Clear all» goes under the title, time and tokens wrap inside the card. */
+export const Opened320LargeText: Story = {
+  ...Opened,
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, screenSides, largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.compare__head > *, .compare__num, .compare .button',
+      '.compare, .compare__card, .compare .button',
+    ),
+};

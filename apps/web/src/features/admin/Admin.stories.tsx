@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fireEvent, waitFor } from 'storybook/test';
 import type { AdminBlock, AdminUser, Invite } from '@oct/shared';
+import { checkWords, largestText } from '../../../.storybook/largeText';
+import { useT } from '../../i18n';
 import { atPath } from '../../ui/navStory';
 // The screens reuse the settings layout; the app always loads its CSS.
 import '../settings/settings.css';
@@ -7,6 +10,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { BlocksScreen } from './BlocksScreen';
 import { InvitesScreen, NewInviteSheet } from './InvitesScreen';
 import { LinkReadySheet } from './LinkReadySheet';
+import { formatDate } from './useAdminList';
 import { UserSheet, UsersScreen } from './UsersScreen';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -243,3 +247,82 @@ export const BlocksEmpty: Story = {
   render: () => <BlocksScreen />,
 };
 export const BlocksEmptyDark: Story = { ...BlocksEmpty, ...dark };
+
+/** OCT-1504: a 60-character email and a 40-character name wrap inside the sheets, the link is as wide as the buttons;
+    e2e/stories.spec.ts runs these at 320 and 390 px in RU and EN. */
+const longUser: AdminUser = { ...longUsers[3]!, name: 'Maria'.padEnd(40, 'a') };
+function LinkReadyLong({ recovery = false }: { recovery?: boolean }) {
+  const { t, locale } = useT();
+  const date = formatDate(locale, Date.UTC(2027, 0, 6, 8));
+  return (
+    <LinkReadySheet
+      url="https://calories.a-long-subdomain.example.com/invite#9f2c1d7a4b6e8f0a9f2c1d7a4b6e8f0a"
+      body={
+        recovery
+          ? t('link_ready.recovery_body', { name: longUser.name!, date })
+          : t('link_ready.invite_body', { email: longUser.email, date })
+      }
+      onClose={() => {}}
+    />
+  );
+}
+const linkFits = () =>
+  checkWords(
+    document.body,
+    '.admin-sheet > p:not([role]), .link-ready__actions .button',
+    '.admin-sheet, .link-ready__actions, .link-ready__actions .button',
+    async () => {
+      const width = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().width;
+      await expect(width('.link-ready__url')).toBeCloseTo(
+        width('.link-ready__actions'),
+        0,
+      );
+    },
+  );
+export const LinkReadyInvite320LargeText: Story = {
+  beforeEach: LinkReadyShare.beforeEach,
+  render: () => <LinkReadyLong />,
+  decorators: [largestText],
+  play: linkFits,
+};
+export const LinkReadyRecovery320LargeText: Story = {
+  ...LinkReadyInvite320LargeText,
+  render: () => <LinkReadyLong recovery />,
+};
+export const User320LargeText: Story = {
+  render: () => (
+    <UserSheet user={longUser} onClose={() => {}} onDelete={() => {}} />
+  ),
+  decorators: [largestText],
+  play: () =>
+    checkWords(
+      document.body,
+      '.admin-sheet__note, .admin-sheet .button',
+      '.sheet__header, .admin-sheet, .admin-sheet .button',
+    ),
+};
+export const NewInvite320LargeText: Story = {
+  render: () => (
+    <NewInviteSheet
+      pending={[{ ...invites[0]!, email: longUser.email }]}
+      onClose={() => {}}
+      onCreated={() => {}}
+    />
+  ),
+  decorators: [largestText],
+  play: async () => {
+    const field = await waitFor(() => {
+      const input =
+        document.querySelector<HTMLInputElement>('.admin-sheet input');
+      expect(input).not.toBeNull();
+      return input!;
+    });
+    fireEvent.change(field, { target: { value: longUser.email } });
+    await checkWords(
+      document.body,
+      '.admin-sheet .button',
+      '.admin-sheet, .admin-sheet .button',
+    );
+  },
+};
