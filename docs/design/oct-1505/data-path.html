@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-1505 · README data path wording</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+*{box-sizing:border-box}
+html{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans)}
+body{margin:0;padding:var(--space-10) var(--space-8)}
+main{max-width:904px;margin:0 auto}
+h1{font-size:var(--text-title-size);margin:0}
+h2{font-size:var(--text-subhead-size);margin:var(--space-8) 0 var(--space-2)}
+section{padding:var(--space-8);border:1px solid var(--color-separator);border-radius:var(--radius-md);background:var(--color-surface);font-size:var(--text-subhead-size);line-height:1.5}
+section>*{margin:0}
+section>*+*{margin-top:var(--space-4)}
+img{display:block;width:100%;height:auto}
+.dark{display:none}
+:root[data-theme="dark"] .dark{display:block}
+:root[data-theme="dark"] .light{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dark{display:block}:root:not([data-theme="light"]) .light{display:none}}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{border:1px solid var(--color-separator);padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top}
+.alt{color:var(--color-text-secondary)}
+@media (max-width:600px){section{padding:var(--space-4)}}
+</style>
+</head>
+<body>
+<main>
+<h1>README, “Where your data lives”</h1>
+
+<h2>Proposed</h2>
+<section>
+  <img class="light" src="img/after-light.png" alt="">
+  <img class="dark" src="img/after-dark.png" alt="">
+  <div class="table"><table>
+    <tr><th></th><th>Stays on your server</th><th>Leaves it</th></tr>
+    <tr><td>Diary, weight history</td><td>Yes</td><td>Only the part a feature you use needs. For example, the weekly AI explanation gets totals, frequent dishes and weight change; a webhook you add gets your meals. Otherwise nothing.</td></tr>
+  </table></div>
+  <p class="alt"><b>Image description (alt):</b> Data path. Your phone shrinks the photo, strips EXIF and location, and sends it to your server, which keeps your diary, goals and weight. The server sends out only what a feature needs, for example to an AI provider if you set one up: cloud, local or none at all. Features that send data are optional. No telemetry, no analytics, no ads.</p>
+</section>
+
+<h2>Now</h2>
+<section>
+  <img class="light" src="img/before-light.png" alt="">
+  <img class="dark" src="img/before-dark.png" alt="">
+  <div class="table"><table>
+    <tr><th></th><th>Stays on your server</th><th>Leaves it</th></tr>
+    <tr><td>Diary, weight history</td><td>Yes</td><td>Never</td></tr>
+  </table></div>
+  <p class="alt"><b>Image description (alt):</b> Data path. Your phone shrinks the photo and strips location, sends it to your server, which keeps the diary. Only the photo, and goal chat answers if you use the chat, go on to an AI provider, if you set one up. No telemetry.</p>
+</section>
+</main>
+</body>
+</html>
