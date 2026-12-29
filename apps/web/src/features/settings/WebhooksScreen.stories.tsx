@@ -134,6 +134,38 @@ export const ListDesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 
+/** Each state's icon is at the first line of its text, which does not reach under the chevron;
+    with large text the state takes the room up to the chevron (OCT-1488). */
+const checkStates = async (root: HTMLElement) => {
+  const states = root.querySelectorAll('.integration-status');
+  await expect(states).toHaveLength(
+    root.querySelectorAll('.webhooks__url').length,
+  );
+  for (const state of states) {
+    const icon = state.firstElementChild!.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(state.lastChild!);
+    const lines = [...text.getClientRects()];
+    const middle = icon.top + icon.height / 2;
+    await expect(middle).toBeGreaterThan(lines[0]!.top);
+    await expect(middle).toBeLessThan(lines[0]!.bottom);
+    await expect(icon.right).toBeLessThanOrEqual(lines[0]!.left);
+    const chevron = state
+      .closest('.list-row')!
+      .querySelector('.list-row__chevron')!
+      .getBoundingClientRect();
+    await expect(
+      Math.max(...lines.map((line) => line.right)),
+    ).toBeLessThanOrEqual(chevron.left + 0.5);
+    // Whether «Выключено» fits depends on the machine's font, the room it gets does not.
+    if (document.documentElement.style.fontSize)
+      await expect(state.getBoundingClientRect().right).toBeCloseTo(
+        chevron.left,
+        0,
+      );
+  }
+};
+
 /** The longest name, 60 characters, with one word of 40. */
 const LONG_NAME = `Hall ${'notification'.repeat(3)}hook and the lamp 2`;
 const phone = { viewport: { value: 'phone320' } };
@@ -163,6 +195,7 @@ export const List320: Story = {
     await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
     await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
     await checkUnderText(canvasElement, 2);
+    await checkStates(canvasElement);
   },
 };
 export const List320Russian: Story = {
@@ -313,3 +346,19 @@ export const CreatedDark: Story = { ...Created, ...dark };
 /** The admin forbade outgoing requests: a lock, no adding, no turning on. */
 export const Blocked: Story = { beforeEach: serve(LIST, { blocked: true }) };
 export const BlockedDark: Story = { ...Blocked, ...dark };
+/** 320 px, 200 %: the long state wraps beside its lock (OCT-1488). */
+export const Blocked320LargestText: Story = {
+  ...Blocked,
+  globals: phone,
+  decorators: [largestText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText('n8n');
+    await checkStates(canvasElement);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+    await expect(pastWindow(canvasElement, '*:not(.sr-only)')).toEqual([]);
+  },
+};
+export const Blocked320LargestTextRussian: Story = {
+  ...Blocked320LargestText,
+  globals: { ...phone, locale: 'ru' },
+};

@@ -277,6 +277,8 @@ for (const [name, id] of [
   // OCT-1486: «Turn on» under a webhook's text, beside it only at 390 px with the default text size.
   ['webhooks', 'settings-webhooks--list-320'],
   ['webhooks 200 %', 'settings-webhooks--list-320-largest-text'],
+  // OCT-1488: the state's icon at the first line of a long state; «Send test» inside the column.
+  ['webhooks blocked 200 %', 'settings-webhooks--blocked-320-largest-text'],
   ['webhook secret', 'settings-webhook--default-320'],
   ['webhook secret 200 %', 'settings-webhook--default-320-largest-text'],
   // OCT-1457: the calendar day's tip in every column.

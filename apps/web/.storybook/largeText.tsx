@@ -75,7 +75,8 @@ export const pastBox = (root: HTMLElement, box: string) =>
 
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
-  const text = el.firstChild!;
+  // An icon may come first, as in a button.
+  const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
   const broken: string[] = [];
   for (const m of text.textContent!.matchAll(/\S+/g)) {
     const range = document.createRange();
