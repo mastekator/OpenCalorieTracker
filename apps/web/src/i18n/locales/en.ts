@@ -3373,14 +3373,28 @@ export const en = {
       route: 'How',
       what: 'What’s sent',
       route_server: 'Through your server',
-      what_photo: 'Food photo',
+      what_dishes:
+        'Food photo; if you have them, names of your recipes and drinks, and dietary restrictions',
+      what_dishes_sub: 'No location or camera data',
+      what_photo: 'Your photo',
       what_photo_sub: 'No location or camera data',
       what_agent: 'Your answers in the goal chat',
       what_agent_sub: 'Age, height, weight, activity, goal',
-      what_text: 'Recipe or dish text and your notes',
-      what_text_sub: 'No photos',
-      what_refine: 'Food photo, the dishes of the meal and your notes',
+      what_refine:
+        'Food photo, the dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
       what_refine_sub: 'No location or camera data',
+      what_refine_text:
+        'The dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
+      what_refine_text_sub: 'No photos',
+      what_paste: 'The recipe text you pasted',
+      what_paste_sub: 'No photos',
+      what_lighter:
+        'Recipe: name, servings, cooked weight, ingredients with grams, kcal and macros',
+      what_lighter_sub: 'No steps or photos',
+      what_recipe_micros: 'Recipe ingredient names and their kcal per 100 g',
+      what_recipe_micros_sub: 'No recipe name, amounts, steps or photos',
+      what_day_micros: 'Dishes of the day: names, grams and kcal',
+      what_day_micros_sub: 'No photos, date or times',
       what_check: 'Recipe ingredient names and your dietary restrictions',
       what_check_sub: 'No recipe name, amounts, steps or photos',
       what_ideas:

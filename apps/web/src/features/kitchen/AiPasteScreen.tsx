@@ -29,7 +29,7 @@ export function AiPasteScreen() {
     <AiPasteView
       online={online}
       parse={(text) =>
-        withConsent('text', () =>
+        withConsent('paste', () =>
           api('/api/ai/recipes/parse', responseSchema, {
             method: 'POST',
             body: { text },

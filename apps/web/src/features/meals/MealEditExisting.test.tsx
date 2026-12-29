@@ -1594,18 +1594,20 @@ describe('recalculation from the photo (OCT-62)', () => {
         field: 'What should I fix?',
         refine: 'Refine',
         again: 'Recognize again',
-        photo: 'Food photo, the dishes of the meal and your notes',
+        photo:
+          'Food photo, the dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
         photoSub: 'No location or camera data',
-        text: 'Recipe or dish text and your notes',
+        text: 'The dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
         textSub: 'No photos',
       },
       ru: {
         field: 'Что поправить?',
         refine: 'Уточнить',
         again: 'Распознать заново',
-        photo: 'Фото еды, блюда приёма и ваши уточнения',
+        photo:
+          'Фото еды, блюда приёма и ваши уточнения; если есть — названия ваших рецептов и напитков, ограничения в питании',
         photoSub: 'Без геолокации и данных камеры',
-        text: 'Текст рецепта или блюда и ваши уточнения',
+        text: 'Блюда приёма и ваши уточнения; если есть — названия ваших рецептов и напитков, ограничения в питании',
         textSub: 'Без фото',
       },
     };

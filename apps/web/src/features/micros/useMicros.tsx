@@ -61,7 +61,9 @@ export function useMicros(
   const run = async () => {
     put({ busy: count });
     try {
-      const done = await withConsent('text', () => estimateDayMicros(db, date));
+      const done = await withConsent('day_micros', () =>
+        estimateDayMicros(db, date),
+      );
       // None left to estimate: another device did it, the pull brought it.
       put(done.total ? { done } : undefined);
     } catch (err) {

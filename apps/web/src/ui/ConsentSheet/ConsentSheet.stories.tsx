@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { brokenWords, pastWindow, textAt } from '../../../.storybook/largeText';
 import { ConsentSheet } from './ConsentSheet';
 
@@ -9,7 +9,7 @@ const meta = {
   component: ConsentSheet,
   args: {
     open: true,
-    what: 'photo',
+    what: 'dishes',
     details: { providerKey: 'google', provider: 'google', aiSource: 'server' },
     onAllow: fn(),
     onClose: fn(),
@@ -24,19 +24,25 @@ const openai = {
   aiSource: 'server',
 } as const;
 
-/** 2.1: first photo, Gemini: the free tier warning. */
-export const Photo: Story = {};
-export const PhotoDark: Story = { globals: { theme: 'dark' } };
+/** 2.1: first photo of a meal, Gemini: the free tier warning. */
+export const Dishes: Story = {};
+export const DishesDark: Story = { globals: { theme: 'dark' } };
+export const DishesRussian: Story = { globals: { locale: 'ru' } };
+export const DishesRussianDark: Story = {
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** Labels, packages, products: the photo goes alone (OCT-1499). */
+export const Photo: Story = { args: { what: 'photo', details: openai } };
+export const PhotoDark: Story = { ...Photo, globals: { theme: 'dark' } };
+export const PhotoRussian: Story = { ...Photo, globals: { locale: 'ru' } };
+export const PhotoRussianDark: Story = {
+  ...Photo,
+  globals: { locale: 'ru', theme: 'dark' },
+};
 /** 2.3: the goal chat. */
 export const Agent: Story = { args: { what: 'agent', details: openai } };
 export const AgentDark: Story = {
   args: { what: 'agent', details: openai },
-  globals: { theme: 'dark' },
-};
-/** «Refine» without the photo, recipe paste, «Lighter». */
-export const Text: Story = { args: { what: 'text', details: openai } };
-export const TextDark: Story = {
-  args: { what: 'text', details: openai },
   globals: { theme: 'dark' },
 };
 /** «Refine» and «Recognize again» with the photo (OCT-1492). */
@@ -47,7 +53,7 @@ export const RefineRussianDark: Story = {
   ...Refine,
   globals: { locale: 'ru', theme: 'dark' },
 };
-/** 200 % text at 320 px: no sideways scroll, the buttons keep their words. */
+/** The longest words, 200 % text at 320 px: no sideways scroll, both buttons whole and on the screen. */
 export const RefineLargeText: Story = {
   args: { what: 'refine' },
   globals: { viewport: { value: 'phone320' } },
@@ -56,13 +62,85 @@ export const RefineLargeText: Story = {
     const { body } = canvasElement.ownerDocument;
     const sheet = await within(body).findByRole('dialog');
     await expect(pastWindow(sheet, '*')).toEqual([]);
-    for (const button of sheet.querySelectorAll('.button'))
+    const buttons = [...sheet.querySelectorAll('.button')];
+    await expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
       await expect(brokenWords(button)).toEqual([]);
+      await waitFor(() => {
+        const { top, bottom } = button.getBoundingClientRect();
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(bottom).toBeLessThanOrEqual(innerHeight);
+      });
+    }
   },
 };
 export const RefineLargeTextRussianDark: Story = {
   ...RefineLargeText,
   globals: { ...RefineLargeText.globals, locale: 'ru', theme: 'dark' },
+};
+/** «Refine» without the photo. */
+export const RefineText: Story = {
+  args: { what: 'refine_text', details: openai },
+};
+export const RefineTextDark: Story = {
+  ...RefineText,
+  globals: { theme: 'dark' },
+};
+export const RefineTextRussian: Story = {
+  ...RefineText,
+  globals: { locale: 'ru' },
+};
+export const RefineTextRussianDark: Story = {
+  ...RefineText,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** A recipe from pasted text. */
+export const Paste: Story = { args: { what: 'paste', details: openai } };
+export const PasteDark: Story = { ...Paste, globals: { theme: 'dark' } };
+export const PasteRussian: Story = { ...Paste, globals: { locale: 'ru' } };
+export const PasteRussianDark: Story = {
+  ...Paste,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** «Make it lighter». */
+export const Lighter: Story = { args: { what: 'lighter', details: openai } };
+export const LighterDark: Story = { ...Lighter, globals: { theme: 'dark' } };
+export const LighterRussian: Story = { ...Lighter, globals: { locale: 'ru' } };
+export const LighterRussianDark: Story = {
+  ...Lighter,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** Fiber and vitamins of a recipe. */
+export const RecipeMicros: Story = {
+  args: { what: 'recipe_micros', details: openai },
+};
+export const RecipeMicrosDark: Story = {
+  ...RecipeMicros,
+  globals: { theme: 'dark' },
+};
+export const RecipeMicrosRussian: Story = {
+  ...RecipeMicros,
+  globals: { locale: 'ru' },
+};
+export const RecipeMicrosRussianDark: Story = {
+  ...RecipeMicros,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** Vitamins and minerals of a day. */
+export const DayMicros: Story = {
+  args: { what: 'day_micros', details: openai },
+};
+export const DayMicrosDark: Story = {
+  ...DayMicros,
+  globals: { theme: 'dark' },
+};
+export const DayMicrosRussian: Story = {
+  ...DayMicros,
+  globals: { locale: 'ru' },
+};
+export const DayMicrosRussianDark: Story = {
+  ...DayMicros,
+  globals: { locale: 'ru', theme: 'dark' },
 };
 /** «What to eat?»: for what is left today, and from the fridge (OCT-1349). */
 export const Ideas: Story = { args: { what: 'ideas', details: openai } };
