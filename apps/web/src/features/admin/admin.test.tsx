@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -19,6 +20,14 @@ import { BlocksScreen } from './BlocksScreen';
 import { InvitesScreen } from './InvitesScreen';
 import { LinkReadySheet } from './LinkReadySheet';
 import { UsersScreen } from './UsersScreen';
+
+const native = vi.hoisted(() => ({ on: false, shareText: vi.fn() }));
+vi.mock('../../native/flag', () => ({
+  get NATIVE() {
+    return native.on;
+  },
+}));
+vi.mock('../../native/share', () => ({ nativeShareText: native.shareText }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.now();
@@ -115,6 +124,58 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+describe('LinkReadySheet in the app (OCT-1501)', () => {
+  const show = async () => {
+    native.on = true;
+    const onClose = vi.fn();
+    await wrap(
+      <LinkReadySheet
+        url="https://x.test/i#t"
+        body="For b"
+        onClose={onClose}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
+    await act(async () => {});
+    expect(native.shareText).toHaveBeenCalledWith({
+      url: 'https://x.test/i#t',
+    });
+    return onClose;
+  };
+  const close = () =>
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
+  afterEach(() => {
+    native.on = false;
+    native.shareText.mockReset();
+  });
+
+  it('a sent link closes without a question', async () => {
+    native.shareText.mockResolvedValue(true);
+    const onClose = await show();
+    close();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['closed', () => Promise.resolve(false)],
+    ['failed', () => Promise.reject(new Error('no activity'))],
+  ])('a %s menu still asks before closing; «Copy» works', async (_, menu) => {
+    native.shareText.mockImplementation(menu);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn(async () => {}) },
+    });
+    const onClose = await show();
+    close();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Link copied')).toBeTruthy();
+    close();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });
 
 describe('LinkReadySheet without navigator.share', () => {
