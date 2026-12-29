@@ -61,6 +61,10 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
       'from-health-connect-320',
     ].map((name) => [`screens-weight-weighinsheet--${name}`, RULER]),
   ),
+  'report-periodcalendar--tips-narrow-largest-text': {
+    selector: '.pcal__day',
+    reason: 'two digits at 200 % are wider than a day; the story is about tips',
+  },
   'diary-mealrow--swipe-open': SWIPED_ROW,
   'ui-dishgrouprow--swiped': {
     ...SWIPED_ROW,
@@ -269,6 +273,25 @@ for (const [name, id] of [
   [
     'quick calories, five digits 200 %',
     'ui-quickkcalsheet--five-digits-320-largest-text',
+  ],
+  // OCT-1457: the calendar day's tip in every column.
+  ['calendar tips, month', 'report-periodcalendar--tips-narrow'],
+  [
+    'calendar tips, month 150 %',
+    'report-periodcalendar--tips-narrow-large-text',
+  ],
+  [
+    'calendar tips, month 200 %',
+    'report-periodcalendar--tips-narrow-largest-text',
+  ],
+  ['calendar tips, week', 'report-periodcalendar--tips-narrow-week'],
+  [
+    'calendar tips, week 150 %',
+    'report-periodcalendar--tips-narrow-week-large-text',
+  ],
+  [
+    'calendar tips, week 200 %',
+    'report-periodcalendar--tips-narrow-week-largest-text',
   ],
 ])
   for (const width of [320, 390])

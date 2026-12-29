@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from 'react';
+import { Fragment, useId, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronRight, Minus } from 'lucide-react';
 import type { ReportDay } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -156,6 +156,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
                       id={tipId}
                       role="tooltip"
                       className={`pcal__tip${column === 0 ? ' pcal__tip--start' : column === 6 ? ' pcal__tip--end' : ''}`}
+                      style={{ '--column': column } as CSSProperties}
                     >
                       <b>
                         {capital(short.format(utc(date)))}
