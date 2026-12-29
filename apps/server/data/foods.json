@@ -26142,6 +26142,62 @@
     }
   },
   {
+    "id": "usda:172883",
+    "names": {
+      "en": "Beef stock, homemade",
+      "ru": "Говяжий бульон, домашний"
+    },
+    "kcal": 13,
+    "protein": 2,
+    "fat": 0.1,
+    "carbs": 1.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ],
+    "micros": {
+      "fiberG": 0,
+      "sodiumMg": 198,
+      "potassiumMg": 185,
+      "calciumMg": 8,
+      "ironMg": 0.3,
+      "magnesiumMg": 7,
+      "vitCMg": 0,
+      "vitDMcg": 0
+    }
+  },
+  {
+    "id": "usda:172884",
+    "names": {
+      "en": "Chicken stock, homemade",
+      "ru": "Куриный бульон, домашний"
+    },
+    "kcal": 36,
+    "protein": 2.5,
+    "fat": 1.2,
+    "carbs": 3.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ],
+    "micros": {
+      "fiberG": 0,
+      "sodiumMg": 143,
+      "potassiumMg": 105,
+      "calciumMg": 3,
+      "ironMg": 0.2,
+      "magnesiumMg": 4,
+      "vitCMg": 0.2,
+      "vitDMcg": 0
+    }
+  },
+  {
     "id": "usda:171538",
     "names": {
       "en": "Beef broth, ready-to-serve",
