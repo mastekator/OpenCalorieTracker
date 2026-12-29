@@ -7,6 +7,7 @@ import {
   largeText,
   pastWindow,
   wrapped,
+  checkWords,
 } from '../../../.storybook/largeText';
 import { matchIllustration, type Meal, type Split } from '@oct/shared';
 import { DataContext } from '../../data/DataContext';
@@ -467,4 +468,55 @@ export const FiveDigits320LargestText: Story = {
 export const FiveDigits320LargestTextRussian: Story = {
   ...FiveDigits320LargestText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1500: with large text the words in the badges stay whole, kcal goes under them;
+    the time never runs into kcal, with the longest time too («12:45 PM»). */
+export const Badges320LargeText: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {['queued', 'refused', 'conflicted', 'waiting', 'over', 'word40'].map(
+          (clientId) => (
+            <MealRow
+              key={clientId}
+              meal={meal({
+                clientId,
+                eatenAt: '2026-11-13T09:45:00Z',
+                items: dishes('Pizza'),
+                kcal: 1716.6,
+              })}
+              onOpen={() => {}}
+            />
+          ),
+        )}
+      </List>
+    </DataContext>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.badge')).toHaveLength(7),
+    );
+    await checkWords(
+      canvasElement,
+      '.badge:not(:has(.meal-row__split)), .meal-row__split',
+      '.meal-row__open',
+      async (size) => {
+        await expect(pastBadge(canvasElement)).toEqual([]);
+        for (const row of canvasElement.querySelectorAll('.meal-row__open')) {
+          const box = (part: string) =>
+            row.querySelector(`.meal-row__${part}`)!.getBoundingClientRect();
+          const [main, time, kcal] = [box('main'), box('time'), box('kcal')];
+          await expect(time.right).toBeLessThanOrEqual(main.right + 0.5);
+          if (size === '100%')
+            await expect(kcal.left).toBeGreaterThan(main.right);
+          await expect(
+            kcal.left >= main.right + 8 || kcal.top >= main.bottom,
+          ).toBe(true);
+        }
+      },
+    );
+  },
 };

@@ -56,3 +56,11 @@
   inline-size: 1em;
   block-size: calc(var(--text-footnote-lh) * 1em);
 }
+
+/* Large text on a narrow screen: the text goes under the picture, beside the chevron,
+   or a badge breaks mid-word (OCT-1500). */
+@container list (max-width: 12rem) {
+  .recipe-row__main:has(.badge) {
+    flex-basis: calc(100% - var(--icon-size-sm) - var(--space-3));
+  }
+}

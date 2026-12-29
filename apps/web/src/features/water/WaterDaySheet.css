@@ -19,6 +19,7 @@
 }
 
 .water-day__list {
+  container: water-day / inline-size;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -77,6 +78,13 @@
   color: var(--color-text-secondary);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
+}
+
+/* Large text on a narrow screen: an entry with a badge goes under its picture, beside the trash (OCT-1500). */
+@container water-day (max-width: 10rem) {
+  .water-day__main:has(.badge) {
+    flex-basis: calc(100% - var(--tap-min) - var(--space-3));
+  }
 }
 
 .water-day__nowrap {

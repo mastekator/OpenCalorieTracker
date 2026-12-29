@@ -102,10 +102,19 @@
   height: var(--icon-size-sm);
 }
 
+/* One part to two; with large text on a narrow screen the buttons go one under the other (OCT-1500). */
 .cook__nav {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.cook__nav > .button {
+  flex: 1;
+}
+
+.cook__nav > .button:last-child {
+  flex-grow: 2;
 }
 
 .cook__note--warn {

@@ -8,6 +8,8 @@ import {
   largeText,
   pastBox,
   pastWindow,
+  checkWords,
+  largestText,
 } from '../../../.storybook/largeText';
 import { entry } from './fixtures';
 import { WaterDaySheet } from './WaterDaySheet';
@@ -312,4 +314,20 @@ export const FromHealth320: Story = {
 export const FromHealth320Dark: Story = {
   ...FromHealth320,
   globals: { ...FromHealth320.globals, ...dark },
+};
+
+/** OCT-1500: with large text the words of «waiting to sync» and «not saved» stay whole. */
+export const Badges320LargeText: Story = {
+  args: {
+    entries: [...Refused.args!.entries!.slice(0, 1), ...OFFLINE],
+    online: false,
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.water-day .badge',
+      '.water-day__entry',
+    ),
 };

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { checkWords, largestText } from '../../../.storybook/largeText';
 import { DataContext } from '../../data/DataContext';
 import type { Db, Op } from '../../data/db';
 import { dose, MELATONIN, OMEGA } from './fixtures';
@@ -65,3 +66,16 @@ export const AsNeeded: Story = {
   },
 };
 export const AsNeededDark: Story = { ...AsNeeded, globals: dark };
+
+/** OCT-1500: the words of «waiting to sync» are whole, and it does not cover the dose. */
+export const Offline320LargeText: Story = {
+  ...Offline,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: ({ canvasElement }) =>
+    checkWords(
+      canvasElement.ownerDocument.body,
+      '.supp-doses .badge',
+      '.supp-doses__row:has(.badge), .supp-doses__main:has(.badge) > .supp-doses__dose',
+    ),
+};

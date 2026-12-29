@@ -40,6 +40,13 @@
   min-width: min-content;
 }
 
+/* Large text: the longest badge word («сохранено») with its icon takes 135px at 150 %, so kcal goes under it.
+   12em - 120px gives 186px there, but only 84px with the default size, where four digits of kcal still fit
+   beside it at 320 px (OCT-1500). */
+.meal-row__main:has(> .meal-row__badges) {
+  min-width: min(100%, calc(12em - 120px));
+}
+
 .meal-row__title {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, within } from 'storybook/test';
+import { checkWords, largestText } from '../../../.storybook/largeText';
+import { expect, fn, within } from 'storybook/test';
 import { CookMode } from './CookMode';
 import { PILAF } from './fixtures';
 
@@ -102,3 +103,33 @@ const goOffline = () => {
 export const Offline: Story = { beforeEach: goOffline };
 export const OfflineDark: Story = { ...Offline, globals: dark };
 export const OfflineDesktop: Story = { ...Offline, globals: desktop };
+
+/** OCT-1500: with large text the buttons go one under the other; with the default size «Next» is beside «Back». */
+export const Buttons320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await checkWords(
+      canvasElement,
+      '.cook__nav .button',
+      '.cook__nav',
+      async (size) => {
+        const [back, next] = [
+          ...canvasElement.querySelectorAll('.cook__nav .button'),
+        ].map((button) => button.getBoundingClientRect());
+        if (size === '100%') await expect(next!.top).toBe(back!.top);
+        else if (next!.top !== back!.top)
+          await expect(next!.width).toBeCloseTo(back!.width, 0);
+      },
+    );
+  },
+};
+/** The last step: «Done» instead of «Next». */
+export const LastStep320LargeText: Story = {
+  ...Buttons320LargeText,
+  args: { recipe: { ...PILAF, steps: PILAF.steps.slice(0, 1) } },
+  play: async (ctx) => {
+    await ctx.canvas.findByRole('button', { name: /^(Done|Готово)$/ });
+    await Buttons320LargeText.play!(ctx);
+  },
+};

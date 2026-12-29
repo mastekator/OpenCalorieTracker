@@ -22,6 +22,21 @@
   display: block;
 }
 
+/* Large text on a narrow screen: «Log» goes under the dish, or its badge breaks mid-word (OCT-1500). */
+@container list (max-width: 10rem) {
+  .ideas .list__item--action {
+    flex-wrap: wrap;
+  }
+
+  .ideas .list__item--action > .list-row {
+    flex-basis: 100%;
+  }
+
+  .ideas .list__item--action > .button {
+    margin-inline-start: auto;
+  }
+}
+
 .ideas__over {
   color: var(--color-warning);
   font-weight: 600;

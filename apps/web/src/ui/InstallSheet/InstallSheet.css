@@ -55,10 +55,10 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .syskey svg {
+  flex: none;
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
   color: var(--color-accent);
