@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
@@ -392,11 +393,12 @@ export function WeightChart({
               className="wchart__tip"
               tabIndex={-1}
               aria-hidden="true"
-              style={{
-                left: pct(xOf(days[sel]!)),
-                top: pct(yOf(values[sel]!)),
-                translate: `${-Math.round(xOf(days[sel]!) * 100)}% 0`,
-              }}
+              style={
+                {
+                  '--x': xOf(days[sel]!),
+                  '--y': yOf(values[sel]!),
+                } as CSSProperties
+              }
               onClick={() => onEdit(points[sel]!.date)}
             >
               {f.day(points[sel]!.date)}

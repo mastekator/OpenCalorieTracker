@@ -13,6 +13,7 @@ import {
 } from '@oct/shared';
 import { ChartColumn } from 'lucide-react';
 import { useT } from '../../i18n';
+import { NB } from '../weight/format';
 import { barOf, chartScale, trend } from './chartScale';
 import './KcalChart.css';
 
@@ -146,6 +147,8 @@ export function KcalChart({
     b === undefined ? tip : t('chart.tip_burned', { tip, b: num(b) });
   const tipIndex = days.findIndex((d) => d.date === tip);
   const tipDay = days[tipIndex];
+  // The date stays on one line when the tip wraps.
+  const tipName = tipDay && dayName(tipDay.date).replaceAll(' ', NB);
   const n = { norm: norm === null ? '' : num(norm) };
   const dateAt = (e: ReactPointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -325,11 +328,11 @@ export function KcalChart({
             {tipText(
               norm === null
                 ? t('chart.tip_no_norm', {
-                    day: dayName(tipDay.date),
+                    day: tipName!,
                     k: num(tipDay.kcal),
                   })
                 : t('chart.tip', {
-                    day: dayName(tipDay.date),
+                    day: tipName!,
                     k: num(tipDay.kcal),
                     ...n,
                   }),

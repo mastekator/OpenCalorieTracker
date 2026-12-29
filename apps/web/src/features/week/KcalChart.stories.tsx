@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type DayTotals } from '@oct/shared';
 import { expect, fn, waitFor } from 'storybook/test';
 import {
+  brokenNumbers,
   largerText,
   largestText,
   largeText,
@@ -369,3 +370,87 @@ export const MonthOver320LargestText: Story = monthAt(
   '2027-01-05',
   largestText,
 );
+
+/** OCT-1450: large text: the tip of any day wraps inside the card, clear of what is above the chart. */
+const tipsFit: Story['play'] = async ({ canvasElement, userEvent }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelector('.kchart__hit')).not.toBeNull(),
+  );
+  for (const chart of canvasElement.querySelectorAll('.kchart')) {
+    const bars = chart.querySelectorAll('.kchart__hit');
+    for (const i of [0, 14, bars.length - 1]) {
+      await userEvent.click(bars[i]!);
+      const tip = chart.querySelector('.kchart__tip')!;
+      await expect(tip).toBeVisible();
+      // The story's own frame stands for the card.
+      await expect(
+        pastBox(canvasElement, ':scope > div:has(> .kchart)'),
+      ).toEqual([]);
+      await expect(pastBox(chart as HTMLElement, '.kchart__tip')).toEqual([]);
+      await expect(brokenNumbers(tip)).toEqual([]);
+      // As high as the one-line tip: a second line grows down, over the bars.
+      await expect(
+        chart.getBoundingClientRect().top - tip.getBoundingClientRect().top,
+      ).toBeLessThanOrEqual(8.5);
+    }
+  }
+};
+export const MonthTip320LargestText: Story = {
+  args: {
+    days: period('2026-11-01', Array<number>(30).fill(2888)),
+    norm: 2800,
+    today: '2026-11-30',
+    mode: 'month',
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: tipsFit,
+};
+export const MonthTip320LargestTextRussian: Story = {
+  ...MonthTip320LargestText,
+  globals: { ...MonthTip320LargestText.globals, locale: 'ru' },
+};
+export const MonthTip320LargerText: Story = {
+  ...MonthTip320LargestText,
+  decorators: [largerText],
+};
+export const MonthTip320LargerTextRussian: Story = {
+  ...MonthTip320LargestTextRussian,
+  decorators: [largerText],
+};
+export const MonthTipNoNorm320LargestText: Story = {
+  ...MonthTip320LargestText,
+  args: { ...MonthTip320LargestText.args, norm: null },
+};
+/** Every view with burned calories, the longest tip. */
+export const MonthTipBurned320LargestText: Story = {
+  ...MonthTip320LargestText,
+  args: {
+    ...MonthTip320LargestText.args,
+    burned: burnedOf('2026-11-01', Array<number>(30).fill(2888)),
+  },
+  render: (args) => (
+    <>
+      {(['inBar', 'mirror', 'bands', 'lines'] as const).map((style) => (
+        <KcalChart key={style} {...args} style={style} />
+      ))}
+    </>
+  ),
+};
+export const MonthTipBurned320LargestTextRussian: Story = {
+  ...MonthTipBurned320LargestText,
+  globals: { ...MonthTip320LargestText.globals, locale: 'ru' },
+};
+export const MonthTipBurned320LargerText: Story = {
+  ...MonthTipBurned320LargestText,
+  decorators: [largerText],
+};
+export const MonthTipBurned320LargerTextRussian: Story = {
+  ...MonthTipBurned320LargestTextRussian,
+  decorators: [largerText],
+};
+/** The usual text size: only this longest tip takes a second line. */
+export const MonthTipBurned320: Story = {
+  ...MonthTipBurned320LargestText,
+  decorators: [],
+};
