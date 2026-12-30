@@ -10,7 +10,9 @@ import {
 import { emitChange } from './changes';
 import { openUserDb, type Db } from './db';
 import {
+  createDrinkEntries,
   createMeal,
+  deleteDrinkEntry,
   deleteMeal,
   flush,
   patchMeal,
@@ -269,6 +271,103 @@ describe('background runner', () => {
     expect(writes('app')).toEqual([]);
     expect(await db.count('photos')).toBe(0);
     expect([...kv.keys()].filter((k) => k.includes('photo'))).toEqual([]);
+  });
+
+  describe('drinks of one shot (ADR-0091 §4)', () => {
+    const drink = (name: string) => ({
+      date: '2026-11-14',
+      takenAt: '2026-11-14T10:00:00.000Z',
+      ml: 200,
+      photo: {
+        name,
+        illustration: 'drinks' as const,
+        kcal: 90,
+        proteinG: 1,
+        fatG: 2,
+        carbsG: 3,
+        countsWater: true,
+      },
+    });
+    /** Two drinks saved offline; the shot as bytes, as in createWithPhoto. */
+    async function two() {
+      const { ids } = await createDrinkEntries(
+        db,
+        [drink('Latte'), drink('Tea')],
+        new Blob(['x'], { type: 'image/jpeg' }),
+      );
+      const [key] = await db.getAllKeys('photos');
+      const data = new TextEncoder().encode('jpeg').buffer;
+      await db.put('photos', { data, type: 'image/jpeg' }, key);
+      emitChange();
+      await away();
+      return ids;
+    }
+    const echo = () => {
+      const { photoId, photo, ...body } = calls.at(-1)!.body as Record<
+        string,
+        unknown
+      >;
+      return Response.json({
+        ...(photo as object),
+        ...body,
+        photo: photoId ? { id: photoId, full: true } : null,
+        deleted: false,
+      });
+    };
+    const POSTS = [
+      'POST /api/photos',
+      'POST /api/drink-entries',
+      'POST /api/drink-entries',
+    ];
+    async function delivered() {
+      expect(writes()).toEqual(POSTS);
+      expect(calls.slice(1).map((c) => c.body)).toEqual([
+        expect.objectContaining({ photoId: 'p1' }),
+        expect.objectContaining({ photoId: 'p1' }),
+      ]);
+      expect(JSON.stringify(calls)).not.toContain('drinkPhoto');
+      expect(await db.count('outbox')).toBe(0);
+      expect(await db.count('photos')).toBe(0);
+      expect((await db.getAll('drinkEntries')).map((e) => e.photo?.id)).toEqual(
+        ['p1', 'p1'],
+      );
+    }
+
+    it('the runner sends the photo once and puts it into each entry', async () => {
+      await two();
+      answers['POST /api/drink-entries'] = echo;
+      online = true;
+      await runner('send');
+      expect(writes('runner')).toEqual(POSTS);
+      await flush(db);
+      await delivered();
+    });
+
+    it('the runner sent only the photo: the app sends the entries with it', async () => {
+      await two();
+      online = true;
+      answers['POST /api/drink-entries'] = () => {
+        calls.pop();
+        throw new TypeError('offline');
+      };
+      await runner('send');
+      expect(writes('runner')).toEqual(['POST /api/photos']);
+      answers['POST /api/drink-entries'] = echo;
+      await flush(db);
+      expect(writes('app')).toEqual(POSTS.slice(1));
+      await delivered();
+    });
+
+    it('all deleted before the send: the photo leaves the runner too', async () => {
+      for (const id of await two()) await deleteDrinkEntry(db, id);
+      await away();
+      online = true;
+      await runner('send');
+      expect(writes()).not.toContain('POST /api/photos');
+      expect(writes()).not.toContain('POST /api/drink-entries');
+      expect([...kv.keys()].filter((k) => k.includes('photo'))).toEqual([]);
+      expect(await db.count('photos')).toBe(0);
+    });
   });
 
   it.each([401, 409, 500])(

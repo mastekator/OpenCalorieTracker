@@ -19,7 +19,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
-import { openUserDb } from '../../data/db';
+import { openUserDb, type Op } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { en } from '../../i18n/locales/en';
@@ -894,6 +894,20 @@ describe('Water on Today (OCT-147)', () => {
     await waitFor(() =>
       expect(within(sheet).getByText('waiting to sync')).toBeTruthy(),
     );
+    // As logged from a shot that waits for the network (ADR-0091 §4).
+    const db = await openUserDb(USER.id);
+    const photoKey = 'drinkPhoto:1';
+    const logged = (await db.getAll('drinkEntries')).find(
+      (e) => e.drinkKey === 'tea',
+    )!;
+    await db.put('drinkEntries', { ...logged, photoKey });
+    const [create] = await db.getAll('outbox');
+    await db.put('outbox', { ...create, photoKey } as Op);
+    await db.put(
+      'photos',
+      { data: new ArrayBuffer(1), type: 'image/jpeg' },
+      photoKey,
+    );
     fireEvent.click(tea);
     await waitFor(() =>
       expect(
@@ -903,6 +917,11 @@ describe('Water on Today (OCT-147)', () => {
     expect(await screen.findByText('Deleted')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await within(sheet).findByRole('button', { name: /^Delete: Tea,/ });
+    // Back with its photo, though it is the only entry of the shot (AC-3.3).
+    expect(await db.get('drinkEntries', logged.clientId)).toMatchObject({
+      photoKey,
+    });
+    expect(await db.count('photos')).toBe(1);
 
     // Delete again and let the window end: the entry leaves the local copy offline.
     fireEvent.click(
@@ -918,6 +937,8 @@ describe('Water on Today (OCT-147)', () => {
     await waitFor(async () =>
       expect((await localEntries()).map((e) => e.drinkKey)).toEqual(['water']),
     );
+    expect(await db.count('photos')).toBe(0);
+    db.close();
   });
 
   it('«Water today»: a tap on an unsent entry edits it offline; a sent one is locked (OCT-793)', async () => {

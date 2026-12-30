@@ -66,7 +66,7 @@ vi.mock('../../data/outbox', async (original) => {
   return {
     ...real,
     createMeal: once('meal', real.createMeal),
-    createDrinkEntry: once('drink', real.createDrinkEntry),
+    createDrinkEntries: once('drink', real.createDrinkEntries),
   };
 });
 
@@ -584,6 +584,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
             takenAt: body.takenAt,
             ml: body.ml,
             drinkKey: 'drinkKey' in body ? body.drinkKey : null,
+            photo: body.photoId ? { id: body.photoId, full: true } : null,
             deleted: false,
           });
         }
@@ -893,6 +894,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       dishes: unknown[],
       failing = false,
       before?: () => Promise<void>,
+      { search = '', count = 1, beforeRetry = () => {} } = {},
     ) {
       const db = await openUserDb(9);
       await db.put(
@@ -908,8 +910,8 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       );
       db.close();
       history.replaceState({ dishes }, '');
-      const at = setup(saved(), MEAL_EDIT_PATH);
-      await screen.findByRole(
+      const at = setup(saved(), MEAL_EDIT_PATH + search);
+      await screen.findAllByRole(
         'button',
         { name: 'Drink. Save as food' },
         { timeout: 5000 },
@@ -918,14 +920,16 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       fireEvent.click(button('Save'));
       if (failing) {
         // The screen stays with its error; a second «Save» retries (OCT-573).
-        fireEvent.click(
-          await screen.findByRole('button', { name: 'Try again' }),
-        );
+        const again = await screen.findByRole('button', { name: 'Try again' });
+        beforeRetry();
+        fireEvent.click(again);
       }
       await waitFor(() => expect(at.history.at(-1)).toBe('/'));
       history.replaceState(null, '');
       // The queue sends it before the next test clears the local copy.
-      await waitFor(() => expect(posted('/api/drink-entries')).toHaveLength(1));
+      await waitFor(() =>
+        expect(posted('/api/drink-entries')).toHaveLength(count),
+      );
     }
 
     it.each(['meal', 'drink'] as const)(
@@ -964,6 +968,70 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       await save([latte]);
       await screen.findByText(/^\+1 drink · 120.kcal$/);
       expect(posted('/api/meals')).toEqual([]);
+    });
+
+    const tea = { ...latte, name: 'Tea' };
+    const photosSent = (url: string) =>
+      posted(url).map((s) => (s.body as { photoId?: string }).photoId);
+
+    it('drinks only: each entry gets the photo; «Undo» takes all back (OCT-1516)', async () => {
+      await save([latte, tea], false, undefined, {
+        search: '?photo=p1',
+        count: 2,
+      });
+      expect(photosSent('/api/drink-entries')).toEqual(['p1', 'p1']);
+      expect(posted('/api/meals')).toEqual([]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      const db = await openUserDb(9);
+      await waitFor(async () => expect(await db.count('drinkEntries')).toBe(0));
+      db.close();
+    });
+
+    it('food and a drink: the photo is the meal’s alone (AC-1.2)', async () => {
+      await save([food, latte], false, undefined, { search: '?photo=p1' });
+      await waitFor(() => expect(photosSent('/api/meals')).toEqual(['p1']));
+      expect(photosSent('/api/drink-entries')).toEqual([undefined]);
+    });
+
+    it('the meal is stored, the drinks failed, the food deleted: the photo stays with the meal', async () => {
+      fail.drink = true;
+      await save([food, latte], true, undefined, {
+        search: '?photo=p1',
+        beforeRetry: () => fireEvent.click(button('Delete Buckwheat')),
+      });
+      await waitFor(() => expect(photosSent('/api/meals')).toEqual(['p1']));
+      expect(photosSent('/api/drink-entries')).toEqual([undefined]);
+    });
+
+    it('no room for the photo: said as for a meal, with «Undo» (AC-3.2)', async () => {
+      // jsdom has no object URLs.
+      URL.createObjectURL = () => 'blob:photo';
+      URL.revokeObjectURL = () => {};
+      const put = IDBObjectStore.prototype.put;
+      const spy = vi
+        .spyOn(IDBObjectStore.prototype, 'put')
+        .mockImplementation(function (
+          this: IDBObjectStore,
+          value: unknown,
+          key?: IDBValidKey,
+        ) {
+          if (this.name === 'photos')
+            throw new DOMException('full', 'QuotaExceededError');
+          return put.call(this, value, key);
+        });
+      await save([latte], false, async () => {
+        // The upload fails in this mock, so the photo waits on the device.
+        fireEvent.change(screen.getByTestId('edit-photo'), {
+          target: { files: [new File(['x'], 'a.jpg')] },
+        });
+        await waitFor(() =>
+          expect(document.querySelector('.meal-edit__thumb img')).toBeTruthy(),
+        );
+      });
+      spy.mockRestore();
+      expect(await screen.findByText(/without the photo/i)).toBeTruthy();
+      expect(button('Undo')).toBeTruthy();
+      expect(photosSent('/api/drink-entries')).toEqual([undefined]);
     });
 
     it('saved to my drinks with other kcal: the diary and the toast keep the numbers on the screen (OCT-1453)', async () => {

@@ -1788,12 +1788,12 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     expect(drinks).toEqual([]);
   });
 
-  it('drinks only: no photo goes with the empty meal', async () => {
+  it('drinks only, the food deleted here: the photo is passed on for the drinks (OCT-1516)', async () => {
     const save = await open(true);
     fireEvent.click(screen.getByRole('button', { name: 'Delete Buckwheat' }));
     const { input, drinks } = await save();
     expect(input.items).toEqual([]);
-    expect(input).not.toHaveProperty('photoId');
+    expect(input).toMatchObject({ photoId: 'p1' });
     expect(drinks).toHaveLength(1);
   });
 
