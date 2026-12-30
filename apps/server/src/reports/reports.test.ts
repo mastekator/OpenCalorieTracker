@@ -1,3 +1,4 @@
+import { MockLanguageModelV4 } from 'ai/test';
 import { randomUUID } from 'node:crypto';
 import { generateText } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -890,7 +891,7 @@ describe('report model (ADR-0059 §5)', () => {
   it('a failing report model goes to the fallback, which is written; the photo model is not paused', async () => {
     const t = await setup();
     const primary = await withReportModel(t);
-    const spare = mockModel();
+    const spare = new MockLanguageModelV4({ modelId: 'spare-1' });
     await t.ai.applyFallback(
       {
         provider: 'openai-compatible',
@@ -912,7 +913,7 @@ describe('report model (ADR-0059 §5)', () => {
           logExtra: () => '',
         },
         async (_, model) => {
-          if (model === call.model) throw apiError(503);
+          if (model.modelId !== spare.modelId) throw apiError(503);
           return TEXT;
         },
       ),
