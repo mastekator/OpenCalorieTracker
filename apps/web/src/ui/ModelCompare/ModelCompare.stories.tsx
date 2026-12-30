@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
 import {
   checkWords,
+  clippedTexts,
   largestText,
   pastBox,
   pastWindow,
@@ -10,7 +11,7 @@ import {
   screenSides,
 } from '../../../.storybook/largeText';
 import { ANSWER_CASES, REPORT_CASES } from '../ReportCaseList/fixtures';
-import { TEST_PHOTOS } from '../TestPhotoList/fixtures';
+import { ANSWER_PHOTOS, TEST_PHOTOS } from '../TestPhotoList/fixtures';
 import { ModelCompare } from './ModelCompare';
 
 const at = (day: number) => Date.UTC(2026, 10, day);
@@ -243,4 +244,21 @@ export const Opened320LargeText: Story = {
       '.compare__head > *, .compare__num, .compare .button',
       '.compare, .compare__card, .compare .button',
     ),
+};
+/** OCT-1521: long names are cut, the calories and the accuracy never. */
+export const Answers320LargeText: Story = {
+  ...Opened320LargeText,
+  args: { openId: 6, openRun: { ...opened, photos: ANSWER_PHOTOS } },
+  play: () =>
+    checkWords(
+      document.body,
+      '.test-photos__kcal',
+      '.compare, .compare__card',
+      () =>
+        expect(clippedTexts(document.body, '.test-photos__kcal')).toEqual([]),
+    ),
+};
+export const Answers320LargeTextDark: Story = {
+  ...Answers320LargeText,
+  globals: { theme: 'dark' },
 };

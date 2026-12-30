@@ -154,6 +154,8 @@ export function TestPhotoList({ photos, running = false }: Props) {
         const waiting = p.result === 'pending' || p.result === 'not_run';
         const levels = p.levels ? p.levels.split(',') : [];
         const got = gotLabel(p);
+        const answered =
+          !p.result.startsWith('error ') && got && p.kcal !== undefined;
         return (
           <li
             key={p.file}
@@ -175,22 +177,27 @@ export function TestPhotoList({ photos, running = false }: Props) {
               </span>
               {!waiting && (
                 <>
-                  <span
-                    className="test-photos__line test-photos__got"
-                    title={got ?? undefined}
-                  >
-                    <b>{t('ai.test.got')}:</b>{' '}
-                    {p.result.startsWith('error ') ? (
-                      errorText(p.result.slice('error '.length))
-                    ) : !got || p.kcal === undefined ? (
-                      t('ai.test.empty')
-                    ) : (
-                      <>
+                  {answered ? (
+                    <>
+                      <span
+                        className="test-photos__line test-photos__got"
+                        title={got}
+                      >
+                        <b>{t('ai.test.got')}:</b>{' '}
                         <span className="test-photos__dish">{got}</span>
-                        {`${SEP}${t('ai.test.got_kcal', { kcal: num(p.kcal) })}${SEP}${level(levels.every((l) => l === 'exact'))}`}
-                      </>
-                    )}
-                  </span>
+                      </span>
+                      <span className="test-photos__line test-photos__kcal">
+                        {`${t('ai.test.got_kcal', { kcal: num(p.kcal!) })}${SEP}${level(levels.every((l) => l === 'exact'))}`}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="test-photos__line">
+                      <b>{t('ai.test.got')}:</b>{' '}
+                      {p.result.startsWith('error ')
+                        ? errorText(p.result.slice('error '.length))
+                        : t('ai.test.empty')}
+                    </span>
+                  )}
                   {p.result === 'ok' ? (
                     <span className="test-photos__line">
                       <Badge tone="ok">
