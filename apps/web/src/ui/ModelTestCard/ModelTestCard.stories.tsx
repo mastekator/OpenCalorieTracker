@@ -4,6 +4,7 @@ import type { AiTestRun } from '@oct/shared';
 import {
   brokenShortWords,
   checkWords,
+  clippedTexts,
   largestText,
   providerText,
   screenSides,
@@ -280,6 +281,20 @@ export const Done320LargeText: Story = {
        .test-photos__name + .test-photos__line, .test-photos__got > b, .test-photos__why > span`,
       '.model-test, .model-test .button',
     ),
+};
+
+/** OCT-1521: names of 80 characters and a word of 40 are cut, the calories and the accuracy never. */
+export const Answers320LargeText: Story = {
+  ...Running320LargeText,
+  args: ProviderFailures.args,
+  play: () =>
+    checkWords(document.body, '.test-photos__kcal', '.model-test', () =>
+      expect(clippedTexts(document.body, '.test-photos__kcal')).toEqual([]),
+    ),
+};
+export const Answers320LargeTextDark: Story = {
+  ...Answers320LargeText,
+  ...dark,
 };
 
 /** The start button on phones from 320 to 390 px: its words are whole, and only a card narrower than

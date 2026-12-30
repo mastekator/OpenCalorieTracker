@@ -205,9 +205,11 @@ it('names the dishes the model returned in «Got», repeats as × N', async () =
     </I18nProvider>,
   );
   const line = (await screen.findByText(/^Got/)).parentElement!;
-  expect(plain(line.textContent)).toBe(
-    'Got: boiled egg × 2, toast · 78 kcal · approx.',
-  );
+  expect(plain(line.textContent)).toBe('Got: boiled egg × 2, toast');
+  // The names may be cut, so the calories are outside their line.
+  const kcal = line.nextElementSibling!;
+  expect(plain(kcal.textContent)).toBe('78 kcal · approx.');
+  expect(kcal.hasAttribute('title')).toBe(false);
   expect(plain(line.getAttribute('title'))).toBe('boiled egg × 2, toast');
 });
 
@@ -262,10 +264,15 @@ it('counts a name with a comma whole; an older run without gotNames is cut as be
     plain(l.parentElement!.textContent),
   );
   expect(lines).toEqual([
-    'Got: Egg, raw × 3 · 234 kcal · exact',
-    'Got: Egg × 3, raw × 3 · 234 kcal · exact',
+    'Got: Egg, raw × 3',
+    'Got: Egg × 3, raw × 3',
     'Got: empty',
   ]);
+  expect(
+    [...document.querySelectorAll('.test-photos__kcal')].map((e) =>
+      plain(e.textContent),
+    ),
+  ).toEqual(['234 kcal · exact', '234 kcal · exact']);
   // «Expected» of the run is read as before; getByText folds the no-break spaces.
   expect(screen.getAllByText('egg × 3')).toHaveLength(4);
 });

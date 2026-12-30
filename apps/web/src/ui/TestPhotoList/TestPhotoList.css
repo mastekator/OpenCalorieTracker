@@ -74,6 +74,7 @@
   overflow-wrap: anywhere;
 }
 
+/* Only the names are cut: the calories compared with «Expected» have their own line (OCT-1521). */
 .test-photos__got {
   display: -webkit-box;
   -webkit-box-orient: vertical;

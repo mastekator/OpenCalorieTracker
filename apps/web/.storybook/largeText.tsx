@@ -83,6 +83,21 @@ export const pastBox = (root: HTMLElement, box: string) =>
     });
   });
 
+/** Texts of the `selector` matches cut by a clipping parent, e.g. past its line clamp (OCT-1521). */
+export const clippedTexts = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll(selector)]
+    .filter((el) => {
+      const text = textRect(el);
+      for (let box = el.parentElement; box; box = box.parentElement) {
+        if (getComputedStyle(box).overflowY === 'visible') continue;
+        const { top, bottom } = box.getBoundingClientRect();
+        // A line's text box may be a little taller than the line itself.
+        if (text.top < top - 2 || text.bottom > bottom + 2) return true;
+      }
+      return false;
+    })
+    .map((el) => el.textContent);
+
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
   // An icon may come first, as in a button.
