@@ -764,6 +764,10 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     expect(found.foods.length).toBeLessThanOrEqual(10);
     expect(found.foods[1].own).toBe(false);
 
+    const spoken = (await tool(t, 'search_foods', { query: 'eggs' }))
+      .structuredContent;
+    expect(spoken.foods[0].name).toMatch(/^Egg, /);
+
     const none = (await tool(t, 'search_foods', { query: 'zzqxqzz' }))
       .structuredContent;
     expect(none.foods).toEqual([]);

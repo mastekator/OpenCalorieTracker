@@ -71,7 +71,7 @@ function wordMatch(q: string, word: string): 0 | 1 | null {
 }
 
 /** Sort key of a name against query words (lower is better), or null when some query word is missing. */
-function nameScore(query: string[], words: string[]): number | null {
+export function nameScore(query: string[], words: string[]): number | null {
   let fuzzy = 0;
   let missingNumber = 0;
   for (const q of query) {
@@ -91,11 +91,50 @@ function nameScore(query: string[], words: string[]): number | null {
   return missingNumber * 4 + fuzzy * 2 + firstWord;
 }
 
-/** The query words, and the same in Cyrillic when typed in Latin. */
-const queriesOf = (key: string) =>
-  (/[a-z]/.test(key) ? [key, searchKey(translit(key))] : [key]).map((k) =>
-    k.split(' '),
+/**
+ * What people say → the words of the database (ADR-0090). Only for queries that find nothing without
+ * it, so the results of the others stay the same. "eggs" is not "egg": that also starts "eggplant" and
+ * "eggnog". A name is searched in one language, so "eggs" with a state needs its own English row.
+ */
+export const SPOKEN_NAMES: [string, string][] = [
+  ['яйца', 'яйцо'],
+  ['eggs', 'яйцо'],
+  ['boiled eggs', 'egg whole boiled'],
+  ['fried eggs', 'egg whole fried'],
+  ['scrambled eggs', 'egg whole scrambled'],
+  ['raw eggs', 'egg whole raw'],
+  ['картошка', 'картофель'],
+  ['морковка', 'морковь'],
+  ['куриное филе', 'куриная грудка'],
+  ['филе индейки', 'грудка индейки'],
+  ['говяжий фарш', 'говядина фарш'],
+  ['кабачки', 'кабачок'],
+  ['редиска', 'редис'],
+  ['сёмга', 'лосось'],
+  ['геркулес', 'овсяные хлопья'],
+  ['prawns', 'shrimp'],
+  ['beef mince', 'ground beef'],
+  ['chicken fillet', 'chicken breast'],
+];
+const SPOKEN = SPOKEN_NAMES.map((row) =>
+  row.map((side) => searchKey(side).split(' ')),
+) as [string[], string[]][];
+
+/**
+ * The query words, the same in Cyrillic when typed in Latin, and each of them with a spoken name
+ * replaced by the database's.
+ */
+function queriesOf(key: string): string[][] {
+  const typed = (
+    /[a-z]/.test(key) ? [key, searchKey(translit(key))] : [key]
+  ).map((k) => k.split(' '));
+  const replaced = typed.flatMap((query) =>
+    SPOKEN.filter(([said]) => said.every((w) => query.includes(w))).map(
+      ([said, base]) => [...base, ...query.filter((w) => !said.includes(w))],
+    ),
   );
+  return [...typed, ...replaced];
+}
 
 /**
  * Every query word starts a word of the food's name in one language, or is one edit from a whole

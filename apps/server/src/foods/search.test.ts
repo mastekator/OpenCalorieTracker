@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { isStaple, searchKey, type Food } from '@oct/shared';
+import { isStaple, searchKey, translit, type Food } from '@oct/shared';
 import {
   indexFoods,
   isExactMatch,
@@ -13,6 +13,8 @@ import {
   matchIngredient,
   searchFoods,
   withinOneEdit,
+  nameScore,
+  SPOKEN_NAMES,
 } from './search.js';
 
 const index = loadFoods();
@@ -214,6 +216,63 @@ describe('isExactMatch (OCT-1391)', () => {
     '%s: only similar foods or none',
     (q) => expect(exact(q)).toBe(false),
   );
+});
+
+describe('spoken names (ADR-0090)', () => {
+  // The first result per row of the table: a new row needs its example here.
+  const FIRST: Record<string, RegExp> = {
+    яйца: /^Egg, /,
+    eggs: /^Egg, /,
+    'boiled eggs': /^Egg, whole, hard-boiled$/,
+    'fried eggs': /^Egg, whole, fried$/,
+    'scrambled eggs': /^Egg, whole, scrambled$/,
+    'raw eggs': /^Egg, whole, raw$/,
+    картошка: /^Potatoes, raw/,
+    морковка: /^Carrots?\b/,
+    'куриное филе': /^Chicken breast/,
+    'филе индейки': /^Turkey breast/,
+    'говяжий фарш': /^Ground beef/,
+    кабачки: /^(Zucchini|Summer squash|Squash)/,
+    редиска: /^Radish/,
+    сёмга: /salmon/,
+    геркулес: /^(Rolled )?[Oo]ats/,
+    prawns: /^Shrimp/,
+    'beef mince': /^Ground beef/,
+    'chicken fillet': /^Chicken breast/,
+  };
+  const search = (q: string) => searchFoods(index, searchKey(q), 'ru');
+
+  it.each(SPOKEN_NAMES.map(([said]) => said))(
+    '"%s" finds the product as an exact match',
+    (said) => {
+      const [first] = search(said);
+      expect(first?.food.names.en).toMatch(FIRST[said]!);
+      expect(isExactMatch(first!.food, searchKey(said))).toBe(true);
+    },
+  );
+
+  // Every query word is required, so a longer query with these words found nothing either.
+  it.each(SPOKEN_NAMES.map(([said]) => said))(
+    '"%s" finds nothing as typed, so no working query changes',
+    (said) => {
+      const typed = [said, translit(said)].map((q) => searchKey(q).split(' '));
+      const hits = index.filter(({ words }) =>
+        typed.some((q) => words.some((w) => nameScore(q, w) !== null)),
+      );
+      expect(hits.map((f) => f.food.names.en)).toEqual([]);
+    },
+  );
+
+  it('takes the words in any order and keeps the others', () => {
+    expect(names('фарш говяжий')).toEqual(names('говяжий фарш'));
+    expect(names('сырые яйца')).toContain('Яйцо куриное, сырое');
+    expect(names('сырые яйца')).not.toContain('Яйцо куриное, пашот');
+    expect(names('картошка фри')[0]).toMatch(/^Картофель фри/);
+  });
+
+  it('"eggs" is not eggplant or eggnog', () => {
+    expect(names('eggs', 'en').join()).not.toMatch(/eggplant|eggnog/i);
+  });
 });
 
 describe('matchFood (ADR-0056 §2)', () => {
