@@ -13,5 +13,9 @@ export const recallSplit = (id: number, restore: boolean) =>
 
 export const restoreSplit = (id: number) => post(`/${id}/restore`);
 
+/** Removes a closed offer from the sender's lists; `restore` first takes the given part back. */
+export const hideSplit = (id: number, restore: boolean) =>
+  post(`/${id}/hide`, { restore });
+
 /** Closes the news that the offer was declined, expired or canceled, on all devices. */
 export const seenSplit = (id: number) => post(`/${id}/seen`);

@@ -42,11 +42,21 @@
   color: var(--color-text-secondary);
 }
 
-/* The text of the button starts where the name does; its tap area reaches into the padding. */
-.split-list__main > .button {
+/* Side by side, one under the other when they do not fit. The text of the first starts where the
+   name does; its tap area reaches into the padding. */
+.split-list__acts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  max-width: calc(100% + var(--space-2));
   margin-block-end: calc(-1 * var(--space-2));
   margin-inline-start: calc(-1 * var(--space-2));
+}
+
+.split-list__acts > .button {
+  max-width: 100%;
   padding-inline: var(--space-2);
+  text-align: start;
 }
 
 /* Large text: the same WebKit overflow for the dish name (OCT-1436). */

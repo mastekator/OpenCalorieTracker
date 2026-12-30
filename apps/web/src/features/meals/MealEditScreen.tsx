@@ -182,8 +182,9 @@ import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
 import { CopyMeal } from './CopyMeal';
 import { copyToastKey } from './useCopy';
 import { SplitList } from '../../ui/SplitList/SplitList';
-import { SplitSheet } from '../../ui/SplitSheet/SplitSheet';
+import { SplitSheet, type SendBlock } from '../../ui/SplitSheet/SplitSheet';
 import { splitActions, useSendBlock } from './splitActions';
+import { HideDialog } from './HideDialog';
 import { useShare, type Sharing } from './useShare';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
@@ -909,6 +910,11 @@ export function MealEditScreen({
   const [splitting, setSplitting] = useState<string | null>(null);
   // «Withdraw» waiting for an answer: keep my part or bring the whole back (AC-D.3).
   const [recallAsk, setRecallAsk] = useState<Split | null>(null);
+  // «Remove» waiting for an answer; `block` as it was when the request started.
+  const [hideAsk, setHideAsk] = useState<{
+    split: Split;
+    block?: SendBlock;
+  } | null>(null);
   // «Recalculate» waiting for an answer: the photo shows the whole, the entry is a part (AC-I.3).
   const [wholeAsk, setWholeAsk] = useState<(() => void) | null>(null);
   const isPart = !!meal?.split && !rescanned;
@@ -1722,6 +1728,12 @@ export function MealEditScreen({
       if (splitting) setFocusOn(splitOpener(splitting));
     },
     focusSplit: (id) => setFocusOn({ selector: `[data-split="${id}"]` }),
+    focusAfter: (ids) => {
+      const row = ids
+        .map((id) => `[data-split="${id}"]`)
+        .find((s) => document.querySelector(s));
+      setFocusOn({ selector: row ?? '.meal-edit__split button' });
+    },
     toastKey: meal ? splitToastKey(meal.clientId) : '',
   });
 
@@ -2433,9 +2445,11 @@ export function MealEditScreen({
             </Banner>
           </div>
         )}
-        {/* An edit made while an offer changes the meal would be lost under the answer. */}
-        <div className="meal-edit__body" inert={share.busy}>
+        {/* An edit made while an offer changes the meal would be lost under the answer: all but
+            the offers, whose pressed button keeps the focus, is inert. */}
+        <div className="meal-edit__body">
           <aside
+            inert={share.busy}
             className={`meal-edit__summary${!meal || photo || uploading ? ' meal-edit__summary--photo' : ''}`}
           >
             {photo ? (
@@ -2565,243 +2579,251 @@ export function MealEditScreen({
                 mealType={mealType}
                 block={share.busy ? undefined : sharing.block}
                 disabled={splitOff || !valid}
+                pending={share.pending}
                 onRecall={setRecallAsk}
                 onRestore={(s) => void share.restore(s)}
-              />
-            )}
-            <MealTypeSegment value={mealType} onChange={setMealType} />
-            {late && (
-              <div className="meal-edit__day">
-                <Segment
-                  label={t('edit.late.label')}
-                  options={(['yesterday', 'today'] as const).map((v) => ({
-                    value: v,
-                    label: t(`edit.late.${v}`),
-                  }))}
-                  value={day}
-                  onChange={setDay}
-                />
-                {day === 'yesterday' && (
-                  <p className="meal-edit__note">
-                    {t('edit.late.hint', {
-                      time: timeOf(opened),
-                      // Keep "14 November" on one line.
-                      date: dateOf(yesterday, {
-                        day: 'numeric',
-                        month: 'long',
-                      }).replace(' ', '\u00a0'),
-                    })}
-                  </p>
-                )}
-              </div>
-            )}
-            {(aiRows || canAgain) && (
-              // A.1: one line under the meal type, the estimate and «Recognize again» side by side.
-              <div className="meal-edit__estimate-row">
-                {aiRows && (
-                  <p className="meal-edit__estimate">
-                    {mixed && !asked ? (
-                      <Barcode aria-hidden="true" />
-                    ) : (
-                      <Sparkle aria-hidden="true" />
-                    )}
-                    {asked
-                      ? t('edit.question.count', { count: asked })
-                      : mixed
-                        ? t('edit.package_caption')
-                        : t(
-                            items.some(
-                              (i) => i.source !== 'quick' && i.unit === 'ml',
-                            )
-                              ? 'edit.estimate_ml'
-                              : 'edit.estimate',
-                          )}
-                  </p>
-                )}
-                {canAgain && (
-                  // One tap, no hint needed; the hint goes along when typed.
-                  <span className="meal-edit__again">
-                    <Button
-                      variant="tonal"
-                      small
-                      disabled={refineOff}
-                      onClick={again}
-                    >
-                      <RefreshCw aria-hidden="true" />
-                      {t('edit.refine.again')}
-                    </Button>
-                  </span>
-                )}
-              </div>
-            )}
-            {meal && (
-              // OCT-19 §3.1: the value in the app's language; the native picker covers it transparently.
-              <label className="meal-edit__when picker-cover">
-                <Calendar aria-hidden="true" />
-                <span aria-hidden="true">
-                  {new Intl.DateTimeFormat(locale, {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })
-                    .format(new Date(when))
-                    // Whole parts stay together; with large text the line breaks only after a comma.
-                    .replace(/ /g, '\u00a0')
-                    .replace(/,\u00a0/g, ', ')}
-                </span>
-                <input
-                  type="datetime-local"
-                  aria-label={t('edit.when')}
-                  required
-                  value={when}
-                  max={maxWhen}
-                  onClick={openPicker}
-                  // A typed future time is pulled back to now (AC-2.9); a cleared field keeps the value.
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v) setWhen(v > maxWhen ? maxWhen : v);
-                  }}
-                />
-              </label>
-            )}
-            {meal?.byAssistant && (
-              // AC-2.13: only in the opened meal, not in diary lists.
-              <p className="meal-edit__by">{t('edit.by_assistant')}</p>
-            )}
-            {date && (
-              // The same trick as a saved meal: the time as in the title, the native picker on top.
-              <label className="meal-edit__when picker-cover">
-                <Clock aria-hidden="true" />
-                <span aria-hidden="true">
-                  {timeOf(pastAt()).replace(/ /g, '\u00a0')}
-                </span>
-                <input
-                  type="time"
-                  aria-label={t('edit.time')}
-                  required
-                  value={eatenTime}
-                  onClick={openPicker}
-                  // A cleared field keeps the value.
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v) setTime(v);
-                  }}
-                />
-              </label>
-            )}
-            {packages.suggest && onOffHint && (
-              <OffSuggestCard
-                onEnable={packages.askConsent}
-                onLater={packages.offLater}
-              />
-            )}
-            {orphanCode && (
-              // A package without kcal and no dish for it: the label adds one.
-              <NoKcalHint
-                busy={packages.reading}
-                onShoot={() => packages.shootLabel(orphanCode)}
-              />
-            )}
-            {rows.some(markOf) && <MayContainDisclaimer />}
-            {rows.length > 0 ? (
-              // Locked while the AI works: its answer would overwrite an edit (AC-5.2).
-              <ul
-                className="meal-edit__list"
-                inert={locked}
-                aria-busy={locked || undefined}
-              >
-                {groups.map((g) =>
-                  g.partOf ? (
-                    <li
-                      key={g.partOf.id}
-                      // Every part's row id: focus finds the dish of a folded part.
-                      data-dish={g.at.map((i) => rows[i]!.id).join(' ')}
-                    >
-                      <DishGroupRow
-                        dish={groupDish(g)}
-                        parts={g.at.length}
-                        questions={g.at.filter(unanswered).length}
-                        more={wholeAsked(g)}
-                        question={dishQuestion(g)}
-                        hint={dishHint(g)}
-                        mayContain={mayContainOf(g.at)}
-                        mark={groupMark(g.at)}
-                        change={applied?.dishMarks?.[g.partOf.id]}
-                        units={units}
-                        weight={weightOf(g)}
-                        onGramsChange={(grams) =>
-                          setDishGrams(g.partOf!.id, grams)
-                        }
-                        onEdit={() => setEditing(g.partOf!.id)}
-                        onDelete={() =>
-                          remove(
-                            g.at.map((i) => rows[i]!.id),
-                            g.partOf!.name,
-                          )
-                        }
-                        onIllustration={() => {
-                          setPhotoError(false);
-                          setPicking(g.partOf!.id);
-                        }}
-                        open={openDishes.has(g.partOf.id)}
-                        onToggle={() => toggleDish(g)}
-                        onQuestions={() => showQuestions(g)}
-                      >
-                        {g.at.map((i) => dishRow(i, hintsParts(g)))}
-                      </DishGroupRow>
-                    </li>
-                  ) : (
-                    dishRow(g.at[0]!)
-                  ),
-                )}
-              </ul>
-            ) : dishes.length > 0 && !meal ? (
-              // 4.6: every recognized dish deleted.
-              <ScreenState
-                icon={<UtensilsCrossed />}
-                title={t('edit.empty.title')}
-                focusTitle
-                action={
-                  <>
-                    <Button variant="tonal" onClick={() => setAdding(true)}>
-                      {t('edit.add_manual')}
-                    </Button>
-                    <Button variant="plain" onClick={capture.camera}>
-                      {t('common.retake')}
-                    </Button>
-                  </>
+                onHide={(s) =>
+                  s.restored
+                    ? void share.hide(s, false, () => {})
+                    : setHideAsk({ split: s })
                 }
-              >
-                {t('edit.empty.body')}
-              </ScreenState>
-            ) : (
-              <p className="meal-edit__empty">{t('edit.empty_manual')}</p>
+              />
             )}
-            {aiNote && (
-              <p className="meal-edit__estimate">
-                <Repeat aria-hidden="true" />
-                {aiNote}
-              </p>
-            )}
-            {remembered.map((item, i) => (
-              // AC-4.5: saved with its barcode, found at once next time.
-              <p key={i} className="meal-edit__estimate">
-                <Bookmark aria-hidden="true" />
-                {t('edit.remember', { name: item.name })}
-              </p>
-            ))}
-            {(rows.length > 0 || dishes.length === 0) && (
-              <Button
-                variant="plain"
-                disabled={locked}
-                onClick={() => setAdding(true)}
-              >
-                <Plus aria-hidden="true" className="meal-edit__add-icon" />
-                {t('edit.add_manual')}
-              </Button>
-            )}
+            <div className="meal-edit__rest" inert={share.busy}>
+              <MealTypeSegment value={mealType} onChange={setMealType} />
+              {late && (
+                <div className="meal-edit__day">
+                  <Segment
+                    label={t('edit.late.label')}
+                    options={(['yesterday', 'today'] as const).map((v) => ({
+                      value: v,
+                      label: t(`edit.late.${v}`),
+                    }))}
+                    value={day}
+                    onChange={setDay}
+                  />
+                  {day === 'yesterday' && (
+                    <p className="meal-edit__note">
+                      {t('edit.late.hint', {
+                        time: timeOf(opened),
+                        // Keep "14 November" on one line.
+                        date: dateOf(yesterday, {
+                          day: 'numeric',
+                          month: 'long',
+                        }).replace(' ', '\u00a0'),
+                      })}
+                    </p>
+                  )}
+                </div>
+              )}
+              {(aiRows || canAgain) && (
+                // A.1: one line under the meal type, the estimate and «Recognize again» side by side.
+                <div className="meal-edit__estimate-row">
+                  {aiRows && (
+                    <p className="meal-edit__estimate">
+                      {mixed && !asked ? (
+                        <Barcode aria-hidden="true" />
+                      ) : (
+                        <Sparkle aria-hidden="true" />
+                      )}
+                      {asked
+                        ? t('edit.question.count', { count: asked })
+                        : mixed
+                          ? t('edit.package_caption')
+                          : t(
+                              items.some(
+                                (i) => i.source !== 'quick' && i.unit === 'ml',
+                              )
+                                ? 'edit.estimate_ml'
+                                : 'edit.estimate',
+                            )}
+                    </p>
+                  )}
+                  {canAgain && (
+                    // One tap, no hint needed; the hint goes along when typed.
+                    <span className="meal-edit__again">
+                      <Button
+                        variant="tonal"
+                        small
+                        disabled={refineOff}
+                        onClick={again}
+                      >
+                        <RefreshCw aria-hidden="true" />
+                        {t('edit.refine.again')}
+                      </Button>
+                    </span>
+                  )}
+                </div>
+              )}
+              {meal && (
+                // OCT-19 §3.1: the value in the app's language; the native picker covers it transparently.
+                <label className="meal-edit__when picker-cover">
+                  <Calendar aria-hidden="true" />
+                  <span aria-hidden="true">
+                    {new Intl.DateTimeFormat(locale, {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })
+                      .format(new Date(when))
+                      // Whole parts stay together; with large text the line breaks only after a comma.
+                      .replace(/ /g, '\u00a0')
+                      .replace(/,\u00a0/g, ', ')}
+                  </span>
+                  <input
+                    type="datetime-local"
+                    aria-label={t('edit.when')}
+                    required
+                    value={when}
+                    max={maxWhen}
+                    onClick={openPicker}
+                    // A typed future time is pulled back to now (AC-2.9); a cleared field keeps the value.
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v) setWhen(v > maxWhen ? maxWhen : v);
+                    }}
+                  />
+                </label>
+              )}
+              {meal?.byAssistant && (
+                // AC-2.13: only in the opened meal, not in diary lists.
+                <p className="meal-edit__by">{t('edit.by_assistant')}</p>
+              )}
+              {date && (
+                // The same trick as a saved meal: the time as in the title, the native picker on top.
+                <label className="meal-edit__when picker-cover">
+                  <Clock aria-hidden="true" />
+                  <span aria-hidden="true">
+                    {timeOf(pastAt()).replace(/ /g, '\u00a0')}
+                  </span>
+                  <input
+                    type="time"
+                    aria-label={t('edit.time')}
+                    required
+                    value={eatenTime}
+                    onClick={openPicker}
+                    // A cleared field keeps the value.
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v) setTime(v);
+                    }}
+                  />
+                </label>
+              )}
+              {packages.suggest && onOffHint && (
+                <OffSuggestCard
+                  onEnable={packages.askConsent}
+                  onLater={packages.offLater}
+                />
+              )}
+              {orphanCode && (
+                // A package without kcal and no dish for it: the label adds one.
+                <NoKcalHint
+                  busy={packages.reading}
+                  onShoot={() => packages.shootLabel(orphanCode)}
+                />
+              )}
+              {rows.some(markOf) && <MayContainDisclaimer />}
+              {rows.length > 0 ? (
+                // Locked while the AI works: its answer would overwrite an edit (AC-5.2).
+                <ul
+                  className="meal-edit__list"
+                  inert={locked}
+                  aria-busy={locked || undefined}
+                >
+                  {groups.map((g) =>
+                    g.partOf ? (
+                      <li
+                        key={g.partOf.id}
+                        // Every part's row id: focus finds the dish of a folded part.
+                        data-dish={g.at.map((i) => rows[i]!.id).join(' ')}
+                      >
+                        <DishGroupRow
+                          dish={groupDish(g)}
+                          parts={g.at.length}
+                          questions={g.at.filter(unanswered).length}
+                          more={wholeAsked(g)}
+                          question={dishQuestion(g)}
+                          hint={dishHint(g)}
+                          mayContain={mayContainOf(g.at)}
+                          mark={groupMark(g.at)}
+                          change={applied?.dishMarks?.[g.partOf.id]}
+                          units={units}
+                          weight={weightOf(g)}
+                          onGramsChange={(grams) =>
+                            setDishGrams(g.partOf!.id, grams)
+                          }
+                          onEdit={() => setEditing(g.partOf!.id)}
+                          onDelete={() =>
+                            remove(
+                              g.at.map((i) => rows[i]!.id),
+                              g.partOf!.name,
+                            )
+                          }
+                          onIllustration={() => {
+                            setPhotoError(false);
+                            setPicking(g.partOf!.id);
+                          }}
+                          open={openDishes.has(g.partOf.id)}
+                          onToggle={() => toggleDish(g)}
+                          onQuestions={() => showQuestions(g)}
+                        >
+                          {g.at.map((i) => dishRow(i, hintsParts(g)))}
+                        </DishGroupRow>
+                      </li>
+                    ) : (
+                      dishRow(g.at[0]!)
+                    ),
+                  )}
+                </ul>
+              ) : dishes.length > 0 && !meal ? (
+                // 4.6: every recognized dish deleted.
+                <ScreenState
+                  icon={<UtensilsCrossed />}
+                  title={t('edit.empty.title')}
+                  focusTitle
+                  action={
+                    <>
+                      <Button variant="tonal" onClick={() => setAdding(true)}>
+                        {t('edit.add_manual')}
+                      </Button>
+                      <Button variant="plain" onClick={capture.camera}>
+                        {t('common.retake')}
+                      </Button>
+                    </>
+                  }
+                >
+                  {t('edit.empty.body')}
+                </ScreenState>
+              ) : (
+                <p className="meal-edit__empty">{t('edit.empty_manual')}</p>
+              )}
+              {aiNote && (
+                <p className="meal-edit__estimate">
+                  <Repeat aria-hidden="true" />
+                  {aiNote}
+                </p>
+              )}
+              {remembered.map((item, i) => (
+                // AC-4.5: saved with its barcode, found at once next time.
+                <p key={i} className="meal-edit__estimate">
+                  <Bookmark aria-hidden="true" />
+                  {t('edit.remember', { name: item.name })}
+                </p>
+              ))}
+              {(rows.length > 0 || dishes.length === 0) && (
+                <Button
+                  variant="plain"
+                  disabled={locked}
+                  onClick={() => setAdding(true)}
+                >
+                  <Plus aria-hidden="true" className="meal-edit__add-icon" />
+                  {t('edit.add_manual')}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
         <footer className="meal-edit__footer" ref={bottomBar}>
@@ -2986,6 +3008,23 @@ export function MealEditScreen({
                   void share.keepMine(recallAsk);
                 },
               })}
+        />
+      )}
+      {hideAsk && (
+        <HideDialog
+          split={hideAsk.split}
+          block={share.busy ? hideAsk.block : sharing?.block}
+          pending={share.pending?.action}
+          onHide={(takeBack) => {
+            setHideAsk({ ...hideAsk, block: sharing?.block });
+            void share.hide(hideAsk.split, takeBack, () =>
+              flushSync(() => setHideAsk(null)),
+            );
+          }}
+          onCancel={() => {
+            setHideAsk(null);
+            setFocusOn({ selector: `[data-split="${hideAsk.split.id}"]` });
+          }}
         />
       )}
       <ConfirmDialog

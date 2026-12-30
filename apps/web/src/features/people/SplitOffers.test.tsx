@@ -716,15 +716,25 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     expect((await news()).textContent).toMatch(/in your diary\./);
   });
 
-  it('«Restore the whole»: one request for two taps, the card goes, the focus is on the title', async () => {
+  it('«Take back what I gave»: one request for two taps, the card goes, the focus is on the title', async () => {
     await start([split()]);
     await news();
-    press('Restore the whole');
-    press('Restore the whole');
-    await screen.findByText('The whole is back in your diary');
+    press('Take back what I gave');
+    press('Take back what I gave');
+    await screen.findByText('What you gave is back in your diary');
     await noNews();
     expect(calls.map((c) => c.url)).toEqual(['/api/splits/70/restore']);
     expect(document.activeElement).toBe(title());
+  });
+
+  it('no card for an offer removed from the list (OCT-1537)', async () => {
+    await start([
+      split({ hidden: true, seen: true }),
+      split({ id: 71, toName: 'Lee' }),
+    ]);
+    await news('Lee · offer declined');
+    expect(screen.queryByText(/^Sasha · /)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull();
   });
 
   it('says that the part came back as a separate dish', async () => {
@@ -734,7 +744,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
       meals = [dinner({ items: [...dinner().items, dinner().items[0]!] })];
       return obey(call);
     };
-    press('Restore the whole');
+    press('Take back what I gave');
     await screen.findByText('What you gave was added separately');
   });
 
@@ -761,7 +771,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
 
   it.each([
     ['Leave as is', /^Couldn’t save this/],
-    ['Restore the whole', 'No answer from the server. Try again.'],
+    ['Take back what I gave', 'No answer from the server. Try again.'],
   ])('no answer to «%s»: says so, the card stays', async (name, text) => {
     await start([split()]);
     await news();
@@ -777,7 +787,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
   it.each([
     [
       refuse('split_closed', { status: 'declined', restored: true }),
-      'Sasha · Whole restored. Your entry hasn’t changed.',
+      'Sasha · Taken back. Your entry hasn’t changed.',
     ],
     [refuse('split_meal_gone'), /^This meal has been deleted/],
   ])(
@@ -786,7 +796,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
       await start([split()]);
       await news();
       answer = reply;
-      press('Restore the whole');
+      press('Take back what I gave');
       await screen.findByText(text);
       await noNews();
       expect(document.activeElement).toBe(title());
@@ -797,11 +807,11 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     await start([split()]);
     await news();
     answer = refuse('split_meal_full');
-    press('Restore the whole');
+    press('Take back what I gave');
     await screen.findByText(/^This would make more than 50 dishes/);
     await news();
     answer = obey;
-    press('Restore the whole');
+    press('Take back what I gave');
     await noNews();
   });
 
@@ -814,7 +824,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     expect((await news()).textContent).toMatch(
       /You can change this once you’re online/,
     );
-    expect(off('Restore the whole')).toBe(true);
+    expect(off('Take back what I gave')).toBe(true);
     expect(off('Leave as is')).toBe(true);
   });
 
@@ -834,7 +844,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
       emitChange();
     });
     await screen.findByText(text);
-    expect(off('Restore the whole')).toBe(true);
+    expect(off('Take back what I gave')).toBe(true);
     expect(off('Leave as is')).toBe(false);
   });
 
@@ -857,7 +867,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     expect(first.contains(document.activeElement)).toBe(true);
     press('Leave as is', first);
     await waitFor(() => expect(names()).toEqual(['Lee ·']));
-    press('Restore the whole', sheet);
+    press('Take back what I gave', sheet);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(title());
   });

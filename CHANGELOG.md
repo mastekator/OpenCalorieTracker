@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Splitting food
+
+- «Remove» in the list of shares of a meal: a row that was accepted, declined or taken back can go, on all your devices. If the part you gave is not back yet, the app asks whether to take it back first
+- «Restore the whole» is now «Take back what I gave»: it returns only the part you gave
+
 ### Drinks
 
 - A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well

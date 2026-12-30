@@ -180,14 +180,16 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
   await undo.click();
   await anna.setViewportSize(desktop);
   await expect(weight).toHaveValue('250');
-  await expect(anna.getByText('Whole restored')).toBeVisible();
+  await expect(anna.getByText('Taken back')).toBeVisible();
 
   await send();
   await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
   await anna.getByRole('button', { name: 'Keep my share' }).click();
   await expect(anna.getByText('Withdrawn', { exact: true })).toBeVisible();
   await expect(weight).toHaveValue('125');
-  await anna.getByRole('button', { name: 'Restore the whole: Boris' }).click();
+  await anna
+    .getByRole('button', { name: 'Take back what I gave: Boris' })
+    .click();
   await expect(weight).toHaveValue('250');
 
   await send();
@@ -201,8 +203,44 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
   expect(declined.ok()).toBe(true);
   await anna.reload();
   await expect(anna.getByText('Declined', { exact: true })).toBeVisible();
-  await anna.getByRole('button', { name: 'Restore the whole: Boris' }).click();
+  await anna
+    .getByRole('button', { name: 'Take back what I gave: Boris' })
+    .click();
   await expect(weight).toHaveValue('250');
+
+  // Taken back rows go without a question, the last with its section (OCT-1537).
+  const remove = anna.getByRole('button', { name: 'Remove: Boris' });
+  await expect(remove).toHaveCount(3);
+  for (const left of [2, 1, 0]) {
+    await remove.first().click();
+    await expect(remove).toHaveCount(left);
+  }
+  await expect(anna.getByRole('heading', { name: 'Shared' })).toHaveCount(0);
+
+  // Not taken back: my share stays, and the row is gone after a reload and on another device.
+  await send();
+  await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
+  await anna.getByRole('button', { name: 'Keep my share' }).click();
+  await remove.click();
+  await anna
+    .getByRole('button', { name: 'Remove without taking back' })
+    .click();
+  await expect(remove).toHaveCount(0);
+  await expect(weight).toHaveValue('125');
+  await anna.reload();
+  await expect(weight).toHaveValue('125');
+  await expect(anna.getByRole('heading', { name: 'Shared' })).toHaveCount(0);
+  const second = await browser.newContext({
+    storageState: await anna.context().storageState(),
+  });
+  const phone = await second.newPage();
+  await phone.goto('/');
+  await phone.getByText('Shared pie').click();
+  await expect(
+    phone.getByRole('textbox', { name: 'Weight of Shared pie' }),
+  ).toHaveValue('125');
+  await expect(phone.getByRole('heading', { name: 'Shared' })).toHaveCount(0);
+  await second.close();
   await other.close();
 });
 
@@ -1113,7 +1151,7 @@ test('the photo goes with a declined and a withdrawn offer, and is not sent when
 
   await anna.goto('/');
   const news = anna.getByRole('region', { name: 'Boris · offer declined' });
-  await news.getByRole('button', { name: 'Restore the whole' }).click();
+  await news.getByRole('button', { name: 'Take back what I gave' }).click();
   await expect(news).toHaveCount(0);
   await openMeal();
   await expect(weight).toHaveValue('250');
@@ -1121,7 +1159,7 @@ test('the photo goes with a declined and a withdrawn offer, and is not sent when
   await send();
   const withdrawn = await offered();
   await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
-  await anna.getByRole('button', { name: 'Restore the whole' }).click();
+  await anna.getByRole('button', { name: 'Take back what I gave' }).click();
   await expect(weight).toHaveValue('250');
   expect(await photoStatus(boris, withdrawn)).toEqual([404, 404]);
 
