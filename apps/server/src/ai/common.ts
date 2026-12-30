@@ -1,4 +1,11 @@
-import { APICallError, NoObjectGeneratedError, TypeValidationError } from 'ai';
+import {
+  APICallError,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  TypeValidationError,
+  wrapLanguageModel,
+  type LanguageModelMiddleware,
+} from 'ai';
 import { AI_KEY_REJECTED } from '@oct/shared';
 import { ApiError } from '../http/errors.js';
 import type { AiModel } from './model.js';
@@ -24,9 +31,11 @@ export function languageName(locale: string) {
   }
 }
 
+/** The model answered, but not with what we asked for; an empty refused or cut answer is NoOutputGeneratedError. */
 export function isSchemaError(err: unknown) {
   return (
     NoObjectGeneratedError.isInstance(err) ||
+    NoOutputGeneratedError.isInstance(err) ||
     TypeValidationError.isInstance(err)
   );
 }
@@ -64,15 +73,22 @@ export function quickReasoning(model: AiModel) {
   return model.provider.startsWith('google') ? ('minimal' as const) : undefined;
 }
 
+type ModelAnswer = Awaited<
+  ReturnType<NonNullable<LanguageModelMiddleware['wrapGenerate']>>
+>;
+
 /**
  * Error class, provider status and, for a 4xx, the provider's error text (OCT-437): it names the
  * rejected request part. The text is cut and stripped of anything key-like; never user content (AC-6.2).
  * An answer that did not parse gives its finish reason, length and tokens, never its text (ADR-0092 §2).
+ * NoOutputGeneratedError carries none of these: they come from `answer`, the reply it was thrown for.
  */
-export function failureNote(err: unknown) {
+export function failureNote(err: unknown, answer?: ModelAnswer) {
   let note = ` error=${(err as Error)?.name ?? 'unknown'}`;
   if (NoObjectGeneratedError.isInstance(err))
     return `${note} finish=${err.finishReason ?? 'unknown'} chars=${err.text?.length ?? 0} in=${err.usage?.inputTokens ?? '?'} out=${err.usage?.outputTokens ?? '?'}`;
+  if (NoOutputGeneratedError.isInstance(err) && answer)
+    return `${note} finish=${answer.finishReason.unified} chars=0 in=${answer.usage.inputTokens.total ?? '?'} out=${answer.usage.outputTokens.total ?? '?'}`;
   if (!APICallError.isInstance(err) || !err.statusCode) return note;
   note += ` status=${err.statusCode}`;
   // 5xx and 429 bodies say nothing useful; a 4xx body describes our request.
@@ -225,10 +241,19 @@ async function attempt<T>(
   let result = 'ok';
   let output: T | undefined;
   let failure = '';
+  let answer: ModelAnswer | undefined;
+  const watched = wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: 'v4',
+      wrapGenerate: async ({ doGenerate }) => (answer = await doGenerate()),
+    },
+  });
   try {
     for (let attempt = 1; ; attempt++) {
+      answer = undefined;
       try {
-        output = await call(abortSignal, model);
+        output = await call(abortSignal, watched);
         recordAiResult(model);
         ai.answered = model;
         return output;
@@ -239,7 +264,7 @@ async function attempt<T>(
       }
     }
   } catch (err) {
-    failure = failureNote(err);
+    failure = failureNote(err, answer);
     if (signal?.aborted) {
       result = 'aborted';
       throw err;
