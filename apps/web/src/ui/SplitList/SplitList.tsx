@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Check,
   CircleX,
@@ -39,16 +40,21 @@ export const LOOK: Record<
   restored: { icon: Check },
 };
 
+/** The request a row's button started. */
+export type SplitPending = { id: number; action: 'restore' | 'hide' };
+
 type Props = {
   /** Newest first. */
   splits: Split[];
   mealType: MealType;
-  /** Offline nothing can be changed; an unsent entry keeps «Withdraw», which may leave it as it is. */
+  /** Offline nothing can be changed; an unsent entry only cannot take the given part back. */
   block?: SendBlock;
   /** The screen cannot save now: an invalid weight, or the AI is at work. */
   disabled?: boolean;
+  pending?: SplitPending;
   onRecall: (split: Split) => void;
   onRestore: (split: Split) => void;
+  onHide: (split: Split) => void;
 };
 
 /** «Shared» in a meal (OCT-1221 §3): who was offered a part of what, and what became of it. */
@@ -57,22 +63,41 @@ export function SplitList({
   mealType,
   block,
   disabled,
+  pending,
   onRecall,
   onRestore,
+  onHide,
 }: Props) {
   const { t } = useT();
+  const id = useId();
+  const reason = block === 'demo' ? undefined : block;
+  let blocked = false;
+  const rows = splits.map((split) => {
+    const status = statusOf(split);
+    const acts = (
+      status === 'pending'
+        ? ['recall']
+        : [
+            !['accepted', 'restored'].includes(status) && 'restore',
+            // An older server cannot remove a row (ADR-0093 §5).
+            split.given && 'hide',
+          ]
+    ).filter((a) => !!a) as ('recall' | 'restore' | 'hide')[];
+    const shown = acts.filter(
+      (a) => !reason || (reason !== 'offline' && a !== 'restore'),
+    );
+    blocked ||= shown.length < acts.length;
+    return { split, status, shown };
+  });
+  const run = { recall: onRecall, restore: onRestore, hide: onHide };
   return (
     <section className="list">
       <h2 className="list__title">{t('split.shared')}</h2>
       <ul className="list__rows">
-        {splits.map((s) => {
-          const status = statusOf(s);
+        {rows.map(({ split: s, status, shown }) => {
           const { icon: Icon, tone } = LOOK[status];
           const name = s.toName ?? t('split.no_name');
           const waiting = status === 'pending';
-          const open = waiting || !['accepted', 'restored'].includes(status);
-          const off = block === 'offline' || (block && !waiting);
-          const action = t(waiting ? 'split.recall' : 'split.restore');
           return (
             <li
               key={s.id}
@@ -92,7 +117,7 @@ export function SplitList({
                 </p>
                 <Badge tone={tone}>
                   <Icon aria-hidden="true" />
-                  <span>
+                  <span id={`${id}-${s.id}`}>
                     {waiting
                       ? t('split.status.waiting', {
                           count: Math.ceil(
@@ -102,27 +127,44 @@ export function SplitList({
                       : t(`split.status.${status}`)}
                   </span>
                 </Badge>
-                {open &&
-                  (off && block !== 'demo' ? (
-                    <p className="split-list__note">
-                      {t(`split.later.${block}`)}
-                    </p>
-                  ) : (
-                    <Button
-                      small
-                      variant="plain"
-                      disabled={disabled}
-                      aria-label={`${action}: ${name}`}
-                      onClick={() => (waiting ? onRecall : onRestore)(s)}
-                    >
-                      {action}
-                    </Button>
-                  ))}
+                {shown.length > 0 && (
+                  <div className="split-list__acts">
+                    {shown.map((a) => {
+                      const loading =
+                        pending?.id === s.id &&
+                        (pending.action === 'hide') === (a === 'hide');
+                      const label = t(
+                        loading
+                          ? a === 'hide'
+                            ? 'split.hiding'
+                            : 'split.restoring'
+                          : `split.${a}`,
+                      );
+                      return (
+                        <Button
+                          key={a}
+                          small
+                          variant="plain"
+                          loading={loading}
+                          disabled={disabled && !loading}
+                          aria-label={`${label}: ${name}`}
+                          aria-describedby={`${id}-${s.id}`}
+                          onClick={() => run[a](s)}
+                        >
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
+      {reason && blocked && (
+        <p className="list__footer">{t(`split.later.${reason}`)}</p>
+      )}
     </section>
   );
 }

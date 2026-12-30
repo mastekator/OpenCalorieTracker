@@ -149,6 +149,48 @@ describe('ConfirmDialog', () => {
     expect(onSecondary).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['confirm', 'Save'],
+    ['secondary', 'Discard'],
+  ] as const)(
+    'a request after %s: it keeps the focus, the rest and Esc do nothing',
+    async (pending, pressed) => {
+      const act = vi.fn();
+      const props = {
+        open: true,
+        title: 'Leave?',
+        confirmLabel: 'Save',
+        secondaryLabel: 'Discard',
+        onConfirm: act,
+        onSecondary: act,
+        onCancel: act,
+      };
+      const { rerender } = render(<ConfirmDialog {...props} />, {
+        wrapper: I18nProvider,
+      });
+      // Safari: the focus is still on Cancel, not on the tapped button.
+      const cancel = await screen.findByRole('button', { name: 'Cancel' });
+      await waitFor(() => expect(document.activeElement).toBe(cancel));
+      rerender(<ConfirmDialog {...props} pending={pending} />);
+      const busy = screen.getByRole('button', { name: pressed });
+      expect(document.activeElement).toBe(busy);
+      expect(busy.getAttribute('aria-busy')).toBe('true');
+      for (const b of screen.getAllByRole('button')) {
+        expect((b as HTMLButtonElement).disabled).toBe(b !== busy);
+        fireEvent.click(b);
+      }
+      fireEvent.keyDown(busy, { key: 'Escape' });
+      fireEvent(
+        screen.getByRole('alertdialog'),
+        new Event('cancel', { cancelable: true }),
+      );
+      expect(act).not.toHaveBeenCalled();
+      rerender(<ConfirmDialog {...props} />);
+      fireEvent.keyDown(busy, { key: 'Escape' });
+      expect(act).toHaveBeenCalledOnce();
+    },
+  );
+
   it('a tonal third action: focus on confirm, the quote is shown', async () => {
     render(
       <ConfirmDialog

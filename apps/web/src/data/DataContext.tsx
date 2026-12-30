@@ -530,9 +530,9 @@ export const usePeople = () =>
 /** What sharing a meal needs: its offers, newest first (ADR-0073 §5), and the linked people. */
 export const useMealSharing = (clientId: string) =>
   useLocal(`sharing:${clientId}`, async (db) => ({
-    splits: (
-      await db.getAllFromIndex('splits', 'mealClientId', clientId)
-    ).reverse(),
+    splits: (await db.getAllFromIndex('splits', 'mealClientId', clientId))
+      .filter((s) => !s.hidden)
+      .reverse(),
     people: ((await db.get('kv', 'people')) as Person[] | undefined) ?? [],
   }));
 

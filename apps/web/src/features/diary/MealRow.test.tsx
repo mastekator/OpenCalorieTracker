@@ -330,6 +330,8 @@ describe('the badge of an offer (OCT-1333)', () => {
         { status: 'accepted' },
         { status: 'recalled' },
         { status: 'canceled' },
+        // Removed from the list: the server marks it seen as well.
+        { status: 'declined', hidden: true, seen: true },
       ),
     ).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import type { Split, SplitStatus } from '@oct/shared';
 import { ApiError } from '../../api/client';
-import { recallSplit, restoreSplit } from '../../api/splits';
+import { hideSplit, recallSplit, restoreSplit } from '../../api/splits';
 import { DEMO } from '../../demo/flag';
 import { useMealStatus } from '../../data/DataContext';
 import type { Db } from '../../data/db';
@@ -27,17 +27,23 @@ export const splitActions = (db: Db, mealClientId: string) => ({
   recall: (id: number, restore: boolean) =>
     withSplit(db, recallSplit(id, restore)),
   restore: (id: number) => withSplit(db, restoreSplit(id)),
+  hide: (id: number, restore: boolean) => withSplit(db, hideSplit(id, restore)),
 });
 
-/** Brings the whole back: the meal now and what to tell the user. */
+/** Takes the given part back, with `remove` the row goes too: the meal now and what to tell the user. */
 export async function restoreWhole(
-  { sent, recall, restore }: ReturnType<typeof splitActions>,
+  { sent, recall, restore, hide }: ReturnType<typeof splitActions>,
   split: Split,
+  remove = false,
 ) {
   const before = await sent();
-  const { meal } = await (statusOf(split) === 'pending'
-    ? recall(split.id, true)
-    : restore(split.id));
+  const { meal, split: now } = await (remove
+    ? hide(split.id, true)
+    : statusOf(split) === 'pending'
+      ? recall(split.id, true)
+      : restore(split.id));
+  // Removed on another device without taking the part back: a success, but nothing came back.
+  if (remove && !now.restored) return { meal, done: 'split.hidden' as const };
   return {
     meal,
     done:

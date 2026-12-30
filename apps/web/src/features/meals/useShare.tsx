@@ -12,6 +12,7 @@ import {
 import { ApiError } from '../../api/client';
 import { MealNotSent } from '../../data/splits';
 import { useT } from '../../i18n';
+import type { SplitPending } from '../../ui/SplitList/SplitList';
 import type { SendBlock, SendChoice } from '../../ui/SplitSheet/SplitSheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { UNDO_MS } from '../diary/undoDelete';
@@ -46,6 +47,8 @@ type Deps = {
   /** Closes the sheet and moves the focus back to where it was opened. */
   close: (meal: Meal | null) => void;
   focusSplit: (id: number) => void;
+  /** Where focus goes once a row is removed; `ids` are the other rows, the nearest first. */
+  focusAfter: (ids: number[]) => void;
   toastKey: string;
 };
 
@@ -64,11 +67,13 @@ export function useShare({
   show,
   close,
   focusSplit,
+  focusAfter,
   toastKey,
 }: Deps) {
   const { t } = useT();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<SplitPending>();
   const [error, setError] = useState<{ text: string; photo: boolean } | null>(
     null,
   );
@@ -80,10 +85,12 @@ export function useShare({
   async function run(
     action: () => Promise<void>,
     failed: (err: unknown) => void,
+    row?: SplitPending,
   ) {
     if (!sharing || saving.current) return;
     saving.current = true;
     setBusy(true);
+    setPending(row);
     try {
       await action();
     } catch (err) {
@@ -91,6 +98,7 @@ export function useShare({
     } finally {
       saving.current = false;
       setBusy(false);
+      setPending(undefined);
     }
   }
 
@@ -190,6 +198,7 @@ export function useShare({
         toast({ text: t(done) });
       },
       (err) => toast({ text: refusalText(t, err, asked) }),
+      { id: asked.id, action: 'restore' },
     );
   // «Undo» is pressed long after the render that sent: with the screen's edits and offers of now.
   const undo = useRef(restore);
@@ -208,13 +217,52 @@ export function useShare({
       (err) => toast({ text: refusalText(t, err, split) }),
     );
 
+  /** Removes the row. `closeAsk` closes the question: before a toast, which would land in it. */
+  const hide = async (
+    split: Split,
+    takeBack: boolean,
+    closeAsk: () => void,
+  ) => {
+    const { splits } = sharing!;
+    // Before the request: a sync may drop the row ahead of the answer.
+    const at = splits.findIndex((s) => s.id === split.id);
+    const near = [...splits.slice(at + 1), ...splits.slice(0, at).reverse()];
+    let removed = false;
+    await run(
+      async () => {
+        let done: 'split.hidden' | 'split.restored' | 'split.restored_dish' =
+          'split.hidden';
+        if (takeBack) {
+          await saveEdits();
+          const back = await restoreWhole(sharing!, split, true);
+          if (back.meal) show(back.meal);
+          done = back.done;
+        } else await sharing!.hide(split.id, false);
+        removed = true;
+        closeAsk();
+        toast({ text: t(done) });
+      },
+      (err) => {
+        closeAsk();
+        focusSplit(split.id);
+        toast({ text: refusalText(t, err, split) });
+      },
+      { id: split.id, action: takeBack ? 'restore' : 'hide' },
+    );
+    // «Split» takes the focus only once the request is over.
+    if (removed) focusAfter(near.map((s) => s.id));
+  };
+
   return {
     busy,
+    /** The row, if any, whose button started the request. */
+    pending,
     error,
     frozen,
     send,
     restore,
     keepMine,
+    hide,
     /** The sheet opened or closed: a closed one forgets the last try. */
     setOpen(open: boolean) {
       live.current.open = open;

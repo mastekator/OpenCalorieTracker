@@ -1175,6 +1175,7 @@ const shared = {
     create: fn(),
     recall: fn(),
     restore: fn(),
+    hide: fn(),
     onPeople: fn(),
   },
 } satisfies Partial<Props>;
