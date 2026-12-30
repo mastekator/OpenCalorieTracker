@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { NATIVE } from '../native/flag';
 import { isInAppBrowser } from './link';
 
 /** Which install sheet an iPhone gets; null: no hint (not iOS, or already installed). */
@@ -34,14 +35,17 @@ export function installPlatform({
 /** Android keeps its own date dialog instead of the wheel (OCT-984). */
 export const isAndroid = (ua = navigator.userAgent) => /Android/.test(ua);
 
+/** Nothing inside the iOS app: its webview looks like a browser on an iPhone (OCT-1528). */
 export const currentInstallPlatform = () =>
-  installPlatform({
-    ua: navigator.userAgent,
-    standalone:
-      (navigator as { standalone?: boolean }).standalone === true ||
-      window.matchMedia?.('(display-mode: standalone)').matches === true,
-    touchPoints: navigator.maxTouchPoints,
-  });
+  NATIVE
+    ? null
+    : installPlatform({
+        ua: navigator.userAgent,
+        standalone:
+          (navigator as { standalone?: boolean }).standalone === true ||
+          window.matchMedia?.('(display-mode: standalone)').matches === true,
+        touchPoints: navigator.maxTouchPoints,
+      });
 
 const HIDE_KEY = 'oct.installHintHiddenAt';
 // shortcut: legacy key from v0.5.x, remove after v0.7

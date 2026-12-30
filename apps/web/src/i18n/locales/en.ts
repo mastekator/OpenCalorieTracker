@@ -1303,6 +1303,7 @@ export const en = {
     lead: 'For {email}. Your diary and settings stay intact.',
     hint: 'Old passkeys aren’t removed — delete unused ones in Settings.',
     method: { passkey: 'New passkey', password: 'New password' },
+    save_password: 'Save password',
   },
   reg: {
     name: 'Your name',
