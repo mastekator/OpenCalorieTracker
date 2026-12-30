@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Drink, Meal, Recipe } from '@oct/shared';
+import type { Drink, DrinkEntry, Meal, Recipe } from '@oct/shared';
 import { apiFetch } from '../api/client';
 import { DEMO } from '../demo/flag';
 import { demoPhotoUrl } from '../demo/photos';
@@ -7,19 +7,24 @@ import { NATIVE } from '../native/flag';
 
 export const THUMBS_CACHE = 'thumbs-v1';
 
-/** Every photo the diary, the kitchen and the drinks row show: meal, recipe, step and own drink photos. */
+/** Every photo the diary, the kitchen and the drinks row show, each once: meal, recipe, step, own drink and drink entry photos. */
 export const photoIds = (
   meals: Meal[],
   recipes: Recipe[],
   drinks: Drink[] = [],
+  entries: DrinkEntry[] = [],
 ) => [
-  ...meals.flatMap((m) => (m.photo ? [m.photo.id] : [])),
-  ...recipes.flatMap((r) =>
-    [r.photoId, ...r.steps.map((s) => s.photoId)].filter(
-      (id): id is string => !!id,
+  ...new Set([
+    ...meals.flatMap((m) => (m.photo ? [m.photo.id] : [])),
+    ...recipes.flatMap((r) =>
+      [r.photoId, ...r.steps.map((s) => s.photoId)].filter(
+        (id): id is string => !!id,
+      ),
     ),
-  ),
-  ...drinks.flatMap((d) => (d.photoId ? [d.photoId] : [])),
+    ...drinks.flatMap((d) => (d.photoId ? [d.photoId] : [])),
+    // One shot can be on several entries (ADR-0091).
+    ...entries.flatMap((e) => (e.photo ? [e.photo.id] : [])),
+  ]),
 ];
 
 /**

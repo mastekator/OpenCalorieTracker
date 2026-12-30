@@ -4,8 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Drinks
+
+- A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well
+
 ### Fixed
 
+- Android: Back in a window opened over a sheet closes only that window, so unsaved changes in the sheet stay
 - An open app shows by itself what another person changed: recipes and a fridge opened or closed, a part of a dish sent to you. Before, it had to be hidden and opened again
 
 ## 0.9.1 — 2026-12-30

@@ -821,7 +821,7 @@ const photoMeal = (clientId: string, ago: number) =>
     photo: { id: clientId, full: true },
   }) as Meal;
 
-describe('Keep meal photos (OCT-25 §4)', () => {
+describe('Keep photos (OCT-25 §4)', () => {
   it('a shorter period that deletes photos asks with their number, then queues', async () => {
     offlineNow();
     await seed(synced);
@@ -831,9 +831,7 @@ describe('Keep meal photos (OCT-25 §4)', () => {
     db.close();
     await wrap(screenOf(), true);
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Keep meal photos/ }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: /Keep photos/ }));
     fireEvent.click(await screen.findByRole('radio', { name: '7 days' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Keep photos for 7 days?',
@@ -849,8 +847,7 @@ describe('Keep meal photos (OCT-25 §4)', () => {
       ]),
     );
     expect(
-      (await screen.findByRole('button', { name: /Keep meal photos/ }))
-        .textContent,
+      (await screen.findByRole('button', { name: /Keep photos/ })).textContent,
     ).toContain('7 days');
   });
 
@@ -862,7 +859,7 @@ describe('Keep meal photos (OCT-25 §4)', () => {
     db.close();
     await wrap(screenOf(), true);
 
-    const row = await screen.findByRole('button', { name: /Keep meal photos/ });
+    const row = await screen.findByRole('button', { name: /Keep photos/ });
     fireEvent.click(row);
     fireEvent.click(await screen.findByRole('radio', { name: '7 days' }));
     await waitFor(async () =>

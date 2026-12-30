@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, within } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
+import { largestText, largeText, pastBox } from '../../../.storybook/largeText';
 import type { DrinkEditResult } from '../../data/outbox';
 import { DrinkEntrySheet } from './DrinkEntrySheet';
-import { entry, useRow } from './fixtures';
+import { entry, SHOTS, useRow } from './fixtures';
 
 // Device-clock times; «now» is 22:30 on the entry's day.
 const at = (h: number, m: number) => new Date(2026, 10, 14, h, m).toISOString();
@@ -266,4 +266,68 @@ export const TimeLargeTextNarrow: Story = {
 export const TimeLargeTextNarrowDark: Story = {
   ...TimeLargeTextNarrow,
   globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+
+/** OCT-1409: the entry's photo is a button; the «Drink» row keeps the illustration. */
+const heroFits = async () => {
+  await waitFor(() =>
+    expect(document.querySelector('.drink-entry__photo')).not.toBeNull(),
+  );
+  await expect(pastBox(document.body, '.drink-entry__hero')).toEqual([]);
+  for (const el of document.querySelectorAll('.sheet__body'))
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+};
+const viewer = async () => {
+  fireEvent.click(
+    await within(document.body).findByRole('button', {
+      name: /^(Open photo full screen|Открыть фото на весь экран): /,
+    }),
+  );
+  await within(document.body).findByRole('dialog', {
+    name: /^(Drink photo|Фото напитка): /,
+  });
+};
+export const WithPhoto: Story = { args: { entry: SHOTS[0]! }, play: heroFits };
+export const WithPhotoDark: Story = { ...WithPhoto, globals: dark };
+/** Locked: the photo still opens. */
+export const WithPhotoOffline: Story = {
+  args: { entry: SHOTS[0]!, locked: true },
+};
+/** The preview did not load. */
+export const PhotoUnavailable: Story = {
+  args: { entry: { ...SHOTS[0]!, photo: { id: 'gone', full: true } } },
+  play: async () => {
+    await within(document.body).findByRole('img', {
+      name: /^(Photo unavailable|Фото недоступно)$/,
+    });
+  },
+};
+export const PhotoUnavailableDark: Story = {
+  ...PhotoUnavailable,
+  globals: dark,
+};
+export const PhotoOpen: Story = { args: { entry: SHOTS[0]! }, play: viewer };
+/** The period is over: only the preview is left. */
+export const PhotoExpired: Story = {
+  args: {
+    entry: { ...SHOTS[1]!, photo: { id: 'coffee-milk.jpg', full: false } },
+  },
+  play: viewer,
+};
+/** 320 px, 200 % text: an 80-character name and a 40-character word. */
+export const PhotoLongName320: Story = {
+  args: { entry: SHOTS[1]! },
+  play: heroFits,
+  decorators: [largestText],
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const PhotoLongName320Dark: Story = {
+  ...PhotoLongName320,
+  globals: { ...PhotoLongName320.globals, ...dark },
+};
+export const PhotoLongWord320: Story = {
+  ...PhotoLongName320,
+  args: {
+    entry: { ...SHOTS[2]!, photo: { id: 'coffee-milk.jpg', full: true } },
+  },
 };
