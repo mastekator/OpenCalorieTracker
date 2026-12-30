@@ -61,21 +61,13 @@ const unreachable = (page: Page) =>
     return { parts: parts.length, out };
   });
 
-/** The room the dishes have on the screen at once. */
-const listRoom = (page: Page) =>
-  page.evaluate(() => {
-    const scroller = [
-      ...document.querySelectorAll<HTMLElement>(
-        '.meal-edit__window, .meal-edit__body',
-      ),
-    ].find((el) => getComputedStyle(el).overflowY === 'auto')!;
-    scroller.scrollTop = 0;
-    const header = document.querySelector('.navbar')!.getBoundingClientRect();
-    const box = document
-      .querySelector('.meal-edit__body')!
-      .getBoundingClientRect();
-    return Math.min(box.bottom, innerHeight) - Math.max(box.top, header.bottom);
-  });
+/** Where the list ends before any scrolling: past the screen's edge when nothing is pinned under it. */
+const listBottom = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.querySelector('.meal-edit__body')!.getBoundingClientRect()
+        .bottom,
+  );
 
 test.use({ viewport: { width: 320, height: 640 } });
 
@@ -86,7 +78,7 @@ for (const size of [150, 175, 200])
         page,
       }) => {
         await open(page, { size, locale, demo });
-        expect(await listRoom(page)).toBeGreaterThan(300);
+        expect(await listBottom(page)).toBeGreaterThanOrEqual(640);
         const { parts, out } = await unreachable(page);
         expect(parts).toBeGreaterThan(9);
         expect(out).toEqual([]);
