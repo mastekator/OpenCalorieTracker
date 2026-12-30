@@ -1726,8 +1726,9 @@ export function MealEditScreen({
   };
   const openSplit = (target: string) => {
     const dish = dishOf(target);
+    // Recognized again from the photo, the entry is the whole: taking back would count the part twice.
     const splits =
-      meal && sharing
+      meal && sharing && isPart
         ? relatedSplits(
             sharing.splits,
             { clientId: meal.clientId, items: rows.map(itemOf) },

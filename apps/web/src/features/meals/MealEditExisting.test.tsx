@@ -2903,6 +2903,13 @@ describe('recalculation from the photo (OCT-62)', () => {
         expect(sheet()).toBeTruthy();
       });
 
+      it('does not ask once the whole was recognized again: the given part would count twice', async () => {
+        await start([closed()], { now: { ...snack(288), split: false } });
+        open();
+        expect(asks()).toBeNull();
+        expect(subject()).toBe('Dinner · 288 kcal');
+      });
+
       it('«Split what’s left» sends nothing and asks again the next time; «Cancel» gives the focus back', async () => {
         await start([closed()]);
         open();
