@@ -14,7 +14,7 @@ import {
 } from '../../data/DataContext';
 import type { Cook, CookInput, FridgeItem } from '@oct/shared';
 import { ApiError } from '../../api/client';
-import { pullShared, type FridgeReads } from '../../data/shared';
+import { retryShared, type FridgeReads } from '../../data/shared';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 
 /** A 404: in another person's fridge the item was removed or the access was closed. */
@@ -59,7 +59,7 @@ export function useChosenFridge() {
   // The sync that brought the person may have failed to bring their fridge.
   const missing = !!other && !other.items;
   useEffect(() => {
-    if (missing && online) void pullShared(db);
+    if (missing && online) void retryShared(db);
   }, [db, missing, online, person]);
 
   return {
@@ -72,7 +72,7 @@ export function useChosenFridge() {
     onMutualSeen: () => void closeMutual(db),
     names: all?.names,
     failed: !!other?.failed,
-    onRetry: () => void pullShared(db),
+    onRetry: () => void retryShared(db),
     onChoose: (next: FridgeChoice) => void chooseFridge(db, next),
     online,
     syncedAt,

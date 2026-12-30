@@ -65,7 +65,7 @@ beforeEach(async () => {
     if (first) return first;
     if (url.startsWith('/api/sync'))
       return Response.json({
-        rev: 1,
+        rev: Number(url.split('=')[1]) + 1, // every answer may bring something new
         more: false,
         meals: [],
         deletedMealClientIds: [],

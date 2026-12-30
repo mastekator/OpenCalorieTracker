@@ -616,7 +616,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
           throw new Error(`unexpected fetch ${method} ${url}`);
         }
         const page = {
-          rev: 1,
+          rev: Number(url.split('=')[1]) + 1, // every answer may bring something new
           more: false,
           // Only this test's first, full pull: a pull the previous test's queue
           // sends after its POST can land here, and must not take the meal (OCT-575).
@@ -1142,7 +1142,7 @@ describe('recalculation from the photo (OCT-62)', () => {
           throw new Error(`unexpected fetch ${method} ${url}`);
         }
         const page = {
-          rev: 1,
+          rev: Number(url.split('=')[1]) + 1, // every answer may bring something new
           more: false,
           // Only this test's first, full pull: a pull the previous test's queue
           // sends after its POST can land here, and must not take the meal (OCT-575).
