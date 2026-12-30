@@ -500,7 +500,13 @@ export function RegisterForm({
           </a>
         ) : (
           <Button type="submit" loading={busy}>
-            {t(withPassword ? 'reg.create_account' : 'reg.create_passkey')}
+            {t(
+              !withPassword
+                ? 'reg.create_passkey'
+                : kind === 'recovery'
+                  ? 'recovery.save_password'
+                  : 'reg.create_account',
+            )}
           </Button>
         )}
       </div>

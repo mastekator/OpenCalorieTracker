@@ -279,8 +279,16 @@ describe('RegisterScreen: form', () => {
     fireEvent.change(screen.getByLabelText('Repeat password'), {
       target: { value: 'Sunny-day42' },
     });
-    submit();
+    // The account already exists: the button must not promise a new one (OCT-1528).
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    submit('Save password');
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+  });
+
+  it('open registration with a password creates an account', async () => {
+    renderScreen('open', { token: undefined });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Password' }));
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
   });
 
   it('open registration: a taken email gets the neutral text (2.7)', async () => {
