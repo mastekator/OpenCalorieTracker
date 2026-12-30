@@ -79,6 +79,7 @@ import {
   type Db,
   type Op,
   type StoredSharedRecipe,
+  type StoredDrinkEntry,
 } from './db';
 import {
   flush,
@@ -87,6 +88,7 @@ import {
   pendingCount,
   DRINK_GONE,
   type MealStatus,
+  queuedPhoto,
 } from './outbox';
 import { refreshMyProducts } from './products';
 import { cacheReports, cachedReports } from './reports';
@@ -104,7 +106,7 @@ import {
 } from './shared';
 import { streaks } from './streaks';
 import { pull, pullFresh } from './sync';
-import { photoIds, prefetchThumbs } from './thumbs';
+import { BROKEN_SRC, photoIds, prefetchThumbs, usePhotoSrc } from './thumbs';
 import { useDeviceAi } from './deviceAi';
 
 /** While the app is open, what other people change comes by itself (OCT-1523). */
@@ -181,6 +183,7 @@ export function DataProvider({
               await d.getAll('meals'),
               await d.getAll('recipes'),
               await d.getAll('drinks'),
+              await d.getAll('drinkEntries'),
             ),
           );
       } catch {
@@ -390,6 +393,36 @@ export const useDrinkPhoto = (key: string | null) =>
   useLocal('customDrinks', async (db) => db.getAll('drinks'), true)?.find(
     (d) => `custom:${d.id}` === key,
   )?.photoId ?? null;
+
+/**
+ * The shot of a drink entry (ADR-0091 §5): the server's preview, or the photo still waiting on this
+ * device; undefined while it loads. The waiting one stays until the caller is gone or its entry
+ * changes, so a sheet that keeps its entry keeps the picture when the upload ends.
+ */
+export function useEntryPhotoSrc(entry: StoredDrinkEntry | undefined) {
+  const db = useContext(DataContext);
+  const sent = usePhotoSrc(entry?.photo?.id);
+  const key = entry?.photo ? undefined : entry?.photoKey;
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    if (!db || !key) return;
+    let live = true;
+    let url: string | undefined;
+    void queuedPhoto(db, key)
+      .catch(() => undefined)
+      .then((blob) => {
+        if (!live) return;
+        url = blob && URL.createObjectURL(blob);
+        setSrc(url ?? BROKEN_SRC);
+      });
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+      setSrc(undefined);
+    };
+  }, [db, key]);
+  return key ? src : sent;
+}
 
 /**
  * Supplements of one day (ADR-0025 §1): those active on it, stopped ones with a mark that day

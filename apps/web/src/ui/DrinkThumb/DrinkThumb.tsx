@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { IllustrationId } from '@oct/shared';
-import { useDrinkPhoto } from '../../data/DataContext';
+import { useDrinkPhoto, useEntryPhotoSrc } from '../../data/DataContext';
+import type { StoredDrinkEntry } from '../../data/db';
 import { usePhotoSrc } from '../../data/thumbs';
 import { DishIllustration } from '../DishIllustration/DishIllustration';
 import './DrinkThumb.css';
@@ -11,21 +12,32 @@ type Props = {
   /** Given: this photo, no lookup (a row tile already holds its drink). */
   photoId?: string | null;
   illustration: IllustrationId;
+  /** A logged entry's row: its own shot comes first (ADR-0091 §5). */
+  entry?: StoredDrinkEntry;
   size: string;
 };
 
 /**
- * An own drink's photo in a circle (ADR-0046 §4), or the illustration: no photo, a deleted
- * drink, or a photo not in the cache offline.
+ * The entry's shot in a rounded square like a meal photo, else the own drink's photo in a circle
+ * (ADR-0046 §4), else the illustration: no photo, a deleted drink, or a photo that did not load.
  */
-export function DrinkThumb({ drinkKey, photoId, illustration, size }: Props) {
+export function DrinkThumb({
+  drinkKey,
+  photoId,
+  illustration,
+  size,
+  entry,
+}: Props) {
   const stored = useDrinkPhoto(drinkKey);
-  const id = photoId === undefined ? stored : photoId;
+  const shot = entry?.photo?.id ?? entry?.photoKey;
+  const id = shot ?? (photoId === undefined ? stored : photoId);
   const [broken, setBroken] = useState<string>();
-  const src = usePhotoSrc(id);
+  const shotSrc = useEntryPhotoSrc(entry);
+  const ownSrc = usePhotoSrc(shot ? undefined : id);
+  const src = shot ? shotSrc : ownSrc;
   return id && src && broken !== id ? (
     <img
-      className="drink-thumb"
+      className={`drink-thumb${shot ? ' drink-thumb--shot' : ''}`}
       style={{ width: size, height: size }}
       src={src}
       alt=""

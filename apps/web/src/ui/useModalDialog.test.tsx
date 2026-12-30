@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { I18nProvider } from '../i18n';
+import { ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
+import { Sheet } from './Sheet/Sheet';
 import { requestDialogClose, useModalDialog } from './useModalDialog';
 
 function Modal({ open }: { open: boolean }) {
@@ -218,5 +221,38 @@ describe('a dialog closed by the browser (OCT-1331)', () => {
     rerender(<Asked open onClose={onClose} />);
     dialog.dispatchEvent(new Event('close'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Back with a dialog inside another (OCT-1517)', () => {
+  afterEach(cleanup);
+
+  it('asks only the inner one; alone, the sheet still closes', async () => {
+    const sheet = vi.fn();
+    const inner = vi.fn();
+    const tree = (asked: boolean) => (
+      <I18nProvider>
+        <Sheet open title="Drink" onClose={sheet}>
+          <ConfirmDialog
+            open={asked}
+            title="Sure?"
+            confirmLabel="Yes"
+            cancelLabel="No"
+            onConfirm={() => {}}
+            onCancel={inner}
+          />
+        </Sheet>
+      </I18nProvider>
+    );
+    const { rerender } = render(tree(false));
+    await screen.findByRole('dialog', { name: 'Drink' });
+    rerender(tree(true));
+    act(() => void requestDialogClose());
+    expect(inner).toHaveBeenCalledOnce();
+    expect(sheet).not.toHaveBeenCalled();
+    rerender(tree(false));
+    act(() => void requestDialogClose());
+    expect(inner).toHaveBeenCalledOnce();
+    expect(sheet).toHaveBeenCalledOnce();
   });
 });

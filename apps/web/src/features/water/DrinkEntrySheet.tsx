@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Heart } from 'lucide-react';
+import { Heart, ImageOff } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import {
   DRINK_ML,
@@ -10,7 +10,10 @@ import {
   type DrinkEntryPatch,
   type Units,
 } from '@oct/shared';
+import { useEntryPhotoSrc } from '../../data/DataContext';
+import type { StoredDrinkEntry } from '../../data/db';
 import type { DrinkEditResult } from '../../data/outbox';
+import { thumbUrl } from '../../data/thumbs';
 import { mergePack, packAt, type Pack100 } from '../micros/pack';
 import type { PackResult } from '../micros/usePackRead';
 import { useT } from '../../i18n';
@@ -21,9 +24,11 @@ import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Field } from '../../ui/Field/Field';
 import { healthSource } from '../../ui/HealthMark/HealthMark';
 import { PackageMicrosForm } from '../../ui/PackageMicrosForm/PackageMicrosForm';
+import { PhotoViewer, ViewerMark } from '../../ui/PhotoViewer/PhotoViewer';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
+import { restore } from '../../ui/useModalDialog';
 import { amountMl } from './AmountSheet';
 import { DrinkArt } from './DrinkMenu';
 import { useVolume } from './format';
@@ -44,7 +49,7 @@ export type DrinkPatch = Omit<DrinkEntryPatch, 'snapshot'>;
 
 type Props = {
   /** The entry to edit; null keeps the sheet closed. */
-  entry: DrinkEntry | null;
+  entry: StoredDrinkEntry | null;
   /** The Water card's row, in its order (AC-1.6). */
   tiles: readonly DrinkTileInfo[];
   units: Units;
@@ -91,7 +96,7 @@ function Form({
   onClose,
   packMicros,
   now = () => new Date(),
-}: Props & { entry: DrinkEntry }) {
+}: Props & { entry: StoredDrinkEntry }) {
   const { t, num, locale } = useT();
   const source = healthSource(entry);
   const toast = useToast();
@@ -243,7 +248,13 @@ function Form({
         <Banner tone="danger">{t('water.edit_save_err')}</Banner>
       )}
       <div className="drink-entry__hero">
-        {pick ? (
+        {entry.photo || entry.photoKey ? (
+          <EntryPhoto
+            entry={entry}
+            name={name(entry)}
+            time={timeOf(new Date(entry.takenAt))}
+          />
+        ) : pick ? (
           <DrinkArt drink={pick} />
         ) : (
           <DrinkThumb
@@ -419,5 +430,60 @@ function Form({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The entry's shot in place of the picture: a tap opens it full screen over the sheet (OCT-1409). */
+function EntryPhoto({
+  entry,
+  name,
+  time,
+}: {
+  entry: StoredDrinkEntry;
+  name: string;
+  time: string;
+}) {
+  const { t } = useT();
+  const src = useEntryPhotoSrc(entry);
+  const [viewer, setViewer] = useState(false);
+  const [broken, setBroken] = useState<string>();
+  if (!src) return <span className="drink-entry__photo" />;
+  if (broken === src)
+    return (
+      <div
+        className="drink-entry__photo drink-entry__photo--broken"
+        role="img"
+        aria-label={t('edit.photo.unavailable')}
+      >
+        <ImageOff aria-hidden="true" />
+      </div>
+    );
+  const { photo } = entry;
+  return (
+    <>
+      <button
+        type="button"
+        className="drink-entry__photo viewer-open"
+        aria-label={t('photoViewer.open_drink', { name })}
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          // Safari leaves the focus on the sheet's title: the viewer must return it here.
+          restore(event.currentTarget, true);
+          setViewer(true);
+        }}
+      >
+        <img src={src} alt="" onError={() => setBroken(src)} />
+        <ViewerMark />
+      </button>
+      <PhotoViewer
+        open={viewer}
+        onClose={() => setViewer(false)}
+        preview={src}
+        // A waiting photo is the original itself; nothing on the server yet.
+        full={!photo ? src : photo.full ? thumbUrl(photo.id, 'full') : null}
+        title={`${name}, ${time}`}
+        alt={t('photoViewer.alt_drink', { name })}
+      />
+    </>
   );
 }

@@ -54,3 +54,27 @@ export const DRINKS = [
     kcal: 75,
   }),
 ];
+
+/** OCT-1409: two drinks of one shot, an 80-character name and a 40-character word among them, and one without. */
+export const SHOTS = [
+  ['s1', '15:10', 'Latte', 120, 'coffee-milk.jpg'],
+  [
+    's2',
+    '15:10',
+    'Freshly squeezed orange juice with pulp and ice from the coffee shop, big glass',
+    12345,
+    'coffee-milk.jpg',
+  ],
+  ['s3', '12:00', 'Erdbeermilchshakegeschmacksverstärkerpul', 340, 'gone'],
+  ['s4', '08:15', 'Cappuccino', 75, null],
+].map(([clientId, at, name, kcal, photo]) =>
+  entry({
+    clientId: clientId as string,
+    takenAt: `2026-11-14T${at}:00`,
+    drinkKey: null,
+    name: name as string,
+    illustration: 'coffee',
+    kcal: kcal as number,
+    photo: photo === null ? null : { id: photo as string, full: true },
+  }),
+);

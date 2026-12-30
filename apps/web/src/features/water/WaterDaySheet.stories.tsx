@@ -11,7 +11,7 @@ import {
   checkWords,
   largestText,
 } from '../../../.storybook/largeText';
-import { entry } from './fixtures';
+import { entry, SHOTS } from './fixtures';
 import { WaterDaySheet } from './WaterDaySheet';
 
 const at = (hhmm: string) => `2026-11-14T${hhmm}:00`;
@@ -330,4 +330,29 @@ export const Badges320LargeText: Story = {
       '.water-day .badge',
       '.water-day__entry',
     ),
+};
+
+/** OCT-1409: the shot in place of the illustration; one that did not load and none leave the illustration. */
+const shots: Story = {
+  args: { entries: SHOTS, ml: 1000 },
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    await waitFor(() =>
+      expect(body.querySelectorAll('.drink-thumb--shot')).toHaveLength(2),
+    );
+    await expect(pastBox(body, '.water-day__row')).toEqual([]);
+    for (const el of body.querySelectorAll('dialog'))
+      await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  },
+};
+export const Shots: Story = shots;
+export const ShotsDark: Story = { ...shots, globals: dark };
+export const Shots320LargeText: Story = {
+  ...shots,
+  decorators: [largestText],
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const Shots320LargeTextDark: Story = {
+  ...Shots320LargeText,
+  globals: { ...Shots320LargeText.globals, ...dark },
 };

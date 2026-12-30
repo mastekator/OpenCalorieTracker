@@ -214,6 +214,8 @@ export function useModalDialog(open: boolean, onClose: () => void) {
   // Other close requests (Android back): keep the dialog open, ask the screen.
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
+    // React passes it up to the dialog this one is nested in, and that must stay open.
+    event.stopPropagation();
     // Not cancelable: the browser closes the dialog anyway, `close` asks.
     if (event.cancelable) onClose();
   };

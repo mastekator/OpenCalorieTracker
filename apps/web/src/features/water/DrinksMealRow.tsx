@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { DrinkEntry, Units } from '@oct/shared';
+import type { StoredDrinkEntry } from '../../data/db';
 import { useT } from '../../i18n';
+import { SEP } from '../../i18n/translate';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { useVolume } from './format';
 import '../diary/MealRow.css';
@@ -15,7 +17,7 @@ export const kcalDrinks = (entries: readonly DrinkEntry[]) =>
 
 type Props = {
   /** `kcalDrinks` of the day, newest first; not empty. */
-  entries: readonly DrinkEntry[];
+  entries: readonly StoredDrinkEntry[];
   units: Units;
   /** A tap on an entry: the edit sheet; absent with the water module off (OCT-793 E-1.3). */
   onEdit?: (entry: DrinkEntry) => void;
@@ -47,6 +49,7 @@ export function DrinksMealRow({ entries, units, onEdit }: Props) {
           drinkKey={last.drinkKey}
           illustration={last.illustration}
           size="var(--meal-thumb-size)"
+          entry={last}
         />
         <span className="meal-row__main">
           <span className="meal-row__title">
@@ -69,16 +72,25 @@ export function DrinksMealRow({ entries, units, onEdit }: Props) {
           {entries.map((e) => {
             const line = (
               <>
-                <span className="drinks-row__time">{time(e)}</span>
-                {/* A long name shortens, the amount stays whole. */}
-                <span className="drinks-row__what">
-                  <span className="drinks-row__name">{name(e)}</span>
-                  <span className="drinks-row__amount">
-                    {'·\u00a0'}
-                    {volume(e.ml)}
+                {(e.photo || e.photoKey) && (
+                  <span className="drinks-row__shot">
+                    <DrinkThumb
+                      drinkKey={e.drinkKey}
+                      illustration={e.illustration}
+                      size="var(--space-8)"
+                      entry={e}
+                    />
                   </span>
+                )}
+                <span className="drinks-row__name">{name(e)}</span>
+                <span className="drinks-row__entry-kcal">
+                  {t('meal.kcal', { n: num(e.kcal) })}
                 </span>
-                <span>{t('meal.kcal', { n: num(e.kcal) })}</span>
+                <span className="drinks-row__sub">
+                  {time(e)}
+                  {SEP}
+                  {volume(e.ml)}
+                </span>
               </>
             );
             return onEdit ? (
