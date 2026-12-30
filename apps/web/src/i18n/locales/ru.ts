@@ -1382,6 +1382,7 @@ const ru: DeepPartial<typeof en> = {
     lead: 'Для {email}. Дневник и настройки сохранятся.',
     hint: 'Старые passkey не удаляются\u00a0— лишние уберите в настройках.',
     method: { passkey: 'Новый passkey', password: 'Новый пароль' },
+    save_password: 'Сохранить пароль',
   },
   reg: {
     name: 'Как вас зовут',

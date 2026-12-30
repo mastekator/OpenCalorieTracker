@@ -143,6 +143,17 @@ export const RecoveryDark: Story = {
   ...Recovery,
   globals: { theme: 'dark' },
 };
+/** 2.6 with a password: the button saves it, no new account (OCT-1528). */
+export const RecoveryPassword: Story = {
+  args: {
+    ...Recovery.args,
+    config: { ...config, authMethods: ['password'] },
+  },
+};
+export const RecoveryPasswordDark: Story = {
+  ...RecoveryPassword,
+  globals: { theme: 'dark' },
+};
 /** 2.7 Open registration: the email is typed. */
 export const OpenRegistration: Story = {
   args: { kind: 'open', token: undefined },
@@ -191,5 +202,13 @@ export const Recovery320LargeText: Story = {
 };
 export const Recovery320LargeTextRussian: Story = {
   ...Recovery320LargeText,
+  globals: { ...narrow, locale: 'ru' },
+};
+export const RecoveryPassword320LargeText: Story = {
+  ...Invite320LargeText,
+  args: RecoveryPassword.args,
+};
+export const RecoveryPassword320LargeTextRussian: Story = {
+  ...RecoveryPassword320LargeText,
   globals: { ...narrow, locale: 'ru' },
 };
