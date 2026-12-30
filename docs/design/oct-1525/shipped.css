@@ -1,0 +1,3295 @@
+/* Generated copy of the shipped component CSS (origin/main), so the prototype matches the app.
+ * The 1024px media queries are container queries here: every frame is its own screen. Do not edit. */
+
+/* styles/base.css */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  /* iOS standalone (black-translucent) samples the root for the status bar; without it WebKit blurs the edge. */
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS home-screen app: a document shorter than the screen makes the window lose the status bar height (OCT-983). */
+@media (display-mode: standalone) {
+  html {
+    min-height: 100lvh;
+  }
+
+  /* With the keyboard over a sheet that extra height puts the caret below its field. */
+  html:has(dialog[open] :is(input, textarea):read-write:focus) {
+    min-height: 0;
+  }
+}
+
+body {
+  min-height: var(--app-height);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: var(--text-body-weight);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* A swipe on a modal or its backdrop must not chain to the page (body is also fixed, ui/useModalDialog). */
+dialog {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-selection);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A date or time reached with the keyboard: WebKit never matches :focus-visible on it, nor does Chromium
+   on its picker button. .picker-cover holds a transparent field over a text and shows the ring for it.
+   :where(): a field whose box shows focus itself turns the ring off. */
+:where([data-keyboard])
+  :where(
+    .picker-cover,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  ):where(:focus-within) {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Keyboard focus stops between the top and bottom bars (OCT-1387). Not inside the bars, where the page
+   would jump, nor in what scrolls by itself. :where(): a screen's own scroll-margin wins. */
+:where(
+  :focus-visible:not(
+    [data-pointer-focus],
+    dialog *,
+    .navbar *,
+    .offline-bar *,
+    .tabbar *,
+    .sidebar *,
+    .save-bar *,
+    .report-bar *,
+    .cook__bar *,
+    .consent__foot *,
+    .meal-edit__body *,
+    .meal-edit__footer *,
+    .toast *,
+    .award-toast *,
+    :is(input, textarea):read-write,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  )
+) {
+  scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+}
+
+/* Fields. Not on touch screens, where this would change the scroll with the on-screen keyboard. */
+@media (pointer: fine) {
+  /* WebKit scrolls to the caret and ignores the field's margin, so there is extra room for the field
+     around it. Chromium does the same with the parts of a date or time. */
+  html:has(
+    :is(
+      :is(input, textarea):read-write,
+      input:is([type='date'], [type='datetime-local'], [type='time'])
+    ):focus-visible
+  ) {
+    scroll-padding-block: calc(var(--under-navbar) + var(--space-2))
+      calc(var(--above-bottom-bars) + var(--space-4));
+  }
+
+  /* Where a date or time does not match :focus-visible: any part of it in WebKit, the picker button in
+     Chromium. */
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  ),
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  )::-webkit-calendar-picker-indicator {
+    scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+  }
+}
+
+/* Programmatic focus targets (headings moved to for screen readers) are not controls. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Focus returned to a sheet's opener after a tap (useModalDialog): no ring. */
+[data-pointer-focus]:focus-visible {
+  outline: none;
+}
+
+.tabular-nums {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lucide icons: one stroke for the whole app (OCT-13 §3). */
+.lucide {
+  flex: none;
+  stroke-width: var(--icon-stroke);
+}
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* styles/layout.css */
+/* The only place with the 1024px breakpoint (CSS vars can't be used in @media); JS uses styles/breakpoints.ts. */
+
+.page {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: calc(var(--space-6) + var(--safe-top, env(safe-area-inset-top)))
+    max(var(--screen-gutter), env(safe-area-inset-right))
+    calc(var(--space-6) + env(safe-area-inset-bottom))
+    max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .page {
+    padding-inline: var(--desktop-gutter);
+  }
+}
+
+/* Sheets become centred dialogs (ui/Sheet). :root wins over the component CSS, which loads later. */
+@container screen (min-width: 1024px) {
+  :root .sheet {
+    margin: auto;
+    width: calc(100% - 2 * var(--desktop-gutter));
+    max-width: var(--dialog-max-width);
+    max-height: 90dvh;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-toast);
+  }
+
+  :root .sheet[open] {
+    animation: none;
+  }
+
+  :root .sheet.sheet--full {
+    max-width: var(--modal-flow-max-width);
+    height: var(--chat-sheet-height);
+    max-height: var(--chat-sheet-height);
+    border-radius: var(--radius-lg);
+  }
+
+  /* After --full: same specificity, so the later rule wins the width. */
+  :root .sheet.sheet--wide {
+    /* As wide as the desktop app frame (sidebar + main area): three idea cards without cramped wraps. */
+    max-width: calc(var(--sidebar-width) + var(--content-max-width-wide));
+    /* Nearly the full screen: at 1280×800 the first row of ideas fits whole (OCT-860). */
+    max-height: calc(100dvh - 2 * var(--space-3));
+  }
+
+  /* fit-content, not auto: a modal dialog spans its inset box, so auto fills the screen. */
+  :root .sheet.sheet--full.sheet--fit {
+    height: fit-content;
+  }
+
+  :root .sheet--full .sheet__grab {
+    padding-top: var(--space-2);
+  }
+
+  :root .sheet__handle {
+    display: none;
+  }
+
+  :root .sheet__grab {
+    padding-top: var(--space-2);
+    touch-action: auto;
+  }
+
+  :root .toast {
+    bottom: var(--space-8);
+  }
+
+  /* Centred over the content area, right of the sidebar. */
+  :root .award-toast {
+    left: calc(50% + var(--sidebar-width) / 2);
+  }
+
+  /* No swipe on desktop: no handle, and no room left for it. */
+  :root .award-toast__inner {
+    padding-bottom: var(--space-3);
+  }
+
+  :root .award-toast__inner::after {
+    display: none;
+  }
+}
+
+/* What keyboard focus stays above (base.css): the tab bar with its camera button, or the screen's own
+   pinned block (bottomBar.ts). */
+:root {
+  --above-bottom-bars: calc(
+    max(
+        var(--tabbar-height) + var(--camera-button-lift) +
+          env(safe-area-inset-bottom),
+        var(--bottom-bar-pinned, 0px)
+      ) +
+      var(--space-2)
+  );
+}
+
+@container screen (min-width: 1024px) {
+  :root {
+    --above-bottom-bars: calc(var(--bottom-bar-pinned, 0px) + var(--space-2));
+  }
+}
+
+/* App shell (app/AppShell): tab bar below 1024px, sidebar from 1024px. */
+.app-shell .sidebar {
+  display: none;
+}
+
+.app-shell__content {
+  min-width: 0;
+  /* Room for the fixed tab bar and the camera button rising above it. */
+  padding-bottom: calc(
+    var(--tabbar-height) + var(--camera-button-lift) +
+      env(safe-area-inset-bottom)
+  );
+}
+
+/* Opaque strip under the iOS black-translucent status bar so scrolled content never shows
+   (blurred) behind it. Below OfflineBar, which paints its own colour there; zero height elsewhere. */
+.app-shell::before,
+.auth-layout::before {
+  content: '';
+  position: fixed;
+  /* --viewport-top: the app's keyboard pan (main.tsx). */
+  inset: var(--viewport-top, 0) 0 auto;
+  height: env(safe-area-inset-top);
+  z-index: var(--z-tabbar);
+  background: var(--color-bg);
+  pointer-events: none;
+}
+
+/* An app screen: navbar + content column. */
+.screen {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+}
+
+.screen__body {
+  padding: var(--space-4) max(var(--screen-gutter), env(safe-area-inset-right))
+    var(--space-6) max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .app-shell {
+    display: flex;
+  }
+
+  .app-shell .sidebar {
+    display: flex;
+  }
+
+  .app-shell .tabbar,
+  .app-shell .navbar--mobile-only {
+    display: none;
+  }
+
+  .app-shell__content {
+    flex: 1;
+    padding-bottom: 0;
+  }
+
+  /* Desktop gutter around both the navbar and the content. */
+  .screen {
+    padding-inline: calc(var(--desktop-gutter) - var(--screen-gutter));
+  }
+
+  .screen--wide {
+    max-width: var(--content-max-width-wide);
+  }
+}
+
+/* Screens outside the app (app/AuthLayout): plain page on the phone, centred card on the desktop. */
+@container screen (min-width: 1024px) {
+  .auth-layout {
+    display: grid;
+    place-items: center;
+    min-height: calc(var(--app-height) - var(--offline-bar-height, 0px));
+    padding: var(--desktop-gutter);
+  }
+
+  .auth-layout__card {
+    width: 100%;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-toast);
+  }
+
+  /* The card has no full-height page to push the passkey-only button against. */
+  .auth-layout .login,
+  .auth-layout .setup {
+    min-height: 0;
+  }
+
+  /* A navbar in the card (2.7) takes the card's surface, not the page background. */
+  .auth-layout .navbar {
+    background: var(--color-surface);
+  }
+}
+
+/* OCT-33 D.1: the illustration picker has 5 columns in the dialog. */
+@container screen (min-width: 1024px) {
+  :root .illo-picker__grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(17%, 3.75rem), 1fr));
+  }
+}
+
+/* A group of buttons: wraps with a gap on both axes, never edge to edge (OCT-457). */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--button-row-gap-y) var(--button-row-gap-x);
+}
+
+/* ui/Button/Button.css */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  text-decoration: none; /* also styles a link that looks like a button */
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.button:active:not(:disabled, [aria-busy]) {
+  transform: scale(var(--press-scale));
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:active:not(:disabled, [aria-busy]) {
+  background: var(--color-accent-pressed);
+}
+
+.button--tonal {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.button--danger-tonal {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.button--plain,
+.button--danger-plain {
+  min-height: var(--control-height);
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.button--danger-plain {
+  color: var(--color-danger);
+}
+
+.button--small {
+  width: auto;
+  min-height: var(--control-height);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+/* Loading keeps its colours; only a disabled button greys out. */
+.button:disabled,
+.button[aria-busy] {
+  cursor: default;
+}
+
+.button:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.button--plain:disabled,
+.button--danger-plain:disabled {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-accent-pressed);
+  }
+
+  .button--plain:hover:not(:disabled, [aria-busy]),
+  .button--danger-plain:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-hover);
+  }
+}
+
+.button__spinner {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border: calc(var(--icon-stroke) * 1px) solid currentColor; /* same stroke as Lucide icons */
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: button-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ui/NavBar/NavBar.css */
+/* The `scroll-margin` of what a screen scrolls to: clear of the sticky bar. NavBar measures its own
+   height: the large title's row grows with the text and wraps. */
+:root {
+  --under-navbar: calc(
+    var(--offline-bar-height, 0px) +
+      var(
+        --navbar-measured,
+        calc(var(--navbar-height) + var(--safe-top, env(safe-area-inset-top)))
+      ) +
+      var(--space-4)
+  );
+}
+
+.navbar {
+  position: sticky;
+  top: var(--offline-bar-height, 0px);
+  z-index: var(--z-tabbar);
+  padding: var(--safe-top, env(safe-area-inset-top))
+    max(var(--space-2), env(safe-area-inset-right)) 0
+    max(var(--space-2), env(safe-area-inset-left));
+  background: var(--color-bg);
+}
+
+/* Back | title | action: equal outer columns keep the title centred; a long title
+   takes the room down to --tap-min or a text action per side and ends with an ellipsis, so «Back»
+   shrinks to its chevron. */
+.navbar__bar {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--tap-min), 1fr) minmax(0, max-content)
+    minmax(min-content, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--navbar-height);
+}
+
+/* No title shown: «Back» takes the free room (OCT-1358). */
+.navbar__bar--untitled {
+  grid-template-columns: minmax(var(--tap-min), 1fr) auto;
+}
+
+.navbar__start {
+  container-type: inline-size;
+}
+
+.navbar__end {
+  min-width: var(--tap-min);
+  grid-column: 3; /* large titles leave the middle column empty */
+  display: flex;
+  justify-content: flex-end;
+}
+
+.navbar__bar--untitled .navbar__end {
+  grid-column: 2;
+}
+
+.navbar__title {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__large-title {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  font-weight: var(--text-large-title-weight);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+
+.navbar__large-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: var(--button-row-gap-y);
+}
+
+.navbar__large-row:first-child {
+  /* Room for a 44px action and its bottom gap: the title stays put when Diary's «Today» comes and goes. */
+  min-height: calc(var(--tap-min) + var(--space-2) * 2);
+  padding-top: var(--space-2);
+}
+
+.navbar__aside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.navbar__back,
+.navbar__action {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.navbar__back {
+  max-width: 100%;
+  padding-inline-end: var(--space-2);
+}
+
+.navbar__back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Too narrow for a readable label: chevron only (container queries cannot read tokens). */
+@container (max-width: 80px) {
+  .navbar__back span {
+    display: none;
+  }
+}
+
+.navbar__action {
+  justify-content: center;
+}
+
+.navbar__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.navbar__action--text {
+  padding-inline: var(--space-2);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.navbar__back .lucide,
+.navbar__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+@media (hover: hover) {
+  .navbar__back:hover,
+  .navbar__action:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/List/List.css */
+.list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list__title,
+.list__footer {
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: var(--text-footnote-weight);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+/* A title that takes focus (`titleRef`). */
+.list__title[tabindex] {
+  scroll-margin-block-start: var(--under-navbar);
+}
+
+/* The title and its action; the button's tap area overlaps the gap, not the rows.
+   With large text on a narrow screen the action wraps under the title (OCT-1181). */
+.list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-2));
+  padding-inline-end: var(--space-2);
+}
+
+.list__head .list__title {
+  padding-inline-end: 0;
+}
+
+.list__head .button {
+  padding-inline: var(--space-2);
+}
+
+.list__head .button svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list__rows {
+  container: list / inline-size;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* Separator inset to the text, as in iOS grouped lists. */
+.list__item + .list__item .list-row::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item .list-row--icon::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: start;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.list-row--interactive {
+  cursor: pointer;
+}
+
+.list-row:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.list-row--interactive:active:not([aria-disabled]) {
+  background: var(--color-surface-2);
+}
+
+.list-row--danger {
+  color: var(--color-danger);
+}
+
+.list-row--accent {
+  color: var(--color-accent);
+}
+
+.list-row[aria-current],
+.list-row[aria-current] .list-row__description {
+  color: var(--color-accent);
+}
+
+.list-row[aria-disabled] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list__item--action {
+  position: relative;
+  display: flex;
+}
+
+/* The row is narrower than the item here, so the separator is drawn on the item to reach the end. */
+.list__item + .list__item--action > .list-row::before {
+  content: none;
+}
+
+.list__item + .list__item--action::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item--action:has(.list-row--icon)::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list__item + .list__item--action:has(> .list-row__lead)::before {
+  inset-inline-start: calc(var(--space-2) + var(--tap-min));
+}
+
+.list__item--action > .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A text button at the end («Log»): its own height, so the hover fill does not cover the card's edge (OCT-1349). */
+.list__item--action > .button,
+.list-row__under > .button--plain {
+  align-self: center;
+  padding-inline: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+/* The row's own start button, e.g. a drag handle: the row text moves next to it. */
+.list-row__lead {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  margin-inline-start: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.list-row__lead:disabled {
+  color: var(--color-text-disabled);
+}
+
+.list-row__lead + .list-row {
+  padding-inline-start: 0;
+}
+
+.list-row__lead svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* A text action beside a long text («Undo»): goes under it when the list is narrow, see below. */
+.list-row__under {
+  display: flex;
+  flex: none;
+}
+
+/* The row's own end button: a full-height tap zone behind a separator. */
+.list-row__action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  min-width: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.list-row__action::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: var(--space-2);
+  border-inline-start: 1px solid var(--color-separator);
+}
+
+.list-row__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list-row__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.list-row__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--icon-size) * 1.25); /* 30 */
+  height: calc(var(--icon-size) * 1.25);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.list-row__icon .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list-row--danger .list-row__icon {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.list-row[aria-disabled] .list-row__icon {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.list-row__label {
+  flex: 1;
+  /* A long value wraps instead of squeezing the label to a letter per line. */
+  min-width: min(6em, 50%);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Controls (a switch, a time field) cannot wrap: there the label gives way, or the row spills past a narrow sheet. */
+.list-row__label:has(+ .list-row__value :is(button, input, select)) {
+  min-width: 0;
+}
+
+.list-row__description {
+  display: block;
+  margin-block-start: 2px;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.list-row__description--nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row[aria-disabled] .list-row__description,
+.list-row[aria-disabled] .list-row__chevron {
+  color: var(--color-text-disabled);
+}
+
+.list-row__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): the parts of any row wrap. */
+@container list (max-width: 15rem) {
+  .list-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* A narrow list (320 px with the default text size, wider with large text): a value that does not fit
+   beside the label moves under it with its chevron, pushed to the end, instead of breaking inside
+   a word (OCT-1185, OCT-1382). */
+@container list (max-width: 20rem) {
+  .list-row:where(:has(> .list-row__value)) {
+    flex-wrap: wrap;
+  }
+
+  /* The label asks for its longest word («Холодильник»), so it is the value that moves, not a letter of
+     the label. Not beside controls, which never wrap, nor with a one-line description, which is cut.
+     `:where` keeps the lists' own label rules stronger. */
+  .list-row__label:where(
+    :has(+ .list-row__value):not(
+      :has(
+        + .list-row__value :is(button, input, select),
+        .list-row__description--nowrap
+      )
+    )
+  ) {
+    flex-basis: min-content;
+    max-width: var(--list-row-label-max, 100%);
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon {
+    --list-row-label-max: calc(
+      100% - var(--icon-size) * 1.25 - var(--space-3) - 1px
+    );
+  }
+
+  .list-row__value {
+    margin-inline-start: auto;
+  }
+
+  /* The value reserves the chevron's room, so the chevron never wraps alone. */
+  .list-row__value:has(+ .list-row__chevron) {
+    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+    /* A value longer than the line (a name) wraps inside it, not the chevron; 1px less for rounding. */
+    max-width: calc(100% - var(--icon-size-sm) - var(--space-3) - 1px);
+  }
+
+  .list-row__value + .list-row__chevron {
+    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): a label word can be wider than the whole row
+   («Холодильник» at 200 %), so it breaks with a hyphen, not at any letter (OCT-1382). */
+@container list (max-width: 15rem) {
+  .list-row__label {
+    hyphens: auto;
+  }
+
+  /* With automatic hyphens WebKit lets a long English word run past the edge (OCT-1436). */
+  .list-row__label:lang(en) {
+    hyphens: manual;
+  }
+
+  /* Beside a drag handle a short name («Magnesium» at 200 %) needs the room of the gap and of half the end padding (OCT-1484). */
+  .list-row__lead + .list-row {
+    column-gap: 0;
+    padding-inline-end: var(--space-2);
+  }
+}
+
+/* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):
+   from the default text size at 320 px, where the list is 18rem wide (OCT-1330). */
+@container list (max-width: 19rem) {
+  .list-row:has(> .list-row__value > .button) {
+    flex-wrap: wrap;
+  }
+
+  .list-row__value:has(> .button) {
+    margin-inline-start: auto;
+  }
+
+  .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
+  }
+
+  .list__item--action:has(> .list-row__under) {
+    flex-wrap: wrap;
+  }
+
+  .list__item--action:has(> .list-row__under) > .list-row {
+    flex-basis: 100%;
+  }
+
+  .list-row__under {
+    min-height: var(--tap-min);
+    margin-inline-start: auto;
+  }
+
+  .list-row__under::before {
+    content: none;
+  }
+}
+
+.list-row[aria-disabled] .list-row__value {
+  color: var(--color-text-disabled);
+}
+
+.list-row__chevron {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .list-row--interactive:hover:not([aria-disabled]) {
+    background: var(--color-hover);
+  }
+}
+
+.list-row__action--danger {
+  color: var(--color-danger);
+}
+
+/* The card's footer under the row, aligned with its text: the state, then a text action at the end (OCT-187 1.2). */
+.list__item--action:has(> .list-row__foot) {
+  flex-wrap: wrap;
+}
+
+.list__item--action:has(> .list-row__foot) > .list-row {
+  flex-basis: 100%;
+}
+
+.list-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The indent sits on the state, so an action on its own line gets the whole width. */
+.list-row--icon ~ .list-row__foot > :first-child {
+  margin-inline-start: calc(var(--icon-size) * 1.25 + var(--space-3));
+}
+
+/* Large text on a narrow screen: a one-word state («Выключено») does not fit beside the indent, so it starts at the edge. */
+@container list (max-width: 15rem) {
+  .list-row--icon ~ .list-row__foot > :first-child {
+    margin-inline-start: 0;
+  }
+}
+
+/* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
+.list-row__foot > :first-child {
+  flex: 1 1 6em;
+  min-width: 0;
+}
+
+.list-row__foot > .list-row__action {
+  margin-inline-start: auto;
+  min-height: var(--tap-min);
+  padding-inline: 0;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+}
+
+.list-row__foot > .list-row__action::before {
+  content: none;
+}
+
+/* ui/Switch/Switch.css */
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: var(--switch-knob-inset);
+  left: var(--switch-knob-inset);
+  width: calc(var(--switch-height) - 2 * var(--switch-knob-inset));
+  height: calc(var(--switch-height) - 2 * var(--switch-knob-inset));
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-switch-knob);
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--color-accent);
+}
+
+.switch[aria-checked='true']::after {
+  translate: calc(var(--switch-width) - var(--switch-height)) 0;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Works only with another switch (OCT-1102): muted, the knob stays where it was. */
+.switch[aria-disabled='true'] {
+  background: var(--color-surface-2);
+  cursor: default;
+}
+.switch[aria-disabled='true']::after {
+  background: var(--color-separator);
+}
+
+.switch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* ui/Banner/Banner.css */
+/* Appears by height (OCT-13 §3, motion): the grid row grows from 0fr to 1fr. */
+.banner {
+  display: grid;
+  grid-template-rows: 1fr;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  animation: banner-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes banner-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+.banner__body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+}
+
+.banner__icon {
+  display: flex;
+}
+
+.banner__icon .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.banner__title {
+  font-weight: 600;
+}
+
+.banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.banner__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+}
+
+/* A short word («No») still gets a 44 px wide hit area, centred, with no visual change. */
+.banner__actions button::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: max(100%, var(--tap-min));
+  translate: -50%;
+}
+
+.banner__actions .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__actions button:first-child {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.banner__actions button:disabled,
+.banner__actions button[aria-disabled='true']:not([aria-busy]) {
+  background: none;
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Loading keeps its colours; only a disabled button fades. */
+.banner__actions button[aria-busy] {
+  cursor: default;
+}
+
+.banner__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  /* The 44×44 hit area overlaps the padding so the icon lines up with the text. */
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1)
+    calc(var(--space-3) * -1) 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.banner__close .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__close:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+@media (hover: hover) {
+  .banner__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+.banner--notice {
+  background: var(--color-notice);
+  color: var(--color-text);
+}
+
+.banner--notice .banner__icon {
+  color: var(--color-text-secondary);
+}
+
+.banner--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.banner--warning .banner__icon {
+  color: var(--color-warning);
+}
+
+.banner--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+}
+
+.banner--danger .banner__icon {
+  color: var(--color-danger);
+}
+
+.banner--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.banner--accent .banner__icon {
+  color: var(--color-accent);
+}
+
+/* OCT-189: «Goal reached» on the weight card, the weight hue. */
+.banner--weight {
+  background: var(--color-weight-soft);
+  color: var(--color-text);
+}
+
+.banner--weight .banner__icon {
+  color: var(--color-weight);
+}
+
+/* OCT-184 3.3: «Week frozen», the freeze hue. */
+.banner--freeze {
+  background: var(--color-freeze-soft);
+  color: var(--color-text);
+}
+
+.banner--freeze .banner__icon {
+  color: var(--color-freeze);
+}
+
+/* ui/Sheet/Sheet.css */
+/* Phone: bottom sheet. Desktop (≥ 1024px) overrides live in styles/layout.css. */
+.sheet {
+  /* How far a focus ring reaches out of its control. */
+  --sheet-ring: calc(var(--focus-ring-width) + var(--focus-ring-offset));
+
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  animation: sheet-in var(--duration-slow) var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: var(--color-scrim);
+}
+
+.sheet__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.sheet__grab {
+  flex: none;
+  touch-action: none;
+  padding-top: var(--space-2);
+}
+
+.sheet__handle {
+  width: var(--sheet-handle-width);
+  height: var(--sheet-handle-height);
+  margin-inline: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-separator);
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The rest of the gap under it is the body's top padding. */
+  padding: var(--space-2) var(--space-2)
+    calc(var(--space-2) - var(--sheet-ring)) var(--screen-gutter);
+}
+
+.sheet__header--back {
+  padding-left: var(--space-2);
+}
+
+.sheet__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.sheet__title {
+  outline: none; /* focused on open for screen readers, not a control */
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere; /* never push the close button off a narrow screen */
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+}
+
+.sheet__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.sheet__close svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* What Tab scrolls to stops with its focus ring in view, not against the edge (OCT-1401). */
+  scroll-padding-block: var(--sheet-ring);
+  /* The top is room for the ring of the first element, above which nothing scrolls (OCT-1402). */
+  padding: var(--sheet-ring) var(--screen-gutter) var(--space-4);
+}
+
+/* Not on touch screens, where this would change the scroll with the on-screen keyboard. */
+@media (pointer: fine) {
+  /* WebKit scrolls to the caret, not to the field: extra room for the field around it, as on the
+     screens (styles/base.css). :where(): a sheet's own scroll-padding wins. */
+  .sheet__body:has(:where(:is(input, textarea):read-write:focus-visible)) {
+    scroll-padding-block: var(--space-6);
+  }
+}
+
+/* A Tab stop while nothing inside takes focus (useScrollStop): the sheet would clip an outer ring. */
+.sheet__body:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.sheet__footer {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--screen-gutter) var(--space-4);
+}
+
+/* Bottom edge sits on the home indicator. */
+.sheet__panel > :last-child {
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
+/* Full screen on the phone (chat with the assistant, OCT-22 §3); desktop size in styles/layout.css. */
+.sheet.sheet--full {
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--color-bg);
+}
+
+.sheet--full .sheet__grab {
+  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+}
+
+@media (hover: hover) {
+  .sheet__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ui/Toast/Toast.css */
+/* Phone: above the tab bar, or above the screen's own bottom block (bottomBar.ts). Desktop (≥ 1024px): bottom centre, in styles/layout.css. */
+.toast {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  bottom: calc(
+    max(
+        var(--tabbar-height) + env(safe-area-inset-bottom),
+        var(--bottom-bar-offset, 0px)
+      ) +
+      var(--space-2)
+  );
+  width: max-content;
+  max-width: min(
+    calc(100vw - 2 * var(--screen-gutter)),
+    calc(var(--content-max-width) - 2 * var(--screen-gutter))
+  );
+  transform: translateX(-50%);
+}
+
+.toast:empty {
+  display: none;
+}
+
+.toast__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  color: var(--color-bg);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.toast__icon {
+  flex: none;
+  display: grid;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* With under 8em left beside it, the action goes below the text; a shorter text keeps one line. */
+.toast__text {
+  flex: 1 1 8em;
+  min-width: 0;
+  max-width: max-content;
+  overflow-wrap: break-word;
+}
+
+.toast__action {
+  flex: none;
+  min-height: var(--tap-min);
+  margin-block: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--space-2));
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--text-headline-weight);
+  cursor: pointer;
+}
+
+.toast__action:focus-visible {
+  outline-color: var(--color-bg);
+}
+
+/* Over an open sheet or dialog there is no tab bar: sit on the scrim at the top, covering nothing. */
+:root dialog[open] .toast {
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  bottom: auto;
+}
+
+/* Two actions: the text on its line, the actions under it on the right. */
+.toast__inner--two {
+  row-gap: 0;
+}
+
+.toast__actions {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.toast__inner--two .toast__action {
+  margin-block: 0;
+  margin-left: 0;
+}
+
+/* ui/PersonMark/PersonMark.css */
+.person-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.person-mark--large {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  font-size: var(--text-title-size);
+}
+
+/* In a ListRow the mark replaces the icon tile, and the separator starts at the name. */
+.list-row__icon:has(> .person-mark) {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+.list__item + .list__item .list-row--icon:has(.person-mark)::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--dish-illo-size) + var(--space-3)
+  );
+}
+
+/* ui/ShortName/ShortName.css */
+/* One line, cut with an ellipsis; the whole name stays in the text for screen readers. */
+.short-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A clipped box has its baseline at the bottom edge, which would make the line taller. */
+  vertical-align: bottom;
+}
+
+/* Leaves room for a word beside the name, so the title takes two lines; at 200 % a short name still stays whole. */
+.sheet__title > .short-name {
+  max-width: max(100% - 4em, 3.25em);
+}
+
+/* ui/ChoiceChips/ChoiceChips.css */
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.choice-chips__chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  /* A pill on one line; a wrapped label keeps clear of the corners (OCT-1292). */
+  border-radius: calc(var(--control-height) / 2);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-caption-weight);
+  text-align: start;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.choice-chips__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-chips__count {
+  flex: none;
+  /* It brings its own space. */
+  margin-inline-start: calc(-1 * var(--space-1));
+  white-space: pre;
+}
+
+.choice-chips__chip svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.choice-chips__chip[aria-checked='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  font-weight: var(--text-headline-weight);
+}
+
+/* Offline (P.7): read-only, selected chips grey without the outline. */
+.choice-chips__chip:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  box-shadow: none;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .choice-chips__chip[aria-checked='false']:not(:disabled):hover {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/DishIllustration/DishIllustration.css */
+/* Illustration = round "plate" tile on --illo-tile, art inset to 80 %. A photo is a full-bleed rounded square (OCT-33). */
+.dish-illo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--illo-tile);
+  overflow: hidden;
+}
+
+.dish-illo svg {
+  display: block;
+  width: 80%;
+  height: 80%;
+}
+
+/* ui/SplitSheet/SplitSheet.css */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.split p {
+  margin: 0;
+}
+
+.split__subject,
+.split__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The plate moves above the counters when large text leaves them no room beside it. */
+.split__parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.split__plate {
+  flex: 1 1 96px;
+  max-width: 124px;
+}
+
+.split__slice {
+  fill: var(--color-surface-2);
+  stroke: var(--color-border-strong);
+}
+
+.split__slice--mine {
+  fill: var(--color-accent);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+/* Dashed: nothing is sent to anyone (OCT-1221). */
+.split__rim {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.split__rim--sent {
+  stroke-dasharray: none;
+}
+
+.split__counters {
+  flex: 1 1 0;
+  min-width: min-content;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.split__counter {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.split__value {
+  min-width: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-title-size);
+  line-height: var(--tap-min);
+  font-weight: 700;
+  text-align: center;
+}
+
+.split__sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.split__side {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.split__side .split__note {
+  overflow-wrap: normal;
+}
+
+.split__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.split__key {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 3px;
+}
+
+.split__key--mine {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.split__kcal {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.split__who > span {
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* With automatic hyphens WebKit lets a long English word run past the edge. */
+.split__name {
+  hyphens: manual;
+}
+
+/* A sheet is a surface itself: a card on it needs the next tone. */
+.split .list__rows {
+  background: var(--color-surface-2);
+}
+
+.split__people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.split .split__me {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Why sending is off has to be readable: only the name stays pale. */
+.split .list-row[aria-disabled] .list-row__description {
+  color: var(--color-text-secondary);
+}
+
+.split__radio {
+  box-sizing: border-box;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+
+[aria-checked='true'] > .split__radio {
+  border: 7px solid var(--color-accent);
+}
+
+/* Outside the group of radios, so it draws its own separator. */
+.split__more {
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.split__more > .lucide {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* In place of the icon tile, as a person's mark. */
+.split .list-row__icon:has(> .split__photo) {
+  width: auto;
+  height: auto;
+}
+
+.split__photo {
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.split__warning {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+  text-align: start;
+  color: var(--color-warning);
+}
+
+.split__warning .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.split__warning > span {
+  min-width: 0;
+}
+
+/* Large text and a long name: the note under «Send» scrolls, so the sheet keeps room for its content. */
+.sheet__footer:has(> .split__foot) {
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.split__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.split__foot p {
+  margin: 0;
+}
+
+/* ui/SplitList/SplitList.css */
+.split-list__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.split-list__item + .split-list__item {
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.split-list__item:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.split-list__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-1);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.split-list__main p {
+  margin: 0;
+}
+
+/* With automatic hyphens WebKit lets a long English word run past the edge. */
+.split-list__name {
+  hyphens: manual;
+}
+
+/* A state's word moves to the next line whole (OCT-1436). */
+.split-list__main > .badge {
+  hyphens: manual;
+}
+
+.split-list__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The text of the button starts where the name does; its tap area reaches into the padding. */
+.split-list__main > .button {
+  margin-block-end: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+/* Large text: the same WebKit overflow for the dish name (OCT-1436). */
+@container list (max-width: 15rem) {
+  .split-list__note:lang(en) {
+    hyphens: manual;
+  }
+}
+
+/* 200 % text at 320 px: the mark goes above the name, or «возвращено» has no room for its line (OCT-1436). */
+@container list (max-width: 10rem) {
+  .split-list__item {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+}
+
+/* ui/ConfirmDialog/ConfirmDialog.css */
+.confirm {
+  margin: auto; /* base.css resets the <dialog> default */
+  width: calc(100% - 2 * var(--screen-gutter));
+  max-width: var(--alert-width);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-toast);
+  text-align: center;
+}
+
+.confirm::backdrop {
+  background: var(--color-scrim);
+}
+
+.confirm__title {
+  margin: 0;
+  outline: none; /* focused on open for screen readers, not a control */
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.confirm__body {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere; /* long server addresses have no spaces */
+}
+
+.confirm__quote {
+  margin: var(--space-2) 0 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* Side by side while both labels fit, one under the other with large text. */
+.confirm__actions .button {
+  flex: 1 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.confirm__actions--stack {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+/* features/people/people.css */
+.people__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.people-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* A sheet is a surface itself: a card on it needs the next tone. */
+.people-sheet .list__rows {
+  background: var(--color-surface-2);
+}
+
+.people-sheet__or {
+  text-align: center;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.people-sheet__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The person above their settings and in the confirmation. */
+.people-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.people-head__name {
+  max-width: 100%;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.people-code {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  text-align: center;
+}
+
+.people-code__value {
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+/* Only when the clipboard is closed (plain HTTP): the link to copy by hand. */
+.people-code__link {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+/* What an access means, before it is opened and for the one who got it. */
+.people-facts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-facts__item {
+  display: grid;
+  grid-template-columns: var(--dish-illo-size) minmax(0, 1fr);
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.people-facts__icon {
+  display: grid;
+  place-items: center;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.people-facts__icon--warn {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.people-facts__hint {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.people-sheet__name {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* What each keeps when a shared fridge ends; one under the other when narrow. */
+.people-sides {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--text-body-size) * 9)), 1fr)
+  );
+  gap: var(--space-2);
+}
+
+.people-sides__side {
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  overflow-wrap: anywhere;
+}
+
+.people-sides__side b {
+  display: block;
+}
+
+/* features/people/SplitOffers.css */
+/* A dish someone offers the user (OCT-1221 §4): the card on Today and its sheets. */
+.split-offers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.split-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+}
+.split-offer--closed {
+  background: var(--color-surface);
+}
+/* The sheet has the same background as the card. */
+.split-offers .split-offer--closed {
+  border: 1px solid var(--color-separator);
+}
+.split-offer p,
+.split-offer__dish p,
+.split-offer__acts + .split-offer__note {
+  margin: 0;
+}
+.split-offer__from {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: 600;
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer--closed .split-offer__from {
+  color: var(--color-text);
+}
+.split-offer__body {
+  display: flex;
+  /* With large text the names go under the photo. */
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.split-offer__text {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.split-offer__names {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__sum {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__photo {
+  flex: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-2);
+  cursor: pointer;
+}
+.split-offer__photo--large {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.split-offer__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.split-offer__when,
+.split-offer__more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  border: 0;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  text-align: start;
+  cursor: pointer;
+}
+.split-offer__when {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.split-offer__more {
+  padding: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.split-offer__when span,
+.split-offer__more span {
+  flex: 1;
+  min-width: 0;
+}
+.split-offer__when svg,
+.split-offer__more svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+.split-offer__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.split-offer .split-offer__acts > .button--primary {
+  flex: 1 1 auto;
+}
+.split-offer__acts--stack {
+  display: grid;
+}
+.split-offer__item {
+  position: relative;
+}
+.split-offer__dish {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+/* The separator of List, whose own one needs a .list-row. */
+.split-offer__item + .split-offer__item::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+/* Under their dish: indented, with smaller pictures. */
+.split-offer__parts {
+  --dish-illo-size: var(--space-8);
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--space-8);
+  list-style: none;
+}
+.split-offer__dish-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  font-weight: 600;
+}
+.split-offer__dish-head span:first-child {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__dish-head span + span {
+  font-variant-numeric: tabular-nums;
+}
+.split-offer__where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.split-offer__check {
+  flex: none;
+  width: var(--icon-size);
+  color: var(--color-accent);
+}
+
+/* features/settings/settings.css */
+.settings,
+.settings__col {
+  display: grid;
+  /* Not wider than the screen, whatever is inside: a long word or code scrolls or wraps. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-content: start;
+}
+
+/* D.1: the main Settings screen and Settings → AI (wide); other nested screens stay one column. */
+@container screen (min-width: 1024px) {
+  .settings--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Cards keep their own height instead of stretching to the row. */
+    align-items: start;
+  }
+
+  .settings--columns .settings__offline {
+    grid-column: 1 / -1;
+  }
+}
+
+.settings__logout .list-row {
+  justify-content: center;
+}
+
+.settings__logout .list-row__label {
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+.settings__sending {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.passkey-sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.passkey-sheet__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+/* OCT-292: the limit section sits under the check hint, so it needs more air than the screen gap. */
+.settings__limit {
+  margin-block-start: var(--space-3);
+}
+
+.settings__lead {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The card's state under its description (OCT-187 §1). */
+.settings__status {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
+/* A long state wraps beside its icon, which stays at the first line (OCT-1488). */
+.settings__status > .integration-status {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.settings__status > .integration-status > .integration-status__lock {
+  margin-block-start: calc((1lh - var(--icon-xs)) / 2);
+}
+
+.settings__status > .integration-status > .status-line__dot {
+  margin-block-start: calc((1lh - var(--space-2)) / 2);
+}
+
+/* OCT-187 §3: import. */
+.import__note,
+.import__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.import__note svg,
+.import__file svg {
+  flex: none;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+}
+
+/* OCT-187 §1: the in-app hint is not a control — dashed, no fill. */
+.integr__in-app .list__rows {
+  background: transparent;
+  border: 1px dashed var(--color-border-strong);
+}
+
+/* Desktop only (8.2): a phone opens the picker from the source rows. */
+.import__drop {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .import__drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-8);
+    border: 2px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-secondary);
+    text-align: center;
+    font-size: var(--text-subhead-size);
+    line-height: var(--text-subhead-lh);
+  }
+
+  .import__drop--over {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-text);
+  }
+}
+
+/* OCT-1386: when little room is left, the name goes under the source, not out of sight behind it. */
+.import__file-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.import__file-source {
+  white-space: pre-wrap;
+}
+
+/* OCT-1093 Y4: an 80-character file name stays one line. */
+.import__file-name {
+  flex: 1 1 6em;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «78.6 kg · 25.4 %» stays on one line; a narrow row wraps the date instead (Y5). */
+.import__nowrap {
+  white-space: nowrap;
+}
+
+.list-row__value:has(> .import__nowrap) {
+  flex-shrink: 0;
+}
+
+/* The date wraps between words only: «Jan 2, 2023», never «202 / 3». */
+.list-row__label:has(+ .list-row__value > .import__nowrap) {
+  min-width: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.import__error {
+  color: var(--color-danger);
+}
+
+.import__select {
+  max-inline-size: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-block-size: var(--tap-min);
+  margin-inline-start: auto;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+}
+
+/* A long error under the label must not push the select below it (3.2). */
+.form-row:has(> .import__select) .list-row__label {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.import__delete {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-2);
+}
+
+.import__delete .button {
+  padding-inline: var(--space-2);
+}
+
+.import__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.import__card .import__file {
+  padding-inline: 0;
+}
+
+.import__period {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.import__sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+}
+
+.import__sum span {
+  display: grid;
+}
+
+.import__sum b {
+  color: var(--color-text);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.import__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.import__table th,
+.import__table td {
+  padding: var(--space-2);
+  text-align: start;
+  border-block-end: 1px solid var(--color-separator);
+}
+
+.import__table th {
+  color: var(--color-text-secondary);
+  font-weight: var(--text-footnote-weight);
+}
+
+.import__table td:nth-child(n + 3) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phone (3.3): the first rows as a list; the table with macros on a wide screen (8.2). */
+.import__first {
+  display: none;
+}
+
+@container screen (min-width: 1024px) {
+  .import__rows {
+    display: none;
+  }
+
+  .import__first {
+    display: grid;
+  }
+}
+
+.import__when {
+  display: block;
+  white-space: nowrap;
+}
+
+.import__actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* OCT-187 §4: personal API tokens. */
+.tokens__soon {
+  color: var(--color-warning);
+}
+
+.tokens__expired {
+  color: var(--color-text-secondary);
+}
+
+.tokens__secret {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The token has no spaces: it wraps anywhere instead of running off the sheet. */
+.tokens__token {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  word-break: break-all;
+  user-select: all;
+}
+
+.tokens__part {
+  white-space: nowrap;
+}
+
+.tokens__group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tokens__check {
+  flex: none;
+  width: var(--icon-size);
+  color: var(--color-accent);
+}
+
+.tokens__check .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* «Без срока», «30 дней»: one line each; options take their own width (375 px fits). */
+.tokens__form .segment__option {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.tokens__docs {
+  color: var(--color-accent);
+}
+
+/* Padding grows the hit area to --tap-min, the equal negative margin keeps the line height; the empty state's link already has it. */
+.settings__lead .tokens__docs {
+  --docs-pad: round(
+    up,
+    (var(--tap-min) - var(--text-subhead-size) * var(--text-subhead-lh)) / 2,
+    1px
+  );
+  display: inline-block;
+  padding-block: var(--docs-pad);
+  margin-block: calc(-1 * var(--docs-pad));
+}
+
+.tokens__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* OCT-187 §5: webhooks. The address has no spaces: it wraps anywhere.
+   With the row's automatic hyphens WebKit lets an English one run past the edge (OCT-1485). */
+.webhooks__url {
+  display: block;
+  font-family: var(--font-mono);
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+
+.webhooks__note {
+  display: block;
+  color: var(--color-text-secondary);
+}
+
+.webhooks__event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.webhooks__time {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.webhooks__time[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+/* Large text on a narrow screen: the time and its switch go under the text, which was left a letter per line (OCT-1481). */
+@container list (max-width: 15rem) {
+  .list-row__label:has(+ .list-row__value .webhooks__time) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* The system decides how wide a time field is: with a wide one the switch goes under it. */
+  .webhooks__event {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* A state needs the room of the gap before the chevron: «Отключено администратором» beside its icon at 390 px, «Выключено» with large text (OCT-1488). */
+.list-row__label:has(+ .list-row__chevron)
+  .settings__status
+  > .integration-status {
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
+/* Only in a narrower list is a word of a state wider than its column. */
+@container list (min-width: 15.01rem) {
+  .settings__status > .integration-status {
+    hyphens: manual;
+  }
+}
+
+/* OCT-187 §6: MCP. A titled group that isn't a list of rows. */
+.mcp__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+/* The config keeps its JSON layout and scrolls sideways on a phone. */
+.mcp__code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-footnote-lh);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.mcp__key {
+  color: var(--color-accent);
+}
+
+.mcp__mark {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+/* OCT-1019 §3: an app names itself; two lines at most, a long word breaks. */
+.mcp__app {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mcp__old {
+  display: block;
+  color: var(--color-warning);
+}
+
+.mcp__off {
+  display: block;
+  margin-block-start: var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.mcp__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  overflow-wrap: anywhere;
+}
+
+/* OCT-187 5.5: «Send test» and «Edit» share the row. */
+.webhook__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Buttons split the row evenly; too narrow, they stack, and a label wraps only when it is wider than the whole row (OCT-1488). */
+.webhook__actions > .button {
+  flex: 1 1 0;
+  min-width: fit-content;
+}
+
+/* ChatGPT sign-in sheet (OCT-487): the step's button sits under its text. */
+.chatgpt-sheet__open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: fit-content;
+  margin-top: var(--space-2);
+}
+
+/* Drink illustrations fill the icon tile, as recipe thumbs do (OCT-147 3.3). */
+.drinks-screen .list-row:not(.list-row--accent) .list-row__icon {
+  background: none;
+}
+
+.list-row__icon:has(.settings__no-icon) {
+  background: none;
+}
+
+/* OCT-587 §6: a data source with its terms and a link, inside a List. */
+.about {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.list__item + .about::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.about small {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.about a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: start;
+  min-height: var(--tap-min);
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about .lucide,
+.about__note .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.about__note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+/* Settings → Connect a phone (OCT-739): QR beside the text, stacked and centred when narrow. */
+.connect-phone {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.connect-phone__qr {
+  flex: none;
+  inline-size: var(--qr-size);
+  block-size: var(--qr-size);
+  border-radius: var(--radius-md);
+  background: var(--color-qr-paper);
+  outline: 1px solid var(--color-separator);
+  overflow: hidden;
+}
+
+.connect-phone__qr svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: var(--color-qr-ink);
+}
+
+.connect-phone__text {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.connect-phone__title {
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.connect-phone__steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.connect-phone__muted,
+.connect-phone__note {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.connect-phone__code {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.connect-phone__url {
+  user-select: text;
+}
+
+.connect-phone__note {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.connect-phone__note svg {
+  flex: none;
+  inline-size: var(--icon-size-xs);
+  block-size: var(--icon-size-xs);
+  margin-block-start: 1px;
+}
+
+/* The «Weigh-ins» transfer under the row's description (OCT-1129): spinner, check or warning. */
+.settings__sync {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+.settings__sync svg,
+.settings__spin {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block-start: 0.15em;
+  color: var(--color-accent);
+}
+
+.settings__sync--warn svg {
+  color: var(--color-warning);
+}
+
+.settings__spin {
+  border: 2px solid var(--color-accent-soft);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: settings-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes settings-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings__spin {
+    animation: none;
+    border-style: dashed;
+    border-color: var(--color-accent);
+  }
+}
+
+/* The sync line on «Health» (OCT-1129): the button stays put, the text wraps. */
+.settings__refresh {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min);
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.settings__refresh > span {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.settings__refresh > span svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block-start: 0.15em;
+}
+
+.settings__refresh--warn > span {
+  color: var(--color-warning);
+}
+
+.settings__refresh .button {
+  flex: none;
+  min-block-size: var(--tap-min);
+}
+
+.settings__refresh .button svg {
+  inline-size: var(--icon-size-xs);
+  block-size: var(--icon-size-xs);
+}
+
+/* An added hyphen would read as part of a double surname (OCT-1330). */
+.settings__name {
+  hyphens: manual;
+}
+
+/* «Клетчатка и микроэлементы»: the long word moves to its own line whole (OCT-1503). */
+.settings__micros {
+  display: block;
+  hyphens: manual;
+}
+
+/* Only a word wider than the column (8.2rem) gets a hyphen; 137px: the row's padding, icon, switch and gaps. */
+@container list (max-width: calc(8.2rem + 137px)) {
+  .settings__micros:not(:lang(en)) {
+    hyphens: auto;
+  }
+}
+
+/* features/settings/RemindersScreen.css */
+.reminders__row {
+  list-style: none;
+}
+
+.reminders__meal {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  min-width: 0;
+}
+
+.reminders__row + .reminders__row .reminders__meal {
+  border-top: 1px solid var(--color-separator);
+}
+
+.reminders__meal[data-off],
+.reminders__meal:disabled {
+  color: var(--color-text-secondary);
+}
+
+.reminders__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+}
+
+.reminders__name {
+  flex: 1;
+  /* never break a meal name inside a word: time and switch wrap under it instead */
+  min-width: min-content;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+}
+
+.reminders__time {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body-size);
+}
+
+.reminders__days {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
