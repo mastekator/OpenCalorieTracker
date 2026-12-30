@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-1511 · Shared link: message and preview</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+*{box-sizing:border-box}
+html{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);-webkit-text-size-adjust:100%}
+body{margin:0;padding:var(--space-10) var(--space-8)}
+main{max-width:1180px;margin:0 auto}
+h1{font-size:var(--text-title-size);line-height:var(--text-title-lh);margin:0}
+h2{font-size:var(--text-headline-size);margin:var(--space-10) 0 var(--space-1)}
+h3{font-size:var(--text-footnote-size);font-weight:600;margin:0 0 var(--space-2);color:var(--color-text-secondary)}
+p{margin:0}
+.lead{color:var(--color-text-secondary);font-size:var(--text-subhead-size);line-height:1.45;max-width:70ch;margin-bottom:var(--space-4)}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:var(--space-6);align-items:start}
+.row>*{min-width:0}
+/* A chat stand-in: not part of the app, no real messenger */
+.chat{padding:var(--space-4) var(--space-3);border-radius:var(--radius-lg);background:var(--color-surface-2)}
+.w320{width:320px;max-width:100%}
+.msg{width:fit-content;max-width:310px;padding:var(--space-2) var(--space-3);border-radius:18px 18px 18px 5px;background:var(--color-surface);font-size:var(--text-body-size);line-height:1.32;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg a{color:var(--color-accent)}
+.card{display:block;margin:var(--space-2) 0 var(--space-1);border-radius:var(--radius-md);overflow:hidden;background:var(--color-surface-2);white-space:normal}
+.card img{display:block;width:100%;aspect-ratio:1200/630;object-fit:cover}
+.card div{padding:var(--space-2) var(--space-3) var(--space-3);font-size:var(--text-footnote-size);line-height:1.38}
+.card b{display:block;font-size:var(--text-subhead-size)}
+.card span{display:block;color:var(--color-text-secondary);overflow:hidden;text-overflow:ellipsis}
+.card.small{display:flex;align-items:center}
+.card.small img{width:76px;aspect-ratio:1;flex:none}
+.card.small div{min-width:0}
+.big{width:100%;max-width:600px;display:block;border-radius:var(--radius-lg)}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:var(--text-footnote-size);line-height:1.45}
+th,td{border:1px solid var(--color-separator);padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top;background:var(--color-surface)}
+td.txt{white-space:pre-wrap;width:42%}
+ul{margin:0;padding-left:1.2em;font-size:var(--text-subhead-size);line-height:1.5;max-width:80ch}
+code{font-family:var(--font-mono);font-size:.92em;overflow-wrap:anywhere}
+@media (max-width:600px){body{padding-inline:var(--space-4)}.pv-bar{margin-inline:calc(-1 * var(--space-4))!important;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="copy.js"></script>
+<script>
+const app = document.getElementById('app');
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const HOST = 'food.example.com';
+const TOKEN = 'k3Vb8sQ2mXr7Tz1LpWc9Yd4HfJ6NgA0eUoRiKxBvC5M';
+const params = new URLSearchParams(location.search);
+let lang = params.get('lang') === 'en' ? 'en' : 'ru';
+
+const when = () => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+
+function message(kind, o = {}) {
+  const m = COPY[lang].messages[kind];
+  const name = 'name' in o ? o.name : COPY[lang].name;
+  const host = o.host ?? HOST;
+  const q = lang === 'ru' ? '?lang=ru' : '';
+  const url = kind === 'people' ? `https://${host}/people/join${q}#K7M4-9QXD`
+    : `https://${host}/${kind === 'account' ? 'invite' : 'recover'}${q}#${TOKEN}`;
+  const until = when().format(new Date(kind === 'people' ? '2026-12-31T13:00' : '2027-01-06T13:00'));
+  const text = fill(name ? m.text : m.noName, { name, when: until, code: 'K7M4-9QXD' });
+  return { text, url, host };
+}
+function bubble(kind, o = {}) {
+  const { text, url, host } = message(kind, o);
+  const p = COPY[lang].preview;
+  const card = o.card ? `<span class="card ${o.card === 'small' ? 'small' : ''}"><img src="img/og.png" alt="${p.alt}"><div><b>${p.title}</b><span>${p.description}</span><span>${host}</span></div></span>` : '';
+  return `<div class="chat ${o.w ?? ''}"><div class="msg">${esc(text)}\n\n<a>${esc(url)}</a>${card}</div></div>`;
+}
+const cell = (title, html) => `<div><h3>${title}</h3>${html}</div>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const c = COPY[lang], h = c.page;
+  const kinds = ['people', 'account', 'recovery'];
+  app.innerHTML = `
+<h1>${h.title}</h1>
+<h2>${h.withTitle}</h2><p class="lead">${h.withLead}</p>
+<div class="row" id="with">${kinds.map((k) => cell(h.kinds[k], bubble(k, { card: 'big' }))).join('')}</div>
+<h2>${h.withoutTitle}</h2><p class="lead">${h.withoutLead}</p>
+<div class="row" id="without">${kinds.map((k) => cell(h.kinds[k], bubble(k))).join('')}</div>
+<h2>${h.imageTitle}</h2><p class="lead">${h.imageLead}</p>
+<img class="big" src="img/og.png" alt="${c.preview.alt}">
+<h2>${h.edgeTitle}</h2>
+<div class="row" id="edge">
+${cell(h.edge.small, bubble('people', { card: 'small' }))}
+${cell(h.edge.noName, bubble('account', { name: '' }))}
+${cell(h.edge.noNameRecovery, bubble('recovery', { name: '' }))}
+${cell(h.edge.longName, bubble('people', { name: c.longName, w: 'w320', card: 'big' }))}
+${cell(h.edge.longWord, bubble('people', { name: 'A'.repeat(40), w: 'w320' }))}
+${cell(h.edge.longHost, bubble('recovery', { host: 'calories.home-server.my-family-network.example.com', w: 'w320', card: 'big' }))}
+</div>
+<h2>Spec for development</h2>
+<ul>
+<li>Send <b>one string</b> and nothing else: <code>{ text: message + '\\n\\n' + url }</code>, in the browser and in the app. Never <code>text</code> and <code>url</code> together: on iOS “Copy” then gives the text without the link, and Android glues the link on with a space.</li>
+<li>The link is the last line, with nothing after it: this keeps it clickable and lets messengers build the preview.</li>
+<li>“Copy link” still copies the link only. The sheets themselves do not change. Closing the share menu still does not count as sent.</li>
+<li><code>{when}</code> is an exact date and time in the sender’s locale: <code>{ day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }</code>. Not “tomorrow”: read a day later, it would name the wrong day. No year.</li>
+<li><code>{name}</code> is the sender’s own name. The admin may have none: use the “no name” text. Never put an email there.</li>
+<li>Preview tags in the page: <code>description</code>, <code>og:title</code>, <code>og:description</code>, <code>og:type=website</code>, <code>og:image</code> with <code>og:image:width</code> 1200, <code>og:image:height</code> 630, <code>og:image:alt</code>, and <code>twitter:card=summary_large_image</code>.</li>
+<li><code>og:image</code> needs a full address: the server can put <code>PUBLIC_URL</code> there when it serves the page. Without it, leave the image tag out.</li>
+<li>No <code>og:url</code>: some messengers would open that address instead of the invitation.</li>
+<li>Preview language: the link carries <code>?lang=ru</code> when the sender uses Russian, and the server picks the title and description by it (unknown value = English). It changes the preview only, not the app’s language. The code stays after <code>#</code>. If this proves costly, ship the English preview for everyone.</li>
+<li>The image file is <code>img/og.png</code>. Keep it out of the offline cache.</li>
+</ul>
+<h2>Texts</h2>
+<div class="table"><table><tr><th>Where</th><th>English</th><th>Russian</th></tr>
+${kinds.map((k) => ['text', 'noName'].filter((v) => COPY.en.messages[k][v]).map((v) => `<tr><td>${k}${v === 'noName' ? ', sender has no name' : ''}</td><td class="txt">${esc(COPY.en.messages[k][v])}\n\n{url}</td><td class="txt">${esc(COPY.ru.messages[k][v])}\n\n{url}</td></tr>`).join('')).join('')}
+${['title', 'description', 'alt'].map((k) => `<tr><td>preview ${k}</td><td class="txt">${COPY.en.preview[k]}</td><td class="txt">${COPY.ru.preview[k]}</td></tr>`).join('')}
+</table></div>`;
+}
+render();
+const seg = document.createElement('div');
+seg.className = 'pv-seg';
+for (const l of ['ru', 'en']) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = l.toUpperCase();
+  b.setAttribute('aria-pressed', String(l === lang));
+  b.onclick = () => { lang = l; render(); for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b)); };
+  seg.append(b);
+}
+// The bar is built on DOMContentLoaded by preview-bar.js.
+document.addEventListener('DOMContentLoaded', () => document.querySelector('.pv-bar').append(seg));
+</script>
+</body>
+</html>
