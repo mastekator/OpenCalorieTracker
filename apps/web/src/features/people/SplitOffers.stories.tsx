@@ -95,6 +95,7 @@ const DINNER = {
   localDate: today,
   mealType: 'dinner',
   photo: null,
+  split: true,
   items: [dish({ kcal: 501 }), SALAD],
   kcal: 656,
 } as unknown as Meal;
@@ -376,6 +377,18 @@ export const NewsCanceled: Story = {
   }),
 };
 
+/** Recognized again from the photo, the entry is the whole: nothing to take back (OCT-1543). */
+export const NewsWhole: Story = {
+  beforeEach: serve({ splits: [split(1)], meal: { ...DINNER, split: false } }),
+};
+export const NewsWholeDark: Story = { ...NewsWhole, ...dark };
+export const NewsWholeOffline: Story = {
+  beforeEach: serve({
+    splits: [split(1)],
+    meal: { ...DINNER, split: false },
+    offline: true,
+  }),
+};
 export const NewsOffline: Story = {
   beforeEach: serve({ splits: [split(1)], offline: true }),
 };
@@ -526,6 +539,16 @@ export const NewsLong320: Story = {
       split(1, { toName: NAME_80, dishName: WORD_40 }),
       split(2, { toName: WORD_40 }),
     ],
+  }),
+};
+export const NewsWholeLong320: Story = {
+  ...Long320,
+  beforeEach: serve({
+    splits: [
+      split(1, { toName: NAME_80, dishName: WORD_40 }),
+      split(2, { toName: WORD_40 }),
+    ],
+    meal: { ...DINNER, split: false },
   }),
 };
 export const NewsLongLargeText: Story = {
