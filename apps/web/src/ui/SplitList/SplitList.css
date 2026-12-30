@@ -13,6 +13,11 @@
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
+/* One line, level with the mark. */
+.split-list__item--single {
+  align-items: center;
+}
+
 .split-list__main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

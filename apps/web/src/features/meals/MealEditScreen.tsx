@@ -181,6 +181,7 @@ import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
 import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
 import { CopyMeal } from './CopyMeal';
 import { copyToastKey } from './useCopy';
+import { SplitFrom } from '../../ui/SplitList/SplitFrom';
 import { SplitList } from '../../ui/SplitList/SplitList';
 import { SplitSheet } from '../../ui/SplitSheet/SplitSheet';
 import { splitActions, useSendBlock } from './splitActions';
@@ -2559,6 +2560,7 @@ export function MealEditScreen({
             )}
           </aside>
           <div className="meal-edit__main">
+            {meal?.from && <SplitFrom name={meal.from.name} />}
             {!!sharing?.splits.length && (
               <SplitList
                 splits={sharing.splits}

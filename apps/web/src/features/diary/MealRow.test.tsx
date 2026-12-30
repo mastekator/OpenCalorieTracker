@@ -274,15 +274,21 @@ describe('the badge of an offer (OCT-1333)', () => {
       ...over,
     }) as Split;
   const past = '2026-12-01T00:00:00Z';
-  const badges = async (...splits: Partial<Split>[]) => {
+  const badges = async (...splits: Partial<Split>[]) =>
+    badgesFor(meal(), ...splits);
+  const badgesFor = async (m: Meal, ...splits: Partial<Split>[]) => {
     const db = {
       getAllFromIndex: async (store: string) =>
-        store === 'splits' ? splits.map(split) : [],
+        store === 'splits'
+          ? splits.map(split)
+          : m.clientId === 'queued'
+            ? [{ kind: 'patchMeal' }]
+            : [],
     } as unknown as Db;
     const { container } = render(
       <DataContext value={db}>
         <I18nProvider>
-          <MealRow meal={meal()} onOpen={() => {}} />
+          <MealRow meal={m} onOpen={() => {}} />
         </I18nProvider>
       </DataContext>,
     );
@@ -313,6 +319,34 @@ describe('the badge of an offer (OCT-1333)', () => {
     expect(screen.getByRole('button').textContent).toContain(
       `${toName}: waiting for a reply`,
     );
+  });
+
+  it('who an accepted meal came from, after sync and own offers, before «late» (OCT-1540)', async () => {
+    const name = 'Maximiliana '.repeat(6).trim();
+    const from = { name, personId: 1 };
+    const late = {
+      eatenAt: '2026-11-12T21:35:00Z',
+      localDate: '2026-11-12',
+    };
+    expect(
+      await badgesFor(meal({ clientId: 'queued', from, ...late }), {}),
+    ).toEqual([
+      'waiting to sync',
+      'Sasha: waiting for a reply',
+      `From: ${name}`,
+      'late',
+    ]);
+    expect(screen.getByRole('button').textContent).toContain(`From: ${name}`);
+  });
+
+  it('the sender’s account is deleted: no name; one’s own meal or an old server: nothing', async () => {
+    expect(
+      await badgesFor(meal({ from: { name: null, personId: null } })),
+    ).toEqual(['Shared with you']);
+    cleanup();
+    expect(await badgesFor(meal({ from: null }))).toEqual([]);
+    cleanup();
+    expect(await badgesFor(meal())).toEqual([]);
   });
 
   it('the same twice is one badge', async () => {

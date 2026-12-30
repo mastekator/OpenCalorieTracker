@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### People
+
+- A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
+
 ### Drinks
 
 - A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well

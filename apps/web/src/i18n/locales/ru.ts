@@ -2927,6 +2927,12 @@ const ru: DeepPartial<typeof en> = {
     },
     gave: 'отдано {n}\u00a0из\u00a0{total}\u00a0долей',
     no_name: 'Удалённый аккаунт',
+    from: {
+      note: 'С вами поделились частью еды',
+      no_name: 'С вами поделились частью еды',
+      badge: 'От: {name}',
+      badge_no_name: 'С вами поделились',
+    },
     status: {
       waiting: {
         one: 'Ждёт ответа · ещё {count}\u00a0день',

@@ -413,6 +413,73 @@ export const SharedLargeText: Story = {
   decorators: [largerText],
 };
 
+/** Who an accepted meal came from (OCT-1534 §2): alone, without a name, and after the statuses, before «late». */
+const FROM = [
+  meal({ clientId: 'saved', from: { name: 'Anna', personId: 1 } }),
+  meal({ clientId: 'gone', from: { name: null, personId: null } }),
+  meal({ clientId: 'queued', from: { name: 'Anna', personId: 1 } }),
+  { ...MEALS[0]!, clientId: 'waiting', from: { name: 'Anna', personId: 1 } },
+].map((m) => ({ ...m, items: dishes('Pizza'), kcal: 501 }));
+export const From: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {FROM.map((m) => (
+          <MealRow key={m.clientId} meal={m} onOpen={() => {}} />
+        ))}
+      </List>
+    </DataContext>
+  ),
+};
+export const FromDark: Story = { ...From, globals: { theme: 'dark' } };
+export const FromRussian: Story = { ...From, globals: { locale: 'ru' } };
+export const FromDesktop: Story = {
+  ...From,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** 80 characters and a word of 40 at 320 px: one line with «…», the icon whole. */
+export const FromLong320: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {[
+          meal({ clientId: 'saved', from: { name: NAME_80, personId: 1 } }),
+          meal({ clientId: 'long', from: { name: WORD_40, personId: 1 } }),
+        ].map((m) => (
+          <MealRow
+            key={m.clientId}
+            meal={{ ...m, items: dishes('Pizza'), kcal: 501 }}
+            onOpen={() => {}}
+          />
+        ))}
+      </List>
+    </DataContext>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    for (const badge of await canvas.findAllByText(/^(From|От): /)) {
+      await expect(badge.scrollWidth).toBeGreaterThan(badge.clientWidth);
+      const icon = badge.previousElementSibling!.getBoundingClientRect();
+      await expect(icon.width).toBeGreaterThan(10);
+      await expect(
+        badge.closest('.badge')!.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(
+        badge.closest('.meal-row__main')!.getBoundingClientRect().right + 0.5,
+      );
+    }
+    await expect(wrapped(canvasElement, '.meal-row__split-name')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.meal-row *')).toEqual([]);
+  },
+};
+export const FromLong320Russian: Story = {
+  ...FromLong320,
+  globals: { ...FromLong320.globals, locale: 'ru' },
+};
+export const FromLong320LargeText: Story = {
+  ...FromLong320,
+  decorators: [largerText],
+};
+
 /** OCT-1355: a long name is cut on one line, the status stays whole, the row stays low. */
 export const SharedLongName: Story = {
   render: () => (
