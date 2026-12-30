@@ -43,6 +43,7 @@ import {
   type Db,
   type Op,
   type OctDb,
+  type StoredDrinkEntry,
   type StoredPhoto,
 } from './db';
 import {
@@ -253,28 +254,40 @@ async function rememberPacks(tx: Tx, items: MealInput['items'] | undefined) {
   }
 }
 
+/** Runs `save` with the photo; true when there was no room for it and `save` went without. */
+async function savedWithoutPhoto(
+  photo: Blob | undefined,
+  save: (stored?: StoredPhoto) => Promise<void>,
+) {
+  if (photo) {
+    try {
+      await save(photo);
+      return false;
+    } catch {
+      // a Safari private window keeps no Blob in IndexedDB (OCT-567)
+    }
+    const data = await photo.arrayBuffer(); // outside a transaction: awaiting it would close one
+    try {
+      await save({ data, type: photo.type });
+      return false;
+    } catch {
+      // no room even for the bytes
+    }
+  }
+  await save();
+  return !!photo;
+}
+
 /**
  * Saves a new meal. `photo` is a photo taken offline: it is uploaded first
  * and its photoId goes into the meal (ADR-0008); until then `photo` is null.
  */
-export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
-  const save = (stored?: StoredPhoto) =>
-    local(db, (tx) => create(tx, input, stored));
-  if (!photo) return save();
-  try {
-    return await save(photo);
-  } catch {
-    // a Safari private window keeps no Blob in IndexedDB (OCT-567)
-  }
-  const data = await photo.arrayBuffer(); // outside a transaction: awaiting it would close one
-  try {
-    return await save({ data, type: photo.type });
-  } catch {
-    // no room even for the bytes: the meal goes without the photo
-  }
-  await save();
-  return 'noPhoto' as const;
-}
+export const createMeal = async (db: Db, input: MealInput, photo?: Blob) =>
+  (await savedWithoutPhoto(photo, (stored) =>
+    local(db, (tx) => create(tx, input, stored)),
+  ))
+    ? ('noPhoto' as const)
+    : undefined;
 
 async function create(tx: Tx, input: MealInput, stored?: StoredPhoto) {
   const { clientId, photoId, items, recalcOffer, split, ...when } = input;
@@ -694,19 +707,21 @@ export const putChallengeMonth = (
     });
   });
 
+// Distributive: a plain Omit of the union loses `drinkKey` and `photo`.
+type NewDrinkEntry = DrinkEntryInput extends infer T
+  ? T extends unknown
+    ? Omit<T, 'clientId' | 'healthId'>
+    : never
+  : never;
+
 /**
  * Logs a drink (ADR-0028 §4): the snapshot is built here as on the server, so the day's
  * totals change at once. Resolves to the entry's `clientId`: a uuid, or the sample's `healthId`
  * for water from Health (ADR-0066 §1), so a replay or a deleted one never comes twice.
  */
-export function createDrinkEntry(
+export async function createDrinkEntry(
   db: Db,
-  // Distributive: a plain Omit of the union loses `drinkKey` and `photo`.
-  input: DrinkEntryInput extends infer T
-    ? T extends unknown
-      ? Omit<T, 'clientId' | 'healthId'>
-      : never
-    : never,
+  input: NewDrinkEntry,
   healthId?: string,
 ) {
   const clientId = healthId ?? crypto.randomUUID();
@@ -715,46 +730,92 @@ export function createDrinkEntry(
     clientId,
     ...(healthId && { healthId }),
   } as DrinkEntryInput;
-  return local(db, async (tx) => {
-    let entry: DrinkEntry;
-    const base = {
-      clientId,
-      date: body.date,
-      takenAt: body.takenAt,
-      ...(body.micros && { micros: body.micros }),
-      ...(body.barcode && { barcode: body.barcode }),
-      ...(healthId && { healthId, healthEdited: false }),
-    };
-    if ('photo' in body)
-      entry = {
-        ...body.photo,
-        ...base,
-        ml: body.ml,
-        drinkKey: null,
-        deleted: false,
-      };
-    else {
-      // Numbers from the screen: the own drink may be gone from this device by now (ADR-0062 §3a).
-      let logged: ReturnType<typeof entryFrom>;
-      if (body.snapshot) logged = { ...body.snapshot, ml: body.ml };
-      else {
-        const source = await drinkSource(tx, body.drinkKey);
-        if (!source) throw new Error(`unknown drink ${body.drinkKey}`);
-        const { ml, ...snapshot } = entryFrom(source, body.ml);
-        logged = { ...snapshot, ml };
-        // The server keeps what was logged here, even if the drink changes before the send.
-        if (snapshot.name !== undefined)
-          body.snapshot = { ...snapshot, name: snapshot.name };
+  await local(db, (tx) => addDrinkEntry(tx, body));
+  return clientId;
+}
+
+const DRINK_PHOTO = 'drinkPhoto:';
+
+/**
+ * Logs the drinks of one shot, all or nothing (ADR-0091 §4). `photo` is a shot not uploaded yet:
+ * it goes once, before the entries, and all of them get its photoId. `noPhoto`: no room for it.
+ */
+export async function createDrinkEntries(
+  db: Db,
+  inputs: NewDrinkEntry[],
+  photo?: Blob,
+) {
+  const bodies = inputs.map(
+    (input) => ({ ...input, clientId: crypto.randomUUID() }) as DrinkEntryInput,
+  );
+  const noPhoto = await savedWithoutPhoto(photo, (stored) =>
+    local(db, async (tx) => {
+      let photoKey: string | undefined;
+      if (stored) {
+        photoKey = DRINK_PHOTO + crypto.randomUUID();
+        await tx.objectStore('photos').put(stored, photoKey);
+        await tx
+          .objectStore('outbox')
+          .add({ kind: 'uploadPhoto', clientId: photoKey });
       }
-      entry = { ...logged, ...base, drinkKey: body.drinkKey, deleted: false };
+      for (const body of bodies) await addDrinkEntry(tx, body, photoKey);
+    }),
+  );
+  return { ids: bodies.map((b) => b.clientId), noPhoto };
+}
+
+async function addDrinkEntry(tx: Tx, body: DrinkEntryInput, photoKey?: string) {
+  const { clientId, healthId } = body;
+  let entry: StoredDrinkEntry;
+  const base = {
+    clientId,
+    date: body.date,
+    takenAt: body.takenAt,
+    ...(body.micros && { micros: body.micros }),
+    ...(body.barcode && { barcode: body.barcode }),
+    ...(healthId && { healthId, healthEdited: false }),
+    // The server sets `full` by the retention setting; its answer brings it.
+    ...(body.photoId && { photo: { id: body.photoId, full: true } }),
+    ...(photoKey && { photoKey }),
+  };
+  if ('photo' in body)
+    entry = {
+      ...body.photo,
+      ...base,
+      ml: body.ml,
+      drinkKey: null,
+      deleted: false,
+    };
+  else {
+    // Numbers from the screen: the own drink may be gone from this device by now (ADR-0062 §3a).
+    let logged: ReturnType<typeof entryFrom>;
+    if (body.snapshot) logged = { ...body.snapshot, ml: body.ml };
+    else {
+      const source = await drinkSource(tx, body.drinkKey);
+      if (!source) throw new Error(`unknown drink ${body.drinkKey}`);
+      const { ml, ...snapshot } = entryFrom(source, body.ml);
+      logged = { ...snapshot, ml };
+      // The server keeps what was logged here, even if the drink changes before the send.
+      if (snapshot.name !== undefined)
+        body.snapshot = { ...snapshot, name: snapshot.name };
     }
-    await tx.objectStore('drinkEntries').put(entry);
-    await tx
-      .objectStore('outbox')
-      .add({ kind: 'createDrinkEntry', clientId: `drink:${clientId}`, body });
-    return clientId;
+    entry = { ...logged, ...base, drinkKey: body.drinkKey, deleted: false };
+  }
+  await tx.objectStore('drinkEntries').put(entry);
+  await tx.objectStore('outbox').add({
+    kind: 'createDrinkEntry',
+    clientId: `drink:${clientId}`,
+    body,
+    ...(photoKey && { photoKey }),
   });
 }
+
+/** The queued creates of the entries that wait for this photo. */
+const waitingFor = async (tx: Pick<Tx, 'objectStore'>, photoKey: string) =>
+  (await tx.objectStore('outbox').getAll()).filter(
+    (o): o is CreateDrinkOp =>
+      o.kind === 'createDrinkEntry' && o.photoKey === photoKey,
+  );
 
 async function drinkSource(tx: Tx, key: string) {
   const builtin = BUILTIN_DRINKS.find((d) => d.key === key);
@@ -797,13 +858,20 @@ export const deleteDrinkEntry = (db: Db, clientId: string, healthId?: string) =>
     // A create being sent is not in `queued`, a sent one may be there already: both need the delete.
     const ops = await queued(db, tx, opId);
     for (const o of ops) await outbox.delete(o.seq!);
-    const create = ops.find((o) => o.kind === 'createDrinkEntry');
+    const create = ops.find(
+      (o): o is CreateDrinkOp => o.kind === 'createDrinkEntry',
+    );
     if (!create || create.sent)
       await outbox.add({
         kind: 'deleteDrinkEntry',
         clientId: opId,
         ...(healthId !== undefined && { healthId }),
       });
+    // The last entry of a shot takes it along; an upload on its way stays, its file is swept there.
+    const photoKey = create?.photoKey;
+    if (!photoKey || (await waitingFor(tx, photoKey)).length) return;
+    await tx.objectStore('photos').delete(photoKey);
+    for (const o of await queued(db, tx, photoKey)) await outbox.delete(o.seq!);
   });
 
 type CreateDrinkOp = Extract<Op, { kind: 'createDrinkEntry' }>;
@@ -865,6 +933,7 @@ export async function editDrinkEntry(
       countsWater,
       ...(micros && { micros }),
       ...(barcode && { barcode }),
+      ...(create.body.photoId && { photoId: create.body.photoId }),
       // Water from Health: its clientId is the sample's id and needs it alongside.
       ...(next.healthId && {
         healthId: next.healthId,
@@ -977,9 +1046,18 @@ export async function expiringPhotos(
   now = Date.now(),
 ) {
   if (days === null) return 0;
-  return (await db.getAll('meals')).filter(
-    (m) => m.photo?.full && Date.parse(m.eatenAt) + days * DAY_MS < now,
-  ).length;
+  // By photo: drink entries may share one, it lives as long as its latest entry (ADR-0091 §3).
+  const latest = new Map<string, number>();
+  const add = (photo: Meal['photo'] | undefined, at: string) => {
+    if (photo?.full)
+      latest.set(
+        photo.id,
+        Math.max(latest.get(photo.id) ?? -Infinity, Date.parse(at)),
+      );
+  };
+  for (const m of await db.getAll('meals')) add(m.photo, m.eatenAt);
+  for (const e of await db.getAll('drinkEntries')) add(e.photo, e.takenAt);
+  return [...latest.values()].filter((at) => at + days * DAY_MS < now).length;
 }
 
 /**
@@ -1285,10 +1363,24 @@ async function upload(db: Db, op: Op) {
 }
 
 async function uploaded(db: Db, op: Op, photoId: string | undefined) {
-  const tx = db.transaction(['outbox', 'photos'], 'readwrite');
+  const tx = db.transaction(['outbox', 'photos', 'drinkEntries'], 'readwrite');
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);
   await tx.objectStore('photos').delete(op.clientId);
+  if (op.clientId.startsWith(DRINK_PHOTO)) {
+    const entries = tx.objectStore('drinkEntries');
+    for (const o of await waitingFor(tx, op.clientId)) {
+      const entry = await entries.get(o.body.clientId);
+      delete o.photoKey;
+      delete entry?.photoKey;
+      if (photoId) {
+        o.body.photoId = photoId;
+        if (entry) entry.photo = { id: photoId, full: true };
+      }
+      await outbox.put(o);
+      if (entry) await entries.put(entry);
+    }
+  }
   for (const o of await outbox.index('clientId').getAll(op.clientId))
     if (photoId && o.kind === 'createMeal')
       await outbox.put({ ...o, body: { ...o.body, photoId } });
@@ -1383,6 +1475,9 @@ const notMeal = (op: Op) =>
 export const DRINK_GONE = 'oct:drink-gone';
 
 async function refuse(db: Db, op: Op, err: ApiError) {
+  // The drinks go without the refused photo: losing them would be worse (ADR-0091 §4).
+  if (op.kind === 'uploadPhoto' && op.clientId.startsWith(DRINK_PHOTO))
+    return uploaded(db, op, undefined);
   const tx = db.transaction(
     ['outbox', 'meals', 'drinkEntries', 'supplementDoses'],
     'readwrite',
@@ -1398,6 +1493,20 @@ async function refuse(db: Db, op: Op, err: ApiError) {
     return;
   }
   if (op.kind === 'createDrinkEntry' || op.kind === 'deleteDrinkEntry') {
+    // The photo went to a meal or a recipe meanwhile: the drink is sent again without it.
+    if (
+      op.kind === 'createDrinkEntry' &&
+      op.body.photoId &&
+      err.code === 'photo_in_use'
+    ) {
+      const body = { ...op.body };
+      delete body.photoId;
+      await outbox.put({ ...op, body });
+      const entries = tx.objectStore('drinkEntries');
+      const entry = await entries.get(body.clientId);
+      if (entry) await entries.put({ ...entry, photo: null });
+      return tx.done;
+    }
     // 404: the entry is gone there already, or its own drink was deleted before it went out.
     if (err.status !== 404) await outbox.put({ ...op, error: err.code });
     else {
