@@ -320,6 +320,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 /** The signed-in user's id; undefined outside the provider (screen tests, stories). */
 export const useUserId = () => useContext(SessionContext)?.user?.id;
 
+/** The signed-in user's own name; undefined when there is none or it is blank. */
+export const useUserName = () =>
+  useContext(SessionContext)?.user?.name?.trim() || undefined;
+
 export function useSession() {
   const session = useContext(SessionContext);
   if (!session) throw new Error('useSession outside SessionProvider');

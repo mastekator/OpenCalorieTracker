@@ -56,10 +56,8 @@ export async function nativeShare(files: File[]) {
   }
 }
 
-/** The same menu for a link or a text (OCT-1501). True only when an app took it. */
-export async function nativeShareText(
-  message: { url: string } | { text: string },
-) {
+/** The same menu for a text (OCT-1501). True only when an app took it. */
+export async function nativeShareText(message: { text: string }) {
   if (import.meta.env.MODE !== 'native') return false;
   const { Share } = await import('@capacitor/share');
   try {

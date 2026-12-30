@@ -147,7 +147,8 @@ export default defineConfig(({ mode }) => {
               `**/*.{js,css,html,svg,png,ico,woff2${demo ? ',jpg' : ''}}`,
             ],
             // iOS reads splash screens at launch from the network/HTTP cache, not via the SW.
-            globIgnores: ['**/apple-splash-*'],
+            // The link preview picture is for messengers, not for the app.
+            globIgnores: ['**/apple-splash-*', '**/og.png'],
             navigateFallback: `${base}index.html`,
             navigateFallbackDenylist: [
               /^\/api\//,

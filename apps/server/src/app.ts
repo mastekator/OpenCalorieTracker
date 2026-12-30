@@ -59,6 +59,7 @@ import { weightRoutes } from './weight/routes.js';
 import { energyRoutes } from './energy/routes.js';
 import { reportRoutes } from './reports/routes.js';
 import { setupErrors, setupMode, type Config } from './config.js';
+import { page } from './page.js';
 import { apiVersion } from './http/apiVersion.js';
 import { appVersion as version } from './version.js';
 import { ApiError, onError } from './http/errors.js';
@@ -219,8 +220,12 @@ export function createApp(appDeps: AppDeps) {
 
   // Before static files: /oauth/authorize checks the request, then falls through to index.html.
   app.route('/', oauthRoutes(deps));
+  const index = page(config);
+  // Before static files too: they would send index.html without the preview tags.
+  app.get('/', index);
+  app.get('/index.html', index);
   app.use('*', serveStatic({ root: config.webDist }));
   // SPA fallback: unknown non-API paths get index.html.
-  app.get('*', serveStatic({ root: config.webDist, path: 'index.html' }));
+  app.get('*', index);
   return app;
 }
