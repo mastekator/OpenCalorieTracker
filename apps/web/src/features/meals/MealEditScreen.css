@@ -162,7 +162,8 @@
   color: var(--color-accent);
 }
 
-.meal-edit__main {
+.meal-edit__main,
+.meal-edit__rest {
   display: grid;
   gap: var(--space-4);
   align-content: start;

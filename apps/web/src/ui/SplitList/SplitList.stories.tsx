@@ -22,6 +22,7 @@ const offer = (id: number, over: Partial<Split> = {}): Split => ({
   expiresAt: new Date(Date.now() + 160 * HOUR_MS).toISOString(),
   restored: false,
   seen: false,
+  given: [{ name: 'Pizza', kcal: 216 }],
   ...over,
 });
 /** Every state there is; a meal usually has one row. */
@@ -46,6 +47,7 @@ const meta = {
     mealType: 'dinner',
     onRecall: fn(),
     onRestore: fn(),
+    onHide: fn(),
   },
 } satisfies Meta<typeof SplitList>;
 export default meta;
@@ -57,14 +59,34 @@ export const Waiting: Story = {};
 export const All: Story = { args: { splits: all } };
 export const AllDark: Story = { ...All, globals: dark };
 export const AllRussian: Story = { ...All, globals: { locale: 'ru' } };
-/** Offline: the reason in place of the buttons. */
+/** Offline: the reason once, under the list, in place of the buttons. */
 export const Offline: Story = {
   args: { splits: all.slice(0, 4), block: 'offline' },
 };
 export const OfflineDark: Story = { ...Offline, globals: dark };
-/** Not on the server yet: an offer can be withdrawn, the whole cannot come back. */
+/** Not on the server yet: nothing can be taken back, the rest works. */
 export const Unsynced: Story = {
   args: { splits: all.slice(0, 4), block: 'unsynced' },
+};
+export const UnsyncedRussian: Story = {
+  ...Unsynced,
+  globals: { locale: 'ru' },
+};
+/** A request after a button: it spins, the others wait. */
+export const TakingBack: Story = {
+  args: {
+    splits: all.slice(2, 5),
+    pending: { id: 6, action: 'restore' },
+    disabled: true,
+  },
+};
+export const Removing: Story = {
+  args: { ...TakingBack.args, pending: { id: 6, action: 'hide' } },
+};
+export const RemovingDark: Story = { ...Removing, globals: dark };
+/** An older server cannot remove a row. */
+export const OlderServer: Story = {
+  args: { splits: all.slice(2, 5).map((s) => ({ ...s, given: undefined })) },
 };
 
 const long: Story = {

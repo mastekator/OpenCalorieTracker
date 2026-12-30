@@ -1,7 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
-import { useModalDialog } from '../useModalDialog';
+import { restore, useModalDialog } from '../useModalDialog';
 import './ConfirmDialog.css';
 
 type Props = {
@@ -34,6 +34,11 @@ type Props = {
    * confirms a danger action by accident (OCT-124).
    */
   stack?: boolean;
+  /**
+   * A request is under way after this button: it spins and keeps the focus, the
+   * others and Esc do nothing. Give it a label with the verb («Removing…»).
+   */
+  pending?: 'confirm' | 'secondary';
 };
 
 export function ConfirmDialog({
@@ -50,10 +55,20 @@ export function ConfirmDialog({
   onSecondary,
   secondaryVariant = 'danger-plain',
   stack,
+  pending,
 }: Props) {
   const { t } = useT();
   const id = useId();
-  const dialog = useModalDialog(open, onCancel);
+  const dialog = useModalDialog(open, () => {
+    if (!pending) onCancel();
+  });
+  const { ref } = dialog;
+  // Safari does not focus a tapped button, and the focused one may have just been disabled.
+  useLayoutEffect(() => {
+    const button =
+      pending && ref.current?.querySelector<HTMLElement>('[aria-busy]');
+    if (button) restore(button);
+  }, [pending, ref]);
   const three = secondaryLabel !== undefined;
   const stacked = three || stack;
   const focusCancel = three && secondaryVariant === 'danger-plain';
@@ -62,6 +77,7 @@ export function ConfirmDialog({
     <Button
       variant={stacked ? 'plain' : 'tonal'}
       onClick={onCancel}
+      disabled={!!pending}
       data-autofocus={focusCancel || undefined}
     >
       {cancelLabel ?? t('common.cancel')}
@@ -99,12 +115,19 @@ export function ConfirmDialog({
               <Button
                 variant={tone}
                 onClick={onConfirm}
+                loading={pending === 'confirm'}
+                disabled={pending === 'secondary'}
                 data-autofocus={focusConfirm || undefined}
               >
                 {confirmLabel}
               </Button>
               {three && (
-                <Button variant={secondaryVariant} onClick={onSecondary}>
+                <Button
+                  variant={secondaryVariant}
+                  onClick={onSecondary}
+                  loading={pending === 'secondary'}
+                  disabled={pending === 'confirm'}
+                >
                   {secondaryLabel}
                 </Button>
               )}
@@ -113,7 +136,11 @@ export function ConfirmDialog({
           ) : (
             <div className="confirm__actions">
               {cancel}
-              <Button variant={tone} onClick={onConfirm}>
+              <Button
+                variant={tone}
+                onClick={onConfirm}
+                loading={pending === 'confirm'}
+              >
                 {confirmLabel}
               </Button>
             </div>

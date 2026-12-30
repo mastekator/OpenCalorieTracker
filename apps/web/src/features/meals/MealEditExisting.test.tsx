@@ -25,6 +25,7 @@ import {
   readyLeftG,
 } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
+import { emitChange } from '../../data/changes';
 import { openUserDb, type Op } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -1217,7 +1218,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       splits = (() => Response.json({}, { status: 500 })) as (
         path: string,
         body: unknown,
-      ) => Response,
+      ) => Response | Promise<Response>,
       previous = (): Response | Promise<Response> => Response.json([null]),
     } = {},
   ) {
@@ -1951,9 +1952,9 @@ describe('recalculation from the photo (OCT-62)', () => {
         url: '/api/splits/7/recall',
         body: { restore: true },
       });
-      expect(await screen.findByText('Whole restored')).toBeTruthy();
+      expect(await screen.findByText('Taken back')).toBeTruthy();
       expect(
-        await screen.findByText('The whole is back in your diary'),
+        await screen.findByText('What you gave is back in your diary'),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
     });
@@ -2431,7 +2432,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       await screen.findByText('Declined');
 
       fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
-      await press('Restore the whole: Sasha');
+      await press('Take back what I gave: Sasha');
       await waitFor(() =>
         expect(posts().at(-1)!.url).toBe('/api/splits/7/restore'),
       );
@@ -2455,7 +2456,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         },
       });
       await screen.findByText('Expired');
-      await press('Restore the whole: Sasha');
+      await press('Take back what I gave: Sasha');
       await screen.findByText('What you gave was added separately');
       expect(posts()[0]!.url).toBe('/api/splits/7/restore');
     });
@@ -2485,7 +2486,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         fireEvent.click(
           await screen.findByRole('button', { name: /^Withdraw/ }),
         );
-        await press('Restore the whole');
+        await press('Take back what I gave');
         await screen.findByText(text);
         expect(await screen.findByText(badge)).toBeTruthy();
       },
@@ -2497,8 +2498,279 @@ describe('recalculation from the photo (OCT-62)', () => {
         splits: () => refuse('split_meal_gone'),
       });
       await screen.findByText('Declined');
-      await press('Restore the whole: Sasha');
+      await press('Take back what I gave: Sasha');
       await screen.findByText(/^This meal has been deleted/);
+    });
+
+    describe('«Remove» in the list of offers (OCT-1537)', () => {
+      const given = [
+        { name: 'Buckwheat', kcal: 100 },
+        { name: 'Rice', kcal: 25 },
+      ];
+      const closed = (over: Partial<Split> = {}) =>
+        offer({ status: 'declined', given, ...over });
+      const row = (id: number) =>
+        document.querySelector(`[data-split="${id}"]`);
+      const cancel = () =>
+        within(dialog()!).getByRole('button', { name: 'Cancel' });
+      const names = (within_: Element) =>
+        within(within_ as HTMLElement)
+          .queryAllByRole('button')
+          .map((b) => b.textContent);
+      /** The server: removes a row, keeps it in the sync as hidden; `answer` replaces its reply. */
+      async function list(
+        splits: Split[],
+        answer?: (id: number) => Response | Promise<Response> | undefined,
+      ) {
+        await setup(half(), {
+          sync: () => ({ ...linked(), splits }),
+          splits: (path, body) => {
+            const id = Number(/\d+/.exec(path)![0]);
+            const reply = answer?.(id);
+            if (reply) return reply;
+            const { restore } = body as { restore: boolean };
+            splits = splits.map((s) =>
+              s.id === id
+                ? {
+                    ...s,
+                    restored: s.restored || restore,
+                    hidden: true,
+                    seen: true,
+                    given: [],
+                  }
+                : s,
+            );
+            return Response.json({
+              split: splits.find((s) => s.id === id),
+              meal: restore ? { ...whole(), editRev: 6 } : half(),
+            });
+          },
+        });
+        await screen.findByText('Shared');
+      }
+
+      it('each state has its own buttons; a hidden row is not shown', async () => {
+        const all = [
+          offer({ id: 1, given }),
+          closed({ id: 2, status: 'accepted' }),
+          closed({ id: 3, status: 'declined' }),
+          closed({ id: 4, status: 'expired' }),
+          closed({ id: 5, status: 'recalled' }),
+          closed({ id: 6, status: 'canceled', toName: null }),
+          closed({ id: 7, restored: true, given: [] }),
+          closed({ id: 8, hidden: true, given: [], toName: 'Ghost' }),
+        ];
+        await list(all);
+        const back = ['Take back what I gave', 'Remove'];
+        expect([1, 2, 3, 4, 5, 6, 7].map((id) => names(row(id)!))).toEqual([
+          ['Withdraw'],
+          ['Remove'],
+          back,
+          back,
+          back,
+          back,
+          ['Remove'],
+        ]);
+        expect(row(8)).toBeNull();
+        const remove = within(row(3) as HTMLElement).getByRole('button', {
+          name: 'Remove: Sasha',
+        });
+        expect(
+          document.getElementById(remove.getAttribute('aria-describedby')!)!
+            .textContent,
+        ).toBe('Declined');
+      });
+
+      it('an older server sends no `given`: no «Remove»', async () => {
+        await list([
+          offer({ id: 1, status: 'declined' }),
+          offer({ id: 2, status: 'accepted' }),
+        ]);
+        expect(names(row(1)!)).toEqual(['Take back what I gave']);
+        expect(names(row(2)!)).toEqual([]);
+      });
+
+      it('offline: no buttons, one reason under the list', async () => {
+        await list([closed({ id: 1 }), closed({ id: 2 })]);
+        const onLine = vi
+          .spyOn(navigator, 'onLine', 'get')
+          .mockReturnValue(false);
+        await act(async () => window.dispatchEvent(new Event('offline')));
+        expect(names(row(1)!)).toEqual([]);
+        expect(
+          screen.getAllByText('You can change this once you’re online.'),
+        ).toHaveLength(1);
+        onLine.mockRestore();
+      });
+
+      it.each([
+        [closed(), true],
+        [closed({ status: 'accepted' }), false],
+      ])(
+        'an unsent entry: «Remove» works, the reason only when «Take back» is hidden',
+        async (split, reasoned) => {
+          await list([split]);
+          await act(async () => {
+            const db = await openUserDb(9);
+            await db.add('outbox', {
+              kind: 'patchMeal',
+              clientId: 'm5',
+              body: {},
+              error: 'validation_failed',
+            } as never);
+            db.close();
+            emitChange();
+          });
+          if (reasoned)
+            await screen.findByText(/^You can take back .* has synced\.$/);
+          else await act(() => new Promise((r) => setTimeout(r, 50)));
+          expect(names(row(7)!)).toEqual(['Remove']);
+          expect(screen.queryAllByText(/^You can take back/)).toHaveLength(
+            reasoned ? 1 : 0,
+          );
+          await press('Remove: Sasha');
+          if (!reasoned) return;
+          expect(names(dialog()!)).toEqual([
+            'Remove without taking back',
+            'Cancel',
+          ]);
+          expect(dialog()!.textContent).toMatch(/has synced\. If you remove/);
+          await press('Remove without taking back');
+          await screen.findByText('Removed from the list');
+          expect(posts().at(-1)).toMatchObject({
+            url: '/api/splits/7/hide',
+            body: { restore: false },
+          });
+        },
+      );
+
+      it('taken back before: goes at once, and the section with it; the focus on «Split»', async () => {
+        await list([closed({ restored: true, given: [] })]);
+        await press('Remove: Sasha');
+        await screen.findByText('Removed from the list');
+        expect(dialog()).toBeNull();
+        await waitFor(() => expect(screen.queryByText('Shared')).toBeNull());
+        expect(posts().map((p) => p.body)).toEqual([{ restore: false }]);
+        expect(document.activeElement).toBe(button('Split'));
+      });
+
+      it('accepted: asks, and says that the other person keeps theirs', async () => {
+        await list([closed({ status: 'accepted', given: [] })]);
+        await press('Remove: Sasha');
+        expect(names(dialog()!)).toEqual(['Cancel', 'Remove']);
+        expect(dialog()!.textContent).toContain(
+          'The other person keeps their entry.',
+        );
+        expect(document.activeElement).toBe(
+          within(dialog()!).getByRole('heading'),
+        );
+        fireEvent.click(cancel());
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(row(7));
+        expect(posts()).toEqual([]);
+        await press('Remove: Sasha');
+        await press('Remove');
+        await screen.findByText('Removed from the list');
+        expect((weight() as HTMLInputElement).value).toBe('100');
+      });
+
+      it('accepted, the account is deleted: only about the calories', async () => {
+        await list([closed({ status: 'accepted', toName: null })]);
+        await press('Remove: Deleted account');
+        expect(dialog()!.textContent).not.toContain('The other person');
+      });
+
+      it('not taken back: «Take back and remove» saves the edits first and brings the part back', async () => {
+        let go!: () => void;
+        const gate = new Promise<void>((r) => (go = r));
+        let held = true;
+        await list([closed()], () =>
+          held
+            ? gate.then(() =>
+                Response.json({
+                  split: closed({ restored: true, hidden: true, given: [] }),
+                  meal: { ...whole(), editRev: 6 },
+                }),
+              )
+            : undefined,
+        );
+        fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+        await press('Remove: Sasha');
+        expect(dialog()!.textContent).toMatch(
+          /Sasha · Declined\. The 125\skcal you gave/,
+        );
+        expect(document.activeElement).toBe(cancel());
+        await press('Take back and remove');
+        const busy = within(dialog()!).getByRole('button', {
+          name: 'Taking back…',
+        });
+        expect(document.activeElement).toBe(busy);
+        expect((cancel() as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.keyDown(busy, { key: 'Escape' });
+        expect(dialog()).toBeTruthy();
+        held = false;
+        await act(async () => go());
+        await screen.findByText('What you gave is back in your diary');
+        expect(dialog()).toBeNull();
+        await weightIs('200');
+        expect(sent.at(-2)).toMatchObject({
+          method: 'PATCH',
+          body: { mealType: 'lunch' },
+        });
+        expect(posts().at(-1)!.body).toEqual({ restore: true });
+      });
+
+      it('removed on another device without taking back: a success, but nothing came back', async () => {
+        await list([closed()], () =>
+          Response.json({
+            split: closed({ hidden: true, seen: true, given: [] }),
+            meal: half(),
+          }),
+        );
+        await press('Remove: Sasha');
+        await press('Take back and remove');
+        await screen.findByText('Removed from the list');
+        expect(screen.queryByText(/is back in your diary/)).toBeNull();
+      });
+
+      it.each([
+        ['Take back and remove', refuse('split_meal_full'), /more than 50/],
+        [
+          'Remove without taking back',
+          Response.error(),
+          'No answer from the server. Try again.',
+        ],
+      ])(
+        'refused «%s»: the question closes, says why, the focus on the row',
+        async (name, reply, text) => {
+          await list([closed()], () => reply);
+          await press('Remove: Sasha');
+          await press(name);
+          await screen.findByText(text);
+          expect(dialog()).toBeNull();
+          await waitFor(() => expect(document.activeElement).toBe(row(7)));
+          expect(names(row(7)!)).toEqual(['Take back what I gave', 'Remove']);
+        },
+      );
+
+      it.each([
+        ['first', 3, 2],
+        ['middle', 2, 1],
+        ['last', 1, 2],
+      ])(
+        'the %s row removed: the focus on its neighbour',
+        async (_, id, next) => {
+          // Newest first: 3, 2, 1.
+          await list(
+            [1, 2, 3].map((n) =>
+              closed({ id: n, toName: `P${n}`, restored: true, given: [] }),
+            ),
+          );
+          await press(`Remove: P${id}`);
+          await waitFor(() => expect(row(id)).toBeNull());
+          await waitFor(() => expect(document.activeElement).toBe(row(next)));
+        },
+      );
     });
   });
 

@@ -251,7 +251,7 @@ test('a dish with parts is split, restored whole, split again and accepted (AC-F
   expect(before.rows[0]).toBe('Rice, 200, 200, Rice bowl');
   await send();
   await press(anna, 'Withdraw: Boris');
-  await press(anna, 'Restore the whole');
+  await press(anna, 'Take back what I gave');
   await expect(whole(anna, 'Rice bowl')).toHaveValue('300');
   await expect.poll(() => onServer(anna)).toEqual(before);
 

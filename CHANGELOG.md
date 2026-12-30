@@ -4,8 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-### People
+### Splitting food
 
+- «Remove» in the list of shares of a meal: a row that was accepted, declined or taken back can go, on all your devices. If the part you gave is not back yet, the app asks whether to take it back first
+- «Restore the whole» is now «Take back what I gave»: it returns only the part you gave
 - A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
 
 ### Drinks
