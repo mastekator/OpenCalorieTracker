@@ -1,8 +1,10 @@
 import { APICallError, TypeValidationError } from 'ai';
 import { AI_ATTEMPT_TIMEOUT_MS, AI_CLIENT_TIMEOUT_MS } from '@oct/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MockLanguageModelV4 } from 'ai/test';
 import { apiError, mockModel } from '../test/ai.js';
 import { callModel, noVisionError, type AiCall } from './common.js';
+import type { AiModel } from './model.js';
 import { RECOGNIZE_TIMEOUT_MS } from './recognize.js';
 import { REFINE_TIMEOUT_MS } from './refine.js';
 import {
@@ -16,7 +18,13 @@ import {
 const opts = { op: 't', promptVersion: 1, timeoutMs: 1000, logExtra: () => '' };
 const photo = { ...opts, mapError: noVisionError };
 const primary = mockModel();
-const spare = mockModel();
+const spare = new MockLanguageModelV4({
+  provider: 'mock',
+  modelId: 'spare-1',
+});
+/** callModel hands the call a wrapped model, so it is told by its id. */
+const which = (model: AiModel) =>
+  model.modelId === spare.modelId ? spare : primary;
 let log: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -34,8 +42,8 @@ const run = (err: unknown, signal?: AbortSignal) => {
   const ai: AiCall = { model: primary, fallback: spare };
   const seen: unknown[] = [];
   const result = callModel(ai, { ...photo, signal }, async (_, model) => {
-    seen.push(model);
-    if (model === primary) throw err;
+    seen.push(which(model));
+    if (which(model) === primary) throw err;
     return 'spare';
   });
   return { ai, seen, result };
@@ -61,7 +69,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
       expect(seen).toEqual([primary, spare]);
       expect(ai.answered).toBe(spare);
       expect(log).toHaveBeenCalledWith(
-        `ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=${reason}`,
+        `ai.fallback op=t from=mock/vision-1 to=mock/spare-1 reason=${reason}`,
       );
       expect(fallbackStats()).toMatchObject({ last: { reason } });
     },
@@ -71,7 +79,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     vi.useFakeTimers();
     const ai: AiCall = { model: primary, fallback: spare };
     const result = callModel(ai, opts, (signal, model) =>
-      model === primary
+      which(model) === primary
         ? new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(signal.reason)),
           )
@@ -86,7 +94,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     const ai: AiCall = { model: primary, fallback: spare };
     const timeoutMs = AI_ATTEMPT_TIMEOUT_MS;
     const result = callModel(ai, { ...opts, timeoutMs }, (signal, model) =>
-      model === primary
+      which(model) === primary
         ? new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(signal.reason)),
           )
@@ -112,7 +120,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
       ai,
       { ...opts, mapError: noVisionError },
       async (__, model) => {
-        seen.push(model);
+        seen.push(which(model));
         throw err;
       },
     );
@@ -131,7 +139,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
   it('both failed: the code of the last attempt', async () => {
     const ai: AiCall = { model: primary, fallback: spare };
     const result = callModel(ai, opts, async (_, model) => {
-      throw apiError(model === primary ? 503 : 429);
+      throw apiError(which(model) === primary ? 503 : 429);
     });
     await expect(result).rejects.toMatchObject({ code: 'ai_quota_exceeded' });
   });
@@ -157,19 +165,19 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     const seen: unknown[] = [];
     const refused = apiError(400, 'image input is not supported');
     const result = callModel(ai, photo, async (_, model) => {
-      seen.push(model);
-      if (model === spare) throw refused;
+      seen.push(which(model));
+      if (which(model) === spare) throw refused;
       return 'primary';
     });
     await expect(result).resolves.toBe('primary');
     expect(seen).toEqual([spare, primary]);
     expect(ai.answered).toBe(primary);
     expect(log).toHaveBeenCalledWith(
-      'ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=no_vision',
+      'ai.fallback op=t from=mock/spare-1 to=mock/vision-1 reason=no_vision',
     );
     // The primary answered, so the pause is lifted; both refusing ends after two attempts.
     const both = callModel(ai, photo, async (_, model) => {
-      seen.push(model);
+      seen.push(which(model));
       throw refused;
     });
     await expect(both).rejects.toMatchObject({ code: 'ai_no_vision' });
@@ -183,7 +191,7 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     await expect(result).resolves.toBe('spare');
     expect(seen).toEqual([primary, spare]);
     expect(log).toHaveBeenCalledWith(
-      'ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=no_vision',
+      'ai.fallback op=t from=mock/vision-1 to=mock/spare-1 reason=no_vision',
     );
     expect(fallbackStats()).toMatchObject({
       switches24h: before,

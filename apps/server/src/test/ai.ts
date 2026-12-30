@@ -27,6 +27,13 @@ export const reply = (value: unknown) => ({
   warnings: [],
 });
 
+/** An empty answer that did not end by `stop`: a refusal or the token limit. */
+export const emptyReply = (unified: 'length' | 'content-filter') => ({
+  ...reply(''),
+  content: [],
+  finishReason: { unified, raw: undefined },
+});
+
 export const apiError = (statusCode: number, responseBody = '') =>
   new APICallError({
     message: `provider says ${responseBody}`,
