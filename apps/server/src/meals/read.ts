@@ -12,9 +12,11 @@ import {
   type Micros,
 } from '@oct/shared';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
+import { whoFor } from '../people/links.js';
 
 export interface MealRow {
   id: number;
+  user_id: number;
   client_id: string;
   eaten_at: number;
   tz_offset_min: number;
@@ -32,6 +34,9 @@ export interface MealRow {
   logged_at: number | null;
   by_assistant: number;
   split: number;
+  received: number;
+  from_user: number | null;
+  from_name: string | null;
 }
 
 /** A dish before the picture of its whole is known. */
@@ -136,8 +141,15 @@ export function selectMeals(
       loggedAt: new Date(m.logged_at ?? m.created_at).toISOString(),
       byAssistant: !!m.by_assistant,
       split: !!m.split,
+      from: m.received ? readFrom(db, m) : null,
     };
   });
+}
+
+/** The sender's account id stays on the server: the app gets the user's own link (ADR-0094 §3). */
+function readFrom(db: Database, m: MealRow): Meal['from'] {
+  const who = whoFor(db, m.user_id)(m.from_user);
+  return { name: m.from_name, personId: who === 'me' ? null : who };
 }
 
 export const readMeal = (db: Database, id: number) =>

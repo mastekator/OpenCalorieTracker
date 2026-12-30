@@ -310,6 +310,12 @@ export interface Meal {
   byAssistant?: boolean;
   /** A part of what is on the photo (ADR-0073 §2). Absent on meals cached before v0.9.1. */
   split?: boolean;
+  /**
+   * Who an accepted meal came from (ADR-0094 §3); null for one's own, absent on meals cached before v0.9.2.
+   * `name` is as it was when accepted, null once their account is deleted; `personId` is the user's own
+   * link (`Person.id`), null without one.
+   */
+  from?: { name: string | null; personId: number | null } | null;
 }
 
 /** `POST /api/dishes/previous`: the dishes on the edit screen, to look up in the user's history. */
