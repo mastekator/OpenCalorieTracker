@@ -203,9 +203,13 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
   expect(declined.ok()).toBe(true);
   await anna.reload();
   await expect(anna.getByText('Declined', { exact: true })).toBeVisible();
-  await anna
-    .getByRole('button', { name: 'Take back what I gave: Boris' })
-    .click();
+  // «Split» again asks first, and the sheet shares the whole (OCT-1538).
+  const sheet = anna.getByRole('dialog', { name: 'Split', exact: true });
+  await anna.getByRole('button', { name: 'Split', exact: true }).click();
+  await anna.getByRole('button', { name: 'Take back and split' }).click();
+  await expect(sheet).toBeVisible();
+  await anna.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
   await expect(weight).toHaveValue('250');
 
   // Taken back rows go without a question, the last with its section (OCT-1537).

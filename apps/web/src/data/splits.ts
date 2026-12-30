@@ -1,4 +1,4 @@
-import type { SplitResult } from '@oct/shared';
+import type { SplitResult, SplitsRestoreResult } from '@oct/shared';
 import { ApiError } from '../api/client';
 import { emitChange } from './changes';
 import type { Db } from './db';
@@ -20,12 +20,15 @@ export async function sentMeal(db: Db, clientId: string) {
 }
 
 /**
- * Runs a request about an offer and puts its answer, the offer and the meal, into the local copy at
+ * Runs a request about offers and puts its answer, the offers and the meal, into the local copy at
  * once; a sync follows. A refusal means the local copy is behind: it is brought up to date first, so
  * the screen shows what is true along with the reason.
  */
-export async function withSplit(db: Db, request: Promise<SplitResult>) {
-  let result: SplitResult;
+export async function withSplit<R extends SplitResult | SplitsRestoreResult>(
+  db: Db,
+  request: Promise<R>,
+) {
+  let result: R;
   try {
     result = await request;
   } catch (err) {
@@ -34,9 +37,10 @@ export async function withSplit(db: Db, request: Promise<SplitResult>) {
     if (err instanceof ApiError && err.status) await pulled;
     throw err;
   }
-  const { split, meal } = result;
+  const { meal } = result;
+  const splits = 'splits' in result ? result.splits : [result.split];
   const tx = db.transaction(['splits', 'meals', 'outbox'], 'readwrite');
-  await tx.objectStore('splits').put(split);
+  for (const split of splits) await tx.objectStore('splits').put(split);
   // An unsent edit wins over the server's copy, as in a sync.
   if (
     meal &&
