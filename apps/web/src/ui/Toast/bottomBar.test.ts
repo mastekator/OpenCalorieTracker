@@ -50,6 +50,18 @@ it('follows the height of the block, and lets go when it is hidden or gone', () 
   expect(document.body.children).toHaveLength(1);
 });
 
+it('follows a scroll inside the screen, which does not bubble', () => {
+  const { el } = bar(80);
+  const detach = bottomBar(el)!;
+  notify();
+  vi.mocked(el.getBoundingClientRect).mockReturnValue(
+    new DOMRect(0, -300, 320, 80),
+  );
+  el.dispatchEvent(new Event('scroll'));
+  expect(offset()).toBe('300px');
+  detach();
+});
+
 it('the old block leaving after the new one came keeps the new offset', () => {
   const first = bottomBar(bar(80).el)!;
   notify();

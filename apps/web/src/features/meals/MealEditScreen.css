@@ -300,6 +300,48 @@
   }
 }
 
+/* With large text on a low screen the footer would leave the list no room: the whole window scrolls
+   instead. A container query counts the page's text size and the demo bar, a media query does not.
+   The desktop window is as tall as its content, so it is no container (OCT-1474). */
+@media (max-width: 1023.98px) {
+  .meal-edit {
+    container: meal-edit / size;
+  }
+
+  /* A footer that fills the screen leaves a toast no room above it: then the toast covers the refine
+     field, not Save. 12.5rem is a toast of three lines with its button, and the demo bar. */
+  :root:has(.meal-edit) {
+    --toast-bottom-max: calc(100dvh - 12.5rem);
+  }
+}
+
+@container meal-edit (height < 30rem) {
+  .meal-edit__window {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Focus stops under the header. Not for the header's own buttons, where the window would jump. */
+  .meal-edit__window:has(
+    :is(.meal-edit__body, .meal-edit__footer) :focus-visible
+  ) {
+    scroll-padding-block: calc(
+        var(--under-navbar) - var(--offline-bar-height, 0px)
+      )
+      var(--space-4);
+  }
+
+  /* Sticks to this window, which already starts under the connection bar. */
+  .meal-edit__window .navbar {
+    top: 0;
+  }
+
+  .meal-edit__body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
 /* Photo slot without a photo (OCT-16 §4): camera, library or file. */
 .meal-edit__photo-add {
   display: grid;

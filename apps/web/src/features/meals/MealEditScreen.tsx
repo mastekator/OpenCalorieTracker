@@ -471,6 +471,22 @@ type Props = {
   fridge?: number;
 };
 
+/** `ref` of the window: the on-screen keyboard leaves it so little height that the field scrolls with
+ * the dishes, and would be left under the edge until the first letter (OCT-1474). */
+function keepFocusInView(el: HTMLElement | null) {
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  let height = el.clientHeight;
+  const ro = new ResizeObserver(() => {
+    if (el.clientHeight < height)
+      el.querySelector(
+        ':is(.meal-edit__body, .meal-edit__footer) :focus',
+      )?.scrollIntoView({ block: 'nearest' });
+    height = el.clientHeight;
+  });
+  ro.observe(el);
+  return () => ro.disconnect();
+}
+
 /** Screen 4 (design OCT-16 §3, E.2): dishes, weights with live totals, meal type, save. */
 export function MealEditScreen({
   dishes,
@@ -2297,7 +2313,7 @@ export function MealEditScreen({
   return (
     <div className="meal-edit">
       <OfflineBar variant={useBarVariant()} />
-      <div className="meal-edit__window">
+      <div className="meal-edit__window" ref={keepFocusInView}>
         {meal && onRecipe ? (
           // OCT-160 3.6: «⋯» on the right, so «×» moves to the left.
           <NavBar

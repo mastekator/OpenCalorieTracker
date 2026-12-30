@@ -787,6 +787,24 @@ export const RefineDesktop: Story = {
   args: refineReady,
   globals: { viewport: { value: 'desktop' } },
 };
+/** OCT-1474: no room for the list above the field and Save, so they scroll with it (e2e/edit-scroll.spec.ts). */
+const lowScreen: Story = {
+  args: {
+    ...refineReady,
+    dishes: [
+      { ...dishes[0]!, name: GUESS_80 },
+      { ...dishes[1]!, name: LONG_WORD },
+      ...longList.dishes.slice(2),
+    ],
+  },
+  globals: small,
+  decorators: largestText,
+};
+export const RefineLargestText: Story = lowScreen;
+export const RefineLargestTextDark: Story = {
+  ...lowScreen,
+  globals: { ...small, ...dark },
+};
 /** C.1: after «Refine» — marks on the dishes, the kcal shift, «List updated» with «Undo». */
 const refineResult: Story = {
   args: refineReady,

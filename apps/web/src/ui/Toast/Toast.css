@@ -6,7 +6,7 @@
   bottom: calc(
     max(
         var(--tabbar-height) + env(safe-area-inset-bottom),
-        var(--bottom-bar-offset, 0px)
+        min(var(--bottom-bar-offset, 0px), var(--toast-bottom-max, 100dvh))
       ) +
       var(--space-2)
   );
