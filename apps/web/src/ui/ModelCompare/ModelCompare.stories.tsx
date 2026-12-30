@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
 import {
   checkWords,
   largestText,
+  pastBox,
+  pastWindow,
   providerText,
   screenSides,
 } from '../../../.storybook/largeText';
-import { REPORT_CASES } from '../ReportCaseList/fixtures';
+import { ANSWER_CASES, REPORT_CASES } from '../ReportCaseList/fixtures';
 import { TEST_PHOTOS } from '../TestPhotoList/fixtures';
 import { ModelCompare } from './ModelCompare';
 
@@ -184,6 +186,47 @@ export const ReportsDesktop: Story = {
 export const ReportsDesktopDark: Story = {
   args: Reports.args,
   globals: { ...desktop, theme: 'dark' },
+};
+/** A case opened inside an opened run (ADR-0092 §1). */
+export const ReportAnswer: Story = {
+  ...Reports,
+  args: {
+    ...Reports.args,
+    openRun: { ...REPORT_RUNS[0]!, photos: ANSWER_CASES, report: '|' },
+  },
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByRole('button', {
+      name: /^checkin:wait-spike-ru/,
+    });
+    await userEvent.click(row);
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  },
+};
+export const ReportAnswerDark: Story = {
+  ...ReportAnswer,
+  globals: { theme: 'dark' },
+};
+/** A tight row puts its badge and chevron under the name, which is not squeezed letter by letter. */
+export const ReportAnswer320LargeText: Story = {
+  ...ReportAnswer,
+  globals: { locale: 'ru' },
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, screenSides, largestText],
+  play: async (context) => {
+    await ReportAnswer.play!(context);
+    for (const id of document.querySelectorAll('.report-cases__id')) {
+      const line = id.parentElement!.getBoundingClientRect().width;
+      const room = Math.min(
+        line,
+        8 * parseFloat(getComputedStyle(id).fontSize),
+      );
+      await expect(id.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+        room - 0.5,
+      );
+    }
+    await expect(pastBox(document.body, '.report-cases__head')).toEqual([]);
+    await expect(pastWindow(document.body, '.report-cases *')).toEqual([]);
+  },
 };
 /** The photos are on their way. */
 export const Loading: Story = { args: { openId: 6, openRun: null } };

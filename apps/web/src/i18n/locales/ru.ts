@@ -3462,6 +3462,7 @@ const ru: DeepPartial<typeof en> = {
       report_stopped_body:
         'Остальные отчёты не отправляли, чтобы не тратить квоту.',
       failed_badge: 'не прошло',
+      answer: 'Ответ модели',
       unsaved: 'не сохранено',
       current: 'текущая из .env',
       other_model: 'Другая модель для теста',

@@ -76,7 +76,7 @@ export function ModelTestCard({
   const targetLabel = t(report ? 'ai.test.report_target' : 'ai.test.target');
   const list = (running = false) =>
     report ? (
-      <ReportCaseList cases={run!.photos} running={running} />
+      <ReportCaseList key={run!.id} cases={run!.photos} running={running} />
     ) : (
       <TestPhotoList photos={run!.photos} running={running} />
     );

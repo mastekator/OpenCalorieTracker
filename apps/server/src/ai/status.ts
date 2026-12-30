@@ -204,11 +204,15 @@ export function interviewOf(state: AiProviderState): AiStatus['interview'] {
     : 'ready';
 }
 
-/** Cuts the key and typical credentials out of a provider message, then caps it at 500 chars. */
-export function redactSecrets(message: string, apiKey: string | undefined) {
+/** Cuts the key and typical credentials out of a provider message, then caps it at `max` chars. */
+export function redactSecrets(
+  message: string,
+  apiKey: string | undefined,
+  max = 500,
+) {
   let s = apiKey ? message.replaceAll(apiKey, '[redacted]') : message;
   s = s
     .replace(/Bearer\s+[^\s"',;]+/gi, 'Bearer [redacted]')
     .replace(/key=[^\s&"',;]+/gi, 'key=[redacted]');
-  return s.slice(0, 500);
+  return s.slice(0, max);
 }

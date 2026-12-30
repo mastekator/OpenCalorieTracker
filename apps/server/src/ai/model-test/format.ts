@@ -108,12 +108,25 @@ export function reportMarkdown(
   ].join('\n');
 }
 
-/** The same for a run of the report cases, which has no docs/MODELS.md row (ADR-0089 §4). */
+/** The text as is: the fence is longer than any run of backticks in it. */
+function fenced(text: string) {
+  const longest = Math.max(
+    2,
+    ...[...text.matchAll(/`+/g)].map(([run]) => run.length),
+  );
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}text\n${text}\n${fence}`;
+}
+
+/** The same for a run of the report cases: no docs/MODELS.md row (ADR-0089 §4), the answers under the table (ADR-0092 §1). */
 export function reportCasesMarkdown(run: ModelTestRun) {
   return [
     ...head(run, 'report'),
     '| Case | Time | Result |',
     '| ---- | ---- | ------ |',
     ...run.photos.map((p) => row([p.file, seconds(p), resultText(p)])),
+    ...run.photos.flatMap((p) =>
+      p.answer ? ['', `### ${p.file}`, '', fenced(p.answer)] : [],
+    ),
   ].join('\n');
 }
