@@ -360,6 +360,9 @@ for (const [name, id] of [
     'ui-modeltestcard--report-start-320-large-text',
   ],
   ['model comparison', 'ui-modelcompare--opened-320-large-text'],
+  // OCT-1521: the calories of a long answer.
+  ['model test, long answer', 'ui-modeltestcard--answers-320-large-text'],
+  ['model comparison, long answer', 'ui-modelcompare--answers-320-large-text'],
   ['fridge idea buttons', 'ideas-ideacard--fridge-320-large-text'],
   ['updated badge', 'sync-versioncard--other-updated-320-large-text'],
   ['chat answers', 'ui-agentchat--replies-320-large-text'],
