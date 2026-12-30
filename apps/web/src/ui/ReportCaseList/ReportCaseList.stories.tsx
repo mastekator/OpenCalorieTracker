@@ -1,5 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { REPORT_CASES, RUNNING_CASES, STOPPED_CASES } from './fixtures';
+import { expect, userEvent, within } from 'storybook/test';
+import {
+  largestText,
+  pastBox,
+  pastWindow,
+  providerText,
+  screenSides,
+} from '../../../.storybook/largeText';
+import {
+  ANSWER_CASES,
+  REPORT_CASES,
+  RUNNING_CASES,
+  STOPPED_CASES,
+} from './fixtures';
 import { ReportCaseList } from './ReportCaseList';
 
 /** Per-case results of a report model test, ADR-0059 §5. */
@@ -25,3 +38,33 @@ export const Stopped: Story = {
   decorators: [(Story) => <div style={{ maxWidth: 288 }}>{Story()}</div>],
 };
 export const StoppedDark: Story = { ...Stopped, ...dark };
+
+/** Every answer open, the first by keyboard: long words and raw JSON wrap at 320 px. */
+export const Answers: Story = {
+  args: { cases: ANSWER_CASES },
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, screenSides],
+  play: async ({ canvasElement }) => {
+    const rows = await within(canvasElement).findAllByRole('button');
+    // An empty answer and a provider error have nothing to open.
+    await expect(rows).toHaveLength(3);
+    await userEvent.tab();
+    await expect(rows[0]).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    for (const row of rows.slice(1)) await userEvent.click(row);
+    for (const row of rows) {
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(
+        document.getElementById(row.getAttribute('aria-controls')!),
+      ).toBeVisible();
+    }
+    await expect(pastWindow(document.body, '.report-cases *')).toEqual([]);
+    await expect(pastBox(document.body, '.report-cases__answer')).toEqual([]);
+  },
+};
+export const AnswersDark: Story = { ...Answers, ...dark };
+export const AnswersRu: Story = { ...Answers, globals: { locale: 'ru' } };
+export const AnswersLargeText: Story = {
+  ...Answers,
+  decorators: [providerText, screenSides, largestText],
+};

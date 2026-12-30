@@ -19,6 +19,7 @@ import {
   sanitizeReview,
   type ReviewMeal,
 } from '../report.js';
+import { scoreAnswer, type CaseOptions } from './answer.js';
 
 /** apps/server/test-report: the report diaries (ADR-0030 §4); in the image for the admin model test (ADR-0059 §5). */
 export const TEST_REPORT_DIR = new URL(
@@ -58,29 +59,26 @@ export const REPORT_CASES_SET = 6;
 export async function testReportCase(
   model: LanguageModel,
   c: ReportCase,
-  opts: {
-    signal?: AbortSignal;
-    onUsage?: (u: { inputTokens: number; outputTokens: number }) => void;
-  } = {},
+  opts: CaseOptions = {},
 ) {
   const data = caseData(c);
   const { system, messages } = reviewRequest(
     c.locale,
     reviewInput(data, caseOptions(c)),
   );
-  const { output, usage } = await generateText({
-    model,
-    system,
-    messages,
-    output: Output.object({ schema: reviewTextV2Schema }),
-    maxRetries: 0,
-    abortSignal: opts.signal,
-  });
-  opts.onUsage?.({
-    inputTokens: usage.inputTokens ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-  });
-  return { text: output, problems: reviewProblems(output, data, c) };
+  return scoreAnswer(
+    () =>
+      generateText({
+        model,
+        system,
+        messages,
+        output: Output.object({ schema: reviewTextV2Schema }),
+        maxRetries: 0,
+        abortSignal: opts.signal,
+      }),
+    (output) => reviewProblems(output, data, c),
+    opts,
+  );
 }
 
 /** The snapshot the server would store for a case: "Data in the report" from the case's flags. */

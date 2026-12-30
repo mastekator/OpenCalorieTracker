@@ -70,3 +70,58 @@ export const STOPPED_CASES: AiTestPhoto[] = [
     result: 'not_run',
   })),
 ];
+
+const LONG_WORD = 'Donaudampfschifffahrtsgesellschaftskapit';
+
+/** Answers kept (ADR-0092): passed, failed, cut off, empty and a provider error. */
+export const ANSWER_CASES: AiTestPhoto[] = [
+  {
+    file: 'week-no-profile-with-a-name-of-eighty-characters-to-wrap-on-the-narrowest-phones',
+    expected: '',
+    result: 'ok',
+    problems: [],
+    answer: `You ate 1,850 kcal a day on average, close to your norm.
+
+Good
+- Protein was steady on all seven days.
+
+To improve
+- Lunch is half of the day's calories, mostly ${LONG_WORD}.
+  Step: Move a part of lunch to breakfast.`,
+  },
+  {
+    file: 'checkin:wait-spike-ru',
+    expected: '',
+    result: 'number 1840 not in the input',
+    problems: ['number 1840 not in the input'],
+    answer: `What happened
+Вес вырос за пару дней: это вода, а не жир. В среднем было 1840 ккал.
+
+To try
+Подождите неделю и не меняйте норму.`,
+  },
+  {
+    file: 'month-weight-ru',
+    expected: '',
+    result:
+      'answer not parsed: not valid JSON, finish reason length, 1,234 characters',
+    problems: [
+      'answer not parsed: not valid JSON, finish reason length, 1,234 characters',
+    ],
+    answer: `{"v":2,"takeaway":"Fine","good":[{"ref":{"finding":"${'proteinLow_'.repeat(12)}`,
+  },
+  {
+    file: 'low-intake',
+    expected: '',
+    result:
+      'answer not parsed: empty, finish reason content-filter, 0 characters',
+    problems: [
+      'answer not parsed: empty, finish reason content-filter, 0 characters',
+    ],
+  },
+  {
+    file: 'owner-control-ru',
+    expected: '',
+    result: 'error unavailable',
+  },
+];

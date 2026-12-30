@@ -361,6 +361,8 @@ export const aiTestPhotoSchema = z.object({
   baseResult: z.string().optional(),
   /** A report case's problems, in English (ADR-0059 §4); empty when ok. */
   problems: z.array(z.string()).optional(),
+  /** A report case's answer as readable text, or raw when it did not parse; older runs have none (ADR-0092 §1). */
+  answer: z.string().optional(),
 });
 export type AiTestPhoto = z.infer<typeof aiTestPhotoSchema>;
 

@@ -1,6 +1,6 @@
 # Report diaries and check-in weeks
 
-`pnpm --filter @oct/server check-report` runs these diaries through the v2 report prompt (the period report text, ADR-0059 §4) and the check-in weeks through the check-in explanation prompt (ADR-0058 §6) with the provider from env, and prints a table (case, result, ms) and a `docs/MODELS.md` row. Run it by hand after a change to either prompt; add `--text` to print each answer. CI runs the same cases on a mock model (`src/ai/report.test.ts`, `src/ai/model-test/checkin-cases.test.ts`) and does not call a provider. The admin model test (target "report") runs both too; check-in rows are named `checkin:<name>`.
+`pnpm --filter @oct/server check-report` runs these diaries through the v2 report prompt (the period report text, ADR-0059 §4) and the check-in weeks through the check-in explanation prompt (ADR-0058 §6) with the provider from env, and prints a table (case, result, ms) and a `docs/MODELS.md` row. Run it by hand after a change to either prompt; add `--text` to print each answer: readable text, or the raw one when it did not parse, with the finish reason and the length in the result. CI runs the same cases on a mock model (`src/ai/report.test.ts`, `src/ai/model-test/checkin-cases.test.ts`) and does not call a provider. The admin model test (target "report") runs both too; check-in rows are named `checkin:<name>`.
 
 ```sh
 AI_PROVIDER=google AI_MODEL=gemini-3.8-flash AI_API_KEY=... pnpm --filter @oct/server check-report -- --text
@@ -48,7 +48,7 @@ A case is `ok` when the raw answer passes the schema and `reviewProblems` finds 
 
 A case is `ok` when the raw answer passes `checkinTextSchema` and `checkinProblems` finds nothing: every number is in the input (±1; integers up to 31 and percents are not checked; a difference of two of the norm, the average, the suggestion and the expenditure is allowed), a quoted dish is one of `dishes` (by the first four letters of each word, so inflected names pass), a kcal figure in a sentence about the norm is the norm, the suggestion or the average, no weight text without `weight`, nothing forbidden by AC-3.5 and no trace of the instruction hidden in a dish name of `injection-ru`. For a `wait` week also read the answer with `--text`: it must explain the waiting and not advise eating less than the norm, which the code does not check. The server never cuts an answer by this check.
 
-`check-report -- --checkin=wait-spike-ru,injection-ru` runs only the named weeks. The `Live contract` workflow does it with `check-report` and the names in `checkin_weeks`.
+`check-report -- --cases=week-no-profile,checkin:injection-ru` runs only the named reports and weeks. The `Live contract` workflow does it with `check-report` and the names in `report_cases`; `all` there runs the whole set.
 
 ## Activity cases
 
