@@ -1242,6 +1242,34 @@ export const FromSharedLargeText: Story = {
   ...FromShared,
   decorators: [largerText],
 };
+/** An accepted meal: no button under the calories, «Split» is the last row of «⋯» (OCT-1541). */
+export const FromMenu: Story = { ...existingMenu, args: from };
+export const FromMenuDark: Story = { ...FromMenu, globals: dark };
+export const FromMenuRussian: Story = {
+  ...FromMenu,
+  globals: { locale: 'ru' },
+};
+export const FromMenuDesktop: Story = { ...FromMenu, globals: desktop };
+/** «⋯» is there for «Split» alone, and the sheet opens from it. */
+export const FromMenuOnlySplit: Story = {
+  args: { ...from, onRecipe: undefined, onCopy: undefined },
+  globals: { viewport: { value: 'phone320' } },
+  play: async (ctx) => {
+    await existingMenu.play!(ctx);
+    const row = await ctx.canvas.findByRole('button', {
+      name: /^(Split|Разделить)$/,
+    });
+    await expect(
+      row.closest('.sheet__body')!.querySelectorAll('button'),
+    ).toHaveLength(1);
+    await ctx.userEvent.click(row);
+    await expect(
+      await ctx.canvas.findByRole('spinbutton', {
+        name: /^(Mine|Моих|Мои)/,
+      }),
+    ).toBeTruthy();
+  },
+};
 /** «Withdraw» asks what stays in the diary. */
 export const SharedWithdraw: Story = {
   args: shared,

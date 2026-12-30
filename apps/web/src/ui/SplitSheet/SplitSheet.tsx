@@ -57,6 +57,8 @@ export type Sending = {
   people: Person[];
   /** Connected to someone, but «Dishes» may be off for everyone (E-11). */
   connected: boolean;
+  /** Who the meal came from would be in `people`, but is left out: says so (OCT-1534 §4). */
+  notListed?: boolean;
   block?: SendBlock;
   /** The meal has a photo; its preview once loaded. */
   photo?: { src?: string };
@@ -324,7 +326,7 @@ export function SplitSheet({
 
 /** «Split with»: people, «Just my share», and a way to People when there is nobody to send to. */
 function Who({
-  sending: { people, connected, block, onPeople },
+  sending: { people, connected, notListed, block, onPeople },
   selected,
   onSelect,
 }: {
@@ -334,6 +336,7 @@ function Who({
 }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
+  const footerId = useId();
   const row = (
     id: number | null,
     mark: ReactNode,
@@ -368,6 +371,7 @@ function Who({
           className="split__people"
           role="radiogroup"
           aria-label={t('split.with')}
+          aria-describedby={notListed ? footerId : undefined}
         >
           {(more ? people.slice(0, PEOPLE_SHOWN) : people).map((p) =>
             row(
@@ -412,7 +416,8 @@ function Who({
             )}
             <span className="list-row__label">
               {t(connected ? 'split.open_people' : 'people.add')}
-              {connected && (
+              {/* Untrue with a sender left out of the list: dishes are shared with them. */}
+              {connected && !notListed && (
                 <span className="list-row__description">
                   {t('split.open_people_hint')}
                 </span>
@@ -424,6 +429,11 @@ function Who({
           </button>
         )}
       </div>
+      {notListed && (
+        <p id={footerId} className="list__footer">
+          {t('split.from.not_listed')}
+        </p>
+      )}
     </section>
   );
 }

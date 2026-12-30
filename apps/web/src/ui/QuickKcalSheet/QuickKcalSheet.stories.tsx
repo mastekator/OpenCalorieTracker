@@ -102,6 +102,14 @@ export const EditWithSplit: Story = {
   args: { ...edit, onSplit: fn() },
 };
 export const EditWithSplitDark: Story = { ...EditWithSplit, globals: dark };
+/** In a meal accepted from another person (OCT-1541). */
+export const EditWithQuietSplit: Story = {
+  args: { ...edit, onSplit: fn(), splitQuiet: true },
+};
+export const EditWithQuietSplitDark: Story = {
+  ...EditWithQuietSplit,
+  globals: dark,
+};
 
 /** Protein, fat and carbs with large text at 320 px (OCT-1446). */
 const macrosLarge = (size: typeof largerText): Story => ({

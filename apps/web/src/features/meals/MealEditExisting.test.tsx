@@ -2773,6 +2773,195 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
     });
 
+    describe('a meal accepted from another person (OCT-1541)', () => {
+      const anna = person(3, 'Anna');
+      const sasha = person(1, 'Sasha');
+      const from = { name: 'Anna', personId: 3 };
+      const mine = (over: Partial<Meal> = {}): Meal => ({
+        ...whole(),
+        from,
+        ...over,
+      });
+      const menu = () => fireEvent.click(button('Meal actions'));
+      const openMenu = () => {
+        menu();
+        open();
+      };
+      const radios = () =>
+        screen
+          .getAllByRole('radio')
+          .flatMap((r) =>
+            sheet()!.contains(r) ? [r.textContent!.replace(/Don’t.*/, '')] : [],
+          );
+      const note = () =>
+        document.getElementById(
+          screen
+            .getByRole('radiogroup', { name: 'Split with' })
+            .getAttribute('aria-describedby') ?? '',
+        )?.textContent;
+      const NOTE = 'The person who shared this with you isn’t listed.';
+      const focused = (name: string) =>
+        waitFor(() => expect(document.activeElement).toBe(button(name)));
+
+      it.each([null, undefined])(
+        'one’s own meal or an old server (%s): the button, no row in the menu, everyone listed',
+        async (none) => {
+          await setup(mine({ from: none }), {
+            sync: () => ({ people: [anna, sasha] }),
+          });
+          menu();
+          expect(screen.getAllByRole('button', { name: 'Split' })).toHaveLength(
+            1,
+          );
+          expect(button('Split').closest('.meal-edit__split')).toBeTruthy();
+          fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+          open();
+          expect(radios()).toEqual(['AAnna', 'SSasha', 'Just my share']);
+          expect(note()).toBeUndefined();
+        },
+      );
+
+      it('«Split» is the last row of «⋯»; the sender is not listed; closed, the focus is on «⋯»', async () => {
+        await setup(mine(), { sync: () => ({ people: [anna, sasha] }) });
+        expect(screen.queryByRole('button', { name: 'Split' })).toBeNull();
+        expect(document.querySelector('.meal-edit__split')).toBeNull();
+        menu();
+        const rows = within(screen.getByRole('dialog')).getAllByRole('button');
+        expect(rows.at(-1)).toBe(button('Split'));
+        open();
+        expect(radios()).toEqual(['SSasha', 'Just my share']);
+        expect(note()).toBe(NOTE);
+        fireEvent.keyDown(sheet()!, { key: 'Escape' });
+        expect(sheet()).toBeNull();
+        await focused('Meal actions');
+      });
+
+      it('is off with an invalid weight: the row stays, the menu too', async () => {
+        await setup(mine(), { sync: linked });
+        fireEvent.change(weight(), { target: { value: '' } });
+        openMenu();
+        expect(button('Split').getAttribute('aria-disabled')).toBe('true');
+        expect(sheet()).toBeNull();
+      });
+
+      it('sent on to a third person: the focus is on «⋯»', async () => {
+        await setup(mine(), {
+          sync: () => ({ people: [anna, sasha] }),
+          splits: () =>
+            Response.json(
+              { split: offer(), meal: { ...half(), from } },
+              { status: 201 },
+            ),
+        });
+        openMenu();
+        await press('Send');
+        expect(await screen.findByText('Sent · Sasha')).toBeTruthy();
+        expect(posts()[0]!.body).toMatchObject({ personId: 1 });
+        await focused('Meal actions');
+      });
+
+      it('a dish, added by oneself or not: a quiet row, the same list, the focus back on the dish', async () => {
+        await setup(mine(), { sync: () => ({ people: [anna, sasha] }) });
+        const row = screen.getByRole('button', { name: /^Pilaf/ });
+        fireEvent.click(row);
+        expect(button('Split this dish').className).not.toContain('accent');
+        fireEvent.click(button('Split this dish'));
+        expect(radios()).toEqual(['SSasha', 'Just my share']);
+        expect(note()).toBe(NOTE);
+        fireEvent.keyDown(sheet()!, { key: 'Escape' });
+        await focused('Edit Pilaf');
+      });
+
+      it('by the connection, not the name; «Show all» counts without the sender', async () => {
+        const four = [4, 5, 6, 7].map((id) => person(id, 'Anna'));
+        await setup(mine(), { sync: () => ({ people: [anna, ...four] }) });
+        openMenu();
+        fireEvent.click(button('Show all · 4'));
+        expect(radios()).toHaveLength(5);
+      });
+
+      it('the only connection: «Just my share» and «Add a person»; works offline', async () => {
+        await setup(mine(), {
+          sync: () => ({ people: [anna] }),
+          offline: true,
+        });
+        openMenu();
+        expect(radios()).toEqual(['Just my share']);
+        expect(note()).toBe(NOTE);
+        expect(button('Add a person')).toBeTruthy();
+        await press('Keep my share');
+        await weightIs('100');
+        await focused('Meal actions');
+        await press('Undo');
+        await weightIs('200');
+        await focused('Meal actions');
+      });
+
+      it('offline the note stays, people are off', async () => {
+        await setup(mine(), { sync: () => ({ people: [anna, sasha] }) });
+        const onLine = vi
+          .spyOn(navigator, 'onLine', 'get')
+          .mockReturnValue(false);
+        await act(async () => window.dispatchEvent(new Event('offline')));
+        openMenu();
+        expect(radios()[0]).toContain('Needs a connection');
+        expect(note()).toBe(NOTE);
+        onLine.mockRestore();
+      });
+
+      it('others do not get dishes: «Open People», its hint only while true', async () => {
+        const off = { shares: { dishes: false } };
+        const people = [anna, person(1, 'Sasha', off)];
+        await setup(mine(), { sync: () => ({ people }) });
+        openMenu();
+        expect(button('Open People')).toBeTruthy();
+        expect(note()).toBe(NOTE);
+        cleanup();
+        await clearLocal(9);
+        // Dishes are closed for the sender too: they would not be listed anyway.
+        people[0] = person(3, 'Anna', off);
+        await setup(mine(), { sync: () => ({ people }) });
+        openMenu();
+        expect(
+          screen.getByRole('button', { name: /^Open People.*yet/ }),
+        ).toBeTruthy();
+        expect(note()).toBeUndefined();
+      });
+
+      it.each([3, null])(
+        'the connection or the account is gone (%s): no note',
+        async (personId) => {
+          await setup(mine({ from: { name: null, personId } }), {
+            sync: linked,
+          });
+          openMenu();
+          expect(radios()).toEqual(['SSasha', 'Just my share']);
+          expect(note()).toBeUndefined();
+        },
+      );
+
+      it('«Take back first?» opens from the menu; «Cancel» returns to «⋯»', async () => {
+        const splits = [
+          offer({
+            status: 'declined',
+            given: [{ name: 'Buckwheat', kcal: 125 }],
+          }),
+        ];
+        await setup(
+          { ...half(), from },
+          { sync: () => ({ ...linked(), splits }) },
+        );
+        await screen.findByText('Shared');
+        openMenu();
+        const ask = screen.getByRole('alertdialog', {
+          name: 'Take back what you gave first?',
+        });
+        expect(sheet()).toBeNull();
+        fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+        await focused('Meal actions');
+      });
+    });
+
     describe('«Take back what you gave first?» before a new split (OCT-1538)', () => {
       const closed = (over: Partial<Split> = {}) =>
         offer({

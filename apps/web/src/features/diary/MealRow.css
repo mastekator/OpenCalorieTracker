@@ -47,6 +47,12 @@
   min-width: min(100%, calc(12em - 120px));
 }
 
+/* «поделились» with its icon takes 106px at 320 px: beside four digits of kcal it broke mid-word, so they go
+   under it (OCT-1541). */
+.meal-row__main:has(.meal-row__no-name) {
+  min-width: min(100%, max(6.4em, 12em - 120px));
+}
+
 .meal-row__title {
   display: flex;
   flex-wrap: wrap;

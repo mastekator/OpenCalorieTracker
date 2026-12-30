@@ -29,6 +29,8 @@ export type Sharing = {
   people: Person[];
   /** Connected to anyone at all. */
   connected: boolean;
+  /** Who the meal came from would be in `people`, but is left out. */
+  notListed?: boolean;
   /** This meal's offers, newest first. */
   splits: Split[];
   block?: SendBlock;

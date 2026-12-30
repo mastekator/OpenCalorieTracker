@@ -2932,6 +2932,7 @@ const ru: DeepPartial<typeof en> = {
       no_name: 'С вами поделились частью еды',
       badge: 'От: {name}',
       badge_no_name: 'С вами поделились',
+      not_listed: 'Того, кто поделился с вами, в этом списке нет.',
     },
     status: {
       waiting: {

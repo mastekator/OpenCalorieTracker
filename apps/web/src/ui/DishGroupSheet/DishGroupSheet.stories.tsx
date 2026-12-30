@@ -73,6 +73,11 @@ export const WithSplitRussian: Story = {
   args: { ...russian, onSplit: fn() },
   globals: ru,
 };
+/** In a meal accepted from another person (OCT-1541). */
+export const WithQuietSplit: Story = {
+  args: { onSplit: fn(), splitQuiet: true },
+};
+export const WithQuietSplitDark: Story = { ...WithQuietSplit, globals: dark };
 /** Another dish has no weight yet, or the AI is at work. */
 export const SplitDisabled: Story = {
   args: { onSplit: fn(), splitDisabled: true },
