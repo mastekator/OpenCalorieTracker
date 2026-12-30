@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
 import type {
+  DrinkEntry,
   DrinkEntryInput,
   Meal,
   DishItemInput,
@@ -13,6 +14,7 @@ import { planCopy, sumDay, waterOfDay } from '@oct/shared';
 import {
   DRINK_GONE,
   copyMeals,
+  createDrinkEntries,
   createDrinkEntry,
   createMeal,
   deleteDrinkEntry,
@@ -71,6 +73,20 @@ type Handler = (body: unknown) => Response | Promise<Response>;
 const offline: Handler = () => Promise.reject(new TypeError('offline'));
 const status = (code: number, error = 'validation_failed') =>
   Response.json({ error: { code: error } }, { status: code });
+
+/** Fails the photos put as a Safari private window does; `all` fails the bytes too. */
+function refusePhotos(all: boolean) {
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    value: unknown,
+    key?: IDBValidKey,
+  ) {
+    if (this.name === 'photos' && (all || value instanceof Blob))
+      throw new DOMException('no blobs', 'DataCloneError');
+    return put.call(this, value, key);
+  });
+}
 
 let nextId = 41;
 /** The server's meal for a POST body. */
@@ -372,6 +388,27 @@ describe('photo retention', () => {
     expect(await expiringPhotos(db, 30, now)).toBe(1);
     expect(await expiringPhotos(db, 90, now)).toBe(0);
     expect(await expiringPhotos(db, null, now)).toBe(0);
+  });
+
+  it('counts a photo shared by drinks once, by its latest entry (AC-2.5)', async () => {
+    const now = Date.parse('2026-11-14T12:00:00.000Z');
+    const entry = (clientId: string, ago: number, id: string, full = true) =>
+      ({
+        clientId,
+        date: '2026-11-01',
+        takenAt: new Date(now - ago * 86_400_000).toISOString(),
+        photo: { id, full },
+      }) as DrinkEntry;
+    for (const e of [
+      entry('a', 40, 'shared'),
+      entry('b', 10, 'shared'),
+      entry('c', 40, 'own'),
+      entry('d', 40, 'gone', false),
+    ])
+      await db.put('drinkEntries', e);
+    await db.put('drinkEntries', { ...entry('e', 40, ''), photo: null });
+    expect(await expiringPhotos(db, 30, now)).toBe(1);
+    expect(await expiringPhotos(db, 7, now)).toBe(2);
   });
 });
 
@@ -947,20 +984,6 @@ describe('flush', () => {
     expect(await db.count('photos')).toBe(0);
     expect(await db.get('meals', A)).toMatchObject({ photo: { id: 'p1' } });
   });
-
-  /** Fails the photos put as a Safari private window does; `all` fails the bytes too. */
-  function refusePhotos(all: boolean) {
-    const put = IDBObjectStore.prototype.put;
-    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
-      this: IDBObjectStore,
-      value: unknown,
-      key?: IDBValidKey,
-    ) {
-      if (this.name === 'photos' && (all || value instanceof Blob))
-        throw new DOMException('no blobs', 'DataCloneError');
-      return put.call(this, value, key);
-    });
-  }
 
   it('keeps the photo as bytes where a Blob cannot be stored', async () => {
     refusePhotos(false);
@@ -2033,5 +2056,198 @@ describe('editing a drink entry (ADR-0051 §4)', () => {
     await unsend();
     expect(await drinkEntryEditable(db, id)).toBe(true);
     onLine.mockRestore();
+  });
+});
+
+describe('drink entries with a photo (ADR-0091 §4)', () => {
+  const drink = (name: string) => ({
+    date: '2026-11-14',
+    takenAt: '2026-11-14T10:00:00.000Z',
+    ml: 200,
+    photo: {
+      name,
+      illustration: 'drinks' as const,
+      kcal: 90,
+      proteinG: 1,
+      fatG: 2,
+      carbsG: 3,
+      countsWater: true,
+    },
+  });
+  const shot = () => new Blob(['jpeg'], { type: 'image/jpeg' });
+  /** Two drinks of one shot, saved offline and never sent. */
+  async function two() {
+    const { ids } = await createDrinkEntries(
+      db,
+      [drink('Latte'), drink('Tea')],
+      shot(),
+    );
+    await settle();
+    await unsend();
+    return ids as [string, string];
+  }
+  const online: Record<string, Handler> = {
+    'POST /api/photos': () => Response.json({ photoId: 'p1' }, { status: 201 }),
+    'POST /api/drink-entries': (b) => {
+      const { photoId, photo, ...body } = b as Record<string, unknown>;
+      return Response.json({
+        ...(photo as object),
+        ...body,
+        drinkKey: null,
+        photo: photoId ? { id: photoId, full: true } : null,
+        deleted: false,
+      });
+    },
+  };
+  const bodies = () =>
+    calls
+      .filter(([k]) => k === 'POST /api/drink-entries')
+      .map(([, b]) => b as DrinkEntryInput);
+  const kinds = async () => (await ops()).map((o) => o.kind);
+  const photos = async () =>
+    (await db.getAll('drinkEntries')).map((e) => e.photo?.id);
+
+  it('one upload for all; its key stays on the device', async () => {
+    await two();
+    expect(await kinds()).toEqual([
+      'uploadPhoto',
+      'createDrinkEntry',
+      'createDrinkEntry',
+    ]);
+    serve(online);
+    await flush(db);
+    expect(sent().slice(0, 3)).toEqual([
+      'POST /api/photos',
+      'POST /api/drink-entries',
+      'POST /api/drink-entries',
+    ]);
+    expect(bodies().map((b) => b.photoId)).toEqual(['p1', 'p1']);
+    expect(JSON.stringify(calls)).not.toContain('drinkPhoto');
+    expect(await photos()).toEqual(['p1', 'p1']);
+    expect(await ops()).toEqual([]);
+    expect(await db.count('photos')).toBe(0);
+  });
+
+  it('a photo already uploaded goes with each entry, no upload', async () => {
+    await createDrinkEntries(db, [
+      { ...drink('Latte'), photoId: 'p0' },
+      { ...drink('Tea'), photoId: 'p0' },
+    ]);
+    await settle();
+    expect(await photos()).toEqual(['p0', 'p0']);
+    expect(await kinds()).toEqual(['createDrinkEntry', 'createDrinkEntry']);
+  });
+
+  it('a break after the upload: the same entries go again, with no second upload', async () => {
+    const ids = await two();
+    serve({ 'POST /api/photos': online['POST /api/photos']! });
+    await settle();
+    expect(await photos()).toEqual(['p1', 'p1']);
+    serve(online);
+    await flush(db);
+    expect(sent()).not.toContain('POST /api/photos');
+    expect(bodies().map((b) => [b.clientId, b.photoId])).toEqual(
+      ids.map((id) => [id, 'p1']),
+    );
+    expect(await db.count('drinkEntries')).toBe(2);
+  });
+
+  it('an edit before the upload and after it keeps the photo', async () => {
+    const [a] = await two();
+    expect(await editDrinkEntry(db, a, { ml: 300 })).toBe('done');
+    await settle();
+    await unsend();
+    serve({ 'POST /api/photos': online['POST /api/photos']! });
+    await settle();
+    await unsend();
+    expect(await editDrinkEntry(db, a, { ml: 400 })).toBe('done');
+    expect(await photos()).toEqual(['p1', 'p1']);
+    serve(online);
+    await flush(db);
+    expect(bodies().find((b) => b.clientId === a)).toMatchObject({
+      ml: 400,
+      photoId: 'p1',
+    });
+  });
+
+  it('deleting one leaves the photo to the other; deleting both drops it', async () => {
+    const [a, b] = await two();
+    await deleteDrinkEntry(db, a);
+    await settle();
+    await unsend();
+    expect(await kinds()).toEqual(['uploadPhoto', 'createDrinkEntry']);
+    expect(await db.count('photos')).toBe(1);
+    await deleteDrinkEntry(db, b);
+    await settle();
+    expect(await ops()).toEqual([]);
+    expect(await db.count('photos')).toBe(0);
+  });
+
+  it('both deleted during the upload, then a break: the photo is not sent again', async () => {
+    const [a, b] = await two();
+    let drop!: () => void;
+    serve({
+      'POST /api/photos': () =>
+        new Promise((_, reject) => {
+          drop = () => reject(new TypeError('offline'));
+        }),
+    });
+    const sending = settle();
+    await vi.waitFor(() => expect(sent()).toContain('POST /api/photos'));
+    await deleteDrinkEntry(db, a);
+    await deleteDrinkEntry(db, b);
+    expect(await db.count('photos')).toBe(0);
+    expect(await kinds()).toEqual(['uploadPhoto']);
+    drop();
+    await sending;
+    serve(online);
+    await flush(db);
+    expect(sent().filter((k) => k.startsWith('POST'))).toEqual([]);
+    expect(await ops()).toEqual([]);
+  });
+
+  it('no room for the photo: the drinks are saved without it', async () => {
+    refusePhotos(true);
+    const { ids, noPhoto } = await createDrinkEntries(
+      db,
+      [drink('Latte'), drink('Tea')],
+      shot(),
+    );
+    vi.restoreAllMocks();
+    await settle();
+    expect([ids.length, noPhoto]).toEqual([2, true]);
+    expect(await kinds()).toEqual(['createDrinkEntry', 'createDrinkEntry']);
+    expect(await db.count('drinkEntries')).toBe(2);
+    expect((await db.getAll('drinkEntries')).some((e) => 'photoKey' in e)).toBe(
+      false,
+    );
+  });
+
+  it('a refused upload: the drinks go without the photo, no error on them', async () => {
+    await two();
+    serve({
+      ...online,
+      'POST /api/photos': () => status(422, 'photo_invalid'),
+    });
+    await flush(db);
+    expect(bodies()).toHaveLength(2);
+    expect(bodies().some((b) => 'photoId' in b)).toBe(false);
+    expect(await ops()).toEqual([]);
+    expect(await db.count('photos')).toBe(0);
+  });
+
+  it('409 photo_in_use: the drink is sent again without the photo', async () => {
+    await createDrinkEntries(db, [{ ...drink('Latte'), photoId: 'p0' }]);
+    serve({
+      'POST /api/drink-entries': (b) =>
+        (b as DrinkEntryInput).photoId
+          ? status(409, 'photo_in_use')
+          : online['POST /api/drink-entries']!(b),
+    });
+    await flush(db);
+    expect(bodies().at(-1)).not.toHaveProperty('photoId');
+    expect(await ops()).toEqual([]);
+    expect(await photos()).toEqual([undefined]);
+    expect(await db.count('drinkEntries')).toBe(1);
   });
 });

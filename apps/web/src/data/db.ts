@@ -57,6 +57,12 @@ export type StoredSharedRecipe = SharedRecipe & { personId: number };
 export type StoredSharedItem = FridgeItem & { personId: number };
 export type StoredSharedReady = ReadyDish & { personId: number };
 
+/**
+ * A drink entry; `photoKey`: its shot is still in `photos` under this key (`drinkPhoto:<uuid>`), one
+ * for all entries saved with it (ADR-0091 §4). Never sent.
+ */
+export type StoredDrinkEntry = DrinkEntry & { photoKey?: string };
+
 /** A day's active energy with when the phone sent it. */
 export type StoredEnergyDay = EnergyDay & { updatedAt: string };
 
@@ -122,7 +128,7 @@ export interface OctDb extends DBSchema {
       | string
       | string[];
   };
-  /** Photos taken offline, by meal clientId (OCT-77). */
+  /** Photos taken offline, by meal clientId (OCT-77) or an entry's `photoKey`. */
   photos: { key: string; value: StoredPhoto };
   /** The weight diary, one weighing per day (ADR-0016 §4). */
   weighings: { key: string; value: HealthWeighing };
@@ -153,7 +159,7 @@ export interface OctDb extends DBSchema {
   /** Drink entries by their uuid `clientId`, deleted ones dropped. */
   drinkEntries: {
     key: string;
-    value: DrinkEntry;
+    value: StoredDrinkEntry;
     indexes: { date: string };
   };
   waterGoals: { key: string; value: WaterGoal };
@@ -179,7 +185,8 @@ export interface OctDb extends DBSchema {
  * One queued change (ADR-0011 §4). `clientId` groups the ops of one meal;
  * settings use `settings`, the photo period `photoRetention`, an illustration choice `choice:<nameKey>`,
  * a weighing `weighing:<date>`, awards `awards`, a challenge month `challenge:<YYYY-MM>`,
- * a drink entry `drink:<uuid>`, a supplement dose `dose:<uuid>`.
+ * a drink entry `drink:<uuid>`, the photo of drink entries `drinkPhoto:<uuid>`, a supplement dose `dose:<uuid>`.
+ * `photoKey` is that photo's `clientId` while it waits before the entry in the queue; never sent.
  * `id` is the meal's server id, 0 until its createMeal is answered.
  * `error` is the code of a refused op: it stays for the badge and is not resent.
  * `sent` marks a createMeal that went out at least once: the server may already have it.
@@ -203,7 +210,7 @@ export type Op = {
   | { kind: 'deleteWeighing'; date: string; healthId?: string }
   | { kind: 'putAwards'; body: StoredAward[] }
   | { kind: 'putChallengeMonth'; month: string; body: ChallengeMonthPut }
-  | { kind: 'createDrinkEntry'; body: DrinkEntryInput }
+  | { kind: 'createDrinkEntry'; body: DrinkEntryInput; photoKey?: string }
   | { kind: 'deleteDrinkEntry'; healthId?: string }
   | { kind: 'createDose'; body: DoseInput }
   | { kind: 'deleteDose' }

@@ -110,7 +110,7 @@ import {
 } from '../../data/products';
 import type { Choices } from '../../data/db';
 import {
-  createDrinkEntry,
+  createDrinkEntries,
   createMeal,
   deleteDrinkEntry,
   flush,
@@ -375,6 +375,7 @@ type Props = {
   /**
    * Writes the meal; a rejection keeps the edits and offers «Try again» (E-4.3).
    * `photo`: added from the photo slot while its upload failed, queued with the meal.
+   * It and `photoId` belong to the drinks when `items` is empty (ADR-0091 §4).
    */
   onSave: (
     input: MealInput,
@@ -387,7 +388,7 @@ type Props = {
   ownDrinks?: readonly Drink[];
   /**
    * The water module is on: a drink row gets the «Drink ↔ Food» chip and is passed to `onSave`
-   * in `drinks`, not in the meal; no food, no meal and no photo (ADR-0028 §6).
+   * in `drinks`, not in the meal; no food, no meal (ADR-0028 §6).
    */
   waterEnabled?: boolean;
   /** The micros module is on: the dish sheet shows its micros, manual entry its fiber field (ADR-0053 §8). */
@@ -1609,8 +1610,6 @@ export function MealEditScreen({
         return true;
       }
       const food = items.filter((_, i) => !isDrink(rows[i]!));
-      // Drinks only: no meal, so the photo has nobody to belong to.
-      const kept = food.length ? photo : null;
       await onSave(
         {
           clientId,
@@ -1618,19 +1617,19 @@ export function MealEditScreen({
           tzOffsetMin: offsetAt(at),
           localDate: date ?? entryDay(at, offsetAt(at), day),
           mealType,
-          ...(kept && 'id' in kept && { photoId: kept.id }),
+          ...(photo && 'id' in photo && { photoId: photo.id }),
           // Entered by hand because of the AI, with a photo: recalculable later (5.6).
           ...(manual &&
             manual !== 'user' &&
             manual !== 'demo' &&
-            kept && { recalcOffer: true }),
+            photo && { recalcOffer: true }),
           // The server records the model that answered the refine (a fallback, say).
           ...(recalced && { refineSessionId: refine.sessionId }),
           // The moment of «Save»; the queue sends this very value later (ADR-0032 §2).
           loggedAt: now().toISOString(),
           items: food,
         },
-        kept && 'blob' in kept ? kept.blob : undefined,
+        photo && 'blob' in photo ? photo.blob : undefined,
         rows.flatMap((r, i) => {
           const item = items[i]!;
           // A quick dish is never a drink: it has no volume.
@@ -3477,9 +3476,10 @@ export function MealEditRoute() {
   const products = useProducts();
   const { t, num } = useT();
   const toast = useToast();
-  const written = useRef<{ lost?: boolean; drinks: Map<string, string> }>({
-    drinks: new Map(),
-  });
+  const written = useRef<{
+    mealLost?: boolean;
+    drinks?: Awaited<ReturnType<typeof createDrinkEntries>>;
+  }>({});
   if (!state && photoId)
     return <Redirect to={`${MEAL_NEW_PATH}?${search}`} replace />;
   // Read once on open: hints are matched then (the local copy answers within a frame).
@@ -3550,23 +3550,31 @@ export function MealEditRoute() {
         const meal = input.items.length > 0;
         // A retry after a failed step writes only what is not stored yet (OCT-573).
         const done = written.current;
-        if (meal && done.lost === undefined)
-          done.lost = (await createMeal(db, input, photo)) === 'noPhoto';
-        const lost = done.lost === true;
-        const ids: string[] = [];
-        for (const [i, d] of drinks.entries()) {
-          const key = `${i}:${JSON.stringify(d)}`;
-          let id = done.drinks.get(key);
-          if (!id) {
-            id = await createDrinkEntry(db, {
+        if (meal && done.mealLost === undefined)
+          done.mealLost = (await createMeal(db, input, photo)) === 'noPhoto';
+        if (drinks.length && !done.drinks) {
+          // The photo is the meal's when there is one, or was when this is a retry (ADR-0091 §4).
+          const mine = done.mealLost === undefined;
+          const { photoId } = input;
+          done.drinks = await createDrinkEntries(
+            db,
+            drinks.map((d) => ({
               ...d,
               date: input.localDate,
               takenAt: input.eatenAt,
-            });
-            done.drinks.set(key, id);
-          }
-          ids.push(id);
+              ...(mine && photoId && { photoId }),
+            })),
+            mine ? photo : undefined,
+          );
         }
+        const lost = done.mealLost || done.drinks?.noPhoto;
+        const ids = done.drinks?.ids ?? [];
+        const undo = {
+          label: t('water.undo'),
+          onClick: () => {
+            for (const id of ids) void deleteDrinkEntry(db, id);
+          },
+        };
         // A new meal only: an edit of a saved one says nothing (AC-4.5).
         const names = input.items.filter(remembers).map((i) => i.name);
         if (date) navigate(`/diary/${date}`, { replace: true });
@@ -3577,7 +3585,12 @@ export function MealEditRoute() {
               state: { saved: input.clientId } satisfies TodayState,
             }),
           });
-        if (lost) toast({ text: t('today.saved_no_photo') });
+        if (lost)
+          toast({
+            text: t('today.saved_no_photo'),
+            // Drinks only: nothing else on the screen takes them back.
+            ...(!meal && { ms: 5000, action: undo }),
+          });
         else if (names.length)
           toast({ text: t('today.remembered', { name: names.join(', ') }) });
         // Drinks only: nothing new in the list says where they went (OCT-147 4.5).
@@ -3593,12 +3606,7 @@ export function MealEditRoute() {
             }),
             icon: <Droplet aria-hidden="true" />,
             ms: 5000,
-            action: {
-              label: t('water.undo'),
-              onClick: () => {
-                for (const id of ids) void deleteDrinkEntry(db, id);
-              },
-            },
+            action: undo,
           });
         }
       }}
