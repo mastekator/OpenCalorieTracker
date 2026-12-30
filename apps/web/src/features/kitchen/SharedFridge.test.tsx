@@ -682,6 +682,32 @@ it('the message about an ended fridge is not in another person’s one', async (
   expect(await screen.findByText('The shared fridge is closed')).toBeTruthy();
 });
 
+it('the fridge opened again: the message goes by itself, «Mine» stays chosen (OCT-1531)', async () => {
+  people = [];
+  await db.put('fridgeItems', item(1, 'Apples'));
+  await db.put(
+    'kv',
+    { locale: 'en', fridgeEnded: { items: 0, dishes: 0 } } as never,
+    'settings',
+  );
+  await show();
+  await screen.findByText('The shared fridge is closed');
+  // What a sync page with the reopened fridge stores.
+  people = [ANNA];
+  await act(async () => {
+    await db.put(
+      'kv',
+      { locale: 'en', fridgeEnded: null } as never,
+      'settings',
+    );
+    await storePerson(db, 1, ANNA);
+    emitChange();
+  });
+  await chosen('Mine');
+  expect(screen.getByRole('radio', { name: 'Anna' })).toBeTruthy();
+  expect(screen.queryByText('The shared fridge is closed')).toBeNull();
+});
+
 describe('ideas from the chosen fridge (OCT-1373)', () => {
   let bodies: Record<string, unknown>[];
   beforeEach(async () => {

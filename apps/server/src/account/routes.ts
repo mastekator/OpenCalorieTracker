@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   accountNameSchema,
   accountSettingsPatchSchema,
+  fridgeEndedSchema,
   photoRetentionImpactQuerySchema,
   photoRetentionSchema,
   type AccountSettings,
@@ -100,10 +101,11 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
       row.checkinExplainEnabled === null
         ? null
         : row.checkinExplainEnabled === 1,
+    // Parsed by the schema, which drops whose fridge it was: that stays on the server.
     fridgeEnded:
       row.fridgeEnded === null
         ? null
-        : (JSON.parse(row.fridgeEnded) as AccountSettings['fridgeEnded']),
+        : fridgeEndedSchema.parse(JSON.parse(row.fridgeEnded)),
   };
 };
 

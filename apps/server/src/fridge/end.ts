@@ -173,26 +173,68 @@ function handOver(db: Database, ownerId: number, viewerId: number) {
     ).run(ownerId, viewerId);
 }
 
-/** The viewer is told until they dismiss it; two endings in a row add up. */
-function tellViewer(db: Database, viewerId: number, copied: FridgeEnded) {
-  const before = db
+/** As stored: whose fridges ended is for the server only; messages from before 0.9.2 lack it. */
+type StoredEnded = FridgeEnded & { owners?: number[] };
+
+const readEnded = (db: Database, viewerId: number) => {
+  const text = db
     .prepare('SELECT fridge_ended FROM users WHERE id = ?')
     .pluck()
     .get(viewerId) as string | null;
-  const { items, dishes } = before
-    ? (JSON.parse(before) as FridgeEnded)
-    : { items: 0, dishes: 0 };
-  // Not settings_edited_at: a settings edit waiting offline must not lose to this.
-  db.prepare(
-    'UPDATE users SET fridge_ended = ?, settings_rev = ? WHERE id = ?',
-  ).run(
-    JSON.stringify({
-      items: items + copied.items,
-      dishes: dishes + copied.dishes,
-    } satisfies FridgeEnded),
-    bumpRev(db, viewerId),
+  return text === null ? null : (JSON.parse(text) as StoredEnded);
+};
+
+/** Not settings_edited_at: a settings edit waiting offline must not lose to this. */
+const saveEnded = (
+  db: Database,
+  viewerId: number,
+  ended: StoredEnded | null,
+  rev: number,
+) =>
+  db
+    .prepare('UPDATE users SET fridge_ended = ?, settings_rev = ? WHERE id = ?')
+    .run(ended && JSON.stringify(ended), rev, viewerId);
+
+/** The viewer is told until they dismiss it or it opens again; two endings in a row add up. */
+function tellViewer(
+  db: Database,
+  ownerId: number,
+  viewerId: number,
+  copied: FridgeEnded,
+) {
+  const before = readEnded(db, viewerId) ?? { items: 0, dishes: 0, owners: [] };
+  saveEnded(
+    db,
     viewerId,
+    {
+      items: before.items + copied.items,
+      dishes: before.dishes + copied.dishes,
+      // Stays unknown over an old message: opening one fridge must not hide the other's.
+      owners: before.owners && [...new Set([...before.owners, ownerId])],
+    },
+    bumpRev(db, viewerId),
   );
+}
+
+/**
+ * `ownerId` opened their fridge to the viewer again: the message that it ended goes, unless it
+ * lists copies or is about someone else's too (ADR-0082 §5). Call it inside a transaction.
+ */
+export function clearFridgeEnded(
+  db: Database,
+  ownerId: number,
+  viewerId: number,
+) {
+  const ended = readEnded(db, viewerId);
+  if (!ended?.owners?.includes(ownerId) || ended.items || ended.dishes) return;
+  const owners = ended.owners.filter((id) => id !== ownerId);
+  if (owners.length)
+    // No new rev: the viewer sees the same message.
+    db.prepare('UPDATE users SET fridge_ended = ? WHERE id = ?').run(
+      JSON.stringify({ ...ended, owners } satisfies StoredEnded),
+      viewerId,
+    );
+  else saveEnded(db, viewerId, null, bumpRev(db, viewerId));
 }
 
 /**
@@ -218,7 +260,7 @@ export function endFridgeAccess(
   settlePortions(db, ownerId, viewerId);
   unlinkSplits(db, ownerId, viewerId);
   handOver(db, ownerId, viewerId);
-  tellViewer(db, viewerId, { items: copies.size, dishes });
+  tellViewer(db, ownerId, viewerId, { items: copies.size, dishes });
   bumpPeople(db, ownerId);
   bumpPeople(db, viewerId);
 }
