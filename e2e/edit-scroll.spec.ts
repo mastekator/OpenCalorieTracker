@@ -220,3 +220,62 @@ test('the keyboard opens and closes: the field keeps its focus and text, Save is
   const box = (await page.locator('.meal-edit__footer').boundingBox())!;
   expect(Math.round(box.y + box.height)).toBe(844);
 });
+
+/** The field's height, what its hint needs in a plain box of the same width, and four lines of it. */
+const hintHeight = (page: Page) =>
+  page.locator('.refine__input').evaluate((el) => {
+    const field = el as HTMLTextAreaElement;
+    const probe = document.createElement('div');
+    probe.style.font = getComputedStyle(field).font;
+    probe.style.width = `${field.clientWidth}px`;
+    probe.style.whiteSpace = 'pre-wrap';
+    probe.style.overflowWrap = 'break-word';
+    probe.textContent = field.placeholder;
+    document.body.append(probe);
+    const needs = probe.offsetHeight;
+    probe.textContent = '1\n2\n3\n4';
+    const fourLines = probe.offsetHeight;
+    probe.remove();
+    return {
+      height: field.clientHeight,
+      needs,
+      fourLines,
+      sideways:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    };
+  });
+
+// OCT-1542: with a photo on the edit screen, without one in the field's own story.
+for (const locale of ['en', 'ru'])
+  for (const textOnly of [false, true])
+    test(`the refine hint is whole with large text, ${locale}${textOnly ? ', no photo' : ''}`, async ({
+      page,
+    }) => {
+      if (textOnly)
+        await page.goto(
+          `iframe.html?id=ui-refinebar--text-only&viewMode=story&globals=locale:${locale}`,
+        );
+      else await open(page, { size: 100, locale });
+      const field = page.locator('.refine__input');
+      await expect(field).toBeVisible({ timeout: 20_000 });
+      for (const size of [100, 125, 150, 175, 200]) {
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = `${size}%`;
+        }, size);
+        for (const focused of [false, true]) {
+          const at = `${size} %${focused ? ', in focus' : ''}`;
+          await (focused ? field.focus() : field.blur());
+          await expect(page.locator('.refine__actions')).toHaveCount(
+            focused ? 1 : 0,
+          );
+          const { height, needs, sideways } = await hintHeight(page);
+          expect(height, at).toBeGreaterThanOrEqual(needs - 1);
+          expect(sideways, at).toBe(0);
+        }
+      }
+      // Typed text still stops at four lines.
+      await field.fill('more rice and less sauce '.repeat(12));
+      const { height, fourLines } = await hintHeight(page);
+      expect(Math.abs(height - fourLines)).toBeLessThanOrEqual(1);
+    });
