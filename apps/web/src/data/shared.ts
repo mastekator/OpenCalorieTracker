@@ -120,21 +120,25 @@ async function dropPersonChecks(
 /** `again`: a sync ended meanwhile, so the list of people may be newer. */
 const running = new WeakMap<Db, { again: boolean }>();
 
-/** People whose last load failed, for the first load of a fridge. */
-const failed = new WeakMap<Db, Set<number>>();
-export const loadFailed = (db: Db, id: number) => !!failed.get(db)?.has(id);
-function setFailed(db: Db, id: number, on: boolean) {
-  if (loadFailed(db, id) === on) return;
-  const ids = failed.get(db) ?? new Set<number>();
-  failed.set(db, ids);
-  if (on) ids.add(id);
-  else ids.delete(id);
+/** How each person's last load ended when it brought nothing: it failed, or they had closed everything. */
+const ended = new WeakMap<Db, Map<number, 'failed' | 'closed'>>();
+export const loadFailed = (db: Db, id: number) =>
+  ended.get(db)?.get(id) === 'failed';
+/** Nothing to wait for: the next sync tries again. */
+export const loadEnded = (db: Db, id: number) => !!ended.get(db)?.has(id);
+function setEnded(db: Db, id: number, how?: 'failed' | 'closed') {
+  const people = ended.get(db) ?? new Map<number, 'failed' | 'closed'>();
+  if (people.get(id) === how) return;
+  ended.set(db, people);
+  if (how) people.set(id, how);
+  else people.delete(id);
   emitChange();
 }
 
 /**
  * Brings what others opened to the user (ADR-0075 §2). No request when nobody did.
  * One at a time per database; a call during it adds one more pass. Never rejects: the next sync retries.
+ * A failure stays shown until a load succeeds: a background try must not make it blink.
  */
 export async function pullShared(db: Db) {
   const now = running.get(db);
@@ -148,11 +152,21 @@ export async function pullShared(db: Db) {
     while (state.again) {
       state.again = false;
       const people = ((await db.get('kv', 'people')) ?? []) as Person[];
-      for (const p of people) {
-        if (!p.sharesWithMe.recipes && !p.sharesWithMe.fridge) continue;
-        setFailed(db, p.id, false);
+      const open = people.filter(
+        (p) => p.sharesWithMe.recipes || p.sharesWithMe.fridge,
+      );
+      for (const id of [...(ended.get(db)?.keys() ?? [])])
+        if (!open.some((p) => p.id === id)) setEnded(db, id);
+      for (const p of open) {
         // One person's failure does not stop the others.
-        await pullPerson(db, p.id).catch(() => setFailed(db, p.id, true));
+        try {
+          await pullPerson(db, p.id);
+          setEnded(db, p.id);
+        } catch (err) {
+          if (isClosed(err)) setEnded(db, p.id, 'closed');
+          // With one more pass ahead it is not the last word: «Try again» keeps showing the load.
+          else if (!state.again) setEnded(db, p.id, 'failed');
+        }
       }
     }
   } catch {
@@ -161,6 +175,15 @@ export async function pullShared(db: Db) {
     running.delete(db);
   }
 }
+
+/** «Try again»: shows the load at once, even while a background one is running. */
+export function retryShared(db: Db) {
+  for (const id of [...(ended.get(db)?.keys() ?? [])]) setEnded(db, id);
+  return pullShared(db);
+}
+
+const isClosed = (err: unknown) =>
+  err instanceof ApiError && err.code === 'not_found';
 
 /** One request for the open parts, again while a part has more or was changed meanwhile. */
 async function pullPerson(db: Db, id: number) {
@@ -183,8 +206,7 @@ async function pullPerson(db: Db, id: number) {
       );
     } catch (err) {
       // Closed or removed; the list of people comes with the sync.
-      if (err instanceof ApiError && err.code === 'not_found')
-        await forget(db, id, ['recipes', 'fridge']);
+      if (isClosed(err)) await forget(db, id, ['recipes', 'fridge']);
       throw err;
     }
     // A part asked for and not answered was closed meanwhile (ADR-0081 §1).
@@ -211,7 +233,7 @@ export async function readFridge(db: Db, id: number) {
 export async function readRecipe(db: Db, personId: number, id: number) {
   await pullPerson(db, personId).catch((err: unknown) => {
     // All access is closed: an answer too, `pullPerson` has dropped the local copy.
-    if (!(err instanceof ApiError && err.code === 'not_found')) throw err;
+    if (!isClosed(err)) throw err;
   });
   return !!(await db.get('sharedRecipes', [personId, id]));
 }

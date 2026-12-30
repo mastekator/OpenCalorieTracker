@@ -14,7 +14,10 @@ import { dbName, openUserDb, type Db } from './db';
 import { storePerson } from './people';
 import {
   dropSharedItem,
+  loadEnded,
+  loadFailed,
   pullShared,
+  retryShared,
   storeSharedItem,
   type FridgeReads,
 } from './shared';
@@ -189,6 +192,57 @@ it('404 clears that person only; a failure of one does not stop the others', asy
   expect(await names()).toEqual(['2:Old', '3:New']);
   expect(await db.get('kv', 'sharedCursors')).toEqual({ 2: 4, 3: 4 });
   expect(((await db.get('kv', 'people')) as Person[]).length).toBe(3);
+});
+
+it('a failure stays shown through failed background tries and goes with the first success', async () => {
+  let down = true;
+  serve(() =>
+    down ? new Response(null, { status: 500 }) : shared(4, [1], [recipe(1)]),
+  );
+  await sync();
+  expect(loadFailed(db, 1)).toBe(true);
+  const changed = vi.fn();
+  const off = onChange(changed);
+  await sync();
+  off();
+  expect(changed).not.toHaveBeenCalled();
+  expect(loadFailed(db, 1)).toBe(true);
+  down = false;
+  await sync();
+  expect(loadFailed(db, 1)).toBe(false);
+});
+
+it('«Try again» shows the load at once, also while a background one is failing', async () => {
+  serve(() => new Response(null, { status: 500 }));
+  await sync();
+  const slow = deferred();
+  serve(() => (urls.length === 1 ? slow.promise : shared(4, [1], [recipe(1)])));
+  await pull(db);
+  await vi.waitFor(() => expect(urls).toHaveLength(1));
+  expect(loadFailed(db, 1)).toBe(true);
+  void retryShared(db);
+  expect(loadFailed(db, 1)).toBe(false);
+  const failedAgain = vi.fn();
+  const off = onChange(() => loadFailed(db, 1) && failedAgain());
+  slow.answer(new Response(null, { status: 500 }));
+  await settled();
+  off();
+  expect(failedAgain).not.toHaveBeenCalled();
+  expect(await names()).toEqual(['1:R1']);
+});
+
+it('everything closed is not a failed load, and nothing is waited for; opened again it loads anew', async () => {
+  let closed = true;
+  serve(() => (closed ? notFound() : shared(4, [1], [recipe(1)])));
+  await sync();
+  expect([loadFailed(db, 1), loadEnded(db, 1)]).toEqual([false, true]);
+  people = [person(1)];
+  await sync();
+  expect(loadEnded(db, 1)).toBe(false);
+  closed = false;
+  people = [person(1, true)];
+  await sync();
+  expect(await names()).toEqual(['1:R1']);
 });
 
 it('an answer that comes after the access was closed brings nothing back', async () => {

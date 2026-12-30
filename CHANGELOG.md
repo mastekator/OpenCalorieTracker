@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- An open app shows by itself what another person changed: recipes and a fridge opened or closed, a part of a dish sent to you. Before, it had to be hidden and opened again
+
 ## 0.9.1 — 2026-12-30
 
 Dishes with parts, splitting food with people on the same server, a shared fridge and recipes, recipe checks against dietary restrictions, a body fat goal and a steadier calorie target.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type {
   Meal,
@@ -9,8 +9,11 @@ import type {
   SyncResponse,
 } from '@oct/shared';
 import { useRef, type ReactNode } from 'react';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { ToastProvider } from '../ui/Toast/Toast';
+import { onChange } from './changes';
 import { DataProvider, useMeals, useNorm } from './DataContext';
 import { openUserDb, type Db } from './db';
 import {
@@ -23,6 +26,7 @@ import {
 } from './outbox';
 import { AWARDS_CATALOG, streaks } from './streaks';
 import { MealNotSent, sentMeal, withSplit } from './splits';
+import * as updater from '../app/updater';
 import { pull, storeProfile } from './sync';
 import { clearLocal } from './user';
 
@@ -405,6 +409,45 @@ describe('pull', () => {
     ]);
   });
 
+  it('nothing new: the screens are not told, but the time is kept', async () => {
+    await open();
+    const changed = vi.fn();
+    const off = onChange(changed);
+    serve(page({ rev: 3 }), page({ rev: 3 }), page({ rev: 4 }));
+    await pull(db); // the first full one always tells: «loading» ends with it
+    expect(changed).toHaveBeenCalledOnce();
+    await db.put('kv', 1, 'pulledAt');
+    await pull(db);
+    expect(changed).toHaveBeenCalledOnce();
+    expect(await db.get('kv', 'pulledAt')).toBeGreaterThan(1);
+    await pull(db);
+    expect(changed).toHaveBeenCalledTimes(2);
+    off();
+  });
+
+  it('a sent queue ends with a pull that started after it', async () => {
+    await open();
+    const calls: string[] = [];
+    let answer!: () => void;
+    const slow = new Promise<void>((r) => (answer = r));
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (!url.startsWith('/api/sync'))
+        return new Response(null, { status: 204 });
+      if (calls.length === 1) await slow;
+      return Response.json(page({}));
+    });
+    const timed = pull(db);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    await patchSettings(db, { theme: 'dark' });
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    answer();
+    await timed;
+    await flush(db);
+    expect(calls[1]).toBe('/api/account/settings');
+    expect(calls[2]).toMatch('/api/sync');
+  });
+
   it('runs one pull at a time', async () => {
     await open();
     const urls = serve(page({ rev: 1 }));
@@ -582,5 +625,154 @@ describe('time zone (ADR-0027 §4)', () => {
 
   it('sends nothing when the zone is already saved', async () => {
     expect(await start(here)).toEqual([]);
+  });
+});
+
+describe('an open app (OCT-1523)', () => {
+  const PERSON = {
+    id: 1,
+    name: 'Sasha',
+    shares: { dishes: true },
+    sharesWithMe: { dishes: true },
+    lastSharedAt: null,
+  };
+  let pulls: number;
+  let people: unknown[];
+
+  beforeEach(() => {
+    pulls = 0;
+    people = [PERSON];
+    // Not setTimeout: IndexedDB runs on it.
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'performance'],
+    });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (!url.startsWith('/api/sync'))
+        return Response.json({ error: { code: 'internal' } }, { status: 500 });
+      pulls++;
+      return Response.json({ ...page({}), people });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const start = async (path = '/profile') => {
+    const at = memoryLocation({ path });
+    const view = render(
+      withApp(
+        <Router hook={at.hook}>
+          <DataProvider user={{ id: 7 } as MeResponse}>
+            <p>ready</p>
+          </DataProvider>
+        </Router>,
+      ),
+    );
+    await screen.findByText('ready');
+    await open();
+    await waitFor(async () =>
+      expect(await db.get('kv', 'fullSyncAt')).toBeTruthy(),
+    );
+    expect(pulls).toBe(1);
+    return { ...view, go: (to: string) => act(() => at.navigate(to)) };
+  };
+  /** Time passes; what the timer reads from the database has landed. */
+  const pass = async (seconds: number) => {
+    await act(async () => {
+      vi.advanceTimersByTime(seconds * 1000);
+      await db.get('kv', 'people');
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  };
+
+  it('asks every 45 seconds, and no more once unmounted', async () => {
+    const { unmount } = await start();
+    await pass(44);
+    expect(pulls).toBe(1);
+    await pass(1);
+    expect(pulls).toBe(2);
+    await pass(45);
+    expect(pulls).toBe(3);
+    unmount();
+    await pass(200);
+    expect(pulls).toBe(3);
+  });
+
+  it.each<[string, () => unknown]>([
+    [
+      'in the background',
+      () =>
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'),
+    ],
+    [
+      'offline',
+      () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false),
+    ],
+    [
+      'while a new version takes over',
+      () => vi.spyOn(updater, 'updateApplied').mockReturnValue(true),
+    ],
+  ])('%s asks nothing, by time or by a move', async (_, stop) => {
+    const { go } = await start();
+    stop();
+    await pass(45);
+    go('/kitchen');
+    await pass(90);
+    expect(pulls).toBe(1);
+  });
+
+  it('without people only a move asks: the first connection is seen too', async () => {
+    people = [];
+    const { go } = await start();
+    await pass(90);
+    expect(pulls).toBe(1);
+    go('/settings/people');
+    await pass(0);
+    expect(pulls).toBe(2);
+  });
+
+  it('moves in a row and the timer share one pause of 10 seconds', async () => {
+    const { go } = await start('/');
+    go('/kitchen');
+    go('/');
+    await pass(9);
+    expect(pulls).toBe(1); // the start has just asked
+    await pass(30);
+    for (const to of ['/kitchen', '/', '/settings/people', '/kitchen']) go(to);
+    await pass(0);
+    expect(pulls).toBe(2);
+    await pass(6); // 45 s: the timer, 6 s after the moves
+    expect(pulls).toBe(2);
+    await pass(45);
+    expect(pulls).toBe(3);
+  });
+
+  it('coming back counts too', async () => {
+    const { go } = await start();
+    await pass(20);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    go('/kitchen');
+    await pass(0);
+    expect(pulls).toBe(2);
+  });
+
+  it.each([
+    ['/', true],
+    ['/kitchen', true],
+    ['/settings/people', true],
+    ['/settings/people/3', true],
+    ['/people/join', true],
+    ['/kitchen/people/3/12', true],
+    ['/kitchen/people/3/12/cook', true],
+    ['/kitchen/12', false],
+    ['/week', false],
+    ['/settings', false],
+  ])('opening %s asks: %s', async (to, asks) => {
+    const { go } = await start();
+    await pass(20);
+    go(to);
+    await pass(0);
+    expect(pulls).toBe(asks ? 2 : 1);
   });
 });

@@ -5,6 +5,7 @@ import {
   type Product,
 } from '@oct/shared';
 import { api, ApiError } from '../api/client';
+import { emitChange } from './changes';
 import { userIdOf, type Db } from './db';
 
 /** What the barcode field shows (OCT-313 §3): where it was found, or why Open Food Facts was not asked. */
@@ -51,4 +52,5 @@ export async function refreshMyProducts(db: Db) {
   });
   const tx = db.transaction('products', 'readwrite');
   await Promise.all([...products.map((p) => tx.store.put(p)), tx.done]);
+  if (products.length) emitChange();
 }
