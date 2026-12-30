@@ -6,12 +6,15 @@ import {
   inputItem,
   MEAL_ITEMS_MAX,
   SPLITS_PENDING_MAX,
+  splitHideSchema,
   splitInputSchema,
   splitItems,
   splitRecallSchema,
+  splitsRestoreSchema,
   type Split,
   type SplitInput,
   type SplitResult,
+  type SplitsRestoreResult,
   type SplitStatus,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
@@ -45,9 +48,10 @@ interface SplitRow {
   expires_at: number;
   restored_at: number | null;
   seen_at: number | null;
+  hidden_at: number | null;
 }
 
-/** An explicit list: the snapshot, the photo and user ids never leave the server. */
+/** An explicit list: of the snapshot only what was given, never the photo or user ids. */
 const toSplit = (r: SplitRow): Split => ({
   id: r.id,
   mealClientId: r.meal_client_id,
@@ -59,6 +63,14 @@ const toSplit = (r: SplitRow): Split => ({
   expiresAt: new Date(r.expires_at).toISOString(),
   restored: r.restored_at !== null,
   seen: r.seen_at !== null,
+  given: (r.items ? (JSON.parse(r.items) as SplitDish[]) : []).map(
+    ({ given: g }) => ({
+      name: g.name,
+      ...(g.source !== 'quick' && g.partOf && { partOfId: g.partOf.id }),
+      kcal: g.kcal,
+    }),
+  ),
+  hidden: r.hidden_at !== null,
 });
 
 /** The sender's offers with `rev` in `(since, upTo]`, by rev, for `/api/sync`. */
@@ -186,6 +198,19 @@ export function splitRoutes(deps: AppDeps) {
       status: split.status,
       restored: split.restored_at !== null,
     });
+
+  /** Restores a closed offer; call inside a transaction. */
+  const restoreClosed = (userId: number, id: number, now: number) => {
+    const split = findSplit(userId, String(id));
+    if (
+      split.status === 'pending' ||
+      split.status === 'accepted' ||
+      split.restored_at !== null ||
+      split.hidden_at !== null
+    )
+      throw closed(split);
+    restore(userId, split, now);
+  };
 
   return new Hono<AuthEnv>()
     .post(
@@ -319,18 +344,60 @@ export function splitRoutes(deps: AppDeps) {
       const now = Date.now();
       const { id } = findSplit(userId, c.req.param('id'));
       await closeOverdue(db, config.dataDir, id, now);
-      db.transaction(() => {
-        const split = findSplit(userId, String(id));
-        if (
-          split.status === 'pending' ||
-          split.status === 'accepted' ||
-          split.restored_at !== null
-        )
-          throw closed(split);
-        restore(userId, split, now);
-      })();
+      db.transaction(() => restoreClosed(userId, id, now))();
       return c.json(result(userId, findSplit(userId, String(id))));
     })
+    .post(
+      '/splits/restore',
+      requireUser,
+      validate('json', splitsRestoreSchema),
+      async (c) => {
+        const userId = c.var.user.id;
+        const now = Date.now();
+        // Newest first: an older snapshot knows the dish as it was before the newer split.
+        const ids = [...new Set(c.req.valid('json').ids)].sort((a, b) => b - a);
+        const read = () => ids.map((id) => findSplit(userId, String(id)));
+        const [clientId, ...others] = new Set(
+          read().map((s) => s.meal_client_id),
+        );
+        if (others.length)
+          throw new ApiError(400, 'validation_failed', [
+            { path: ['ids'], code: 'custom' },
+          ]);
+        for (const id of ids) await closeOverdue(db, config.dataDir, id, now);
+        db.transaction(() => {
+          for (const id of ids) restoreClosed(userId, id, now);
+        })();
+        const meal = findMeal(userId, clientId!);
+        return c.json({
+          splits: read().map(toSplit),
+          meal: meal ? readMeal(db, meal.id) : null,
+        } satisfies SplitsRestoreResult);
+      },
+    )
+    .post(
+      '/splits/:id/hide',
+      requireUser,
+      validate('json', splitHideSchema),
+      async (c) => {
+        const userId = c.var.user.id;
+        const now = Date.now();
+        const { id } = findSplit(userId, c.req.param('id'));
+        await closeOverdue(db, config.dataDir, id, now);
+        db.transaction(() => {
+          const split = findSplit(userId, String(id));
+          if (split.hidden_at !== null) return;
+          if (split.status === 'pending') throw closed(split);
+          if (c.req.valid('json').restore && split.restored_at === null)
+            restoreClosed(userId, id, now);
+          db.prepare(
+            `UPDATE splits SET hidden_at = @now, seen_at = COALESCE(seen_at, @now), items = NULL,
+               rev = @rev WHERE id = @id`,
+          ).run({ now, rev: bumpRev(db, userId), id });
+        })();
+        return c.json(result(userId, findSplit(userId, String(id))));
+      },
+    )
     .post('/splits/:id/seen', requireUser, async (c) => {
       const userId = c.var.user.id;
       const { id } = findSplit(userId, c.req.param('id'));

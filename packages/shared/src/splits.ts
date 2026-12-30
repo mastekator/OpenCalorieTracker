@@ -3,6 +3,7 @@ import type { IllustrationId } from './illustrations/dictionary.js';
 import type { Micros } from './micros/micros.js';
 import {
   mealInputSchema,
+  nameKey,
   partOfSchema,
   type Meal,
   type MealType,
@@ -45,6 +46,14 @@ export type SplitInput = z.infer<typeof splitInputSchema>;
 /** `POST /api/splits/:id/recall`; `restore` also brings the whole back. */
 export const splitRecallSchema = z.object({ restore: z.boolean() });
 
+/** `POST /api/splits/:id/hide`; `restore` first brings the whole back (ADR-0093 §4). */
+export const splitHideSchema = z.object({ restore: z.boolean() });
+
+/** `POST /api/splits/restore`: offers of one meal, all of them or none (ADR-0093 §1). */
+export const splitsRestoreSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(100),
+});
+
 /** `canceled`: the link or the recipient's account is gone. */
 export type SplitStatus =
   'pending' | 'accepted' | 'declined' | 'expired' | 'recalled' | 'canceled';
@@ -65,12 +74,59 @@ export interface Split {
   restored: boolean;
   /** The sender has dismissed the news that it was closed. */
   seen: boolean;
+  /** What was given, while it can come back; absent from an older server (ADR-0093 §2). */
+  given?: { name: string; partOfId?: string; kcal: number }[];
+  /** The sender has removed the row; absent from an older server. */
+  hidden?: boolean;
 }
 
 export interface SplitResult {
   split: Split;
   /** The sender's meal now; null when it is deleted. */
   meal: Meal | null;
+}
+
+export interface SplitsRestoreResult {
+  splits: Split[];
+  meal: Meal | null;
+}
+
+/**
+ * Offers to bring back before `dish` of the meal is split again (ADR-0093 §2): closed without an
+ * answer "yes", not restored, not removed, and about the same dish. `dish` is as in `SplitInput`.
+ */
+export function relatedSplits(
+  splits: readonly Split[],
+  meal: {
+    clientId: string;
+    items: readonly { name: string; partOf?: { id: string } | null }[];
+  },
+  dish: SplitInput['dish'],
+  now: number,
+): Split[] {
+  const partOfId = typeof dish === 'object' ? dish.partOfId : undefined;
+  const rows =
+    typeof dish === 'number'
+      ? meal.items.slice(dish, dish + 1)
+      : meal.items.filter((i) => i.partOf?.id === partOfId);
+  return splits.filter((s) => {
+    if (s.mealClientId !== meal.clientId || !s.given) return false;
+    if (s.restored || s.hidden || s.status === 'accepted') return false;
+    // Overdue but not closed by the server yet: it closes the offer when asked to restore it.
+    if (s.status === 'pending' && Date.parse(s.expiresAt) > now) return false;
+    return (
+      dish === undefined ||
+      s.given.some(
+        (g) =>
+          (partOfId !== undefined && g.partOfId === partOfId) ||
+          rows.some(
+            (r) =>
+              nameKey(r.name) === nameKey(g.name) &&
+              (!r.partOf || !g.partOfId || r.partOf.id === g.partOfId),
+          ),
+      )
+    );
+  });
 }
 
 /** `POST /api/offers/:id/accept`: the recipient's own day and time (ADR-0073 §4). */
