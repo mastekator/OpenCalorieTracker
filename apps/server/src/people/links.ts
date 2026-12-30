@@ -9,7 +9,7 @@ import {
 import { endFridgeAccess } from '../fridge/end.js';
 import { endRecipeAccess } from '../recipes/checks.js';
 import { ApiError } from '../http/errors.js';
-import { bumpPeople } from '../sync/rev.js';
+import { bumpPeople, bumpRev } from '../sync/rev.js';
 
 const SHARE_COLUMNS = {
   dishes: 'share_dishes',
@@ -169,6 +169,34 @@ export function removeLink(
 }
 
 /**
+ * Accepted meals matching `where` go to their owners' devices again. Only `rev`: an edit waiting
+ * to be sent must not become a conflict (ADR-0094 §5).
+ */
+function resendReceived(
+  db: Database,
+  where: string,
+  params: Record<string, number>,
+) {
+  const rows = db
+    .prepare(`SELECT id, user_id AS userId FROM meals WHERE ${where}`)
+    .all(params) as { id: number; userId: number }[];
+  const touch = db.prepare('UPDATE meals SET rev = ? WHERE id = ?');
+  for (const r of rows) touch.run(bumpRev(db, r.userId), r.id);
+}
+
+/** Two people are linked, maybe again: meals accepted from each other name the new link (ADR-0094 §4). */
+export const relinkReceived = (
+  db: Database,
+  userId: number,
+  personId: number,
+) =>
+  resendReceived(
+    db,
+    '(user_id = @userId AND from_user = @personId) OR (user_id = @personId AND from_user = @userId)',
+    { userId, personId },
+  );
+
+/**
  * Before a user is deleted, in the same transaction: the cascade alone tells the others nothing.
  * Returns the photos to remove, read before their rows cascade away.
  */
@@ -177,5 +205,10 @@ export function leavePeople(db: Database, userId: number): SplitPhoto[] {
     removeLink(db, userId, personId),
   );
   forgetRecipient(db, userId);
+  // By the sender, not by the links: the link may be long gone.
+  db.prepare('UPDATE meals SET from_name = NULL WHERE from_user = ?').run(
+    userId,
+  );
+  resendReceived(db, 'from_user = @userId', { userId });
   return photos;
 }

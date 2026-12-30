@@ -12,6 +12,10 @@ const tables = (db: ReturnType<typeof openDb>) =>
     .pluck()
     .all();
 
+/** Undoes 0100. */
+const DROP_MEAL_FROM =
+  'DROP INDEX meals_from_user; ALTER TABLE meals DROP COLUMN received; ALTER TABLE meals DROP COLUMN from_user; ALTER TABLE meals DROP COLUMN from_name;';
+
 /** Undoes 0098. */
 const DROP_ENTRY_PHOTO =
   'DROP INDEX drink_entries_photo; ALTER TABLE drink_entries DROP COLUMN photo_id; ALTER TABLE drink_entries DROP COLUMN photo_full;';
@@ -26,7 +30,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(98);
+    expect(db.pragma('user_version', { simple: true })).toBe(100);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -133,7 +137,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(98);
+    expect(db.pragma('user_version', { simple: true })).toBe(100);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -147,6 +151,7 @@ describe('migrate', () => {
       'ALTER TABLE ai_test_runs DROP COLUMN kind; ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 57');
     migrate(db);
     expect(
@@ -190,6 +195,7 @@ describe('migrate', () => {
       'DROP INDEX meal_items_part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_id; ALTER TABLE meal_items DROP COLUMN part_of_name; ALTER TABLE meal_items DROP COLUMN part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_illustration; ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 80');
     migrate(db);
     // 0087 counts the dishes as the owner's.
@@ -503,7 +509,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(98);
+    expect(db.pragma('user_version', { simple: true })).toBe(100);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -692,6 +698,7 @@ describe('migrate', () => {
     );
     dropCheckin(db);
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 61');
     db.prepare(
       "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0)",
@@ -708,6 +715,7 @@ describe('migrate', () => {
     db.exec('ALTER TABLE ai_test_runs DROP COLUMN kind');
     dropCheckin(db);
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 63');
     db.prepare(
       `INSERT INTO ai_test_runs (provider, model, status, app_version, prompt_version, started_at, photos)
@@ -726,6 +734,7 @@ describe('migrate', () => {
       'DROP TABLE recipe_checks; ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; DROP INDEX meal_items_part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_id; ALTER TABLE meal_items DROP COLUMN part_of_name; ALTER TABLE meal_items DROP COLUMN part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_illustration; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 77');
     db.exec(
       "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);" +
@@ -747,6 +756,7 @@ describe('migrate', () => {
       'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 78');
     db.exec(
       "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);" +
@@ -760,7 +770,13 @@ describe('migrate', () => {
     const before = read();
     migrate(db);
     expect(read()).toEqual({
-      meal: { ...before.meal, split: 0 },
+      meal: {
+        ...before.meal,
+        split: 0,
+        received: 0,
+        from_user: null,
+        from_name: null,
+      },
       item: {
         ...before.item,
         given_g: null,
@@ -779,6 +795,7 @@ describe('migrate', () => {
       'DROP TABLE recipe_checks; ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; DROP TABLE splits; DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev; ALTER TABLE meals DROP COLUMN split; DROP INDEX meal_items_part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_id; ALTER TABLE meal_items DROP COLUMN part_of_name; ALTER TABLE meal_items DROP COLUMN part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_illustration; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE ai_consents DROP COLUMN body; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 67');
     db.exec(
       "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);" +
@@ -786,7 +803,7 @@ describe('migrate', () => {
         "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
     );
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(98);
+    expect(db.pragma('user_version', { simple: true })).toBe(100);
     expect(
       db.prepare('SELECT composition FROM supplements').pluck().get(),
     ).toBeNull();
@@ -808,6 +825,7 @@ describe('migrate', () => {
       'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE people DROP COLUMN share_recipes; ALTER TABLE users DROP COLUMN recipes_rev; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from; ALTER TABLE recipes DROP COLUMN hidden; ALTER TABLE recipes DROP COLUMN share_rev',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 83');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at)
@@ -842,6 +860,7 @@ describe('migrate', () => {
       'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge; ALTER TABLE users DROP COLUMN fridge_rev; ALTER TABLE fridge_items DROP COLUMN fridge_rev; DROP TABLE client_ops; DROP INDEX recipes_copied_from; ALTER TABLE recipes DROP COLUMN copied_from',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 84');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
@@ -864,6 +883,7 @@ describe('migrate', () => {
       'ALTER TABLE checkin_explanations DROP COLUMN use_activity; ALTER TABLE reports DROP COLUMN use_activity; ALTER TABLE ai_consents DROP COLUMN activity; ALTER TABLE users DROP COLUMN report_activity; ALTER TABLE energy_days DROP COLUMN final; ALTER TABLE users DROP COLUMN fridge_ended; DROP INDEX cooks_fridge_cooked; ALTER TABLE cooks DROP COLUMN fridge_user_id; ALTER TABLE ready_dishes DROP COLUMN added_by; ALTER TABLE fridge_items DROP COLUMN added_by; ALTER TABLE people DROP COLUMN share_fridge',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 86');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at)
@@ -897,6 +917,7 @@ describe('migrate', () => {
       'DROP TABLE recipe_checks; ALTER TABLE people DROP COLUMN recipe_checks; DROP INDEX meal_items_part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_id; ALTER TABLE meal_items DROP COLUMN part_of_name; ALTER TABLE meal_items DROP COLUMN part_of_key; ALTER TABLE meal_items DROP COLUMN part_of_illustration;',
     );
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 93');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
@@ -923,6 +944,7 @@ describe('migrate', () => {
     migrate(db);
     db.exec('ALTER TABLE people DROP COLUMN recipe_checks');
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 95');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at)
@@ -942,6 +964,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(DROP_ENTRY_PHOTO);
+    db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 97');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
@@ -955,6 +978,55 @@ describe('migrate', () => {
         .raw()
         .all(),
     ).toEqual([[null, 0, 7]]);
+  });
+
+  it('marks the meals accepted before and sends them again, each with its own rev (0100)', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    db.exec(DROP_MEAL_FROM);
+    db.pragma('user_version = 99');
+    db.exec(
+      `INSERT INTO users (id, email, name, role, webauthn_user_id, created_at, sync_rev)
+         VALUES (1, 'a@b.c', 'Ann', 'user', x'01', 0, 3), (2, 'b@b.c', 'Bob', 'user', x'02', 0, 7),
+           (3, 'e@b.c', 'Eve', 'user', x'03', 0, 5);`,
+    );
+    const meal = db.prepare(
+      `INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, rev, edit_rev, created_at, updated_at)
+       VALUES (?, ?, ?, 0, 0, '1970-01-01', 'lunch', ?, ?, 0, 0)`,
+    );
+    meal.run(1, 2, 'accepted', 2, 2);
+    meal.run(2, 2, 'own', 3, 3);
+    meal.run(3, 2, 'declined', 4, 4);
+    meal.run(4, 2, 'twice', 7, 6);
+    // The same number in another diary is not the accepted meal.
+    meal.run(5, 3, 'accepted', 5, 5);
+    const split = db.prepare(
+      `INSERT INTO splits (client_id, from_user, to_user, meal_client_id, eaten_at, meal_type,
+         prev_day, parts, mine, was_split, after_rev, status, expires_at, created_at, rev)
+       VALUES (?, ?, 2, 'm', 0, 'lunch', 0, 2, 1, 0, 1, ?, 0, 0, 1)`,
+    );
+    split.run('accepted', 1, 'accepted');
+    split.run('declined', 1, 'declined');
+    split.run('twice', 1, 'accepted');
+    split.run('twice', 3, 'accepted');
+    migrate(db);
+    expect(
+      db
+        .prepare(
+          'SELECT id, received, from_user, from_name, rev, edit_rev FROM meals ORDER BY id',
+        )
+        .raw()
+        .all(),
+    ).toEqual([
+      [1, 1, 1, 'Ann', 8, 2],
+      [2, 0, null, null, 3, 3],
+      [3, 0, null, null, 4, 4],
+      [4, 1, 3, 'Eve', 9, 6],
+      [5, 0, null, null, 5, 5],
+    ]);
+    expect(
+      db.prepare('SELECT sync_rev FROM users ORDER BY id').pluck().all(),
+    ).toEqual([3, 9, 5]);
   });
 
   it('turns foreign keys back on when a migration fails', () => {
