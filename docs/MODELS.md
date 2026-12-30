@@ -21,6 +21,7 @@ The settings test and `check-model` print the same ready row: provider, model, p
 
 | Provider  | Model                 | Passed | Date       | Notes                                      |
 | --------- | --------------------- | ------ | ---------- | ------------------------------------------ |
+| anthropic | claude-haiku-5-5      | 13/26  | 2026-12-30 | 5.8 s/photo; OCT v0.9.1, prompt 30, set 11 |
 | anthropic | claude-sonnet-5-6     | 9/26   | 2026-12-29 | 6.3 s/photo; OCT v0.9.0, prompt 30, set 11 |
 | google    | gemini-3.5-flash-lite | 9/26   | 2026-12-29 | 4.1 s/photo; OCT v0.9.0, prompt 30, set 11 |
 | anthropic | claude-sonnet-5-6     | 8/22   | 2026-12-28 | 7.3 s/photo; OCT v0.9.0, prompt 30, set 9  |
