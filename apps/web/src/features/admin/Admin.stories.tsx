@@ -155,7 +155,12 @@ export const NewInviteDark: Story = { ...NewInvite, ...dark };
 
 const linkReady = () => (
   <LinkReadySheet
-    url="https://calories.example.com/invite#9f2c1d7a4b6e8f0a"
+    kind="invite"
+    link={{
+      id: 1,
+      url: 'https://calories.example.com/invite#9f2c1d7a4b6e8f0a',
+      expiresAt: now + 7 * DAY,
+    }}
     body="For maria@example.com. Valid for 7 days, until 22 Nov. Save it now — you won’t be able to see it again."
     onClose={() => {}}
   />
@@ -256,7 +261,12 @@ function LinkReadyLong({ recovery = false }: { recovery?: boolean }) {
   const date = formatDate(locale, Date.UTC(2027, 0, 6, 8));
   return (
     <LinkReadySheet
-      url="https://calories.a-long-subdomain.example.com/invite#9f2c1d7a4b6e8f0a9f2c1d7a4b6e8f0a"
+      kind={recovery ? 'recovery' : 'invite'}
+      link={{
+        id: 1,
+        url: 'https://calories.a-long-subdomain.example.com/invite#9f2c1d7a4b6e8f0a9f2c1d7a4b6e8f0a',
+        expiresAt: now + 7 * DAY,
+      }}
       body={
         recovery
           ? t('link_ready.recovery_body', { name: longUser.name!, date })

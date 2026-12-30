@@ -120,7 +120,8 @@ export function UserSheet({ user, onClose, onDelete }: SheetProps) {
   if (link)
     return (
       <LinkReadySheet
-        url={link.url}
+        kind="recovery"
+        link={link}
         body={t('link_ready.recovery_body', {
           name,
           date: formatDate(locale, link.expiresAt),

@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import type { AdminBlock, AdminUser, Invite, MeResponse } from '@oct/shared';
+import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -126,13 +127,153 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const link = (url: string) => ({
+  id: 1,
+  url,
+  expiresAt: new Date(2027, 0, 6, 14, 20).getTime(),
+});
+
+describe('the message of «Share» (OCT-1514)', () => {
+  const LONG = 'Alexandra '.repeat(8).trim().padEnd(80, 'a');
+  const WORD = 'a'.repeat(40);
+  const EN = 'January 6 at 2:20 PM';
+  const RU = '6 января в 14:20';
+  /** What the share menu gets, with plain spaces. */
+  async function shared(
+    kind: 'invite' | 'recovery',
+    name: string | null,
+    locale = 'en',
+  ) {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      share,
+      clipboard: { writeText },
+    });
+    await wrap(
+      <SessionContext
+        value={{
+          user: { ...admin, name },
+          refresh: async () => {},
+          signedIn: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <LinkReadySheet
+          kind={kind}
+          link={link('https://x.test/invite#t')}
+          body="For b"
+          onClose={() => {}}
+        />
+      </SessionContext>,
+    );
+    const ru = locale === 'ru';
+    fireEvent.click(
+      await screen.findByRole('button', { name: ru ? 'Поделиться' : 'Share' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: ru ? 'Скопировать' : 'Copy' }),
+    );
+    await act(async () => {});
+    const url = `https://x.test/invite${ru ? '?lang=ru' : ''}#t`;
+    expect(writeText).toHaveBeenCalledWith(url);
+    expect(screen.getByText(url)).toBeTruthy();
+    const data = share.mock.calls[0]![0];
+    expect(Object.keys(data)).toEqual(['text']);
+    const text = data.text!.replace(/[\u00a0\u202f]/g, ' ');
+    expect(text.match(/https?:/g)).toHaveLength(1);
+    expect(text).not.toContain(admin.email);
+    expect(text.endsWith(`\n\n${url}`)).toBe(true);
+    return text.slice(0, -url.length - 2);
+  }
+
+  it.each(['Admin', LONG, WORD, '{when} $& {code}'])(
+    'an invitation from %s',
+    async (name) => {
+      expect(await shared('invite', name)).toBe(
+        `${name} invites you to OpenCalorieTracker, a food diary that counts calories.
+
+Open the link and create your account.
+
+The link is just for you. It works once, until ${EN}.`,
+      );
+    },
+  );
+
+  it.each([null, '  '])('an invitation without a name: %j', async (name) => {
+    expect(await shared('invite', name)).toBe(
+      `You’re invited to OpenCalorieTracker, a food diary that counts calories.
+
+Open the link and create your account.
+
+The link is just for you. It works once, until ${EN}.`,
+    );
+  });
+
+  it('recovery, with and without a name', async () => {
+    const rest = `
+
+Open it and set up a new way to sign in. Your diary and settings stay intact.
+
+Don’t forward this message: anyone with the link can get into your account. It works once, until ${EN}.`;
+    expect(await shared('recovery', 'Admin')).toBe(
+      `Admin is sending you a link to restore access to OpenCalorieTracker.${rest}`,
+    );
+    cleanup();
+    expect(await shared('recovery', null)).toBe(
+      `Here’s a link to restore your access to OpenCalorieTracker.${rest}`,
+    );
+  });
+
+  it('in Russian', async () => {
+    const invite = `
+
+Откройте ссылку и создайте аккаунт.
+
+Ссылка только для вас. Она сработает один раз, до ${RU}.`;
+    const recovery = `
+
+Откройте её и задайте новый способ входа. Дневник и настройки сохранятся.
+
+Не пересылайте это сообщение: по ссылке можно войти в ваш аккаунт. Она сработает один раз, до ${RU}.`;
+    for (const [kind, name, text] of [
+      [
+        'invite',
+        'Максим',
+        `Максим приглашает вас в OpenCalorieTracker, дневник питания с подсчётом калорий.${invite}`,
+      ],
+      [
+        'invite',
+        null,
+        `Вас приглашают в OpenCalorieTracker, дневник питания с подсчётом калорий.${invite}`,
+      ],
+      [
+        'recovery',
+        'Максим',
+        `Максим отправляет вам ссылку, чтобы вернуть доступ к OpenCalorieTracker.${recovery}`,
+      ],
+      [
+        'recovery',
+        null,
+        `Это ссылка, чтобы вернуть доступ к OpenCalorieTracker.${recovery}`,
+      ],
+    ] as const) {
+      expect(await shared(kind, name, 'ru')).toBe(text);
+      cleanup();
+    }
+  });
+});
+
 describe('LinkReadySheet in the app (OCT-1501)', () => {
   const show = async () => {
     native.on = true;
     const onClose = vi.fn();
     await wrap(
       <LinkReadySheet
-        url="https://x.test/i#t"
+        kind="invite"
+        link={link('https://x.test/i#t')}
         body="For b"
         onClose={onClose}
       />,
@@ -140,7 +281,9 @@ describe('LinkReadySheet in the app (OCT-1501)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
     await act(async () => {});
     expect(native.shareText).toHaveBeenCalledWith({
-      url: 'https://x.test/i#t',
+      text: expect.stringMatching(
+        /^You’re invited to .*\n\nhttps:\/\/x\.test\/i#t$/s,
+      ),
     });
     return onClose;
   };
@@ -188,7 +331,8 @@ describe('LinkReadySheet without navigator.share', () => {
     const onClose = vi.fn();
     await wrap(
       <LinkReadySheet
-        url="https://x.test/invite#t"
+        kind="invite"
+        link={link('https://x.test/invite#t')}
         body="For b"
         onClose={onClose}
       />,

@@ -165,17 +165,23 @@ export function NameSheet({
 /** The code and the link, once; closing before the link is out asks first. */
 export function InviteReadySheet({
   invite,
+  myName,
   onClose,
 }: {
   invite: NewPeopleInvite;
+  myName: string;
   onClose: () => void;
 }) {
   const { t } = useT();
   const validUntil = useValidUntil();
   const [confirm, setConfirm] = useState(false);
   // The address the app is open at: the server does not know its own (ADR-0072 §2).
-  const url = `${NATIVE ? serverUrl() : location.origin}${JOIN_PATH}#${invite.code}`;
-  const { canShare, linkRef, saved, manual, share, copy } = useLinkShare(url);
+  const { url, canShare, linkRef, saved, manual, share, copy } = useLinkShare(
+    `${NATIVE ? serverUrl() : location.origin}${JOIN_PATH}#${invite.code}`,
+    invite.expiresAt,
+    (when) =>
+      t('link_message.people', { name: myName, code: invite.code, when }),
+  );
 
   return (
     <>

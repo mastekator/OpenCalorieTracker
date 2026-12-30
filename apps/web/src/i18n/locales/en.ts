@@ -1268,6 +1268,19 @@ export const en = {
     remove_ok: 'Remove',
     removed: 'Connection removed',
   },
+  // What «Share» sends; the link goes after it.
+  link_message: {
+    people:
+      '{name} invites you to connect on OpenCalorieTracker, so you can split dishes and share a fridge.\n\nOpen the link and sign in to your account. Or enter this code in the app: {code}\n\nThe invitation is for one person and works until {when}.',
+    invite:
+      '{name} invites you to OpenCalorieTracker, a food diary that counts calories.\n\nOpen the link and create your account.\n\nThe link is just for you. It works once, until {when}.',
+    invite_no_name:
+      'You’re invited to OpenCalorieTracker, a food diary that counts calories.\n\nOpen the link and create your account.\n\nThe link is just for you. It works once, until {when}.',
+    recovery:
+      '{name} is sending you a link to restore access to OpenCalorieTracker.\n\nOpen it and set up a new way to sign in. Your diary and settings stay intact.\n\nDon’t forward this message: anyone with the link can get into your account. It works once, until {when}.',
+    recovery_no_name:
+      'Here’s a link to restore your access to OpenCalorieTracker.\n\nOpen it and set up a new way to sign in. Your diary and settings stay intact.\n\nDon’t forward this message: anyone with the link can get into your account. It works once, until {when}.',
+  },
   link_ready: {
     title: 'Link ready',
     invite_body:
