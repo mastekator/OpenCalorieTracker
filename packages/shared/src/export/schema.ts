@@ -118,6 +118,8 @@ export const octExportDrinkEntrySchema = z.object({
   // A broken value drops only the micros, not the entry (as for dishes).
   micros: microsSchema.optional().catch(undefined),
   barcode: z.string().min(1).optional(),
+  /** Path inside the ZIP, only when photos were exported; entries logged from one shot share it. */
+  photo: z.string().min(1).optional(),
 });
 export type OctExportDrinkEntry = z.infer<typeof octExportDrinkEntrySchema>;
 
@@ -252,6 +254,7 @@ export const DRINKS_CSV_HEADER = [
   'protein_g',
   'fat_g',
   'carbs_g',
+  'photo',
 ] as const;
 
 /** `supplements.csv`: the whole list; `dose` is the amount per intake. */

@@ -16,6 +16,7 @@ import { hashPassword } from '../auth/password.js';
 import { migrate } from '../db/migrate.js';
 import { serverToday } from '../profile/routes.js';
 import { setCookie, testApp } from '../test/app.js';
+import { sweepPhotos } from '../photos/sweep.js';
 import { bumpRev } from './rev.js';
 
 const PASSWORD = 'Correct-horse-battery-9';
@@ -580,6 +581,9 @@ describe('GET /api/sync', () => {
     // A device that has everything.
     const before = total + 1;
     expect((await t.sync(before)).drinks).toBeUndefined();
+    t.db.exec(
+      'DROP INDEX drink_entries_photo; ALTER TABLE drink_entries DROP COLUMN photo_id; ALTER TABLE drink_entries DROP COLUMN photo_full',
+    );
     t.db.pragma('user_version = 96');
     migrate(t.db);
 
@@ -599,6 +603,25 @@ describe('GET /api/sync', () => {
       [userId, before + total],
       [userId + 1, 2],
     ]);
+  });
+
+  it('sends a dropped full photo of drink entries again (ADR-0091 §3)', async () => {
+    const t = await setup();
+    const photoId = 'p'.repeat(22);
+    for (let i = 0; i < 2; i++)
+      await t.call(t.cookie, 'POST', '/drink-entries', entry());
+    // Taken in January, 30 days are long over.
+    t.db
+      .prepare('UPDATE drink_entries SET photo_id = ?, photo_full = 1')
+      .run(photoId);
+    const { rev, drinkEntries } = await t.sync(0);
+    expect(drinkEntries!.map((e) => e.photo)).toEqual(
+      Array(2).fill({ id: photoId, full: true }),
+    );
+    await sweepPhotos(t.db, dirs.at(-1)!, Date.now());
+    expect((await t.sync(rev)).drinkEntries!.map((e) => e.photo)).toEqual(
+      Array(2).fill({ id: photoId, full: false }),
+    );
   });
 
   it('a page can end on drink entries', async () => {

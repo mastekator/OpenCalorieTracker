@@ -23,6 +23,7 @@ import {
 } from '../drinks/routes.js';
 import { toItem, type FridgeRow } from '../fridge/routes.js';
 import { photoPath, type PhotoSize } from '../photos/store.js';
+import { expiredDrinkPhotos } from '../photos/sweep.js';
 import { readProfile } from '../profile/norm.js';
 import {
   toDose,
@@ -179,6 +180,10 @@ export async function planExport(
       .all(params) as { date: string; activeKcal: number; final: number }[]
   ).map((e) => ({ ...e, final: e.final === 1 }));
   // `deleted: undefined` drops the key from the JSON.
+  // The whole group decides, entries outside the period too (ADR-0091 §3).
+  const expiredShots = new Set(
+    expiredDrinkPhotos(db, now.getTime(), userId).map((p) => p.photoId),
+  );
   const drinkEntries = (
     db
       .prepare(
@@ -186,12 +191,25 @@ export async function planExport(
          WHERE user_id = @userId AND deleted = 0 AND ${inPeriod('date')} ORDER BY date, taken_at, id`,
       )
       .all(params) as EntryRow[]
-  ).map((r) => ({
-    ...toDrinkEntry(r),
-    deleted: undefined,
-    healthId: undefined,
-    healthEdited: undefined,
-  }));
+  ).map((r) => {
+    const { photo, ...e } = toDrinkEntry(r);
+    const entry: Omit<typeof e, 'deleted'> & {
+      deleted?: undefined;
+      photo?: string;
+    } = {
+      ...e,
+      deleted: undefined,
+      healthId: undefined,
+      healthEdited: undefined,
+    };
+    if (photo)
+      withPhoto.push({
+        meal: entry,
+        id: photo.id,
+        full: photo.full && !expiredShots.has(photo.id),
+      });
+    return entry;
+  });
   // Own drinks and goals are settings, exported whole: a period's first-day goal may come from an earlier row.
   const drinks = (
     db
@@ -257,7 +275,7 @@ export async function planExport(
   });
 
   // Counted even without photos=1, so the screen can warn before the switch is on.
-  const photos: ZipEntry[] = [];
+  const photos = new Map<string, ZipEntry>();
   for (const { meal, id, full } of withPhoto) {
     const sizes: PhotoSize[] = full ? ['full', 'preview'] : ['preview'];
     for (const size of sizes) {
@@ -266,7 +284,8 @@ export async function planExport(
       if (!path || !st) continue;
       const name = `photos/${id}.${size === 'full' ? 'jpg' : 'webp'}`;
       if (q.photos === '1') meal.photo = name;
-      photos.push({
+      // By name: drink entries of one shot share the file.
+      photos.set(name, {
         name,
         size: st.size,
         data: () => createReadStream(path),
@@ -381,6 +400,7 @@ export async function planExport(
                 e.proteinG,
                 e.fatG,
                 e.carbsG,
+                e.photo ?? '',
               ]),
             )
             .join(''),
@@ -435,7 +455,7 @@ export async function planExport(
       ...drinkEntries.map((e) => e.date),
     ]).size,
     dishes,
-    photos: photos.length,
+    photos: photos.size,
   };
   if (q.format === 'json' && q.photos === '0')
     return {
@@ -450,7 +470,7 @@ export async function planExport(
       size: data.length,
       data: () => [data],
     })),
-    ...(q.photos === '1' ? photos : []),
+    ...(q.photos === '1' ? photos.values() : []),
   ];
   return { ...counts, bytes: zipSize(entries), entries };
 }

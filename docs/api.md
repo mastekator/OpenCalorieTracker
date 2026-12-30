@@ -269,7 +269,7 @@ standard MCP hints, so the client asks the user before anything that changes or 
 | Tool           | Arguments                                                                     | Returns                                     |
 | -------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
 | `edit_meal`    | `id` (the meal's `clientId`), `rev`, and `date`, `time`, `mealType`, `dishes` | `before` and `after`; the photo stays       |
-| `edit_drink`   | `id`, `rev` (from `get_day` water), and `volume`, `drinkKey`, `time`          | `before` and `after`                        |
+| `edit_drink`   | `id`, `rev` (from `get_day` water), and `volume`, `drinkKey`, `time`          | `before` and `after`; the photo stays       |
 | `save_recipe`  | with `id` and `rev` (from `find_recipes`): an edit                            | `before` and `after`                        |
 | `delete_entry` | `kind` (`meal`, `drink`, `supplement`, `weight`), `id`                        | `deleted: true` and the whole deleted entry |
 
