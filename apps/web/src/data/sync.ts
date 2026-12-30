@@ -57,7 +57,8 @@ async function pullPages(db: Db) {
     });
     await apply(db, page, { fullStart: first, fullDone: full && !page.more });
     first = false;
-    emitChange();
+    // Nothing new: the screens are not re-read, an open app asks every 45 seconds. Each change moves `rev`.
+    if (full || page.rev !== since) emitChange();
     if (!page.more) {
       void pullShared(db); // in the background: a saved meal does not wait for it
       return;

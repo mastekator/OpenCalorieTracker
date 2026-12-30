@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useLocation } from 'wouter';
 import {
   recipeCheckState,
   hasDiet,
@@ -91,6 +92,7 @@ import { refreshMyProducts } from './products';
 import { cacheReports, cachedReports } from './reports';
 import {
   dropSharedItem,
+  loadEnded,
   loadFailed,
   readFridge,
   readRecipe,
@@ -104,6 +106,14 @@ import { streaks } from './streaks';
 import { pull, pullFresh } from './sync';
 import { photoIds, prefetchThumbs } from './thumbs';
 import { useDeviceAi } from './deviceAi';
+
+/** While the app is open, what other people change comes by itself (OCT-1523). */
+const REFRESH_MS = 45_000;
+/** Between two such requests, the timer and the moves between screens together. */
+const REFRESH_GAP_MS = 10_000;
+/** Screens with what others share: Today, Kitchen, another person's recipe, People and a person. */
+const REFRESH_PATHS =
+  /^\/(kitchen(\/people\/.+)?|settings\/people(\/[^/]+)?|people\/join)?$/;
 
 /** Exported for stories: a stub database shows queue states without IndexedDB. */
 export const DataContext = createContext<Db | null>(null);
@@ -124,6 +134,8 @@ export function DataProvider({
   const { t, locale, setLocale } = useT();
   const synced = useRef<(count: number) => void>(() => {});
   synced.current = (count) => toast({ text: t('sync.sent', { count }) });
+  const [path] = useLocation();
+  const askedAt = useRef(-Infinity);
   const gone = useRef(() => {});
   gone.current = () => toast({ text: t('water.drink_gone') });
 
@@ -137,13 +149,15 @@ export function DataProvider({
       open = d;
       await d.put('kv', user, 'me');
       if (closed) return; // unmounted meanwhile: the cleanup closed it
+      askedAt.current = performance.now(); // flush() below
       setDb(d);
       // Send the queue when the app comes back (ADR-0011 §4); the network coming back is below.
       // Not while a new version takes over: its reload sends the queue (updateApplied).
-      const onVisible = () =>
-        document.visibilityState === 'visible' &&
-        !updateApplied() &&
+      const onVisible = () => {
+        if (document.visibilityState !== 'visible' || updateApplied()) return;
+        askedAt.current = performance.now();
         void flush(d).catch(() => {});
+      };
       document.addEventListener('visibilitychange', onVisible);
       let stopMirror = () => {};
       unlisten = () => {
@@ -179,6 +193,23 @@ export function DataProvider({
       open?.close();
     };
   }, [user]);
+
+  // Only reads: flush() here would step over the growing pause between its retries.
+  useEffect(() => {
+    if (!db || !REFRESH_PATHS.test(path)) return;
+    refresh(db, askedAt);
+  }, [db, path]);
+  useEffect(() => {
+    if (!db) return;
+    const timer = setInterval(() => {
+      void db.get('kv', 'people').then(
+        (people) =>
+          (people as Person[] | undefined)?.length && refresh(db, askedAt),
+        () => {}, // closed by a user switch
+      );
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [db]);
 
   // OCT-595 E-3: the drink of a queued entry was deleted, so the entry is dropped.
   useEffect(() => {
@@ -231,6 +262,19 @@ export function DataProvider({
 
   if (!db) return null;
   return <DataContext value={db}>{children}</DataContext>;
+}
+
+/** Pulls when the app is on screen and online, unless it has just asked. */
+function refresh(db: Db, askedAt: { current: number }) {
+  if (
+    document.visibilityState !== 'visible' ||
+    !navigator.onLine ||
+    updateApplied() ||
+    performance.now() - askedAt.current < REFRESH_GAP_MS
+  )
+    return;
+  askedAt.current = performance.now();
+  void pull(db).catch(() => {}); // the next one tries again
 }
 
 /**
@@ -791,7 +835,7 @@ export const useOtherRecipe = (personId: number, id: number) =>
       loading: people
         ? !!person?.sharesWithMe.recipes &&
           cursors[personId] === undefined &&
-          !loadFailed(db, personId)
+          !loadEnded(db, personId)
         : !(await db.get('kv', 'fullSyncAt')),
     };
   });

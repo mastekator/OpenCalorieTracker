@@ -50,7 +50,7 @@ import {
   dropChecks,
   followLatest,
   mergeAward,
-  pull,
+  pullFresh,
   settingsQueued,
   weighingsQueued,
 } from './sync';
@@ -1142,7 +1142,7 @@ async function send(db: Db, s: State): Promise<boolean> {
     }
     emitChange();
   }
-  await pull(db);
+  await pullFresh(db); // a timed pull may be on its way with what was before the queue
   return true;
 }
 

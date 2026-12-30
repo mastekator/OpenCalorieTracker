@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,6 +13,7 @@ import {
   calculateNorm,
   waterGoalOn,
   type MeResponse,
+  type Person,
   type ProfileRequest,
   type ProfileResponse,
   type WaterGoal,
@@ -20,6 +22,7 @@ import { SessionContext } from '../../app/SessionContext';
 import { DataProvider, useAiStatus } from '../../data/DataContext';
 import { setDeviceAi } from '../../data/deviceAi';
 import { openUserDb } from '../../data/db';
+import { pull } from '../../data/sync';
 import { clearLocal } from '../../data/user';
 import { localToday } from '../diary/day';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -535,6 +538,62 @@ describe('ProfileScreen, body composition in the chat (ADR-0071 §2)', () => {
       ),
     );
     db.close();
+  });
+});
+
+describe('ProfileScreen in an open app (OCT-1523)', () => {
+  it('what another person changed does not reset what is being typed', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    let people: Person[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (!url.startsWith('/api/sync')) throw new TypeError('no server');
+      const since = Number(url.split('=')[1]);
+      return Response.json({
+        rev: since + 1,
+        more: false,
+        meals: [],
+        deletedMealClientIds: [],
+        people,
+        offers: [],
+        ...(since === 0 && { profile: PROFILE }),
+      });
+    });
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <DataProvider user={USER}>
+              <ProfileScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    const height = await screen.findByDisplayValue('180');
+    fireEvent.change(height, { target: { value: '175' } });
+    people = [
+      {
+        id: 1,
+        name: 'Sasha',
+        shares: { dishes: true },
+        sharesWithMe: { dishes: true },
+        lastSharedAt: null,
+      },
+    ];
+    const db = await openUserDb(USER.id);
+    await act(() => pull(db));
+    expect(await db.get('kv', 'people')).toEqual(people);
+    db.close();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(height.isConnected).toBe(true);
+    expect((height as HTMLInputElement).value).toBe('175');
   });
 });
 
