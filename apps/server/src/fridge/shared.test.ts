@@ -1373,6 +1373,100 @@ describe('ending the access', () => {
     });
     expect(await ended(t)).toBeNull();
   });
+
+  describe('opened again: the message goes by itself (ADR-0082)', () => {
+    const nothing = { items: 0, dishes: 0 };
+    /** Carl opens or closes his fridge to Bob; they are linked on the first call. */
+    const carls = async (t: T) => {
+      const link = t.db
+        .prepare(
+          'INSERT INTO people (user_id, person_id, created_at) VALUES (?, ?, 0) RETURNING id',
+        )
+        .pluck();
+      const id = link.get(t.carl.id, t.bob.id) as number;
+      link.get(t.bob.id, t.carl.id);
+      return (shareFridge: boolean) =>
+        t.carl.call('PATCH', `/people/${id}`, { shareFridge });
+    };
+
+    it('comes with a usual sync; a repeat changes nothing', async () => {
+      const t = await setup();
+      await turnOff(t);
+      const { rev, settings } = await t.bob.sync();
+      // Exactly: whose fridge it was is not told.
+      expect(settings!.fridgeEnded).toEqual(nothing);
+      await turnOn(t);
+      const page = await t.bob.sync(rev);
+      expect(page.settings!.fridgeEnded).toBeNull();
+      expect(
+        page.people!.find((p) => p.id === t.ids.bobToAnn)!.sharesWithMe.fridge,
+      ).toBe(true);
+      await turnOn(t);
+      expect((await t.bob.sync()).rev).toBe(page.rev);
+    });
+
+    it('stays when it lists copies', async () => {
+      const t = await setup();
+      await t.add(t.bob, milk(), t.q);
+      await turnOff(t);
+      await turnOn(t);
+      expect(await ended(t)).toEqual({ items: 1, dishes: 0 });
+      await t.bob.call('PATCH', '/account/settings', { fridgeEnded: null });
+      expect(await ended(t)).toBeNull();
+    });
+
+    it('stays when another person opens theirs, goes when everyone it is about did', async () => {
+      const t = await setup();
+      const carl = await carls(t);
+      await turnOff(t);
+      await carl(true);
+      expect(await ended(t)).toEqual(nothing);
+      await carl(false);
+      await turnOn(t);
+      const { rev, settings } = await t.bob.sync();
+      expect(settings!.fridgeEnded).toEqual(nothing);
+      await carl(true);
+      expect((await t.bob.sync(rev)).settings!.fridgeEnded).toBeNull();
+    });
+
+    it('two endings by one person need one opening', async () => {
+      const t = await setup();
+      await turnOff(t);
+      // Past the route, so the first message is still there at the second ending.
+      t.share(true);
+      await turnOff(t);
+      await turnOn(t);
+      expect(await ended(t)).toBeNull();
+    });
+
+    it('goes after the link was removed and made again', async () => {
+      const t = await setup();
+      await unlink(t);
+      expect(await ended(t)).toEqual(nothing);
+      const link = t.db
+        .prepare(
+          'INSERT INTO people (user_id, person_id, created_at) VALUES (?, ?, 0) RETURNING id',
+        )
+        .pluck();
+      const id = link.get(t.ann.id, t.bob.id) as number;
+      link.get(t.bob.id, t.ann.id);
+      await t.ann.call('PATCH', `/people/${id}`, { shareFridge: true });
+      expect(await ended(t)).toBeNull();
+    });
+
+    it('a message from before the update stays, also with a new ending over it', async () => {
+      const t = await setup();
+      t.share(false);
+      t.db
+        .prepare('UPDATE users SET fridge_ended = ? WHERE id = ?')
+        .run(JSON.stringify(nothing), t.bob.id);
+      await turnOn(t);
+      expect(await ended(t)).toEqual(nothing);
+      await turnOff(t);
+      await turnOn(t);
+      expect(await ended(t)).toEqual(nothing);
+    });
+  });
 });
 
 describe('moving one’s own fridge to a shared one', () => {

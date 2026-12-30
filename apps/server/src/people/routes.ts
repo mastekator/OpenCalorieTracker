@@ -16,7 +16,7 @@ import {
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
-import { endFridgeAccess } from '../fridge/end.js';
+import { clearFridgeEnded, endFridgeAccess } from '../fridge/end.js';
 import { readSharedFridge } from '../fridge/shared.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -277,6 +277,7 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
               .run({ id, on: +recipeChecks }).changes > 0;
           if (shareRecipes === false) endRecipeAccess(db, userId, personId);
           if (shareFridge === false) endFridgeAccess(db, userId, personId);
+          if (shareFridge) clearFridgeEnded(db, userId, personId);
           // A repeat tells the other side nothing.
           if (changes || answered) bumpPeople(db, userId);
           // Nor does "not now".

@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file.
 
 - Android: Back in a window opened over a sheet closes only that window, so unsaved changes in the sheet stay
 - An open app shows by itself what another person changed: recipes and a fridge opened or closed, a part of a dish sent to you. Before, it had to be hidden and opened again
+- «The shared fridge is closed» goes by itself when the same person opens the fridge again. With copied food in it, it stays until «Got it»
 
 ## 0.9.1 — 2026-12-30
 
