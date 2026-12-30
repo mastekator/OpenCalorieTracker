@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { CreatedLinkResponse, LinkKind } from '@oct/shared';
+import { useUserName } from '../../app/SessionContext';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -7,16 +9,25 @@ import { useLinkShare } from '../../ui/useLinkShare';
 import './admin.css';
 
 type Props = {
-  url: string;
+  kind: LinkKind;
+  link: CreatedLinkResponse;
   /** Who the link is for and until when (link_ready.invite_body / recovery_body). */
   body: string;
   onClose: () => void;
 };
 
 /** 4.3 Link ready (OCT-13 §7): the only time the link is shown; closing before it is saved asks first. */
-export function LinkReadySheet({ url, body, onClose }: Props) {
+export function LinkReadySheet({ kind, link, body, onClose }: Props) {
   const { t } = useT();
-  const { canShare, linkRef, saved, manual, share, copy } = useLinkShare(url);
+  const name = useUserName();
+  const { url, canShare, linkRef, saved, manual, share, copy } = useLinkShare(
+    link.url,
+    link.expiresAt,
+    (when) =>
+      name
+        ? t(`link_message.${kind}`, { name, when })
+        : t(`link_message.${kind}_no_name`, { when }),
+  );
   const [confirm, setConfirm] = useState(false);
 
   return (

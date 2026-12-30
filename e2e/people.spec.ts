@@ -58,6 +58,93 @@ test('two people connect by a link through the sign-in, then one removes the con
   await other.close();
 });
 
+test('shared links open with their preview language, the code stays in the browser (OCT-1514)', async ({
+  page: anna,
+  browser,
+}) => {
+  await anna.addInitScript(() => {
+    const sent: ShareData[] = [];
+    Object.assign(window, { sent });
+    Object.defineProperty(navigator, 'share', {
+      value: async (data: ShareData) => void sent.push(data),
+    });
+    // Copying fails: the sheet shows the link itself.
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+  });
+  await register(anna, 'ru');
+  const word = 'a'.repeat(40);
+  expect(
+    (
+      await anna.request.put('/api/account/name', { data: { name: word } })
+    ).ok(),
+  ).toBe(true);
+  await anna.setViewportSize({ width: 320, height: 640 });
+  await anna.goto('/settings/people');
+  await anna.getByRole('button', { name: 'Добавить человека' }).click();
+  await anna.getByRole('button', { name: /^Пригласить/ }).click();
+  await anna.getByRole('button', { name: 'Поделиться ссылкой' }).click();
+  await anna.getByRole('button', { name: 'Скопировать ссылку' }).click();
+  const [data] = await anna.evaluate(
+    () => (window as unknown as { sent: ShareData[] }).sent,
+  );
+  expect(Object.keys(data!)).toEqual(['text']);
+  expect(data!.text).toContain(`${word} приглашает вас`);
+  const people = data!.text!.split('\n').pop()!;
+  expect(people).toMatch(/^http.*\/people\/join\?lang=ru#[A-Z2-9-]{9}$/);
+  await expect(anna.getByText(people)).toBeVisible();
+  expect(
+    await anna.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll('dialog *')]
+        .filter((el) => el.scrollWidth > el.clientWidth && el.clientWidth)
+        .filter((el) => getComputedStyle(el).overflowX !== 'visible')
+        .map((el) => el.className),
+    ),
+  ).toEqual([]);
+
+  // The two links of the admin, as the app sends them in Russian.
+  const guest = await browser.newContext();
+  const page = await guest.newPage();
+  const user = await register(page);
+  await login(page, ADMIN.email);
+  const post = async (path: string, body = {}) => {
+    const res = await page.request.post(path, { data: body });
+    expect(res.ok()).toBe(true);
+    return ((await res.json()) as { url: string }).url.replace(
+      '#',
+      '?lang=ru#',
+    );
+  };
+  const invite = await post('/api/admin/invites', {
+    email: `link-${randomUUID()}@example.com`,
+  });
+  const users = (await (await page.request.get('/api/admin/users')).json()) as {
+    id: number;
+    email: string;
+  }[];
+  const { id } = users.find((u) => u.email === user)!;
+  const recovery = await post(`/api/admin/users/${id}/recovery-link`);
+  await guest.clearCookies();
+
+  const seen: string[] = [];
+  page.on('request', (r) => {
+    seen.push(r.url());
+  });
+  for (const [link, ready] of [
+    [people, page.getByLabel('Email')],
+    [invite, page.getByRole('heading', { name: /invited/ })],
+    [recovery, page.getByRole('heading', { name: /access/i })],
+  ] as const) {
+    // As a messenger reads it: a later visit of a browser gets the page from the service worker.
+    const html = await (await page.request.get(link)).text();
+    expect(html).toContain('Дневник питания');
+    await page.goto(link);
+    await expect(ready).toBeVisible();
+    const code = link.split('#')[1]!;
+    expect(seen.filter((u) => u.includes(code))).toEqual([]);
+  }
+  await guest.close();
+});
+
 test('a part of a meal goes to a person: undone, withdrawn, declined and brought back (OCT-1262)', async ({
   page: anna,
   browser,
