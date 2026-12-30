@@ -34,7 +34,11 @@ import {
 } from '../ai/check.js';
 import { readExpected, TEST_PHOTOS_DIR } from '../ai/model-test/compare.js';
 import { readCheckinCases } from '../ai/model-test/checkin-cases.js';
-import { modelsMdRow, reportMarkdown } from '../ai/model-test/format.js';
+import {
+  modelsMdRow,
+  reportCasesMarkdown,
+  reportMarkdown,
+} from '../ai/model-test/format.js';
 import {
   readReportCases,
   REPORT_CASES_SET,
@@ -116,10 +120,11 @@ function testRun(r: TestRunRow, currentSet: number): AiTestRun {
       : null,
     photos,
   };
-  // The MODELS.md row and the report are about photos.
-  return r.status === 'done' && r.kind === 'photos'
+  if (r.status !== 'done') return run;
+  // docs/MODELS.md compares photo results only.
+  return r.kind === 'photos'
     ? { ...run, modelsMdRow: modelsMdRow(run), report: reportMarkdown(run) }
-    : run;
+    : { ...run, report: reportCasesMarkdown(run) };
 }
 
 /** Provider, model, key and address; the key compared decrypted. */

@@ -100,6 +100,7 @@ describe('Model comparison', () => {
       ],
       'GET /api/admin/ai/tests/2': {
         ...summary(2, { kind: 'report', passed: 6, total: 7 }),
+        report: '## Model test',
         photos: [
           {
             file: 'low-intake',
@@ -129,6 +130,7 @@ describe('Model comparison', () => {
     expect(
       await within(row('model-2')).findByText('number 900 not in the input'),
     ).toBeTruthy();
+    expect(within(row('model-2')).getByText('Copy full report')).toBeTruthy();
     expect(
       within(row('model-2')).queryByText('Copy row for MODELS.md'),
     ).toBeNull();

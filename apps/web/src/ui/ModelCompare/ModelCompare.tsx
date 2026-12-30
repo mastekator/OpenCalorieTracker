@@ -174,25 +174,24 @@ export function ModelCompare({
                 {open && (
                   <div id={`compare-${r.id}`} className="compare__details">
                     <div className="compare__buttons">
-                      {/* MODELS.md and the report are about photos. */}
-                      {done && !report && (
-                        <>
-                          <Button
-                            variant="tonal"
-                            small
-                            onClick={() => onCopy(r.id, 'row')}
-                          >
-                            <Copy aria-hidden="true" />
-                            {t('ai.test.copy_row')}
-                          </Button>
-                          <Button
-                            variant="plain"
-                            small
-                            onClick={() => onCopy(r.id, 'report')}
-                          >
-                            {t('ai.test.copy_report')}
-                          </Button>
-                        </>
+                      {openRun?.id === r.id && openRun.modelsMdRow && (
+                        <Button
+                          variant="tonal"
+                          small
+                          onClick={() => onCopy(r.id, 'row')}
+                        >
+                          <Copy aria-hidden="true" />
+                          {t('ai.test.copy_row')}
+                        </Button>
+                      )}
+                      {openRun?.id === r.id && openRun.report && (
+                        <Button
+                          variant="plain"
+                          small
+                          onClick={() => onCopy(r.id, 'report')}
+                        >
+                          {t('ai.test.copy_report')}
+                        </Button>
                       )}
                       <span className="compare__delete">
                         <Button

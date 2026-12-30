@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { modelsMdRow, reportMarkdown, type ModelTestRun } from './format.js';
+import {
+  modelsMdRow,
+  reportCasesMarkdown,
+  reportMarkdown,
+  type ModelTestRun,
+} from './format.js';
 
 const run: ModelTestRun = {
   provider: 'google',
@@ -24,7 +29,8 @@ const run: ModelTestRun = {
       file: 'chair.jpg',
       expected: '(none)',
       ms: 4900,
-      result: 'error ai_invalid_response | x',
+      got: 'Chair | x',
+      result: 'error ai_invalid_response',
     },
   ],
 };
@@ -50,7 +56,7 @@ describe('reportMarkdown', () => {
     const md = reportMarkdown(run);
     expect(md).toContain('- Tokens: 12000 in, 900 out');
     expect(md).toContain(
-      '| chair.jpg | (none) |  |  |  | 4.9 s | error ai_invalid_response \\| x |',
+      '| chair.jpg | (none) | Chair \\| x |  |  | 4.9 s | error ai_invalid_response |',
     );
     expect(md.endsWith(modelsMdRow(run))).toBe(true);
     expect(md).not.toContain('Cost');
@@ -61,5 +67,52 @@ describe('reportMarkdown', () => {
     expect(reportMarkdown(run, { asked: 1, of: 2 })).toContain(
       '- Passed: 8/9\n- Questions: 1/2\n',
     );
+  });
+});
+
+describe('ADR-0089 §4', () => {
+  const raw = {
+    file: 'week',
+    expected: '',
+    ms: 2000,
+    result: 'error connect ECONNREFUSED 192.168.1.20:11434',
+  };
+
+  it('writes the report cases without a MODELS.md row', () => {
+    const md = reportCasesMarkdown({
+      ...run,
+      photos: [
+        { file: 'month', expected: '', ms: 4000, result: 'ok' },
+        { file: 'checkin:a', expected: '', result: 'weight text; a | b' },
+        raw,
+      ],
+    });
+    expect(md).toBe(
+      [
+        '## Model test: google gemini-3.5-flash-lite',
+        '',
+        '- Passed: 1/3',
+        '- Date: 2026-11-17 (UTC)',
+        '- Speed: 3.0 s/report',
+        '- Tokens: 12000 in, 900 out',
+        '- OCT v0.2.0, prompt 1, set 2',
+        '',
+        '| Case | Time | Result |',
+        '| ---- | ---- | ------ |',
+        '| month | 4.0 s | ok |',
+        '| checkin:a |  | weight text; a \\| b |',
+        '| week | 2.0 s | error provider_error |',
+      ].join('\n'),
+    );
+  });
+
+  it('never copies the raw text of a provider error, which may hold an address', () => {
+    for (const md of [
+      reportMarkdown({ ...run, photos: [raw] }),
+      reportCasesMarkdown({ ...run, photos: [raw] }),
+    ]) {
+      expect(md).toContain('error provider_error');
+      expect(md).not.toContain('192.168');
+    }
   });
 });

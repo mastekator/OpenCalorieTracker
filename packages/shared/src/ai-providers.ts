@@ -341,6 +341,8 @@ export const aiTestPhotoSchema = z.object({
   file: z.string(),
   expected: z.string(),
   got: z.string().optional(),
+  /** The items of `got` one by one: a name may hold a comma. Older runs have none (ADR-0089 §2). */
+  gotNames: z.array(z.string()).optional(),
   kcal: z.number().optional(),
   levels: z.string().optional(),
   /** Questions the model asked about the dishes. */
@@ -389,7 +391,7 @@ export const aiTestRunSummarySchema = z.object({
 });
 export type AiTestRunSummary = z.infer<typeof aiTestRunSummarySchema>;
 
-/** GET /api/admin/ai/tests/:id; modelsMdRow and report only when done (ADR-0019 §5). */
+/** GET /api/admin/ai/tests/:id; report only when done (ADR-0019 §5), modelsMdRow only for photos (ADR-0089 §4). */
 export const aiTestRunSchema = aiTestRunSummarySchema.extend({
   photos: z.array(aiTestPhotoSchema),
   modelsMdRow: z.string().optional(),

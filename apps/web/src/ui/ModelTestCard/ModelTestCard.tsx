@@ -17,7 +17,10 @@ import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
 import { ProgressBar } from '../ProgressBar/ProgressBar';
 import { ReportCaseList } from '../ReportCaseList/ReportCaseList';
-import { TestPhotoList } from '../TestPhotoList/TestPhotoList';
+import {
+  isProviderFailure,
+  TestPhotoList,
+} from '../TestPhotoList/TestPhotoList';
 import './ModelTestCard.css';
 import { SEP } from '../../i18n/translate';
 
@@ -238,6 +241,10 @@ export function ModelTestCard({
     t('ai.test.versions', { app: run.appVersion, prompt: run.promptVersion }),
   ].filter(Boolean);
   const stopped = status === 'stopped';
+  // A report case keeps its error as text: a failure cannot be told from a bad answer.
+  const failures = report
+    ? 0
+    : run.photos.filter((p) => isProviderFailure(p.result)).length;
 
   return (
     <section className="model-test">
@@ -264,14 +271,21 @@ export function ModelTestCard({
           <span>{t('ai.test.passed_word')}</span>
         </p>
         <p className="model-test__metrics">{metrics.join(SEP)}</p>
+        {failures > 0 && (
+          <p className="model-test__meta">
+            {t('ai.test.provider_failures', { count: failures })}
+          </p>
+        )}
         <p className="model-test__meta">{meta.join(SEP)}</p>
       </div>
-      {/* Only a complete run makes a MODELS.md row or a report (ADR-0019 §1). */}
-      {status === 'done' && run.modelsMdRow && (
+      {/* Only a complete run makes a report, and a photo one a MODELS.md row (ADR-0019 §1, ADR-0089 §4). */}
+      {run.report && (
         <div className="model-test__actions">
-          <Button variant="tonal" onClick={() => onCopy('row')}>
-            {t('ai.test.copy_row')}
-          </Button>
+          {run.modelsMdRow && (
+            <Button variant="tonal" onClick={() => onCopy('row')}>
+              {t('ai.test.copy_row')}
+            </Button>
+          )}
           <Button variant="plain" onClick={() => onCopy('report')}>
             <Copy aria-hidden="true" />
             {t('ai.test.copy_report')}

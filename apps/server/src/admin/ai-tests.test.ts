@@ -127,6 +127,8 @@ describe('model test', () => {
     );
     expect(run.photos[0]!.result).toBe(run.photos[0]!.problems!.join('; '));
     expect(run.modelsMdRow).toBeUndefined();
+    expect(run.report).toContain(`| ${cases[0]!.name} | `);
+    expect(run.report).not.toContain('MODELS.md');
     const [row] = (await (await t.req('GET', '/tests')).json()) as AiTestRun[];
     expect(row).toMatchObject({ id, kind: 'report' });
 
@@ -281,6 +283,7 @@ describe('model test', () => {
       });
       const results = run.photos.map((p) => p.result);
       expect(results.slice(0, before).join()).not.toMatch(/error|not_run/);
+      expect(run.report).toBeUndefined();
       expect(results[before]).toBe('error quota_exceeded');
       expect(results.slice(before + 1)).toEqual(
         Array(run.total - before - 1).fill('not_run'),
@@ -291,12 +294,14 @@ describe('model test', () => {
   it('goes on after a timeout or a bad answer on one photo', async () => {
     const t = await setup();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const model = mockModel(apiError(500), ...every());
+    // Each of the first two photos fails all its three tries (ADR-0089 §3).
+    const down = () => apiError(500);
+    const model = mockModel(down(), down(), down(), ...every());
     const generate = model.doGenerate;
     let calls = 0;
     // The second photo hangs until the 60 s timeout aborts it.
     model.doGenerate = (opts) =>
-      ++calls === 2
+      ++calls > 3 && calls <= 6
         ? new Promise((_, reject) =>
             opts.abortSignal!.addEventListener('abort', () =>
               reject(opts.abortSignal!.reason),
@@ -305,8 +310,12 @@ describe('model test', () => {
         : generate(opts);
     vi.mocked(createModel).mockResolvedValue(model);
     const id = await t.startId();
-    await vi.waitFor(() => expect(calls).toBe(2));
-    await vi.advanceTimersByTimeAsync(60_000);
+    for (let n = 1; n <= 6; n++) {
+      await vi.waitFor(() => expect(calls).toBe(n));
+      // The 60 s timeout of a hung call, then the 6 s pause.
+      if (n > 3) await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(6000);
+    }
     const run = await t.finished(id);
     expect(run.status).toBe('done');
     expect(run.photos.slice(0, 2).map((p) => p.result)).toEqual([
@@ -341,7 +350,8 @@ describe('model test', () => {
     const t = await setup();
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const model = mockModel(...Array.from({ length: 99 }, () => meal));
+    // Enough for every run: an empty answer counts as an outage and waits to try again.
+    const model = mockModel(...Array.from({ length: 11 * N }, () => meal));
     const generate = model.doGenerate;
     model.doGenerate = async (opts) => {
       await gate;

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 import {
+  ANSWER_PHOTOS,
   RUNNING_PHOTOS,
   SET2_PHOTOS,
   STOPPED_PHOTOS,
@@ -32,3 +34,19 @@ export const StoppedDark: Story = { ...Stopped, ...dark };
 /** Set 2: every reason in a red line, counts and kcal/100 g in «Expected»; the worst case wraps on a phone. */
 export const Reasons: Story = { args: { photos: SET2_PHOTOS } };
 export const ReasonsDark: Story = { ...Reasons, ...dark };
+/** No server here, so every photo is the «not loaded» tile; a name with a comma, a provider failure, a bad answer and long names at 320 px. */
+export const Answers: Story = {
+  args: { photos: ANSWER_PHOTOS },
+  decorators: [(Story) => <div style={{ maxWidth: 280 }}>{Story()}</div>],
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('.test-photos__thumb--none svg'),
+      ).toHaveLength(ANSWER_PHOTOS.length),
+    );
+    await expect(canvas.getByText('Egg, raw × 3')).toBeVisible();
+    const list = canvasElement.querySelector('.test-photos')!;
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+export const AnswersDark: Story = { ...Answers, ...dark };

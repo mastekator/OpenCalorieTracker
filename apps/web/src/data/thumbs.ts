@@ -66,11 +66,11 @@ export const BROKEN_SRC = 'data:,';
 
 /**
  * The app build's photo (ADR-0048 §1, §3): from `thumbs-v1`, else a Bearer fetch of the saved
- * server; everything but `size=full`, offers and photos of other people's recipes is kept for offline, as the SW keeps it in the web build.
+ * server; everything but `size=full`, offers, photos of other people's recipes and the model test's is kept for offline, as the SW keeps it in the web build.
  */
 async function nativePhoto(path: string, signal?: AbortSignal) {
   const cache =
-    /^\/api\/people\/|size=full$|offer=1$/.test(path) ||
+    /^\/api\/(people|admin)\/|size=full$|offer=1$/.test(path) ||
     typeof caches === 'undefined'
       ? undefined
       : await caches.open(THUMBS_CACHE);
@@ -100,6 +100,12 @@ export function usePhotoSrc(
   // NATIVE is a build constant: the hook order never changes, other builds drop the branch.
   if (!NATIVE) return url;
   return useNativePhotoSrc(url);
+}
+
+/** `usePhotoSrc` for a server photo that is not the diary's, by its path; leaving stops the request. */
+export function usePathSrc(path: string) {
+  if (!NATIVE) return path;
+  return useNativePhotoSrc(path, true);
 }
 
 /**

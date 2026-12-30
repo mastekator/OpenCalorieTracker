@@ -9,6 +9,7 @@ import {
   screenSides,
 } from '../../../.storybook/largeText';
 import {
+  ANSWER_PHOTOS,
   RUNNING_PHOTOS,
   STOPPED_PHOTOS,
   TEST_PHOTOS,
@@ -93,6 +94,15 @@ export const RunningDark: Story = { ...Running, ...dark };
 /** 4.3 Result with both copy buttons. */
 export const Done: Story = { args: { run: done } };
 export const DoneDark: Story = { ...Done, ...dark };
+/** ADR-0089 §3: how many photos the provider failed; a bad answer is not one of them. */
+export const ProviderFailures: Story = {
+  args: { run: { ...done, passed: 2, total: 4, photos: ANSWER_PHOTOS } },
+};
+export const ProviderFailuresDark: Story = { ...ProviderFailures, ...dark };
+export const ProviderFailuresRu: Story = {
+  ...ProviderFailures,
+  globals: { locale: 'ru' },
+};
 /** OpenRouter: the cost instead of a dash. */
 export const WithCost: Story = {
   args: { run: { ...done, provider: 'openrouter', costUsd: 0.011 } },
@@ -179,7 +189,6 @@ const reportDone: AiTestRun = {
   msPerPhoto: 14000,
   photos: REPORT_CASES,
   modelsMdRow: undefined,
-  report: undefined,
 };
 const reports = {
   kind: 'report' as const,
@@ -209,11 +218,16 @@ export const ReportRunning: Story = {
   args: {
     ...reports,
     kindPicker: <KindPicker disabled />,
-    run: { ...reportDone, status: 'running', photos: RUNNING_CASES },
+    run: {
+      ...reportDone,
+      status: 'running',
+      photos: RUNNING_CASES,
+      report: undefined,
+    },
   },
 };
 export const ReportRunningDark: Story = { ...ReportRunning, ...dark };
-/** Cases with the server's problem lines; no MODELS.md buttons. */
+/** Cases with the server's problem lines; «Copy full report» without the MODELS.md row. */
 export const ReportDone: Story = { args: { ...reports, run: reportDone } };
 export const ReportDoneDark: Story = { ...ReportDone, ...dark };
 export const ReportDoneRu: Story = { ...ReportDone, globals: { locale: 'ru' } };
@@ -227,6 +241,7 @@ export const ReportStopped: Story = {
       stopReason: 'quota_exceeded',
       passed: 1,
       photos: STOPPED_CASES,
+      report: undefined,
     },
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],

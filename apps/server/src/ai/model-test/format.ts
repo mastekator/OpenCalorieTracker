@@ -24,11 +24,11 @@ export interface ModelTestRun {
 const passed = (run: ModelTestRun) =>
   run.photos.filter((p) => p.result === 'ok').length;
 
-function secondsPerPhoto(run: ModelTestRun) {
+function secondsPer(run: ModelTestRun, unit: 'photo' | 'report') {
   const ms = run.photos.flatMap((p) => (p.ms === undefined ? [] : [p.ms]));
   if (!ms.length) return '—';
   const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
-  return `${(avg / 1000).toFixed(1)} s/photo`;
+  return `${(avg / 1000).toFixed(1)} s/${unit}`;
 }
 
 const date = (run: ModelTestRun) =>
@@ -43,12 +43,24 @@ const cell = (v: string | number | undefined) =>
 
 /** The docs/MODELS.md row, the same from check-model and the admin screen (AC-2.2). */
 export function modelsMdRow(run: ModelTestRun) {
-  return `| ${cell(run.provider)} | ${cell(run.model)} | ${passed(run)}/${run.photos.length} | ${date(run)} | ${secondsPerPhoto(run)}; ${versions(run)} |`;
+  return `| ${cell(run.provider)} | ${cell(run.model)} | ${passed(run)}/${run.photos.length} | ${date(run)} | ${secondsPer(run, 'photo')}; ${versions(run)} |`;
 }
 
-/** Markdown report of a run for an issue or a PR: English, no key or address (AC-2.11). */
-export function reportMarkdown(
+const seconds = (p: ModelTestPhoto) =>
+  p.ms === undefined ? undefined : `${(p.ms / 1000).toFixed(1)} s`;
+
+// An error without a code is the provider's raw text, which may name a home server's address (ADR-0089 §4).
+const resultText = ({ result }: ModelTestPhoto) =>
+  result.startsWith('error ') && !/^error [a-z_]+$/.test(result)
+    ? 'error provider_error'
+    : result;
+
+const row = (cells: (string | number | undefined)[]) =>
+  `| ${cells.map(cell).join(' | ')} |`;
+
+function head(
   run: ModelTestRun,
+  unit: 'photo' | 'report',
   questions?: { asked: number; of: number },
 ) {
   const tokens =
@@ -61,30 +73,47 @@ export function reportMarkdown(
     `- Passed: ${passed(run)}/${run.photos.length}`,
     ...(questions ? [`- Questions: ${questions.asked}/${questions.of}`] : []),
     `- Date: ${date(run)} (UTC)`,
-    `- Speed: ${secondsPerPhoto(run)}`,
+    `- Speed: ${secondsPer(run, unit)}`,
     `- Tokens: ${tokens}`,
     ...(run.costUsd == null ? [] : [`- Cost: $${run.costUsd.toFixed(4)}`]),
     `- ${versions(run)}`,
     '',
+  ];
+}
+
+/** Markdown report of a run for an issue or a PR: English, no key or address (AC-2.11). */
+export function reportMarkdown(
+  run: ModelTestRun,
+  questions?: { asked: number; of: number },
+) {
+  return [
+    ...head(run, 'photo', questions),
     '| Photo | Expected | Got | kcal | Confidence | Time | Result |',
     '| ----- | -------- | --- | ---- | ---------- | ---- | ------ |',
-    ...run.photos.map((p) => {
-      const time =
-        p.ms === undefined ? undefined : `${(p.ms / 1000).toFixed(1)} s`;
-      const cells = [
+    ...run.photos.map((p) =>
+      row([
         p.file,
         p.expected,
         p.got,
         p.kcal,
         p.levels,
-        time,
-        p.result,
-      ];
-      return `| ${cells.map(cell).join(' | ')} |`;
-    }),
+        seconds(p),
+        resultText(p),
+      ]),
+    ),
     '',
     'Row for docs/MODELS.md:',
     '',
     modelsMdRow(run),
+  ].join('\n');
+}
+
+/** The same for a run of the report cases, which has no docs/MODELS.md row (ADR-0089 §4). */
+export function reportCasesMarkdown(run: ModelTestRun) {
+  return [
+    ...head(run, 'report'),
+    '| Case | Time | Result |',
+    '| ---- | ---- | ------ |',
+    ...run.photos.map((p) => row([p.file, seconds(p), resultText(p)])),
   ].join('\n');
 }

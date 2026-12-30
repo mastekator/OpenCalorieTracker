@@ -153,7 +153,7 @@ export const OldSetDesktopDark: Story = {
   ...OldSet,
   globals: { ...desktop, theme: 'dark' },
 };
-/** Report runs: «time per report», the cases in an opened row, no MODELS.md; 320 px. */
+/** Report runs: «time per report», the cases in an opened row, the report to copy but no MODELS.md row; 320 px. */
 const REPORT_RUNS = [
   run(10, { kind: 'report', passed: 5, total: 7, msPerPhoto: 14000 }),
   run(9, {
@@ -171,7 +171,7 @@ export const Reports: Story = {
     kind: 'report',
     runs: REPORT_RUNS,
     openId: 10,
-    openRun: { ...REPORT_RUNS[0]!, photos: REPORT_CASES },
+    openRun: { ...REPORT_RUNS[0]!, photos: REPORT_CASES, report: '|' },
   },
   decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };

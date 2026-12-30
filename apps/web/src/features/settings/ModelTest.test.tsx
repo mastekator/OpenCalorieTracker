@@ -214,6 +214,26 @@ describe('Model test', () => {
     expect(screen.queryByText('Copy full report')).toBeNull();
   });
 
+  it('counts the provider failures, a bad answer aside', async () => {
+    const run = runOf({
+      total: 4,
+      photos: [
+        'ok',
+        'error ai_unavailable',
+        'error ai_quota_exceeded',
+        'error ai_invalid_response',
+      ].map((result) => ({ ...photo(result), file: `${result}.jpg` })),
+    });
+    serve({
+      'GET /api/admin/ai/tests': [run],
+      'GET /api/admin/ai/tests/7': run,
+    });
+    await mount();
+    expect(await screen.findByText('Provider failures: 2')).toBeTruthy();
+    expect(screen.getAllByText('Provider error')).toHaveLength(2);
+    expect(screen.getByText('No usable answer')).toBeTruthy();
+  });
+
   it('without the clipboard the row opens in a sheet, selected', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
     serve({
@@ -412,6 +432,29 @@ describe('Model test: fallback target', () => {
       expect(screen.getByText('number 1840 not in the input')).toBeTruthy();
       expect(screen.getByText('weight text')).toBeTruthy();
       expect(screen.queryByRole('button', { name: /MODELS\.md/ })).toBeNull();
+    });
+
+    it('a complete run copies its report and has no MODELS.md row (ADR-0089 §4)', async () => {
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      const run = reportRun({
+        report: '## Model test',
+        photos: [
+          { file: 'week', expected: '', result: 'error ai_unavailable' },
+        ],
+      });
+      serve({
+        'GET /api/admin/ai/tests': [run],
+        'GET /api/admin/ai/tests/8': run,
+      });
+      await mount();
+      fireEvent.click(await screen.findByRole('radio', { name: 'Reports' }));
+      fireEvent.click(await screen.findByText('Copy full report'));
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith('## Model test'),
+      );
+      expect(screen.queryByText('Copy row for MODELS.md')).toBeNull();
+      expect(screen.queryByText(/Provider failures/)).toBeNull();
     });
 
     it('no report model: the photo model, «same as photos»', async () => {
