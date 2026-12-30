@@ -47,6 +47,11 @@
   field-sizing: content;
 }
 
+/* The example is read whole: the four lines are for typed text (OCT-1542). */
+.refine__input:placeholder-shown {
+  max-height: none;
+}
+
 .refine__input::placeholder {
   color: var(--color-text-secondary);
 }
