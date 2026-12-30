@@ -286,7 +286,11 @@ function People() {
         />
       )}
       {step?.kind === 'ready' && (
-        <InviteReadySheet invite={step.invite} onClose={() => setStep(null)} />
+        <InviteReadySheet
+          invite={step.invite}
+          myName={myName ?? ''}
+          onClose={() => setStep(null)}
+        />
       )}
       {step?.kind === 'connect' && (
         <ConnectSheet

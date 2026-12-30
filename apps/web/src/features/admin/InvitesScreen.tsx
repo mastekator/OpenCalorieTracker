@@ -141,7 +141,8 @@ export function InvitesScreen() {
       )}
       {link && (
         <LinkReadySheet
-          url={link.url}
+          kind="invite"
+          link={link}
           body={t('link_ready.invite_body', {
             email: link.email,
             date: date(link.expiresAt),

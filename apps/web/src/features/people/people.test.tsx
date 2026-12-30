@@ -26,6 +26,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { JOIN_CODE_KEY } from './joinCode';
 import { FRIDGE, READY_LEFT } from '../kitchen/fixtures';
 import { PeopleDemo, PeopleScreen } from './PeopleScreen';
+import { InviteReadySheet } from './PeopleSheets';
 import { PersonScreen } from './PersonScreen';
 
 const USER = 41;
@@ -219,6 +220,57 @@ describe('PeopleScreen: inviting', () => {
     );
   });
 
+  it.each([
+    [
+      'en',
+      'Alex',
+      '',
+      `Alex invites you to connect on OpenCalorieTracker, so you can split dishes and share a fridge.
+
+Open the link and sign in to your account. Or enter this code in the app: ${CODE}
+
+The invitation is for one person and works until January 6 at 2:20 PM.`,
+    ],
+    [
+      'ru',
+      '{code} $&',
+      '?lang=ru',
+      `{code} $& приглашает вас связаться в OpenCalorieTracker. Так можно делить блюда и вести общий холодильник.
+
+Откройте ссылку и войдите в свой аккаунт. Или введите код в приложении: ${CODE}
+
+Приглашение для одного человека, действует до 6 января в 14:20.`,
+    ],
+  ])(
+    'shares a message with the link last (%s)',
+    async (lang, name, q, text) => {
+      localStorage.setItem(LOCALE_STORAGE_KEY, lang);
+      const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+      vi.stubGlobal('navigator', { ...navigator, onLine: true, share });
+      render(
+        <I18nProvider>
+          <ToastProvider>
+            <InviteReadySheet
+              invite={{
+                id: 1,
+                code: CODE,
+                expiresAt: new Date(2027, 0, 6, 14, 20).toISOString(),
+              }}
+              myName={name}
+              onClose={() => {}}
+            />
+          </ToastProvider>
+        </I18nProvider>,
+      );
+      await click(/^(Share link|Поделиться ссылкой)$/);
+      const data = share.mock.calls[0]![0];
+      expect(Object.keys(data)).toEqual(['text']);
+      expect(data.text!.replace(/[\u00a0\u202f]/g, ' ')).toBe(
+        `${text}\n\n${location.origin}/people/join${q}#${CODE}`,
+      );
+    },
+  );
+
   it('asks for a name first when the account has none', async () => {
     await openEmpty({ ...me, name: null });
     await click('Add a person');
@@ -355,10 +407,15 @@ describe('PeopleScreen: a code typed by hand', () => {
     });
   });
 
-  it('takes the code out of a pasted link', async () => {
+  it.each([
+    ['link', ''],
+    ['message', 'Anna invites you. Or enter this code: AAAA-BBBB '],
+  ])('takes the code out of a pasted %s', async (_, before) => {
     serve(answers(() => Response.json({ name: 'Anna' })));
     await openEmpty();
-    await typeCode(`https://food.example.com/people/join#${CODE}`);
+    await typeCode(
+      `${before}https://food.example.com/people/join?lang=ru#${CODE}`,
+    );
     await screen.findByRole('dialog', { name: 'Connect?' });
     expect(sent('/api/people/invites/check')[0]!.body).toEqual({ code: CODE });
   });

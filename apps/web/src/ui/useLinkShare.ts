@@ -4,9 +4,19 @@ import { NATIVE } from '../native/flag';
 import { nativeShareText } from '../native/share';
 import { useToast } from './Toast/Toast';
 
-/** «Share» and «Copy» for a link shown once; the element with the link takes `linkRef`. */
-export function useLinkShare(url: string) {
-  const { t } = useT();
+/**
+ * «Share» and «Copy» for a link shown once; the element with the link takes `linkRef`.
+ * «Share» sends the message with the link, «Copy» the link alone.
+ */
+export function useLinkShare(
+  link: string,
+  expiresAt: number | string,
+  /** `when`: an exact date and time; «tomorrow» would be wrong when read a day later. */
+  message: (when: string) => string,
+) {
+  const { t, locale } = useT();
+  // The server shows the link's preview in this language; the app itself does not read it.
+  const url = locale === 'ru' ? link.replace('#', '?lang=ru#') : link;
   const toast = useToast();
   const linkRef = useRef<HTMLParagraphElement>(null);
   /** The link has left the sheet: closing needs no question. */
@@ -24,10 +34,19 @@ export function useLinkShare(url: string) {
   }, [failed]);
 
   async function share() {
+    const when = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'long',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(expiresAt));
+    // One string: with a separate `url` iOS copies the text without the link, and Android glues
+    // them with a space. The link goes last: messengers keep it clickable and build the preview.
+    const data = { text: `${message(when)}\n\n${url}` };
     try {
       if (NATIVE) {
-        if (!(await nativeShareText({ url }))) return;
-      } else await navigator.share({ url });
+        if (!(await nativeShareText(data))) return;
+      } else await navigator.share(data);
       setSaved(true);
     } catch {
       // Cancelled (AbortError) or refused: the link is not out yet.
@@ -47,6 +66,8 @@ export function useLinkShare(url: string) {
   }
 
   return {
+    /** The link to show: the one that is sent and copied. */
+    url,
     // The app always has the system share menu.
     canShare: NATIVE || typeof navigator.share === 'function',
     linkRef,

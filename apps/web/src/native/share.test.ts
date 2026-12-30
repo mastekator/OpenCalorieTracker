@@ -66,16 +66,11 @@ it('a failure goes to the caller; the copy goes', async () => {
   expect(fs.rmdir).toHaveBeenCalledTimes(2);
 });
 
-it('sends a link or a text without touching the files', async () => {
+it('sends a text without touching the files', async () => {
   vi.stubEnv('MODE', 'native');
   share.mockResolvedValue({ activityType: 'com.example.chat' });
-  for (const message of [
-    { url: 'https://x.test/join#c' },
-    { text: 'Report' },
-  ]) {
-    expect(await nativeShareText(message)).toBe(true);
-    expect(share).toHaveBeenLastCalledWith(message);
-  }
+  expect(await nativeShareText({ text: 'Report' })).toBe(true);
+  expect(share).toHaveBeenLastCalledWith({ text: 'Report' });
   expect(fs.rmdir).not.toHaveBeenCalled();
   expect(fs.writeFile).not.toHaveBeenCalled();
 });
