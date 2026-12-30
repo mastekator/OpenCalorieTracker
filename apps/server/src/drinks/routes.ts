@@ -28,7 +28,12 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
-import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
+import {
+  photoPath,
+  photoTaken,
+  removePhoto,
+  type PhotoSize,
+} from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
 import {
   labelChanged,
@@ -78,6 +83,8 @@ export interface EntryRow {
   carbs_g: number;
   micros: string | null;
   barcode: string | null;
+  photo_id: string | null;
+  photo_full: 0 | 1;
   health_id: string | null;
   health_edited: 0 | 1;
   deleted: 0 | 1;
@@ -114,6 +121,7 @@ export const toDrinkEntry = (r: EntryRow): DrinkEntry => ({
   carbsG: r.carbs_g,
   ...(r.micros !== null && { micros: JSON.parse(r.micros) as Micros }),
   ...(r.barcode !== null && { barcode: r.barcode }),
+  photo: r.photo_id ? { id: r.photo_id, full: r.photo_full === 1 } : null,
   ...(r.health_id !== null && {
     healthId: r.health_id,
     healthEdited: r.health_edited === 1,
@@ -156,7 +164,7 @@ const drinkCols = (d: DrinkInput) =>
   ] as const;
 
 /** Drink lookups and entry writes shared by the routes and MCP (ADR-0062 §5). */
-export function drinkStore(db: Database) {
+export function drinkStore({ db, config }: Pick<AppDeps, 'db' | 'config'>) {
   const findDrink = (userId: number, id: string) =>
     db
       .prepare('SELECT * FROM drinks WHERE id = ? AND user_id = ?')
@@ -216,25 +224,71 @@ export function drinkStore(db: Database) {
     .prepare("SELECT 1 FROM food_products WHERE code = ? AND status = 'found'")
     .pluck();
 
-  /** Logs an entry; a replay of the same clientId gets the one it already made. */
+  /**
+   * The photo an entry is logged with (ADR-0091 §2). Entries of one shot share it; a meal's, a
+   * recipe's, an own drink's or an offer's → 409. Call inside the write's transaction.
+   */
+  const photoTerms = (userId: number, photoId: string) => {
+    const shared = db
+      .prepare(
+        'SELECT photo_full FROM drink_entries WHERE user_id = ? AND photo_id = ?',
+      )
+      .pluck()
+      .get(userId, photoId) as 0 | 1 | undefined;
+    if (shared !== undefined) return { full: shared, dropFull: false };
+    if (photoTaken(db, photoId, null)) throw new ApiError(409, 'photo_in_use');
+    const days = db
+      .prepare('SELECT photo_retention_days FROM users WHERE id = ?')
+      .pluck()
+      .get(userId) as number | null;
+    return { full: +(days !== 0), dropFull: days === 0 };
+  };
+
+  /** Removes files after the commit; the entry is saved already, so a failure is left to the sweep. */
+  const removeEntryPhoto = async (
+    userId: number,
+    photoId: string | null,
+    sizes?: readonly PhotoSize[],
+  ) => {
+    if (photoId)
+      await removePhoto(config.dataDir, userId, photoId, sizes).catch((err) =>
+        console.error(`[photos] removal failed: ${(err as Error).message}`),
+      );
+  };
+
+  /**
+   * Logs an entry; a replay of the same clientId gets the one it already made. With `dropFull` the
+   * caller removes that photo's full file after the commit.
+   */
   const addDrinkEntry = (
     userId: number,
     input: DrinkEntryInput,
     mcpKey?: string,
   ) => {
     const existing = findEntry(userId, input.clientId);
-    if (existing) return { entry: toDrinkEntry(existing), created: false };
+    if (existing)
+      return { entry: toDrinkEntry(existing), created: false, dropFull: null };
     checkDate(input.date);
     const snap: DrinkSnapshot =
       'drinkKey' in input
         ? snapshotOf(userId, input.drinkKey, input.ml, input.snapshot)
         : { ...input.photo, ml: input.ml };
-    db.transaction(() => {
+    // A missing or another user's file: the drink matters more than its shot. Not a 404, which the
+    // app reads as `drink_gone` and drops the entry (ADR-0091 §2).
+    const preview =
+      input.photoId === undefined
+        ? null
+        : photoPath(config.dataDir, userId, input.photoId, 'preview');
+    const photoId = preview && existsSync(preview) ? input.photoId! : null;
+    const dropFull = db.transaction(() => {
+      const photo = photoId
+        ? photoTerms(userId, photoId)
+        : { full: 0, dropFull: false };
       const rev = bumpRev(db, userId);
       db.prepare(
         `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
-         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, health_id, health_edited, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, photo_id, photo_full, health_id, health_edited, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         userId,
         input.clientId,
@@ -251,6 +305,8 @@ export function drinkStore(db: Database) {
         snap.carbsG,
         input.micros ? JSON.stringify(input.micros) : null,
         input.barcode ?? null,
+        photoId,
+        photo.full,
         input.healthId ?? null,
         +!!input.healthEdited,
         rev,
@@ -276,10 +332,12 @@ export function drinkStore(db: Database) {
           'ml',
           now,
         );
+      return photo.dropFull ? photoId : null;
     })();
     return {
       entry: toDrinkEntry(findEntry(userId, input.clientId)!),
       created: true,
+      dropFull,
     };
   };
 
@@ -340,15 +398,20 @@ export function drinkStore(db: Database) {
     return toDrinkEntry(findEntry(userId, row.client_id)!);
   };
 
-  /** Marks a live entry deleted; it stays for sync. */
-  const deleteDrinkEntry = (userId: number, clientId: string) =>
-    db.transaction(() =>
-      db
-        .prepare(
-          'UPDATE drink_entries SET deleted = 1, rev = ? WHERE user_id = ? AND client_id = ?',
-        )
-        .run(bumpRev(db, userId), userId, clientId),
-    )();
+  /**
+   * Marks a live entry deleted; it stays for sync. Returns its photo when no other entry shares it:
+   * the caller gives it to `removeEntryPhoto` after the commit (ADR-0091 §3).
+   */
+  const deleteDrinkEntry = (
+    userId: number,
+    { client_id, photo_id }: EntryRow,
+  ) =>
+    db.transaction(() => {
+      db.prepare(
+        'UPDATE drink_entries SET deleted = 1, photo_id = NULL, photo_full = 0, rev = ? WHERE user_id = ? AND client_id = ?',
+      ).run(bumpRev(db, userId), userId, client_id);
+      return photo_id && !photoTaken(db, photo_id, null) ? photo_id : null;
+    })();
 
   return {
     findDrink,
@@ -357,20 +420,23 @@ export function drinkStore(db: Database) {
     addDrinkEntry,
     editDrinkEntry,
     deleteDrinkEntry,
+    removeEntryPhoto,
   };
 }
 
 const healthQuery = z.object({ healthId: healthIdSchema.optional() });
 
 /** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
-export function drinkRoutes({ config, db }: AppDeps) {
+export function drinkRoutes(deps: AppDeps) {
+  const { config, db } = deps;
   const {
     findDrink,
     findEntry,
     addDrinkEntry,
     editDrinkEntry,
     deleteDrinkEntry,
-  } = drinkStore(db);
+    removeEntryPhoto,
+  } = drinkStore(deps);
 
   /** A photo to attach: the user's upload (404) not owned by anything but this drink (409), as for meals. */
   const checkPhoto = (
@@ -511,11 +577,13 @@ export function drinkRoutes({ config, db }: AppDeps) {
       '/drink-entries',
       requireUser,
       validate('json', drinkEntryInputSchema),
-      (c) => {
-        const { entry, created } = addDrinkEntry(
-          c.var.user.id,
+      async (c) => {
+        const userId = c.var.user.id;
+        const { entry, created, dropFull } = addDrinkEntry(
+          userId,
           c.req.valid('json'),
         );
+        await removeEntryPhoto(userId, dropFull, ['full']);
         return c.json(entry, created ? 201 : 200);
       },
     )
@@ -542,7 +610,7 @@ export function drinkRoutes({ config, db }: AppDeps) {
       '/drink-entries/:clientId',
       requireUser,
       validate('query', healthQuery),
-      (c) => {
+      async (c) => {
         const userId = c.var.user.id;
         const { healthId } = c.req.valid('query');
         const entry = findEntry(userId, c.req.param('clientId'));
@@ -553,11 +621,12 @@ export function drinkRoutes({ config, db }: AppDeps) {
             !entry.health_edited &&
             !entry.deleted
           )
-            deleteDrinkEntry(userId, entry.client_id);
+            await removeEntryPhoto(userId, deleteDrinkEntry(userId, entry));
           return c.body(null, 204);
         }
         if (!entry) throw new ApiError(404, 'not_found');
-        if (!entry.deleted) deleteDrinkEntry(userId, entry.client_id);
+        if (!entry.deleted)
+          await removeEntryPhoto(userId, deleteDrinkEntry(userId, entry));
         return c.body(null, 204);
       },
     );

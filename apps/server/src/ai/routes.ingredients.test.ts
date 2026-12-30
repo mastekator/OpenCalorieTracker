@@ -117,6 +117,19 @@ it('never deletes a photo a meal owns', async () => {
   expect(await t.stored(id)).toEqual([true, true]);
 });
 
+it('never deletes a photo a drink entry owns (ADR-0091 §2)', async () => {
+  const t = await setup(mockModel({ items: [row] }));
+  const id = await t.upload();
+  t.db
+    .prepare(
+      `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, photo_id, photo_full, rev)
+       VALUES (?, 'd', '2024-04-03', 0, 'coffee', 'coffee', 250, 1, 0, 0, 0, 0, ?, 1, 1)`,
+    )
+    .run(t.userId, id);
+  expect((await t.ingredients(id)).status).toBe(200);
+  expect(await t.stored(id)).toEqual([true, true]);
+});
+
 it('is 409 ai_not_configured without AI', async () => {
   const t = await setup(null);
   const res = await t.ingredients('A'.repeat(22));

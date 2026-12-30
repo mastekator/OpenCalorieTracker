@@ -11,7 +11,7 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { validate } from '../http/validate.js';
 import { linkedIds } from '../people/links.js';
-import { sweepPhotos } from '../photos/sweep.js';
+import { expiredDrinkPhotos, sweepPhotos } from '../photos/sweep.js';
 import { bumpPeople, bumpRev } from '../sync/rev.js';
 
 const DAY_MS = 86_400_000;
@@ -148,19 +148,19 @@ export function accountRoutes({ db, config }: AppDeps) {
       requireUser,
       validate('query', photoRetentionImpactQuerySchema),
       (c) => {
-        const willDelete = db
+        const userId = c.var.user.id;
+        const { days } = c.req.valid('query');
+        const now = Date.now();
+        const meals = db
           .prepare(
             `SELECT COUNT(*) FROM meals
              WHERE user_id = @userId AND photo_full = 1 AND ${expiry} < @now`,
           )
           .pluck()
-          .get({
-            userId: c.var.user.id,
-            days: c.req.valid('query').days,
-            dayMs: DAY_MS,
-            now: Date.now(),
-          }) as number;
-        return c.json({ willDelete });
+          .get({ userId, days, dayMs: DAY_MS, now }) as number;
+        return c.json({
+          willDelete: meals + expiredDrinkPhotos(db, now, userId, days).length,
+        });
       },
     )
     .put(

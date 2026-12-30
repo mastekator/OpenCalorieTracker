@@ -139,6 +139,7 @@ A snapshot taken when the drink was logged: later edits of the drink do not chan
 | `ml`                                 | Volume, 10–2000.                                                                                                                                                                                                                   |
 | `countsWater`                        | Whether the volume counts towards the water goal.                                                                                                                                                                                  |
 | `kcal`, `proteinG`, `fatG`, `carbsG` | For the whole entry, not per 100 ml.                                                                                                                                                                                               |
+| `photo`                              | Path inside the ZIP, as for a meal; drinks logged from one shot share it. Only when photos were exported.                                                                                                                          |
 
 ### Supplement
 
@@ -251,12 +252,12 @@ date,active_kcal
 `drinks.csv`, one row per drink entry:
 
 ```csv
-date,time,drink,ml,kcal,protein_g,fat_g,carbs_g
-2026-11-20,12:30,Latte,250,125,7.5,5,12.5
-2026-11-20,14:00,water,300,0,0,0,0
+date,time,drink,ml,kcal,protein_g,fat_g,carbs_g,photo
+2026-11-20,12:30,Latte,250,125,7.5,5,12.5,photos/43.jpg
+2026-11-20,14:00,water,300,0,0,0,0,
 ```
 
-`drink` is the name, or the key of a built-in drink. `time` is local in the account's time zone (entries keep no offset), `kcal` and macros are for the whole entry. Import does not read drinks yet.
+`drink` is the name, or the key of a built-in drink. `time` is local in the account's time zone (entries keep no offset), `kcal` and macros are for the whole entry. `photo` is the path in the ZIP, empty without photos; drinks logged from one shot share it. Import does not read drinks yet.
 
 `supplements.csv`, the whole list:
 

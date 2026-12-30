@@ -21,6 +21,19 @@ const LATTE = {
   countsWater: false,
 };
 
+/** A recipe body; a photo another record has is a 400 there. */
+const recipe = (fields: object) => ({
+  name: 'Tea',
+  cookedG: null,
+  servings: null,
+  note: null,
+  ingredients: [],
+  steps: [],
+  per100: { kcal: 1 },
+  servingG: null,
+  ...fields,
+});
+
 async function setup() {
   const t = testApp();
   await ensureAdmin(t.config, t.db);
@@ -190,21 +203,11 @@ describe('/api/drinks', () => {
       (await t.call('PATCH', `/drinks/${id}`, { ...LATTE, photoId })).status,
     ).toBe(200);
     // Nor can a recipe take a drink's photo; the same recipe without it is fine.
-    const recipe = {
-      name: 'Tea',
-      cookedG: null,
-      servings: null,
-      note: null,
-      ingredients: [],
-      steps: [],
-      per100: { kcal: 1 },
-      servingG: null,
-    };
+    expect((await t.call('POST', '/recipes', recipe({ photoId }))).status).toBe(
+      400,
+    );
     expect(
-      (await t.call('POST', '/recipes', { ...recipe, photoId })).status,
-    ).toBe(400);
-    expect(
-      (await t.call('POST', '/recipes', { ...recipe, photoId: null })).status,
+      (await t.call('POST', '/recipes', recipe({ photoId: null }))).status,
     ).toBe(201);
     expect(t.stored(photoId)).toBe(true);
   });
@@ -334,6 +337,7 @@ describe('/api/drink-entries', () => {
       proteinG: 5.6,
       fatG: 5,
       carbsG: 9.4,
+      photo: null,
       deleted: false,
     });
     const rev = t.syncRev();
@@ -933,5 +937,171 @@ describe('drink entries from Health (ADR-0066 §1)', () => {
     expect(
       t.db.prepare('SELECT deleted FROM drink_entries').pluck().get(),
     ).toBe(0);
+  });
+});
+
+describe('photo of a drink entry (ADR-0091)', () => {
+  type T = Awaited<ReturnType<typeof setup>>;
+  const coffee = async (t: T, photoId: string, fields = {}) => {
+    const res = await t.log({ drinkKey: 'coffee', photoId, ...fields });
+    expect(res.status).toBe(201);
+    return (await res.json()) as DrinkEntry;
+  };
+  const remove = async (t: T, e: DrinkEntry) =>
+    expect(
+      (await t.call('DELETE', `/drink-entries/${e.clientId}`)).status,
+    ).toBe(204);
+  const file = (t: T, photoId: string, size: 'full' | 'preview') =>
+    existsSync(photoPath(t.config.dataDir, 1, photoId, size)!);
+
+  it('is one file for the entries of a shot, gone with the last of them (AC-2.2)', async () => {
+    const t = await setup();
+    const photoId = await t.upload();
+    const a = await coffee(t, photoId);
+    const b = await coffee(t, photoId);
+    expect([a.photo, b.photo]).toEqual([
+      { id: photoId, full: true },
+      { id: photoId, full: true },
+    ]);
+    await remove(t, a);
+    expect(t.stored(photoId)).toBe(true);
+    await remove(t, b);
+    expect(file(t, photoId, 'full')).toBe(false);
+    expect(file(t, photoId, 'preview')).toBe(false);
+    // The replay of a deleted entry answers it, never the photo again.
+    const again = await t.log({
+      drinkKey: 'coffee',
+      photoId,
+      clientId: b.clientId,
+    });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ deleted: true, photo: null });
+  });
+
+  it('stays through an edit, and an entry without one says null (AC-1.5)', async () => {
+    const t = await setup();
+    const photoId = await t.upload();
+    const e = await coffee(t, photoId);
+    const patched = await t.call('PATCH', `/drink-entries/${e.clientId}`, {
+      ml: 300,
+      drinkKey: 'tea',
+    });
+    expect(await patched.json()).toMatchObject({
+      drinkKey: 'tea',
+      photo: { id: photoId, full: true },
+    });
+    expect(
+      (await t.call('PATCH', `/drink-entries/${e.clientId}`, { photoId }))
+        .status,
+    ).toBe(400);
+    expect(await (await t.log({ drinkKey: 'water' })).json()).toMatchObject({
+      photo: null,
+    });
+  });
+
+  it('keeps only the preview with retention 0, for the next entry of the shot too', async () => {
+    const t = await setup();
+    t.db.prepare('UPDATE users SET photo_retention_days = 0').run();
+    const photoId = await t.upload();
+    const e = await coffee(t, photoId);
+    expect(e.photo).toEqual({ id: photoId, full: false });
+    expect(file(t, photoId, 'full')).toBe(false);
+    expect(file(t, photoId, 'preview')).toBe(true);
+    t.db.prepare('UPDATE users SET photo_retention_days = 30').run();
+    expect((await coffee(t, photoId)).photo).toEqual(e.photo);
+  });
+
+  it("saves the entry without a missing or another user's photo (AC-4.1)", async () => {
+    const t = await setup();
+    const other = await t.addUser('other@example.com');
+    const theirs = await t.upload(other.cookie);
+    for (const photoId of ['x'.repeat(22), theirs, '../etc'])
+      expect((await coffee(t, photoId)).photo).toBeNull();
+    // The other user can still use it.
+    expect(
+      await (
+        await t.log({ drinkKey: 'tea', photoId: theirs }, other.cookie)
+      ).json(),
+    ).toMatchObject({ photo: { id: theirs } });
+  });
+
+  it('refuses the photo of a meal, a recipe, an own drink or an offer, and saves nothing', async () => {
+    const t = await setup();
+    const owners = [
+      `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, photo_id, created_at, updated_at)
+       VALUES (1, 'm', 0, 0, '2026-01-01', 'lunch', ?, 0, 0)`,
+      `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g, counts_water, photo_id, rev, created_at, updated_at)
+       VALUES (1, 'Latte', 'coffee', 50, 3, 2, 5, 0, ?, 1, 0, 0)`,
+      `INSERT INTO splits (client_id, from_user, to_user, meal_client_id, eaten_at, meal_type, prev_day, parts, mine, was_split, after_rev, photo_id, expires_at, created_at, rev)
+       VALUES ('s', 1, 1, 'm', 0, 'lunch', 0, 2, 1, 0, 1, ?, 0, 0, 1)`,
+    ];
+    const taken: string[] = [];
+    for (const sql of owners) {
+      const photoId = await t.upload();
+      t.db.prepare(sql).run(photoId);
+      taken.push(photoId);
+    }
+    const inRecipe = await t.upload();
+    expect(
+      (await t.call('POST', '/recipes', recipe({ photoId: inRecipe }))).status,
+    ).toBe(201);
+    for (const photoId of [...taken, inRecipe]) {
+      const res = await t.log({ drinkKey: 'coffee', photoId });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: { code: 'photo_in_use' } });
+      expect(t.stored(photoId)).toBe(true);
+    }
+    expect(
+      t.db.prepare('SELECT COUNT(*) FROM drink_entries').pluck().get(),
+    ).toBe(0);
+  });
+
+  it('cannot be taken by a meal, a recipe or an own drink', async () => {
+    const t = await setup();
+    const photoId = await t.upload();
+    await coffee(t, photoId);
+    const meal = {
+      clientId: randomUUID(),
+      eatenAt: new Date().toISOString(),
+      tzOffsetMin: 0,
+      localDate: new Date().toISOString().slice(0, 10),
+      mealType: 'lunch',
+      photoId,
+      items: [
+        {
+          name: 'Soup',
+          grams: 300,
+          kcal: 100,
+          proteinG: 1,
+          fatG: 1,
+          carbsG: 1,
+          source: 'manual',
+        },
+      ],
+    };
+    for (const [path, body, status] of [
+      ['/meals', meal, 409],
+      ['/recipes', recipe({ photoId }), 400],
+      ['/drinks', { ...LATTE, photoId }, 409],
+    ] as const) {
+      const res = await t.call('POST', path, body);
+      expect([path, res.status]).toEqual([path, status]);
+    }
+    expect(t.stored(photoId)).toBe(true);
+  });
+
+  it('is refused together with a healthId', async () => {
+    const t = await setup();
+    const healthId = 'hk:2C1E5A3B-0000-4000-8000-000000000001';
+    expect(
+      (
+        await t.log({
+          drinkKey: 'water',
+          clientId: healthId,
+          healthId,
+          photoId: await t.upload(),
+        })
+      ).status,
+    ).toBe(400);
   });
 });

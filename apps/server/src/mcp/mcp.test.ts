@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildReport,
@@ -17,6 +20,7 @@ import { readSettings } from '../account/routes.js';
 import { readDrinkEntries } from '../drinks/routes.js';
 import { foodIndex } from '../foods/search.js';
 import { readMeals } from '../meals/read.js';
+import { photoPath } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
 import { reportInput } from '../reports/routes.js';
 import { aiSetup } from '../test/ai.js';
@@ -1894,6 +1898,44 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
     });
     expect(marks()).toBe(0);
     await t.notOwn({ kind: 'weight', id: day });
+  });
+
+  it('keeps the photo of a drink on edit and removes its files with the last entry (ADR-0091 §3)', async () => {
+    const t = await editor();
+    const photoId = 'p'.repeat(22);
+    const path = (size: 'full' | 'preview') =>
+      photoPath(t.dataDir, t.userId, photoId, size)!;
+    await mkdir(dirname(path('full')), { recursive: true });
+    await writeFile(path('full'), 'x');
+    await writeFile(path('preview'), 'x');
+    const ids: string[] = [];
+    for (const key of ['drink-0001', 'drink-0002'])
+      ids.push((await t.tool('log_drink', { key, volume: 250 })).entry.id);
+    // The assistant cannot attach a photo, so the test does.
+    t.db
+      .prepare('UPDATE drink_entries SET photo_id = ?, photo_full = 1')
+      .run(photoId);
+    const rev = t.db
+      .prepare('SELECT rev FROM drink_entries WHERE client_id = ?')
+      .pluck()
+      .get(ids[0]);
+    const edited = await t.tool('edit_drink', { id: ids[0], rev, volume: 300 });
+    expect(JSON.stringify(edited)).not.toContain('photo');
+    expect(
+      t.db.prepare('SELECT photo_id FROM drink_entries').pluck().all(),
+    ).toEqual([photoId, photoId]);
+    expect(JSON.stringify(await t.tool('get_day', {}))).not.toContain(photoId);
+
+    await t.tool('delete_entry', { kind: 'drink', id: ids[0] });
+    expect([existsSync(path('full')), existsSync(path('preview'))]).toEqual([
+      true,
+      true,
+    ]);
+    await t.tool('delete_entry', { kind: 'drink', id: ids[1] });
+    expect([existsSync(path('full')), existsSync(path('preview'))]).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('deletes its own entries whole; a repeat of the key never brings them back (AC-3.6)', async () => {
