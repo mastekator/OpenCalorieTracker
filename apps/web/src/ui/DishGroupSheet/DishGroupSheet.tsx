@@ -24,6 +24,8 @@ type Props = {
   /** A saved meal: «Split this dish» applies the sheet as «Done» does, then calls this. */
   onSplit?: () => void;
   splitDisabled?: boolean;
+  /** Not in the accent colour: the meal came from another person (OCT-1534 §3). */
+  splitQuiet?: boolean;
   /** «Split into separate dishes», at the weight in the sheet. */
   onUngroup: (grams: number) => void;
   onDelete: () => void;
@@ -41,6 +43,7 @@ export function DishGroupSheet({
   onDone,
   onSplit,
   splitDisabled = false,
+  splitQuiet = false,
   onUngroup,
   onDelete,
   onClose,
@@ -122,7 +125,7 @@ export function DishGroupSheet({
         <List>
           {onSplit && (
             <ListRow
-              accent
+              accent={!splitQuiet}
               chevron
               icon={<ChartPie />}
               disabled={splitDisabled || grams === null}

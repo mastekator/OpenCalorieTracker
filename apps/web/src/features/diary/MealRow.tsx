@@ -142,11 +142,16 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
               {meal.from && (
                 <Badge>
                   <ChartPie aria-hidden="true" />
-                  <span className="meal-row__split-name">
-                    {meal.from.name === null
-                      ? t('split.from.badge_no_name')
-                      : t('split.from.badge', { name: meal.from.name })}
-                  </span>
+                  {meal.from.name === null ? (
+                    // Not a name: wraps whole instead of being cut (OCT-1541).
+                    <span className="meal-row__no-name">
+                      {t('split.from.badge_no_name')}
+                    </span>
+                  ) : (
+                    <span className="meal-row__split-name">
+                      {t('split.from.badge', { name: meal.from.name })}
+                    </span>
+                  )}
                 </Badge>
               )}
               {isLate(meal) && (

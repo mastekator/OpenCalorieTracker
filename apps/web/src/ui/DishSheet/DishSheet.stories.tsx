@@ -78,6 +78,14 @@ export const WithSplitDark: Story = {
   args: { onSplit: fn() },
   globals: { theme: 'dark' },
 };
+/** A dish of a meal accepted from another person: not in the accent colour (OCT-1541). */
+export const WithQuietSplit: Story = {
+  args: { onSplit: fn(), splitQuiet: true },
+};
+export const WithQuietSplitDark: Story = {
+  ...WithQuietSplit,
+  globals: { theme: 'dark' },
+};
 /** A part of a dish with parts (OCT-1429). */
 export const PartWithSplit: Story = {
   args: {

@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 - «Split» on food you shared before asks first when the part you gave was not accepted and is not back: take it back and split the whole, or split only what is left
 - «Restore the whole» is now «Take back what I gave»: it returns only the part you gave
 - A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
+- «Split» of a meal you accepted is in its «⋯» menu, and the person who shared it with you is not in the list of who to split it with
 
 ### Drinks
 

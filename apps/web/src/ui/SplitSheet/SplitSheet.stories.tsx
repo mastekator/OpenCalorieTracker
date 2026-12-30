@@ -254,6 +254,31 @@ export const PhotoFailed: Story = {
 };
 export const PhotoFailedDark: Story = { ...PhotoFailed, globals: dark };
 
+/** An accepted meal: who it came from is not in the list (OCT-1541). */
+const notListed = { sending: { ...sending, notListed: true } };
+export const NotListed: Story = { args: notListed };
+export const NotListedDark: Story = { args: notListed, globals: dark };
+export const NotListedRussian: Story = { args: notListed, globals: ru };
+export const NotListedDesktop: Story = {
+  args: notListed,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const NotListedOnlyOne: Story = {
+  args: { sending: { ...notListed.sending, people: [], connected: false } },
+};
+export const NotListedOnlyOneRussian: Story = {
+  ...NotListedOnlyOne,
+  globals: ru,
+};
+/** Connected to others who don't get dishes: no «You aren't sharing with anyone». */
+export const NotListedDishesOff: Story = {
+  args: { sending: { ...notListed.sending, people: [] } },
+};
+export const NotListedDishesOffRussianDark: Story = {
+  ...NotListedDishesOff,
+  globals: { ...ru, ...dark },
+};
+
 const many = {
   ...long,
   sending: {
@@ -298,6 +323,11 @@ export const SendLong320LargeText: Story = {
 export const SendLong320LargeTextRussian: Story = {
   ...SendLong320LargeText,
   globals: { ...phone320, ...ru },
+};
+
+export const NotListedLong320LargeTextRussian: Story = {
+  ...SendLong320LargeTextRussian,
+  args: { ...many, sending: { ...many.sending, notListed: true } },
 };
 
 /** The name is cut under and above «Send», one line each; the button is in view (OCT-1357). */
