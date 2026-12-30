@@ -582,7 +582,7 @@ describe('GET /api/sync', () => {
     const before = total + 1;
     expect((await t.sync(before)).drinks).toBeUndefined();
     t.db.exec(
-      'ALTER TABLE splits DROP COLUMN hidden_at; DROP INDEX meals_from_user; ALTER TABLE meals DROP COLUMN received; ALTER TABLE meals DROP COLUMN from_user; ALTER TABLE meals DROP COLUMN from_name; DROP INDEX drink_entries_photo; ALTER TABLE drink_entries DROP COLUMN photo_id; ALTER TABLE drink_entries DROP COLUMN photo_full',
+      'ALTER TABLE splits DROP COLUMN whole_at; ALTER TABLE splits DROP COLUMN hidden_at; DROP INDEX meals_from_user; ALTER TABLE meals DROP COLUMN received; ALTER TABLE meals DROP COLUMN from_user; ALTER TABLE meals DROP COLUMN from_name; DROP INDEX drink_entries_photo; ALTER TABLE drink_entries DROP COLUMN photo_id; ALTER TABLE drink_entries DROP COLUMN photo_full',
     );
     t.db.pragma('user_version = 96');
     migrate(t.db);

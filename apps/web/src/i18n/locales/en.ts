@@ -2825,6 +2825,8 @@ export const en = {
     },
     accepted: '{name} has already accepted, so this can’t be withdrawn.',
     closed: '{name} · {status}. Your entry hasn’t changed.',
+    already_whole:
+      'This meal was recognized again and is already logged in full. There is nothing to take back.',
     restore_unsynced: 'This entry hasn’t synced yet. Try again a bit later.',
     restore_no_answer: 'No answer from the server. Try again.',
     news: {

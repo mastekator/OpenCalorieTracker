@@ -2888,7 +2888,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         [
           'declined since',
           { status: 'declined' },
-          'Sasha · Declined. Your entry hasn’t changed.',
+          /^This meal was recognized again/,
           [],
         ],
       ] as const)(
@@ -2942,6 +2942,60 @@ describe('recalculation from the photo (OCT-62)', () => {
             expect(posts().at(-1)!.body).toEqual({ restore: false });
         },
       );
+
+      it('split again after that: the old offer has nothing to take back, a new one has (OCT-1544)', async () => {
+        const old = closed({ whole: true });
+        await setup(half(), {
+          sync: () => ({
+            ...linked(),
+            splits: [old, offer({ id: 8, status: 'declined', given })],
+          }),
+          splits: () =>
+            Response.json({
+              split: { ...old, hidden: true, given: [] },
+              meal: half(),
+            }),
+        });
+        await screen.findByText('Shared');
+        expect(names()).toEqual(['Remove']);
+        expect(
+          within(document.querySelector<HTMLElement>('[data-split="8"]')!)
+            .getAllByRole('button')
+            .map((b) => b.textContent),
+        ).toEqual(partButtons);
+        const row = document.querySelector<HTMLElement>('[data-split="7"]')!;
+        await act(async () =>
+          fireEvent.click(within(row).getByRole('button', { name: /^Remove/ })),
+        );
+        expect(dialog()).toBeNull();
+        await screen.findByText('Removed from the list');
+        expect(posts().map((p) => p.body)).toEqual([{ restore: false }]);
+      });
+
+      it('a waiting offer from before: «Withdraw» asks nothing (OCT-1544)', async () => {
+        await start(offer({ given, whole: true }));
+        await press('Withdraw: Sasha');
+        expect(dialog()).toBeNull();
+        await screen.findByText('Offer withdrawn');
+        expect(posts().map((p) => p.body)).toEqual([{ restore: false }]);
+      });
+
+      it('recognized again elsewhere while «Withdraw?» is open: does not say the part is back (OCT-1544)', async () => {
+        await setup(half(), {
+          sync: () => ({ ...linked(), splits: [offer({ given })] }),
+          splits: () =>
+            Response.json({
+              split: offer({ status: 'recalled', given, whole: true }),
+              meal: { ...whole(), editRev: 6, split: false },
+            }),
+        });
+        await screen.findByText('Shared');
+        await press('Withdraw: Sasha');
+        await press('Take back what I gave');
+        await screen.findByText('Offer withdrawn');
+        expect(posts().map((p) => p.body)).toEqual([{ restore: true }]);
+        await weightIs('200');
+      });
 
       it('recognized again elsewhere while «Remove?» is open: goes without taking back', async () => {
         await start(closed());
@@ -3270,6 +3324,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         ['taken back', closed({ restored: true })],
         ['removed', closed({ hidden: true })],
         ['of an older server', closed({ given: undefined })],
+        ['from before a new recognition', closed({ whole: true })],
       ])('does not ask about an offer %s', async (_, split) => {
         await start([split]);
         open();
@@ -3283,6 +3338,66 @@ describe('recalculation from the photo (OCT-62)', () => {
         expect(asks()).toBeNull();
         expect(subject()).toBe('Dinner · 288 kcal');
       });
+
+      it('counts only the offers made since a new recognition (OCT-1544)', async () => {
+        await start([closed({ whole: true }), closed({ id: 8 })]);
+        open();
+        expect(body()).toContain('Sasha · Declined. The 216 kcal');
+        await again();
+        await waitFor(() => expect(sheet()).toBeTruthy());
+        expect(posts().map((p) => p.body)).toEqual([{ ids: [8] }]);
+      });
+
+      it.each([1, 2])(
+        'recognized again elsewhere while the question is open, offers: %s: says so, shows and splits the new dishes (OCT-1544)',
+        async (count) => {
+          const splits = [closed(), closed({ id: 8 })].slice(0, count);
+          await setup(snack(72), {
+            sync: () => ({
+              ...linked(),
+              ...(posts().length
+                ? {
+                    splits: splits.map((s) => ({ ...s, whole: true })),
+                    meals: [
+                      {
+                        ...snack(400),
+                        editRev: 9,
+                        split: false,
+                        items: [{ ...rice!, name: 'Borscht', kcal: 400 }],
+                      },
+                    ],
+                  }
+                : { splits }),
+            }),
+            splits: () =>
+              refuse('split_closed', 409, {
+                status: 'declined',
+                restored: false,
+                whole: true,
+              }),
+          });
+          await screen.findByText('Shared');
+          // An edit saved by the request must not hide what the server has.
+          fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+          open();
+          await again();
+          await screen.findByText(/^This meal was recognized again/);
+          expect(asks()).toBeNull();
+          await screen.findByText('Borscht');
+          expect(screen.queryByText('Buckwheat')).toBeNull();
+          expect(isDirty()).toBe(false);
+          open();
+          expect(asks()).toBeNull();
+          expect(subject()).toMatch(/· 400 kcal$/);
+          pick(/^Just my share/);
+          await press('Keep my share');
+          await waitFor(() => expect(sheet()).toBeNull());
+          expect(sent.at(-1)).toMatchObject({
+            method: 'PATCH',
+            body: { baseRev: 9, items: [{ name: 'Borscht', kcal: 200 }] },
+          });
+        },
+      );
 
       it('«Split what’s left» sends nothing and asks again the next time; «Cancel» gives the focus back', async () => {
         await start([closed()]);
@@ -3567,6 +3682,78 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
     };
     const undo = () => screen.findByRole('button', { name: 'Undo' });
+
+    describe('an entry that is a part already (OCT-1544)', () => {
+      const part = () =>
+        dinner({ split: true, photo: { id: 'p1', full: true } });
+      const patches = () =>
+        sent.map((s) => s.body as { split?: boolean; items?: unknown[] });
+      const queued = async () => {
+        const db = await openUserDb(9);
+        const ops = await db.getAll('outbox');
+        db.close();
+        return ops.map((o) => (o as { body?: Partial<Meal> }).body?.split);
+      };
+      const refined = {
+        refine: () =>
+          Response.json({ dishes: [porridge], questions: [], left: null }),
+      };
+      const rescan = async () => {
+        fireEvent.click(button('Recognize again'));
+        confirmWhole();
+        await screen.findByText('Porridge');
+      };
+
+      it('recognized again: the whole is saved first, then the share; «Undo» brings the whole back', async () => {
+        await setup(part(), refined);
+        await rescan();
+        fireEvent.click(button('Split'));
+        await keep();
+        await waitFor(() => expect(patches()).toHaveLength(2));
+        expect(patches()).toMatchObject([
+          {
+            split: false,
+            recalcOffer: false,
+            items: [{ name: 'Pilaf' }, { name: 'Porridge' }],
+          },
+          { split: true, items: [{ name: 'Pilaf' }, { name: 'Porridge' }] },
+        ]);
+        fireEvent.click(await undo());
+        await waitFor(() => expect(patches()).toHaveLength(3));
+        expect(patches()[2]).toMatchObject({
+          split: false,
+          items: patches()[0]!.items,
+        });
+      });
+
+      it('the same offline: two edits wait, «Undo» changes only the last', async () => {
+        await setup(part(), { ...refined, offline: true });
+        await rescan();
+        fireEvent.click(button('Split'));
+        await keep();
+        expect(await queued()).toEqual([false, true]);
+        fireEvent.click(await undo());
+        await waitFor(async () =>
+          expect(await queued()).toEqual([false, false]),
+        );
+      });
+
+      it.each([false, true])(
+        'not recognized again, offline: %s: it stays a part all along, also after «Undo»',
+        async (offline) => {
+          await setup(part(), { offline });
+          fireEvent.click(button('Split'));
+          await keep();
+          fireEvent.click(await undo());
+          await waitFor(async () =>
+            expect((await stored()).items[0]!.grams).toBe(201),
+          );
+          if (offline) expect(await queued()).toEqual([true]);
+          else await waitFor(() => expect(patches()).toHaveLength(2));
+          expect(patches().every((p) => p.split)).toBe(true);
+        },
+      );
+    });
 
     it('the whole meal offline, with unsaved edits; «Undo» brings the dishes back exactly (AC-C.2)', async () => {
       const meal = dinner();

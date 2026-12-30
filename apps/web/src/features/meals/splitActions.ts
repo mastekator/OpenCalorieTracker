@@ -47,22 +47,25 @@ export async function restoreWhole(
   remove = false,
 ) {
   const before = await sent();
-  const back = !!before.split;
+  const back = !!before.split && !split.whole;
   const status = statusOf(split);
   if (!back && !remove && status !== 'pending')
     throw new ApiError(409, 'split_closed', {
       status,
       restored: split.restored,
+      whole: true,
     });
   const { meal, split: now } = await (remove
     ? hide(split.id, back)
     : status === 'pending'
       ? recall(split.id, back)
       : restore(split.id));
-  // Removed on another device without taking the part back: a success, but nothing came back.
-  if (remove && !(back && now.restored))
-    return { meal, done: 'split.hidden' as const };
-  if (!back) return { meal, done: 'split.recalled' as const };
+  // Removed or recognized again on another device: a success, but nothing came back.
+  if (!(back && now.restored))
+    return {
+      meal,
+      done: remove ? ('split.hidden' as const) : ('split.recalled' as const),
+    };
   return {
     meal,
     done:
@@ -87,13 +90,17 @@ export function refusalText(
   if (err instanceof MealNotSent) return t('split.restore_unsynced');
   if (unanswered(err)) return t('split.restore_no_answer');
   const { code, details } = err as ApiError;
-  // The server does not say which of several was closed.
-  if (code !== 'split_closed' || !split) return t(`errors.${code}`);
-  const name = split.toName ?? t('split.no_name');
-  const { status, restored } = details as {
+  if (code !== 'split_closed') return t(`errors.${code}`);
+  const { status, restored, whole } = details as {
     status: SplitStatus;
     restored: boolean;
+    whole?: boolean;
   };
+  if (whole && status !== 'accepted' && status !== 'pending')
+    return t('split.already_whole');
+  // The server does not say which of several was closed.
+  if (!split) return t(`errors.${code}`);
+  const name = split.toName ?? t('split.no_name');
   if (status === 'accepted') return t('split.accepted', { name });
   if (status === 'pending') return t('errors.split_closed');
   return t('split.closed', {

@@ -19,6 +19,9 @@ const DROP_MEAL_FROM =
 /** Undoes 0099, where the test keeps `splits`. */
 const DROP_SPLIT_HIDDEN = 'ALTER TABLE splits DROP COLUMN hidden_at;';
 
+/** Undoes 0101, where the test keeps `splits`. */
+const DROP_SPLIT_WHOLE = 'ALTER TABLE splits DROP COLUMN whole_at;';
+
 /** Undoes 0098. */
 const DROP_ENTRY_PHOTO =
   'DROP INDEX drink_entries_photo; ALTER TABLE drink_entries DROP COLUMN photo_id; ALTER TABLE drink_entries DROP COLUMN photo_full;';
@@ -33,7 +36,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(100);
+    expect(db.pragma('user_version', { simple: true })).toBe(101);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -140,7 +143,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(100);
+    expect(db.pragma('user_version', { simple: true })).toBe(101);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -512,7 +515,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(100);
+    expect(db.pragma('user_version', { simple: true })).toBe(101);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -806,7 +809,7 @@ describe('migrate', () => {
         "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
     );
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(100);
+    expect(db.pragma('user_version', { simple: true })).toBe(101);
     expect(
       db.prepare('SELECT composition FROM supplements').pluck().get(),
     ).toBeNull();
@@ -829,6 +832,7 @@ describe('migrate', () => {
     );
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 83');
     db.exec(
@@ -865,6 +869,7 @@ describe('migrate', () => {
     );
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 84');
     db.exec(
@@ -889,6 +894,7 @@ describe('migrate', () => {
     );
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 86');
     db.exec(
@@ -924,6 +930,7 @@ describe('migrate', () => {
     );
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 93');
     db.exec(
@@ -952,6 +959,7 @@ describe('migrate', () => {
     db.exec('ALTER TABLE people DROP COLUMN recipe_checks');
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 95');
     db.exec(
@@ -973,6 +981,7 @@ describe('migrate', () => {
     migrate(db);
     db.exec(DROP_ENTRY_PHOTO);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 97');
     db.exec(
@@ -993,6 +1002,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(DROP_SPLIT_HIDDEN);
+    db.exec(DROP_SPLIT_WHOLE);
     db.exec(DROP_MEAL_FROM);
     db.pragma('user_version = 98');
     db.exec(
@@ -1031,6 +1041,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(DROP_MEAL_FROM);
+    db.exec(DROP_SPLIT_WHOLE);
     db.pragma('user_version = 99');
     db.exec(
       `INSERT INTO users (id, email, name, role, webauthn_user_id, created_at, sync_rev)
@@ -1074,6 +1085,63 @@ describe('migrate', () => {
     expect(
       db.prepare('SELECT sync_rev FROM users ORDER BY id').pluck().all(),
     ).toEqual([3, 9, 5]);
+  });
+
+  it('marks the offers of meals that are whole again, each with its own rev (0101)', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    db.exec(DROP_SPLIT_WHOLE);
+    db.pragma('user_version = 100');
+    db.exec(
+      `INSERT INTO users (id, email, role, webauthn_user_id, created_at, sync_rev)
+         VALUES (1, 'a@b.c', 'user', x'01', 0, 9), (2, 'b@b.c', 'user', x'02', 0, 5),
+           (3, 'c@b.c', 'user', x'03', 0, 0);`,
+    );
+    const meal = db.prepare(
+      `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, split, rev, edit_rev, created_at, updated_at)
+       VALUES (?, ?, 0, 0, '1970-01-01', 'lunch', ?, 1, 1, 0, 0)`,
+    );
+    meal.run(1, 'whole', 0);
+    meal.run(1, 'part', 1);
+    // The same number in another diary is another meal.
+    meal.run(2, 'whole', 1);
+    meal.run(2, 'part', 0);
+    const add = db.prepare(
+      `INSERT INTO splits (client_id, from_user, to_user, meal_client_id, eaten_at, meal_type, prev_day,
+         parts, mine, items, was_split, after_rev, status, expires_at, restored_at, hidden_at, created_at, rev)
+       VALUES (?, ?, 3, ?, 0, 'lunch', 0, 4, 1, '[]', 0, 1, ?, 0, ?, ?, 0, 2)`,
+    );
+    add.run('declined', 1, 'whole', 'declined', null, null);
+    add.run('pending', 1, 'whole', 'pending', null, null);
+    add.run('accepted', 1, 'whole', 'accepted', null, null);
+    add.run('restored', 1, 'whole', 'declined', 5, null);
+    add.run('hidden', 1, 'whole', 'declined', null, 5);
+    add.run('part', 1, 'part', 'declined', null, null);
+    add.run('no meal', 1, 'gone', 'declined', null, null);
+    add.run('other', 2, 'whole', 'declined', null, null);
+    add.run('own', 2, 'part', 'expired', null, null);
+    migrate(db);
+    expect(
+      db
+        .prepare(
+          'SELECT client_id, whole_at IS NOT NULL, rev FROM splits ORDER BY id',
+        )
+        .raw()
+        .all(),
+    ).toEqual([
+      ['declined', 1, 10],
+      ['pending', 1, 11],
+      ['accepted', 0, 2],
+      ['restored', 0, 2],
+      ['hidden', 0, 2],
+      ['part', 0, 2],
+      ['no meal', 0, 2],
+      ['other', 0, 2],
+      ['own', 1, 6],
+    ]);
+    expect(
+      db.prepare('SELECT sync_rev FROM users ORDER BY id').pluck().all(),
+    ).toEqual([11, 6, 0]);
   });
 
   it('turns foreign keys back on when a migration fails', () => {

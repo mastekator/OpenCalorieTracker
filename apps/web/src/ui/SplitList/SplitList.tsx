@@ -81,7 +81,9 @@ export function SplitList({
       status === 'pending'
         ? ['recall']
         : [
-            !whole && !['accepted', 'restored'].includes(status) && 'restore',
+            !(whole || split.whole) &&
+              !['accepted', 'restored'].includes(status) &&
+              'restore',
             // An older server cannot remove a row (ADR-0093 §5).
             split.given && 'hide',
           ]
@@ -136,6 +138,7 @@ export function SplitList({
                       const loading =
                         pending?.id === s.id &&
                         (whole ||
+                          s.whole ||
                           (pending.action === 'hide') === (a === 'hide'));
                       const label = t(
                         loading

@@ -9,7 +9,7 @@ All notable changes to this project are documented in this file.
 - «Remove» in the list of shares of a meal: a row that was accepted, declined or taken back can go, on all your devices. If the part you gave is not back yet, the app asks whether to take it back first
 - «Split» on food you shared before asks first when the part you gave was not accepted and is not back: take it back and split the whole, or split only what is left
 - «Restore the whole» is now «Take back what I gave»: it returns only the part you gave
-- A shared meal recognized again from its photo is the whole meal, so taking back is no longer offered for it: the part you gave was counted twice
+- A shared meal recognized again from its photo is the whole meal, so taking back is no longer offered for it, even after it is split again: the part you gave was counted twice
 - A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
 - «Split» of a meal you accepted is in its «⋯» menu, and the person who shared it with you is not in the list of who to split it with
 

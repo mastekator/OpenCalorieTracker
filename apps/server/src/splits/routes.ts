@@ -49,6 +49,7 @@ interface SplitRow {
   restored_at: number | null;
   seen_at: number | null;
   hidden_at: number | null;
+  whole_at: number | null;
 }
 
 /** An explicit list: of the snapshot only what was given, never the photo or user ids. */
@@ -71,6 +72,7 @@ const toSplit = (r: SplitRow): Split => ({
     }),
   ),
   hidden: r.hidden_at !== null,
+  whole: r.whole_at !== null,
 });
 
 /** The sender's offers with `rev` in `(since, upTo]`, by rev, for `/api/sync`. */
@@ -197,6 +199,7 @@ export function splitRoutes(deps: AppDeps) {
     new ApiError(409, 'split_closed', {
       status: split.status,
       restored: split.restored_at !== null,
+      ...(split.whole_at !== null && { whole: true }),
     });
 
   /** Restores a closed offer; call inside a transaction. */
@@ -206,7 +209,8 @@ export function splitRoutes(deps: AppDeps) {
       split.status === 'pending' ||
       split.status === 'accepted' ||
       split.restored_at !== null ||
-      split.hidden_at !== null
+      split.hidden_at !== null ||
+      split.whole_at !== null
     )
       throw closed(split);
     restore(userId, split, now);
@@ -332,7 +336,8 @@ export function splitRoutes(deps: AppDeps) {
           if (split.status !== 'pending') throw closed(split);
           const photos = closeSplits(db, 'recalled', 'id = @id', { id });
           // Without the meal or room in it this throws and the offer goes on waiting.
-          if (c.req.valid('json').restore) restore(userId, split, now);
+          if (c.req.valid('json').restore && split.whole_at === null)
+            restore(userId, split, now);
           return photos;
         })();
         await removeSplitPhotos(config.dataDir, photos);
@@ -366,7 +371,10 @@ export function splitRoutes(deps: AppDeps) {
           ]);
         for (const id of ids) await closeOverdue(db, config.dataDir, id, now);
         db.transaction(() => {
-          for (const id of ids) restoreClosed(userId, id, now);
+          // The others were recognized again with the meal: what they gave is in it already.
+          const live = read().filter((s) => s.whole_at === null);
+          if (!live.length) throw closed(read()[0]!);
+          for (const { id } of live) restoreClosed(userId, id, now);
         })();
         const meal = findMeal(userId, clientId!);
         return c.json({
@@ -388,7 +396,11 @@ export function splitRoutes(deps: AppDeps) {
           const split = findSplit(userId, String(id));
           if (split.hidden_at !== null) return;
           if (split.status === 'pending') throw closed(split);
-          if (c.req.valid('json').restore && split.restored_at === null)
+          if (
+            c.req.valid('json').restore &&
+            split.restored_at === null &&
+            split.whole_at === null
+          )
             restoreClosed(userId, id, now);
           db.prepare(
             `UPDATE splits SET hidden_at = @now, seen_at = COALESCE(seen_at, @now), items = NULL,

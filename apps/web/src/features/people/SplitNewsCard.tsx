@@ -32,7 +32,7 @@ export function SplitNewsCard({
   const block = useSendBlock(news.mealClientId);
   const { meal, dishName } = news;
   // Recognized again, the entry is the whole: there is no share in it and nothing to take back.
-  const part = !!meal.split;
+  const part = !!meal.split && !news.whole;
   // Two dishes or parts with one name, or a renamed one: which is mine is unknown.
   const [mine, other] =
     dishName === null
