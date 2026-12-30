@@ -385,10 +385,10 @@ describe('GET /api/export', () => {
 
     const zip = (await t.download('/export?format=csv')).body;
     expect(await entry(zip, 'drinks.csv')).toBe(
-      '\ufeffdate,time,drink,ml,kcal,protein_g,fat_g,carbs_g\r\n' +
-        '2026-10-01,09:30,water,250,0,0,0,0\r\n' +
-        '2026-11-20,09:30,Latte,250,125,7.5,5,12.5\r\n' +
-        '2026-11-20,09:30,juice,200,90,1,0.2,20.8\r\n',
+      '\ufeffdate,time,drink,ml,kcal,protein_g,fat_g,carbs_g,photo\r\n' +
+        '2026-10-01,09:30,water,250,0,0,0,0,\r\n' +
+        '2026-11-20,09:30,Latte,250,125,7.5,5,12.5,\r\n' +
+        '2026-11-20,09:30,juice,200,90,1,0.2,20.8,\r\n',
     );
   });
 
@@ -632,6 +632,58 @@ describe('GET /api/export', () => {
       drinks: object[];
     };
     expect(plain.drinks[0]).not.toHaveProperty('photo');
+  });
+
+  it('exports a shot shared by drinks once, with its path at every entry (ADR-0091 §6)', async () => {
+    const t = await setup();
+    t.db.prepare('UPDATE users SET photo_retention_days = NULL').run();
+    const photoId = await t.upload();
+    for (const date of ['2026-11-19', '2026-11-20', '2026-11-20'])
+      expect(
+        (
+          await t.app.request('/api/drink-entries', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', cookie: t.cookie },
+            body: JSON.stringify({
+              clientId: randomUUID(),
+              date,
+              takenAt: `${date}T09:30:00.000Z`,
+              ml: 250,
+              drinkKey: 'water',
+              photoId,
+            }),
+          })
+        ).status,
+      ).toBe(201);
+    const path = `photos/${photoId}.jpg`;
+    const read = async (query: string) => {
+      const { body } = await t.download(`/export?photos=1${query}`);
+      const summary = await (
+        await t.get(`/export/summary?photos=1${query}`)
+      ).json();
+      expect(summary).toMatchObject({ photos: 1, bytes: body.length });
+      expect((await unzip(body, '-t')).split(photoId)).toHaveLength(2);
+      return octExportSchema
+        .parse(JSON.parse(await entry(body, 'oct-export.json')))
+        .drinkEntries!.map((e) => e.photo);
+    };
+    expect(await read('')).toEqual([path, path, path]);
+    const csv = await entry(
+      (await t.download('/export?photos=1&format=csv')).body,
+      'drinks.csv',
+    );
+    expect(csv.split(`,${path}\r\n`)).toHaveLength(4);
+
+    // Entries outside the period keep the full photo too: the first day alone would be over.
+    const days = (Date.now() - Date.parse('2026-11-20T00:00:00Z')) / 86_400_000;
+    t.db.prepare('UPDATE users SET photo_retention_days = ?').run(days);
+    expect(await read('&from=2026-11-19&to=2026-11-19')).toEqual([path]);
+    // Over, not swept yet: the preview.
+    t.db.prepare('UPDATE users SET photo_retention_days = 1').run();
+    expect(await read('')).toEqual(Array(3).fill(`photos/${photoId}.webp`));
+
+    const plain = (await t.download('/export')).body.toString();
+    expect(plain).not.toContain('photo');
   });
 
   it('counts photos always, adds them only when asked: the full one, else the preview', async () => {

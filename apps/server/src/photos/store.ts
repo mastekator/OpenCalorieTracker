@@ -12,8 +12,8 @@ sharp.cache(false);
 export type PhotoSize = 'full' | 'preview';
 
 /**
- * A photo already owned by a meal, another recipe or its step, another own drink, or an offer
- * (an accepted one's photo is the meal's, ADR-0073 §6);
+ * A photo already owned by a meal, another recipe or its step, another own drink, a drink
+ * entry, or an offer (an accepted one's photo is the meal's, ADR-0073 §6);
  * `recipeId` / `drinkId` is the owner to skip, null for none.
  */
 export const photoTaken = (
@@ -28,6 +28,7 @@ export const photoTaken = (
        UNION ALL SELECT 1 FROM recipes WHERE photo_id = @p AND id IS NOT @r
        UNION ALL SELECT 1 FROM recipe_steps WHERE photo_id = @p AND recipe_id IS NOT @r
        UNION ALL SELECT 1 FROM drinks WHERE photo_id = @p AND id IS NOT @d
+       UNION ALL SELECT 1 FROM drink_entries WHERE photo_id = @p
        UNION ALL SELECT 1 FROM splits WHERE photo_id = @p AND status <> 'accepted'`,
     )
     .get({ p: photoId, r: recipeId, d: drinkId });

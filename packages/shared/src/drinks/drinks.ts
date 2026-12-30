@@ -101,6 +101,8 @@ const entryBase = {
   micros: microsSchema.optional(),
   /** The package the drink was scanned from. */
   barcode: barcodeSchema.optional(),
+  /** From `POST /api/photos`: the shot the drink was logged from, shared by its entries (ADR-0091 §2). */
+  photoId: z.string().min(1).optional(),
 };
 /**
  * `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. An own
@@ -127,6 +129,12 @@ export const drinkEntryInputSchema = z
         code: 'custom',
         path: ['healthId'],
         message: 'clientId must be the healthId',
+      });
+    if (e.healthId && e.photoId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['photoId'],
+        message: 'a drink from Health has no photo',
       });
   });
 export type DrinkEntryInput = z.infer<typeof drinkEntryInputSchema>;
@@ -441,6 +449,8 @@ export interface DrinkEntry extends DrinkSnapshot {
   drinkKey: string | null;
   micros?: Micros;
   barcode?: string;
+  /** The shot it was logged from; `full` is false once only the preview is left. Absent before ADR-0091. */
+  photo?: { id: string; full: boolean } | null;
   /** Only on entries from Health (ADR-0066 §1); `healthEdited` once edited in OCT. */
   healthId?: string;
   healthEdited?: boolean;

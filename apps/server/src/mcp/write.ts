@@ -440,7 +440,7 @@ export const doseOut = (row: DoseRow, name: string | undefined) => {
 export const writeTools = (deps: AppDeps): Record<string, Tool> => {
   const { db } = deps;
   const { createMeal } = mealStore(deps);
-  const drinks = drinkStore(db);
+  const drinks = drinkStore(deps);
   const supplements = supplementStore(db);
   const { createRecipe, updateRecipe } = recipeStore(deps);
   const { addFridgeItems, setFridgeQty } = fridgeStore(db);

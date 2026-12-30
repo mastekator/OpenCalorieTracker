@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ensureAdmin } from '../auth/admin.js';
+import { bumpRev } from '../sync/rev.js';
 import { setCookie, testApp } from '../test/app.js';
 import { photoPath } from './store.js';
 import { ORPHAN_AGE_MS, sweepPhotos } from './sweep.js';
@@ -46,6 +47,32 @@ async function setup() {
       .run(userId, photoId, NOW - daysAgo * DAY, photoId, expiresAt);
     return photoId;
   };
+  /** Drink entries logged from one shot, each `daysAgo` before `now`. */
+  const drinks = async (daysAgo: number[], now = NOW) => {
+    const photoId = `drink${String(++n).padStart(17, '0')}`;
+    await files(photoId);
+    for (const d of daysAgo)
+      t.db
+        .prepare(
+          `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, photo_id, photo_full, rev)
+           VALUES (?, ?, '2026-01-01', ?, 'coffee', 'coffee', 250, 1, 0, 0, 0, 0, ?, 1, ?)`,
+        )
+        .run(
+          userId,
+          `${photoId}-${d}`,
+          now - d * DAY,
+          photoId,
+          bumpRev(t.db, userId),
+        );
+    return photoId;
+  };
+  const drinkRows = (photoId: string) =>
+    t.db
+      .prepare(
+        'SELECT photo_full, rev FROM drink_entries WHERE photo_id = ? ORDER BY id',
+      )
+      .raw()
+      .all(photoId);
   const full = (photoId: string) =>
     t.db
       .prepare('SELECT photo_full FROM meals WHERE photo_id = ?')
@@ -53,7 +80,17 @@ async function setup() {
       .get(photoId);
   const exists = (photoId: string, size: 'full' | 'preview', uid = userId) =>
     existsSync(photoPath(dataDir, uid, photoId, size)!);
-  return { ...t, dataDir, userId, files, meal, full, exists };
+  return {
+    ...t,
+    dataDir,
+    userId,
+    files,
+    meal,
+    drinks,
+    drinkRows,
+    full,
+    exists,
+  };
 }
 
 describe('sweepPhotos', () => {
@@ -77,6 +114,36 @@ describe('sweepPhotos', () => {
         .pluck()
         .get(expired),
     ).toBe(1);
+  });
+
+  it('keeps a shot of drinks until the period of its latest entry is over (ADR-0091 §3)', async () => {
+    const t = await setup();
+    const both = await t.drinks([40, 31]);
+    const one = await t.drinks([40, 29]);
+    await sweepPhotos(t.db, t.dataDir, NOW);
+    // Revs 1–4 came from the inserts; each entry of the expired shot gets its own new one for sync.
+    expect(t.drinkRows(both)).toEqual([
+      [0, 5],
+      [0, 6],
+    ]);
+    expect(t.exists(both, 'full')).toBe(false);
+    expect(t.exists(both, 'preview')).toBe(true);
+    expect(t.drinkRows(one)).toEqual([
+      [1, 3],
+      [1, 4],
+    ]);
+    expect(t.exists(one, 'full')).toBe(true);
+    // A later time of an entry is a later end of the period; the lost full file is not promised back.
+    t.db
+      .prepare('UPDATE drink_entries SET taken_at = ? WHERE photo_id = ?')
+      .run(NOW + 30 * DAY, one);
+    await sweepPhotos(t.db, t.dataDir, NOW + 45 * DAY);
+    expect(t.exists(one, 'full')).toBe(true);
+    // Forever.
+    t.db.prepare('UPDATE users SET photo_retention_days = NULL').run();
+    await sweepPhotos(t.db, t.dataDir, NOW + 4000 * DAY);
+    expect(t.exists(one, 'full')).toBe(true);
+    expect(t.exists(both, 'preview')).toBe(true);
   });
 
   it('deletes files no meal owns once older than the orphan age, and leaves other names alone', async () => {
@@ -233,6 +300,21 @@ describe('photo retention API', () => {
         .get(recent) as number) +
         90 * DAY,
     );
+  });
+
+  it('counts a shot shared by drinks once, as the sweep deletes it (AC-2.5)', async () => {
+    const t = await api();
+    const now = Date.now();
+    await t.meal(10, 30);
+    const old = await t.drinks([12, 10], now);
+    const mixed = await t.drinks([12, 3], now);
+    expect(await t.impact('7')).toBe(2);
+    expect(await t.impact('0')).toBe(3);
+    expect(await t.impact('')).toBe(0);
+    await t.call('PUT', '/photo-retention', { days: 7 });
+    expect(t.exists(old, 'full')).toBe(false);
+    expect(t.exists(mixed, 'full')).toBe(true);
+    expect(await t.impact('7')).toBe(0);
   });
 
   it('null keeps photos forever, also for new meals', async () => {

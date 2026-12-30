@@ -200,7 +200,7 @@ const editedParts = (before: MealItem[], dishes: EditDish[]) => {
 export const editTools = (deps: AppDeps): Record<string, Tool> => {
   const { db, config } = deps;
   const { patchMeal } = mealStore(deps);
-  const drinks = drinkStore(db);
+  const drinks = drinkStore(deps);
   const supplements = supplementStore(db);
   const canWrite = (ctx: ToolCtx) => ctx.canWrite;
   const mealRow = (userId: number, clientId: string) =>
@@ -365,12 +365,13 @@ export const editTools = (deps: AppDeps): Record<string, Tool> => {
           await deleteMeals(db, config.dataDir, userId, [row], config);
           return { deleted: true, entry };
         }
-        return db.transaction(() => {
+        let photo: string | null = null;
+        const result = db.transaction(() => {
           if (kind === 'drink') {
             const row = drinks.findEntry(userId, a.id);
             if (!row || row.deleted) throw gone();
             if (!isOwnEntry(db, userId, kind, a.id, row.rev)) throw notOwn();
-            drinks.deleteDrinkEntry(userId, a.id);
+            photo = drinks.deleteDrinkEntry(userId, row);
             return {
               deleted: true,
               entry: drinkOut(row, ctx.settings.units === 'us'),
@@ -406,6 +407,8 @@ export const editTools = (deps: AppDeps): Record<string, Tool> => {
             },
           };
         })();
+        await drinks.removeEntryPhoto(userId, photo);
+        return result;
       },
     },
   };
