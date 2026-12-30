@@ -84,6 +84,17 @@ export const Removing: Story = {
   args: { ...TakingBack.args, pending: { id: 6, action: 'hide' } },
 };
 export const RemovingDark: Story = { ...Removing, globals: dark };
+/** Recognized again, the entry is the whole: nothing to take back (OCT-1543). */
+export const Whole: Story = { args: { splits: all, whole: true } };
+export const WholeDark: Story = { ...Whole, globals: dark };
+export const WholeRemoving: Story = {
+  args: {
+    splits: all.slice(2, 5),
+    whole: true,
+    pending: { id: 6, action: 'restore' },
+    disabled: true,
+  },
+};
 /** An older server cannot remove a row. */
 export const OlderServer: Story = {
   args: { splits: all.slice(2, 5).map((s) => ({ ...s, given: undefined })) },
@@ -116,6 +127,10 @@ const long: Story = {
 };
 /** Names of 80 characters and words of 40 at 320 px. */
 export const Long320: Story = { ...long, globals: phone320 };
+export const Long320Whole: Story = {
+  ...Long320,
+  args: { ...long.args, whole: true },
+};
 export const Long320Dark: Story = {
   ...long,
   globals: { ...phone320, ...dark },

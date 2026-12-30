@@ -47,6 +47,8 @@ type Props = {
   /** Newest first. */
   splits: Split[];
   mealType: MealType;
+  /** The entry describes the whole again: there is nothing to take back into it. */
+  whole?: boolean;
   /** Offline nothing can be changed; an unsent entry only cannot take the given part back. */
   block?: SendBlock;
   /** The screen cannot save now: an invalid weight, or the AI is at work. */
@@ -61,6 +63,7 @@ type Props = {
 export function SplitList({
   splits,
   mealType,
+  whole = false,
   block,
   disabled,
   pending,
@@ -78,7 +81,7 @@ export function SplitList({
       status === 'pending'
         ? ['recall']
         : [
-            !['accepted', 'restored'].includes(status) && 'restore',
+            !whole && !['accepted', 'restored'].includes(status) && 'restore',
             // An older server cannot remove a row (ADR-0093 §5).
             split.given && 'hide',
           ]
@@ -132,7 +135,8 @@ export function SplitList({
                     {shown.map((a) => {
                       const loading =
                         pending?.id === s.id &&
-                        (pending.action === 'hide') === (a === 'hide');
+                        (whole ||
+                          (pending.action === 'hide') === (a === 'hide'));
                       const label = t(
                         loading
                           ? a === 'hide'

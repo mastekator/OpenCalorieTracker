@@ -2673,16 +2673,21 @@ export function MealEditScreen({
               <SplitList
                 splits={sharing.splits}
                 mealType={mealType}
+                whole={!isPart}
                 block={share.busy ? undefined : sharing.block}
                 disabled={splitOff || !valid}
                 pending={share.pending}
-                onRecall={setRecallAsk}
-                onRestore={(s) => void share.restore(s)}
-                onHide={(s) =>
-                  s.restored
-                    ? void share.hide(s, false, () => {})
-                    : setHideAsk({ split: s })
+                onRecall={(s) =>
+                  isPart ? setRecallAsk(s) : void share.keepMine(s)
                 }
+                onRestore={(s) => void share.restore(s)}
+                onHide={(s) => {
+                  if (s.restored) void share.hide(s, false, () => {});
+                  else if (isPart || s.status === 'accepted')
+                    setHideAsk({ split: s });
+                  // Saves the new dishes first: undone later, they would leave a part with no way back.
+                  else void share.hide(s, true, () => {});
+                }}
               />
             )}
             <div className="meal-edit__rest" inert={share.busy}>
