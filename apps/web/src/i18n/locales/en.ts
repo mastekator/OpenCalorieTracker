@@ -2791,8 +2791,17 @@ export const en = {
     recalled: 'Offer withdrawn',
     restored: 'What you gave is back in your diary',
     restored_dish: 'What you gave was added separately',
+    restored_dish_pick:
+      'What you gave was added separately. Choose what to split.',
     again: {
+      title: 'Take back what you gave first?',
       one: '{name} · {status}. The {kcal} you gave aren’t in your diary.',
+      many: 'Offers not accepted: {count}. The {kcal} you gave aren’t in your diary.',
+      now: 'If you take them back, they’re added right away, before you choose the shares.',
+      meal: 'Shares of every dish in the meal come back, not just this one.',
+      offline: 'You can take back what you gave once you’re online.',
+      restore: 'Take back and split',
+      rest: 'Split what’s left: {kcal}',
     },
     hide: 'Remove',
     hiding: 'Removing…',

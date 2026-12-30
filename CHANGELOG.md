@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file.
 ### Splitting food
 
 - «Remove» in the list of shares of a meal: a row that was accepted, declined or taken back can go, on all your devices. If the part you gave is not back yet, the app asks whether to take it back first
+- «Split» on food you shared before asks first when the part you gave was not accepted and is not back: take it back and split the whole, or split only what is left
 - «Restore the whole» is now «Take back what I gave»: it returns only the part you gave
 
 ### Drinks

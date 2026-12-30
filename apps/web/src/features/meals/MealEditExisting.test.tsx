@@ -2108,14 +2108,14 @@ describe('recalculation from the photo (OCT-62)', () => {
         await press('Keep my share');
         await waitFor(() => expect(sheet()).toBeNull());
         expect(await grams()).toEqual([200, 200, 100]);
-        expect(document.activeElement).toBe(toggle());
+        await waitFor(() => expect(document.activeElement).toBe(toggle()));
 
         await press('Undo');
         await waitFor(async () =>
           expect(await grams()).toEqual([400, 200, 200]),
         );
         await waitFor(() => expect(label()).toMatch(/^Rice plate, 600 g/));
-        expect(document.activeElement).toBe(toggle());
+        await waitFor(() => expect(document.activeElement).toBe(toggle()));
       });
 
       it('a weight after the split starts from the share', async () => {
@@ -2717,6 +2717,373 @@ describe('recalculation from the photo (OCT-62)', () => {
           await waitFor(() => expect(document.activeElement).toBe(row(next)));
         },
       );
+    });
+
+    describe('«Take back what you gave first?» before a new split (OCT-1538)', () => {
+      const closed = (over: Partial<Split> = {}) =>
+        offer({
+          status: 'declined',
+          parts: 4,
+          given: [{ name: 'Buckwheat', kcal: 216 }],
+          ...over,
+        });
+      /** The snack of OCT-1529: 288 kcal, a quarter of it left. */
+      const snack = (
+        kcal: number,
+        more: Partial<Meal['items'][number]>[] = [],
+      ) =>
+        withPhoto({
+          recalcOffer: false,
+          editRev: 4,
+          split: true,
+          items: [{ ...rice!, kcal }, ...more.map((i) => ({ ...rice!, ...i }))],
+        });
+      const back = { ...snack(288), editRev: 5, split: false };
+      const asks = () =>
+        screen.queryByRole('alertdialog', {
+          name: 'Take back what you gave first?',
+        });
+      const body = () => asks()!.textContent!.replaceAll('\u00a0', ' ');
+      const subject = () =>
+        sheet()!
+          .querySelector('.split__subject')!
+          .textContent!.replaceAll('\u00a0', ' ');
+      /** The server answers the restore with `meal`, or with `answer`. */
+      async function start(
+        splits: Split[],
+        {
+          now = snack(72),
+          meal = back,
+          answer,
+        }: {
+          now?: Meal;
+          meal?: Meal;
+          answer?: () => Response | Promise<Response>;
+        } = {},
+      ) {
+        await setup(now, {
+          sync: () => ({ ...linked(), splits }),
+          splits: (_, sentBody) => {
+            if (answer) return answer();
+            const { ids } = sentBody as { ids: number[] };
+            splits = splits.map((s) =>
+              ids.includes(s.id) ? { ...s, restored: true, given: [] } : s,
+            );
+            return Response.json({
+              splits: splits.filter((s) => ids.includes(s.id)),
+              meal,
+            });
+          },
+        });
+        if (splits.some((s) => !s.hidden)) await screen.findByText('Shared');
+      }
+      const again = () => press('Take back and split');
+
+      it('the whole comes back before the sheet: 288 kcal, one of four is 72 (OCT-1529)', async () => {
+        await start([closed()]);
+        open();
+        expect(sheet()).toBeNull();
+        expect(body()).toContain(
+          'Sasha · Declined. The 216 kcal you gave aren’t in your diary. If you take them back, they’re added right away',
+        );
+        expect(button('Split what’s left: 72\u00a0kcal')).toBeTruthy();
+        expect(document.activeElement).toBe(button('Take back and split'));
+        await again();
+        await waitFor(() => expect(sheet()).toBeTruthy());
+        expect(asks()).toBeNull();
+        expect(posts()).toMatchObject([
+          { url: '/api/splits/restore', body: { ids: [7] } },
+        ]);
+        expect(subject()).toBe('Dinner · 288 kcal');
+        const more = within(sheet()!).getByRole('button', {
+          name: 'More: Total shares',
+        });
+        fireEvent.click(more);
+        fireEvent.click(more);
+        expect(sheet()!.querySelector('.split__kcal')!.textContent).toMatch(
+          /^72\s/,
+        );
+        // Closed: what came back stays, and there is nothing more to ask about.
+        fireEvent.keyDown(more, { key: 'Escape' });
+        await waitFor(() => expect(sheet()).toBeNull());
+        expect(document.activeElement).toBe(button('Split'));
+        expect(screen.getAllByText(/288/).length).toBeGreaterThan(0);
+        expect(posts()).toHaveLength(1);
+        open();
+        expect(asks()).toBeNull();
+        expect(sheet()).toBeTruthy();
+      });
+
+      it.each([
+        ['declined', closed(), 'Declined'],
+        ['expired', closed({ status: 'expired' }), 'Expired'],
+        [
+          'overdue',
+          closed({ status: 'pending', expiresAt: '2026-12-01T00:00:00Z' }),
+          'Expired',
+        ],
+        ['withdrawn', closed({ status: 'recalled' }), 'Withdrawn'],
+        [
+          'canceled',
+          closed({ status: 'canceled', toName: null }),
+          'Canceled: no longer connected',
+        ],
+      ])('asks after an offer was %s', async (_, split, status) => {
+        await start([split]);
+        open();
+        expect(body()).toContain(
+          `${split.toName ?? 'Deleted account'} · ${status}. The 216 kcal`,
+        );
+      });
+
+      it.each([
+        ['accepted', closed({ status: 'accepted' })],
+        ['waiting', closed({ status: 'pending' })],
+        ['taken back', closed({ restored: true })],
+        ['removed', closed({ hidden: true })],
+        ['of an older server', closed({ given: undefined })],
+      ])('does not ask about an offer %s', async (_, split) => {
+        await start([split]);
+        open();
+        expect(asks()).toBeNull();
+        expect(sheet()).toBeTruthy();
+      });
+
+      it('«Split what’s left» sends nothing and asks again the next time; «Cancel» gives the focus back', async () => {
+        await start([closed()]);
+        open();
+        await press('Split what’s left: 72\u00a0kcal');
+        expect(subject()).toBe('Dinner · 72 kcal');
+        fireEvent.keyDown(sheet()!, { key: 'Escape' });
+        await waitFor(() => expect(sheet()).toBeNull());
+        open();
+        fireEvent.click(
+          within(asks()!).getByRole('button', { name: 'Cancel' }),
+        );
+        expect(asks()).toBeNull();
+        expect(sheet()).toBeNull();
+        await waitFor(() =>
+          expect(document.activeElement).toBe(button('Split')),
+        );
+        expect(posts()).toEqual([]);
+      });
+
+      const pilaf = { name: 'Pilaf', kcal: 500 };
+      const splitRow = (name: string) => {
+        fireEvent.click(
+          screen.getByRole('button', { name: new RegExp(`^${name}`) }),
+        );
+        fireEvent.click(button('Split this dish'));
+      };
+
+      it('several offers: one question with the sum and one request; one is about the whole meal', async () => {
+        await start(
+          [
+            closed({ id: 7 }),
+            closed({
+              id: 8,
+              dishName: 'Buckwheat',
+              given: [{ name: 'Buckwheat', kcal: 54 }],
+            }),
+            closed({
+              id: 9,
+              dishName: 'Pilaf',
+              given: [{ name: 'Pilaf', kcal: 9 }],
+            }),
+          ],
+          {
+            now: snack(18, [pilaf]),
+            meal: { ...snack(288, [pilaf]), editRev: 6 },
+          },
+        );
+        splitRow('Buckwheat');
+        expect(body()).toContain('Offers not accepted: 2. The 270 kcal');
+        expect(body()).toContain('Shares of every dish in the meal come back');
+        expect(button('Split what’s left: 18\u00a0kcal')).toBeTruthy();
+        await again();
+        await waitFor(() => expect(sheet()).toBeTruthy());
+        expect(subject()).toBe('Buckwheat · 288 kcal');
+        const [post, ...rest] = posts();
+        expect(rest).toEqual([]);
+        expect((post!.body as { ids: number[] }).ids.sort()).toEqual([7, 8]);
+      });
+
+      it('another dish: no question', async () => {
+        await start([closed({ dishName: 'Buckwheat' })], {
+          now: snack(72, [pilaf]),
+        });
+        splitRow('Pilaf');
+        expect(asks()).toBeNull();
+        expect(subject()).toBe('Pilaf · 500 kcal');
+      });
+
+      const apart = {
+        ...snack(72, [pilaf, { kcal: 216 }]),
+        editRev: 5,
+      };
+      it('one dish, and its part came back as another row: no sheet, says so, the focus on the same row', async () => {
+        await start([closed({ dishName: 'Buckwheat' })], {
+          now: snack(72, [pilaf]),
+          meal: apart,
+        });
+        splitRow('Buckwheat');
+        expect(body()).not.toContain('Shares of every dish');
+        await again();
+        await screen.findByText(
+          'What you gave was added separately. Choose what to split.',
+        );
+        expect(asks()).toBeNull();
+        expect(sheet()).toBeNull();
+        await waitFor(() => {
+          const rows = document.querySelectorAll('[data-row]');
+          expect(rows).toHaveLength(3);
+          expect(rows[0]!.contains(document.activeElement)).toBe(true);
+        });
+      });
+
+      it('the whole meal, and a part came back as another row: the sheet opens', async () => {
+        await start([closed({ dishName: 'Buckwheat' })], {
+          now: snack(72, [pilaf]),
+          meal: apart,
+        });
+        open();
+        await again();
+        await waitFor(() => expect(sheet()).toBeTruthy());
+        expect(subject()).toBe('Dinner · 788 kcal');
+        expect(screen.queryByText(/added separately/)).toBeNull();
+      });
+
+      it('a dish with parts: the new weight from its sheet is what is left, and is saved before the request', async () => {
+        const partOf = {
+          id: 'plate',
+          name: 'Rice plate',
+          illustration: 'plate' as const,
+          illustrationManual: false,
+        };
+        const plate = (kcal: number, grams: number) =>
+          withPhoto({
+            recalcOffer: false,
+            editRev: 4,
+            split: true,
+            items: [
+              { ...rice!, partOf, kcal, grams },
+              { ...rice!, name: 'Dill', partOf, kcal: 0, grams: 0.1 },
+              { ...rice!, name: 'Tea', kcal: 2 },
+            ],
+          });
+        await start(
+          [
+            closed({
+              dishName: 'Rice plate',
+              given: [{ name: 'Buckwheat', partOfId: 'plate', kcal: 100 }],
+            }),
+          ],
+          { now: plate(100, 100), meal: { ...plate(300, 300), editRev: 6 } },
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Rice plate, / }));
+        fireEvent.click(button('Edit Rice plate'));
+        fireEvent.change(
+          within(screen.getByRole('dialog')).getByRole('textbox', {
+            name: /^Whole dish weight/,
+          }),
+          { target: { value: '200' } },
+        );
+        fireEvent.click(button('Split this dish'));
+        expect(button('Split what’s left: 200\u00a0kcal')).toBeTruthy();
+        await again();
+        await waitFor(() => expect(sheet()).toBeTruthy());
+        expect(subject()).toBe('Rice plate · 300 kcal');
+        expect(sent.map((s) => s.method)).toEqual(['PATCH', 'POST']);
+        expect((sent[0]!.body as Meal).items[0]!.grams).toBeCloseTo(200, 0);
+      });
+
+      it('on its way: only the pressed button lives, Esc does nothing', async () => {
+        let go!: (r: Response) => void;
+        const reply = new Promise<Response>((r) => (go = r));
+        await start([closed()], { answer: () => reply });
+        open();
+        await again();
+        const busy = button('Taking back…');
+        await waitFor(() => expect(document.activeElement).toBe(busy));
+        for (const name of ['Cancel', 'Split what’s left: 72\u00a0kcal'])
+          expect(
+            (within(asks()!).getByRole('button', { name }) as HTMLButtonElement)
+              .disabled,
+          ).toBe(true);
+        fireEvent.keyDown(busy, { key: 'Escape' });
+        expect(asks()).toBeTruthy();
+        await act(async () =>
+          go(
+            Response.json({
+              splits: [closed({ restored: true, given: [] })],
+              meal: back,
+            }),
+          ),
+        );
+        await waitFor(() => expect(sheet()).toBeTruthy());
+      });
+
+      it.each([
+        ['no answer', () => Response.error(), /^No answer from the server/, 1],
+        ['no room', () => refuse('split_meal_full'), /more than 50/, 1],
+        [
+          'answered elsewhere',
+          () =>
+            refuse('split_closed', 409, {
+              status: 'accepted',
+              restored: false,
+            }),
+          /^Sasha.*already/,
+          1,
+        ],
+        [
+          'one of several closed',
+          () =>
+            refuse('split_closed', 409, {
+              status: 'accepted',
+              restored: false,
+            }),
+          'This offer has already been answered or closed',
+          2,
+        ],
+      ])(
+        'refused, %s: the question closes, says why, the focus on «Split»',
+        async (_, answer, text, count) => {
+          await start([closed(), closed({ id: 8 })].slice(0, count), {
+            answer,
+          });
+          open();
+          await again();
+          await screen.findByText(text);
+          expect(asks()).toBeNull();
+          expect(sheet()).toBeNull();
+          await waitFor(() =>
+            expect(document.activeElement).toBe(button('Split')),
+          );
+        },
+      );
+
+      it('offline: only what is left, with the reason; the focus on the title', async () => {
+        await start([closed()]);
+        const onLine = vi
+          .spyOn(navigator, 'onLine', 'get')
+          .mockReturnValue(false);
+        await act(async () => window.dispatchEvent(new Event('offline')));
+        open();
+        expect(body()).toContain(
+          'You can take back what you gave once you’re online.',
+        );
+        expect(body()).not.toContain('right away');
+        expect(
+          within(asks()!)
+            .getAllByRole('button')
+            .map((b) => b.textContent),
+        ).toEqual(['Split what’s left: 72\u00a0kcal', 'Cancel']);
+        expect(document.activeElement).toBe(
+          within(asks()!).getByRole('heading'),
+        );
+        onLine.mockRestore();
+      });
     });
   });
 

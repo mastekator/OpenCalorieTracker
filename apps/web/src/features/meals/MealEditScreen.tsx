@@ -51,6 +51,7 @@ import {
   nameKey,
   per100,
   recipePortion,
+  relatedSplits,
   type Drink,
   type DrinkInput,
   type Meal,
@@ -75,6 +76,7 @@ import {
   type AiSource,
   type Person,
   type Split,
+  type SplitInput,
   type AnsweredBy,
   barcodeLookupSchema,
   uuid,
@@ -185,6 +187,7 @@ import { SplitList } from '../../ui/SplitList/SplitList';
 import { SplitSheet, type SendBlock } from '../../ui/SplitSheet/SplitSheet';
 import { splitActions, useSendBlock } from './splitActions';
 import { HideDialog } from './HideDialog';
+import { SplitAgainDialog } from './SplitAgainDialog';
 import { useShare, type Sharing } from './useShare';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
@@ -915,6 +918,13 @@ export function MealEditScreen({
     split: Split;
     block?: SendBlock;
   } | null>(null);
+  // «Take back what you gave first?» before a new split. The dish by its place in the meal: rows get
+  // new ids when what came back is a row of its own. The offers as they were at the press.
+  const [againAsk, setAgainAsk] = useState<{
+    dish: SplitInput['dish'];
+    splits: Split[];
+    block?: SendBlock;
+  } | null>(null);
   // «Recalculate» waiting for an answer: the photo shows the whole, the entry is a part (AC-I.3).
   const [wholeAsk, setWholeAsk] = useState<(() => void) | null>(null);
   const isPart = !!meal?.split && !rescanned;
@@ -927,6 +937,11 @@ export function MealEditScreen({
       : rows.filter((r) =>
           splitGroup ? r.partOf?.id === splitGroup.id : r.id === splitting,
         );
+  // For what runs after a request, when the rows of its own render are old.
+  const shownRows = useRef(rows);
+  useLayoutEffect(() => {
+    shownRows.current = rows;
+  }, [rows]);
   /**
    * Shows the dishes as stored; the rows keep their ids, so focus and an open sheet stay,
    * and what the history found, so an undone split has its hint again.
@@ -1679,7 +1694,7 @@ export function MealEditScreen({
 
   /** Where focus goes after «Split»: its button, the row's pencil, or the dish with parts. */
   const splitOpener = (target: string) => {
-    const part = rows.find((r) => r.partOf?.id === target);
+    const part = shownRows.current.find((r) => r.partOf?.id === target);
     return {
       selector:
         target === 'meal'
@@ -1690,10 +1705,67 @@ export function MealEditScreen({
     };
   };
 
-  const openSplit = (target: string) => {
+  /** A target of `splitting` as the server knows it, and back. */
+  const dishOf = (target: string): SplitInput['dish'] =>
+    target === 'meal'
+      ? undefined
+      : groupOf(target)
+        ? { partOfId: target }
+        : rows.findIndex((r) => r.id === target);
+  const targetOf = (dish: SplitInput['dish']) =>
+    dish === undefined
+      ? 'meal'
+      : typeof dish === 'object'
+        ? dish.partOfId
+        : shownRows.current[dish]?.id;
+
+  const openSheet = (target: string) => {
     share.setOpen(true);
     setSplitting(target);
   };
+  const openSplit = (target: string) => {
+    const dish = dishOf(target);
+    const splits =
+      meal && sharing
+        ? relatedSplits(
+            sharing.splits,
+            { clientId: meal.clientId, items: rows.map(itemOf) },
+            dish,
+            Date.now(),
+          )
+        : [];
+    if (splits.length) setAgainAsk({ dish, splits });
+    else openSheet(target);
+  };
+  const againRows = againAsk
+    ? againAsk.dish === undefined
+      ? rows
+      : rows.filter((r, i) =>
+          typeof againAsk.dish === 'object'
+            ? r.partOf?.id === againAsk.dish.partOfId
+            : i === againAsk.dish,
+        )
+    : [];
+  /** The question closed without a sheet: the focus where «Split» was pressed. */
+  const focusAgain = (dish: SplitInput['dish']) =>
+    setFocusOn(splitOpener(targetOf(dish) ?? 'meal'));
+  async function takeBackAndSplit({
+    dish,
+    splits,
+  }: NonNullable<typeof againAsk>) {
+    const added = await share.restoreAll(splits, (saved) =>
+      flushSync(() => {
+        if (saved) showStored(saved);
+        setAgainAsk(null);
+      }),
+    );
+    const target = targetOf(dish);
+    // The given part of this dish is another row now: a split would share only what was left.
+    const apart = added && dish !== undefined;
+    if (apart) toast({ text: t('split.restored_dish_pick') });
+    if (added === undefined || apart || !target) focusAgain(dish);
+    else openSheet(target);
+  }
   const closeSplit = () => {
     share.setOpen(false);
     setFocusOn(splitOpener(splitting!));
@@ -2961,11 +3033,7 @@ export function MealEditScreen({
                 void share.send(
                   choice,
                   toSplit.map(itemOf),
-                  splitting === 'meal'
-                    ? undefined
-                    : splitGroup
-                      ? { partOfId: splitGroup.id }
-                      : rows.findIndex((r) => r.id === splitting),
+                  dishOf(splitting!),
                 ),
               onPeople: (add) => {
                 closeSplit();
@@ -2974,6 +3042,28 @@ export function MealEditScreen({
             }
           }
           onClose={closeSplit}
+        />
+      )}
+      {againAsk && (
+        <SplitAgainDialog
+          splits={againAsk.splits}
+          dish={againAsk.dish !== undefined}
+          restKcal={sumDay(againRows.map(itemOf)).kcal}
+          block={share.busy ? againAsk.block : sharing?.block}
+          pending={share.busy}
+          onRestore={() => {
+            setAgainAsk({ ...againAsk, block: sharing?.block });
+            void takeBackAndSplit(againAsk);
+          }}
+          onRest={() => {
+            const target = targetOf(againAsk.dish);
+            setAgainAsk(null);
+            if (target) openSheet(target);
+          }}
+          onCancel={() => {
+            setAgainAsk(null);
+            focusAgain(againAsk.dish);
+          }}
         />
       )}
       {recallAsk && (

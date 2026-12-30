@@ -1,9 +1,9 @@
 import type { Split } from '@oct/shared';
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
-import { ShortName } from '../../ui/ShortName/ShortName';
 import { statusOf, type SplitPending } from '../../ui/SplitList/SplitList';
 import type { SendBlock } from '../../ui/SplitSheet/SplitSheet';
+import { NotTakenBack } from './SplitAgainDialog';
 
 /** «Remove from the list?» about an accepted offer or one whose given part is not back (OCT-1532 §2). */
 export function HideDialog({
@@ -20,7 +20,7 @@ export function HideDialog({
   onHide: (takeBack: boolean) => void;
   onCancel: () => void;
 }) {
-  const { t, num } = useT();
+  const { t } = useT();
   const status = statusOf(split);
   const common = {
     open: true,
@@ -43,18 +43,9 @@ export function HideDialog({
       />
     );
   const reason = block && block !== 'demo' ? block : undefined;
-  const kcal = (split.given ?? []).reduce((sum, g) => sum + g.kcal, 0);
   const body = (
     <>
-      <ShortName
-        text={t('split.again.one', {
-          status: t(
-            `split.status.${status as Exclude<typeof status, 'pending'>}`,
-          ),
-          kcal: t('meal.kcal', { n: num(kcal) }),
-        })}
-        name={split.toName ?? t('split.no_name')}
-      />{' '}
+      <NotTakenBack splits={[split]} />{' '}
       {reason && `${t(`split.later.${reason}`)} `}
       {t('split.hide_ask.open')}
     </>

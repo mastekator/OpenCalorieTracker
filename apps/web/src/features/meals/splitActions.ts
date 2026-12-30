@@ -1,6 +1,11 @@
 import type { Split, SplitStatus } from '@oct/shared';
 import { ApiError } from '../../api/client';
-import { hideSplit, recallSplit, restoreSplit } from '../../api/splits';
+import {
+  hideSplit,
+  recallSplit,
+  restoreSplit,
+  restoreSplits,
+} from '../../api/splits';
 import { DEMO } from '../../demo/flag';
 import { useMealStatus } from '../../data/DataContext';
 import type { Db } from '../../data/db';
@@ -27,6 +32,8 @@ export const splitActions = (db: Db, mealClientId: string) => ({
   recall: (id: number, restore: boolean) =>
     withSplit(db, recallSplit(id, restore)),
   restore: (id: number) => withSplit(db, restoreSplit(id)),
+  /** All of them or none (ADR-0093 §1). */
+  restoreAll: (ids: number[]) => withSplit(db, restoreSplits(ids)),
   hide: (id: number, restore: boolean) => withSplit(db, hideSplit(id, restore)),
 });
 
@@ -59,16 +66,17 @@ export const unanswered = (err: unknown) =>
   err.status === 0 ||
   (err.status >= 500 && err.code !== 'photo_copy_failed');
 
-/** Why the offer was not withdrawn or the whole not restored. */
+/** Why the offer was not withdrawn or the whole not restored; no `split` when there were several. */
 export function refusalText(
   t: ReturnType<typeof useT>['t'],
   err: unknown,
-  split: Split,
+  split?: Split,
 ) {
   if (err instanceof MealNotSent) return t('split.restore_unsynced');
   if (unanswered(err)) return t('split.restore_no_answer');
   const { code, details } = err as ApiError;
-  if (code !== 'split_closed') return t(`errors.${code}`);
+  // The server does not say which of several was closed.
+  if (code !== 'split_closed' || !split) return t(`errors.${code}`);
   const name = split.toName ?? t('split.no_name');
   const { status, restored } = details as {
     status: SplitStatus;

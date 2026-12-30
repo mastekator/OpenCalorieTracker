@@ -151,6 +151,13 @@ describe('sent offers (ADR-0073 §5)', () => {
     await answer('snack');
     expect((await db.get('meals', 'a'))!.mealType).toBe('snack');
     expect(await db.getAll('splits')).toEqual([split(1)]);
+    // Several offers of the meal come back at once (ADR-0093 §1).
+    await withSplit(
+      db,
+      Promise.resolve({ splits: [split(1), split(2)], meal: meal('a') }),
+    );
+    expect(await db.getAll('splits')).toEqual([split(1), split(2)]);
+    expect((await db.get('meals', 'a'))!.mealType).toBe('lunch');
     await patchMeal(db, 'a', { mealType: 'lunch' });
     await answer('dinner');
     expect((await db.get('meals', 'a'))!.mealType).toBe('lunch');

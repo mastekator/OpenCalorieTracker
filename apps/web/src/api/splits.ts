@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SplitInput, SplitResult } from '@oct/shared';
+import type { SplitInput, SplitResult, SplitsRestoreResult } from '@oct/shared';
 import { api } from './client';
 
 // Our own server: trust the shape. Session only and never queued (ADR-0073 §3, §5).
@@ -12,6 +12,13 @@ export const recallSplit = (id: number, restore: boolean) =>
   post(`/${id}/recall`, { restore });
 
 export const restoreSplit = (id: number) => post(`/${id}/restore`);
+
+/** Several offers of one meal: all of them or none (ADR-0093 §1). */
+export const restoreSplits = (ids: number[]) =>
+  api('/api/splits/restore', z.custom<SplitsRestoreResult>(), {
+    method: 'POST',
+    body: { ids },
+  });
 
 /** Removes a closed offer from the sender's lists; `restore` first takes the given part back. */
 export const hideSplit = (id: number, restore: boolean) =>
