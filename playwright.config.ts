@@ -74,6 +74,7 @@ const NOT_HERE = [
   'demo.spec.ts',
   'stories.spec.ts',
   'range-picker.spec.ts',
+  'edit-scroll.spec.ts',
 ];
 
 export default defineConfig({
