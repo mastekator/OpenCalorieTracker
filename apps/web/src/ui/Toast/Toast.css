@@ -44,9 +44,10 @@
   height: var(--icon-size-sm);
 }
 
-/* With under 8em left beside it, the action goes below the text; a shorter text keeps one line. */
+/* With under about 8em left beside it, the action goes below the text; a shorter text keeps one line.
+   In ex: Android's system text size changes the letters and not em. */
 .toast__text {
-  flex: 1 1 8em;
+  flex: 1 1 15ex;
   min-width: 0;
   max-width: max-content;
   overflow-wrap: break-word;

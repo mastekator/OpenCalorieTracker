@@ -156,7 +156,7 @@ test('the header stands right under the connection bar, and focus stops under it
     const win = document.querySelector('.meal-edit__window')!;
     win.scrollTop = win.scrollHeight;
   });
-  let { bar, header } = await boxes();
+  const { bar, header } = await boxes();
   expect(Math.abs(header.top - bar)).toBeLessThan(1);
   // Backwards from Save: each stop is in view, up to the header's own button.
   await page.locator('.meal-edit__actions .button').last().focus();
@@ -178,11 +178,10 @@ test('the header stands right under the connection bar, and focus stops under it
       expect(now.scrolled, 'the header does not move the page').toBe(before);
       break;
     }
-    ({ header } = now);
     // A dish with a long name is taller than the screen.
-    if (now.focus.height > 640 - header.bottom) continue;
+    if (now.focus.height > 640 - now.header.bottom) continue;
     expect(now.focus.top, `stop ${stops}`).toBeGreaterThanOrEqual(
-      header.bottom - 1,
+      now.header.bottom - 1,
     );
   }
   expect(stops).toBeGreaterThan(9);

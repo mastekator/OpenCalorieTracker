@@ -302,6 +302,7 @@
 
 /* With large text on a low screen the footer would leave the list no room: the whole window scrolls
    instead. A container query counts the page's text size and the demo bar, a media query does not.
+   In ex: about 30rem, but Android's system text size changes the letters and not rem.
    The desktop window is as tall as its content, so it is no container (OCT-1474). */
 @media (max-width: 1023.98px) {
   .meal-edit {
@@ -309,13 +310,13 @@
   }
 
   /* A footer that fills the screen leaves a toast no room above it: then the toast covers the refine
-     field, not Save. 12.5rem is a toast of three lines with its button, and the demo bar. */
+     field, not Save. 22.5ex is a toast with an 80-character name, and the demo bar. */
   :root:has(.meal-edit) {
-    --toast-bottom-max: calc(100dvh - 12.5rem);
+    --toast-bottom-max: calc(100dvh - 22.5ex);
   }
 }
 
-@container meal-edit (height < 30rem) {
+@container meal-edit (height < 54ex) {
   .meal-edit__window {
     overflow-y: auto;
     overscroll-behavior: contain;
