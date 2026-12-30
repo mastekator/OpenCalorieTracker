@@ -466,6 +466,20 @@ describe('copy', () => {
     ]);
   });
 
+  it('a copy of an accepted meal is one’s own (ADR-0094)', async () => {
+    const source = {
+      ...(await setup()),
+      from: { name: 'Anna', personId: 1 },
+    };
+    const done = await copyMeals(
+      db,
+      planCopy([source], [], '2026-11-14', 'dinner'),
+    );
+    const copy = (await db.get('meals', done.created[0]!))!;
+    expect(copy.items[0]!.name).toBe('Bread');
+    expect(copy.from).toBeUndefined();
+  });
+
   it('a copy made offline keeps the dish and its picture (ADR-0084)', async () => {
     await putIllustrationChoice(db, 'Xyzzy', 'coffee');
     const source = await setup();

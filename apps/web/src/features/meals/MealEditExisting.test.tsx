@@ -201,6 +201,35 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     expect(screen.getByText('Logged by assistant')).toBeTruthy();
   });
 
+  it('an accepted meal says who it came from; the card takes no focus (OCT-1540)', async () => {
+    await setup(saved({ from: { name: 'Anna', personId: 1 } }));
+    const card = screen.getByText('Anna').closest('li')!;
+    expect(
+      within(card).getByText('Shared part of a meal with you'),
+    ).toBeTruthy();
+    expect(card.querySelector('.person-mark[aria-hidden="true"]')).toBeTruthy();
+    expect(
+      card.closest('.list')!.querySelector('button, a, [tabindex]'),
+    ).toBeNull();
+    expect(document.querySelector('.meal-edit__main')!.firstElementChild).toBe(
+      card.closest('.list'),
+    );
+  });
+
+  it('the sender’s account is deleted: one line without a name', async () => {
+    await setup(saved({ from: { name: null, personId: null } }));
+    const line = screen.getByText('Part of a meal shared with you');
+    expect(line.closest('li')!.textContent).toBe(line.textContent);
+  });
+
+  it.each([null, undefined])(
+    'one’s own meal or an old server (%s): no card',
+    async (from) => {
+      await setup(saved({ from }));
+      expect(document.querySelector('.split-list__item')).toBeNull();
+    },
+  );
+
   it('a meal logged in the app has no assistant caption', async () => {
     await setup();
     expect(screen.queryByText('Logged by assistant')).toBeNull();
@@ -838,6 +867,31 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     db.close();
     expect(stored.items).toMatchObject(parts);
     expect(op).toMatchObject({ kind: 'patchMeal', body: { items: parts } });
+  });
+
+  it('an accepted meal edited offline still says who it came from (OCT-1540)', async () => {
+    const from = { name: 'Anna', personId: 1 };
+    const meal = { ...onYesterday(), from };
+    setup(meal);
+    const online = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (init?.method === 'PATCH') throw new TypeError('offline');
+      return online(url, init);
+    });
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Weight of Buckwheat' }),
+      { target: { value: '300' } },
+    );
+    expect(screen.getByText('Anna')).toBeTruthy();
+    await act(async () => fireEvent.click(button('Save')));
+    const db = await openUserDb(9);
+    await waitFor(async () =>
+      expect(await db.getAll('outbox')).toMatchObject([{ kind: 'patchMeal' }]),
+    );
+    const stored = (await db.get('meals', meal.clientId))!;
+    db.close();
+    expect(stored.items[0]!.grams).toBe(300);
+    expect(stored.from).toEqual(from);
   });
 
   it('a refused photo has its own text', async () => {
