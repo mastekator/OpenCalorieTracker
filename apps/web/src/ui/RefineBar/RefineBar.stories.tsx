@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Ban, Clock, ImageOff, WifiOff } from 'lucide-react';
 import {
@@ -361,3 +361,51 @@ export const Busy320At200EnDark = fit(slowQuery, largestText, {
   ...en,
   ...dark,
 });
+
+/** OCT-1542, 320 px: the hint is whole at every text size, before the tap and in focus. */
+const hintFits: Story['play'] = async ({ canvasElement }) => {
+  // The Russian dictionary loads first.
+  const field = await waitFor(() => {
+    const el = canvasElement.querySelector<HTMLTextAreaElement>('textarea');
+    expect(el).not.toBeNull();
+    return el!;
+  });
+  await document.fonts.ready;
+  for (const size of ['100%', '125%', '150%', '175%', '200%']) {
+    document.documentElement.style.fontSize = size;
+    for (const focused of [false, true]) {
+      if (focused) await userEvent.click(field);
+      else field.blur();
+      await waitFor(() =>
+        expect(!!canvasElement.querySelector('.refine__actions')).toBe(focused),
+      );
+      // The same text in a plain box shows the height it needs.
+      const probe = document.createElement('div');
+      probe.style.font = getComputedStyle(field).font;
+      probe.style.width = `${field.clientWidth}px`;
+      probe.style.whiteSpace = 'pre-wrap';
+      probe.style.overflowWrap = 'break-word';
+      probe.textContent = field.placeholder;
+      document.body.append(probe);
+      const needs = probe.offsetHeight;
+      probe.remove();
+      const cut = Math.max(0, needs - field.clientHeight - 1);
+      await expect({ size, focused, cut }).toEqual({ size, focused, cut: 0 });
+      await expect(pastWindow(document.body, '.refine *')).toEqual([]);
+    }
+  }
+};
+const hint = (args: Story['args'], globals: Record<string, string>): Story => ({
+  args,
+  decorators: [largestText],
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  play: hintFits,
+});
+export const Hint320Ru = hint({}, ru);
+export const Hint320RuDark = hint({}, { ...ru, ...dark });
+export const Hint320En = hint({}, en);
+export const Hint320EnDark = hint({}, { ...en, ...dark });
+export const HintTextOnly320Ru = hint(textOnly, ru);
+export const HintTextOnly320RuDark = hint(textOnly, { ...ru, ...dark });
+export const HintTextOnly320En = hint(textOnly, en);
+export const HintTextOnly320EnDark = hint(textOnly, { ...en, ...dark });
