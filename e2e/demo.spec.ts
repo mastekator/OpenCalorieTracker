@@ -141,6 +141,8 @@ test('the framed demo fits its frame', async ({ page, baseURL }) => {
   const before = await height();
   await app.addStyleTag({ content: 'html { font-size: 200% }' });
   await expect.poll(height).toBeGreaterThan(before + 30);
+  // OCT-1474: Save scrolls with the dishes here, so reach it first.
+  await save.scrollIntoViewIfNeeded();
   await expect.poll(() => fits(save)).toBe(true);
   await expect.poll(noScroll).toBe(true);
   expect(

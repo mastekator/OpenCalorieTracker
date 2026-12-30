@@ -1,15 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 import base from './playwright.config';
 
-// Every Storybook story at 320px, and the period calendar in WebKit too:
+// Every Storybook story at 320px, and the period calendar and the meal edit screen in WebKit too:
 // `pnpm --filter @oct/web build-storybook` first.
 const PORT = 4180;
-const RANGE_SPEC = 'range-picker.spec.ts';
+const WEBKIT_SPECS = ['range-picker.spec.ts', 'edit-scroll.spec.ts'];
 
 export default defineConfig({
   ...base,
   testIgnore: undefined,
-  testMatch: ['stories.spec.ts', RANGE_SPEC],
+  testMatch: ['stories.spec.ts', ...WEBKIT_SPECS],
   fullyParallel: true,
   // The pages mostly wait for their stories: more than one per core.
   workers: process.env.CI ? 4 : undefined,
@@ -22,7 +22,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'webkit',
-      testMatch: RANGE_SPEC,
+      testMatch: WEBKIT_SPECS,
       use: { ...devices['Desktop Safari'] },
     },
   ],

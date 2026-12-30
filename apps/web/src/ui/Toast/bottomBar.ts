@@ -35,11 +35,13 @@ export function bottomBar(el: HTMLElement | null) {
   const ro = new ResizeObserver(measure);
   for (let box: Element | null = el; box; box = box.parentElement)
     ro.observe(box);
-  window.addEventListener('scroll', measure, { passive: true });
+  // Capture: a screen may scroll inside, and such a scroll does not bubble.
+  const scroll = { passive: true, capture: true };
+  window.addEventListener('scroll', measure, scroll);
   window.addEventListener('resize', measure);
   return () => {
     ro.disconnect();
-    window.removeEventListener('scroll', measure);
+    window.removeEventListener('scroll', measure, scroll);
     window.removeEventListener('resize', measure);
     edge.remove();
     // The next screen's block may already have set its own.
