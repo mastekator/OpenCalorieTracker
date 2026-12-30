@@ -51,6 +51,7 @@ type Props = {
       onDelete?: never;
       onSplit?: never;
       splitDisabled?: never;
+      splitQuiet?: never;
     }
   /** Inside a meal being edited (AC-2.7): its type and day are the meal's, the sheet asks neither. */
   | {
@@ -62,6 +63,8 @@ type Props = {
       /** A quick dish of a saved meal: «Split this dish» saves the sheet into the meal, then calls this. */
       onSplit?: () => void;
       splitDisabled?: boolean;
+      /** Not in the accent colour: the meal came from another person (OCT-1534 §3). */
+      splitQuiet?: boolean;
     }
 );
 
@@ -81,6 +84,7 @@ export function QuickKcalSheet({
   onDelete,
   onSplit,
   splitDisabled = false,
+  splitQuiet = false,
 }: Props) {
   const { t, num, locale } = useT();
   const formId = useId();
@@ -286,7 +290,7 @@ export function QuickKcalSheet({
         {onSplit && (
           <List>
             <ListRow
-              accent
+              accent={!splitQuiet}
               chevron
               icon={<ChartPie />}
               disabled={splitDisabled || !valid}

@@ -301,6 +301,37 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
     boris.getByRole('textbox', { name: 'Weight of Shared pie' }),
   ).toHaveValue('125');
 
+  // Split further from «⋯»: Anna is not offered her own part, and the focus returns to «⋯» (OCT-1541).
+  const more = boris.getByRole('button', { name: 'Meal actions' });
+  const split = boris.getByRole('dialog', { name: 'Split', exact: true });
+  const heading = split.getByRole('heading', { name: 'Split', exact: true });
+  await expect(
+    boris.getByRole('button', { name: 'Split', exact: true }),
+  ).toHaveCount(0);
+  const openSplit = async () => {
+    await more.click();
+    await boris.getByRole('button', { name: 'Split', exact: true }).click();
+    await expect(heading).toBeFocused();
+  };
+  await openSplit();
+  await expect(split.getByRole('radio')).toHaveCount(1);
+  await expect(
+    split.getByRole('radiogroup', { name: 'Split with' }),
+  ).toHaveAccessibleDescription(
+    'The person who shared this with you isn’t listed.',
+  );
+  await boris.keyboard.press('Escape');
+  await expect(split).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await openSplit();
+  await split.getByRole('button', { name: 'Keep my share' }).click();
+  const weight = boris.getByRole('textbox', { name: 'Weight of Shared pie' });
+  await expect(weight).toHaveValue('63');
+  await expect(more).toBeFocused();
+  await boris.getByRole('button', { name: 'Undo' }).click();
+  await expect(weight).toHaveValue('125');
+  await expect(more).toBeFocused();
+
   await send();
   await boris.goto('/');
   await card.getByRole('button', { name: 'Decline' }).click();

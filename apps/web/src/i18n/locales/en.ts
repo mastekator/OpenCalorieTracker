@@ -2766,6 +2766,7 @@ export const en = {
       no_name: 'Part of a meal shared with you',
       badge: 'From: {name}',
       badge_no_name: 'Shared with you',
+      not_listed: 'The person who shared this with you isn’t listed.',
     },
     status: {
       waiting: {

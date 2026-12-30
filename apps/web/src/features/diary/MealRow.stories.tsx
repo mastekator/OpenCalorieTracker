@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import {
+  brokenWords,
   largerText,
   largestText,
   pastBox,
@@ -477,6 +478,46 @@ export const FromLong320Russian: Story = {
 };
 export const FromLong320LargeText: Story = {
   ...FromLong320,
+  decorators: [largerText],
+};
+
+/** Without a name the badge is not cut: it wraps under its icon when the row is narrow (OCT-1541). */
+export const FromNoName320: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {[501, 1501, 10501].map((kcal) => (
+          <MealRow
+            key={kcal}
+            meal={meal({
+              clientId: `gone${kcal}`,
+              from: { name: null, personId: null },
+              items: dishes('Pizza'),
+              kcal,
+            })}
+            onOpen={() => {}}
+          />
+        ))}
+      </List>
+    </DataContext>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    for (const text of await canvas.findAllByText(/^(Shared with|С вами)/)) {
+      await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+      await expect(brokenWords(text)).toEqual([]);
+    }
+    await expect(pastWindow(canvasElement, '.meal-row *')).toEqual([]);
+    await expect(pastBadge(canvasElement)).toEqual([]);
+  },
+};
+export const FromNoName320RussianDark: Story = {
+  ...FromNoName320,
+  globals: { ...FromNoName320.globals, locale: 'ru', theme: 'dark' },
+};
+export const FromNoName320LargeTextRussian: Story = {
+  ...FromNoName320,
+  globals: { ...FromNoName320.globals, locale: 'ru' },
   decorators: [largerText],
 };
 

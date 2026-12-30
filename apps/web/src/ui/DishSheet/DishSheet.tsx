@@ -121,6 +121,8 @@ type Props = {
   /** A dish of a saved meal: «Split this dish» applies the sheet as «Done» does, then calls this. */
   onSplit?: () => void;
   splitDisabled?: boolean;
+  /** Not in the accent colour: the meal came from another person (OCT-1534 §3). */
+  splitQuiet?: boolean;
   /** «Split this part» for a part of a dish; «Split this dish» by default. */
   splitLabel?: string;
 };
@@ -149,6 +151,7 @@ export function DishSheet({
   packMicros,
   onSplit,
   splitDisabled = false,
+  splitQuiet = false,
   splitLabel,
 }: Props) {
   const { t, num } = useT();
@@ -530,7 +533,7 @@ export function DishSheet({
         {onSplit && (
           <List>
             <ListRow
-              accent
+              accent={!splitQuiet}
               chevron
               icon={<ChartPie />}
               disabled={splitDisabled || grams === null}

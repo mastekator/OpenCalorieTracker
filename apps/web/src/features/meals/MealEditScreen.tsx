@@ -929,6 +929,11 @@ export function MealEditScreen({
   // «Recalculate» waiting for an answer: the photo shows the whole, the entry is a part (AC-I.3).
   const [wholeAsk, setWholeAsk] = useState<(() => void) | null>(null);
   const isPart = !!meal?.split && !rescanned;
+  /** Accepted from another person: «Split» is in «⋯», quiet in the dishes' sheets (OCT-1534 §3). */
+  const accepted = !!meal?.from;
+  const splitButton = accepted
+    ? '.meal-edit .navbar__end .navbar__action'
+    : '.meal-edit__split button';
   const ifWhole = (run: () => void) =>
     isPart ? setWholeAsk(() => run) : run();
   const splitGroup = groupOf(splitting)?.partOf;
@@ -1693,13 +1698,13 @@ export function MealEditScreen({
     }
   }
 
-  /** Where focus goes after «Split»: its button, the row's pencil, or the dish with parts. */
+  /** Where focus goes after «Split»: its button or «⋯», the row's pencil, or the dish with parts. */
   const splitOpener = (target: string) => {
     const part = shownRows.current.find((r) => r.partOf?.id === target);
     return {
       selector:
         target === 'meal'
-          ? '.meal-edit__split button'
+          ? splitButton
           : part
             ? `[data-dish~="${part.id}"] .dish-group__toggle`
             : `[data-row="${target}"] .dish-row__edit`,
@@ -1806,7 +1811,7 @@ export function MealEditScreen({
       const row = ids
         .map((id) => `[data-split="${id}"]`)
         .find((s) => document.querySelector(s));
-      setFocusOn({ selector: row ?? '.meal-edit__split button' });
+      setFocusOn({ selector: row ?? splitButton });
     },
     toastKey: meal ? splitToastKey(meal.clientId) : '',
   });
@@ -2400,7 +2405,7 @@ export function MealEditScreen({
     <div className="meal-edit">
       <OfflineBar variant={useBarVariant()} />
       <div className="meal-edit__window" ref={keepFocusInView}>
-        {meal && onRecipe ? (
+        {meal && (onRecipe || onCopy || (accepted && onSplit)) ? (
           // OCT-160 3.6: «⋯» on the right, so «×» moves to the left.
           <NavBar
             title={title}
@@ -2419,27 +2424,29 @@ export function MealEditScreen({
         )}
         <Sheet open={menu} title={title} onClose={() => setMenu(false)}>
           <List>
-            <ListRow
-              icon={<ChefHat />}
-              // An empty meal has nothing to make a recipe of.
-              disabled={!items.length}
-              onClick={() => {
-                if (!items.length) return;
-                setMenu(false);
-                // From the dishes on screen, edits included; the leave guard asks about them.
-                onRecipe?.(
-                  recipeFromMeal({
-                    mealType,
-                    localDate: (when || initial.when).slice(0, 10),
-                    items: items.map((i) =>
-                      i.source === 'quick' ? { ...i, grams: null } : i,
-                    ),
-                  }),
-                );
-              }}
-            >
-              {t('meal.save_as_recipe')}
-            </ListRow>
+            {onRecipe && (
+              <ListRow
+                icon={<ChefHat />}
+                // An empty meal has nothing to make a recipe of.
+                disabled={!items.length}
+                onClick={() => {
+                  if (!items.length) return;
+                  setMenu(false);
+                  // From the dishes on screen, edits included; the leave guard asks about them.
+                  onRecipe(
+                    recipeFromMeal({
+                      mealType,
+                      localDate: (when || initial.when).slice(0, 10),
+                      items: items.map((i) =>
+                        i.source === 'quick' ? { ...i, grams: null } : i,
+                      ),
+                    }),
+                  );
+                }}
+              >
+                {t('meal.save_as_recipe')}
+              </ListRow>
+            )}
             {onCopy && (
               <ListRow
                 icon={<Copy />}
@@ -2451,6 +2458,20 @@ export function MealEditScreen({
                 }}
               >
                 {t('meal.copy_to')}
+              </ListRow>
+            )}
+            {accepted && onSplit && (
+              <ListRow
+                icon={<ChartPie />}
+                chevron
+                disabled={splitOff || !valid}
+                onClick={() => {
+                  if (splitOff || !valid) return;
+                  setMenu(false);
+                  openSplit('meal');
+                }}
+              >
+                {t('split.action')}
               </ListRow>
             )}
           </List>
@@ -2616,9 +2637,9 @@ export function MealEditScreen({
                 ))}
               </p>
             </div>
-            {(onSplit || (onRecalc && !offer && !canAgain)) && (
+            {((onSplit && !accepted) || (onRecalc && !offer && !canAgain)) && (
               <div className="meal-edit__sum-actions">
-                {onSplit && (
+                {onSplit && !accepted && (
                   <span className="meal-edit__split">
                     <Button
                       variant="tonal"
@@ -3032,6 +3053,7 @@ export function MealEditScreen({
             sharing && {
               people: sharing.people,
               connected: sharing.connected,
+              notListed: sharing.notListed,
               block: share.busy ? undefined : sharing.block,
               photo: serverId ? { src: previewSrc } : undefined,
               partial: toSplit.length < rows.length,
@@ -3335,6 +3357,7 @@ export function MealEditScreen({
           }
           onDone={(name, grams) => applyDishSheet(editingDish, name, grams)}
           onSplit={onSplit && (() => openSplit(editingDish.partOf!.id))}
+          splitQuiet={accepted}
           splitDisabled={splitOffFor(...editingDish.at.map((i) => rows[i]!))}
           onUngroup={(grams) => ungroup(editingDish, grams)}
           onDelete={() => {
@@ -3368,6 +3391,7 @@ export function MealEditScreen({
               openSplit(editingRow.id);
             })
           }
+          splitQuiet={accepted}
           splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
@@ -3453,6 +3477,7 @@ export function MealEditScreen({
               openSplit(editingRow.id);
             })
           }
+          splitQuiet={accepted}
           splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
@@ -3799,7 +3824,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
   const products = useProducts();
   const [copying, setCopying] = useState(false);
   const dismissToast = useDismissToast();
-  const sharing = useSharing(clientId);
+  const sharing = useSharing(clientId, meal?.from?.personId);
   // The local copy answers within a frame.
   if (meal === undefined || recipes === undefined || !sharing) return null;
   if (!meal || undo.hidden.has(clientId)) return <Redirect to="/" replace />;
@@ -3898,17 +3923,23 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
 }
 
 /** What the meal's screen needs to share it; the requests go around the queue, online only. */
-function useSharing(clientId: string): Sharing | undefined {
+function useSharing(
+  clientId: string,
+  /** Who the meal was accepted from: not offered their own food back (ADR-0094 §6). */
+  senderId?: number | null,
+): Sharing | undefined {
   const db = useDb();
   const [, navigate] = useLocation();
   const block = useSendBlock(clientId);
   const local = useMealSharing(clientId);
   if (!local) return undefined;
-  const linked = local.people;
+  const sender = local.people.find((p) => p.id === senderId);
+  const linked = local.people.filter((p) => p !== sender);
   const at = (p: Person) => (p.lastSharedAt ? Date.parse(p.lastSharedAt) : 0);
   return {
     people: linked.filter((p) => p.shares.dishes).sort((a, b) => at(b) - at(a)),
     connected: linked.length > 0,
+    notListed: !!sender?.shares.dishes,
     splits: local.splits,
     block,
     ...splitActions(db, clientId),
