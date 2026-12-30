@@ -23,6 +23,7 @@ import {
 import { saveDayMicros, type DayDish } from '../ai/dayMicros.js';
 import { createSession } from '../auth/session.js';
 import { commitMeals } from '../imports/commit.js';
+import { reportInput } from '../reports/routes.js';
 import { photoPath, savePhoto } from '../photos/store.js';
 import { sweepPhotos } from '../photos/sweep.js';
 import { testApp } from '../test/app.js';
@@ -1884,7 +1885,9 @@ describe('the recipient', () => {
     t.db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(t.eve.id);
     await t.eve.call('DELETE', `/admin/users/${t.ann.id}`);
     await sweepPhotos(t.db, t.dataDir, Date.now() + 90 * DAY);
-    expect((await t.bob.sync()).meals).toEqual([body]);
+    expect((await t.bob.sync()).meals).toEqual([
+      { ...body, from: { name: null, personId: null } },
+    ]);
     const photo = await t.bob.raw('GET', `/photos/${body.photo!.id}?size=full`);
     expect(photo.status).toBe(200);
   });
@@ -1922,6 +1925,261 @@ describe('the recipient', () => {
     const res = await accept(t, split.id);
     expect(res.status).toBe(201);
     expect(res.body.photo).toBeNull();
+  });
+
+  describe('sees who the meal came from (ADR-0094)', () => {
+    const take = async (t: T, over: object = {}) => {
+      const { split } = await t.send(await t.addMeal([pizza]), over);
+      return (await accept(t, split.id)).body;
+    };
+    const synced = async (t: T, id: number, who = t.bob) =>
+      (await who.sync()).meals.find((m) => m.id === id);
+    /** Creates the meal again from what the device holds, as after a delete elsewhere. */
+    const again = async (t: T, m: Meal, over: object = {}) =>
+      (
+        await t.bob.call<Meal>('POST', '/meals', {
+          clientId: m.clientId,
+          ...when,
+          split: true,
+          items: m.items.map((i) => inputItem(i)),
+          ...over,
+        })
+      ).body;
+
+    it('in the answer, a repeat and the sync of another device; exactly the listed fields', async () => {
+      const t = await setup();
+      const { split } = await t.send(await t.addMeal([pizza], true));
+      const first = await accept(t, split.id);
+      const from = { name: 'Ann', personId: t.bobs };
+      expect(first.body.from).toEqual(from);
+      expect((await accept(t, split.id)).body.from).toEqual(from);
+      expect((await synced(t, first.body.id))!.from).toEqual(from);
+      // Nothing of the sender's account, the shares or the whole (AC-E.2, AC-H.1).
+      for (const path of ['/sync?since=0', `/meals/${first.body.id}`]) {
+        const text = await (await t.bob.raw('GET', path)).text();
+        expect(text).not.toMatch(
+          /from_?user|from_?name"|"received"|"parts"|"mine"|"before"/i,
+        );
+      }
+    });
+
+    it('after an edit, a recount from the photo and a move to another day', async () => {
+      const t = await setup();
+      const meal = await take(t);
+      for (const patch of [
+        { items: [tea] },
+        { items: [pizza], recalcOffer: false, split: false },
+        {
+          eatenAt: '2026-04-30T12:00:00.000Z',
+          tzOffsetMin: 0,
+          localDate: '2026-04-30',
+        },
+      ]) {
+        const res = await t.bob.call<Meal>('PATCH', `/meals/${meal.id}`, patch);
+        expect(res.status).toBe(200);
+        expect(res.body.from).toEqual(meal.from);
+      }
+    });
+
+    it('not in own meals and copies, whatever the client sends', async () => {
+      const t = await setup();
+      const meal = await take(t);
+      const from = { name: 'Eve', personId: 1 };
+      const copy = await again(t, meal, { clientId: uuid(), from });
+      expect(copy.from).toBeNull();
+      // With a new time the unknown field is dropped, without it refused; never stored.
+      const { eatenAt, tzOffsetMin, localDate } = when;
+      for (const patch of [
+        { mealType: 'snack', from },
+        { eatenAt, tzOffsetMin, localDate, from },
+      ])
+        for (const m of [copy, meal]) {
+          await t.bob.call('PATCH', `/meals/${m.id}`, patch);
+          expect((await synced(t, m.id))!.from).toEqual(m.from);
+        }
+      // The sender's own meal is not marked either.
+      expect((await t.ann.sync()).meals.map((m) => m.from)).toEqual([null]);
+    });
+
+    it('when it is deleted and created again, while the offer is kept', async () => {
+      const t = await setup();
+      const meal = await take(t);
+      await t.bob.call('DELETE', `/meals/${meal.id}`);
+      const back = await again(t, meal);
+      expect(back.from).toEqual(meal.from);
+      await t.bob.call('DELETE', `/meals/${back.id}`);
+      t.db.prepare('DELETE FROM splits').run();
+      expect((await again(t, meal)).from).toBeNull();
+    });
+
+    it('by the name of that day, and by the link there is now', async () => {
+      const t = await setup();
+      const meal = await take(t);
+      // The other way round, and one from a third person: the new link is not theirs.
+      const mine = (
+        await t.bob.call<Meal>('POST', '/meals', {
+          clientId: uuid(),
+          ...when,
+          items: [tea],
+        })
+      ).body;
+      const sent = await t.bob.call<SplitResult>(
+        'POST',
+        '/splits',
+        t.input(mine, { personId: t.bobs }),
+      );
+      expect(sent.status).toBe(201);
+      const theirs = (await accept(t, sent.body.split.id, {}, t.ann)).body;
+      expect(theirs.from).toEqual({ name: 'Bob', personId: t.personId });
+      const other = await take(t);
+      t.db
+        .prepare('UPDATE meals SET from_user = ? WHERE id = ?')
+        .run(t.eve.id, other.id);
+
+      t.db.prepare("UPDATE users SET name = 'Anna' WHERE id = ?").run(t.ann.id);
+      await t.ann.call('DELETE', `/people/${t.personId}`);
+      expect((await synced(t, meal.id))!.from).toEqual({
+        name: 'Ann',
+        personId: null,
+      });
+      const bobRev = (await t.bob.sync()).rev;
+      const annRev = (await t.ann.sync()).rev;
+      const { anns, bobs } = await t.link();
+      expect(bobs).not.toBe(t.bobs);
+      expect((await t.bob.sync(bobRev)).meals).toEqual([
+        { ...meal, from: { name: 'Ann', personId: bobs } },
+      ]);
+      expect((await t.ann.sync(annRev)).meals).toEqual([
+        { ...theirs, from: { name: 'Bob', personId: anns } },
+      ]);
+      // An edit made before the link came back is not a conflict.
+      const edit = await t.bob.call<Meal>('PATCH', `/meals/${meal.id}`, {
+        items: [tea],
+        baseRev: meal.editRev,
+      });
+      expect(edit.status).toBe(200);
+    });
+
+    it.each([false, true])(
+      "without the name once the sender's account is deleted (unlinked before: %s)",
+      async (unlinked) => {
+        const t = await setup();
+        const { code: invite } = (
+          await t.ann.call<NewPeopleInvite>('POST', '/people/invites')
+        ).body;
+        await t.eve.call('POST', '/people/invites/accept', { code: invite });
+        const eves = (await t.ann.sync()).people!.find(
+          (p) => p.name === 'Eve',
+        )!.id;
+        const two = [await take(t), await take(t)];
+        const { split } = await t.send(await t.addMeal([pizza]), {
+          personId: eves,
+        });
+        const one = (await accept(t, split.id, {}, t.eve)).body;
+        if (unlinked) await t.ann.call('DELETE', `/people/${t.personId}`);
+        const bobRev = (await t.bob.sync()).rev;
+        const eveRev = (await t.eve.sync()).rev;
+        t.db
+          .prepare("UPDATE users SET role = 'admin' WHERE id = ?")
+          .run(t.eve.id);
+        expect(
+          (await t.eve.call('DELETE', `/admin/users/${t.ann.id}`)).status,
+        ).toBe(204);
+        const from = { name: null, personId: null };
+        expect((await t.bob.sync(bobRev)).meals).toEqual(
+          two.map((m) => ({ ...m, from })),
+        );
+        expect((await t.eve.sync(eveRev)).meals).toEqual([{ ...one, from }]);
+        // Every meal has its own rev: a page of sync ends between two.
+        const revs = t.db
+          .prepare('SELECT rev FROM meals WHERE user_id = ?')
+          .pluck()
+          .all(t.bob.id);
+        expect(new Set(revs).size).toBe(2);
+        const edit = await t.bob.call('PATCH', `/meals/${two[0]!.id}`, {
+          items: [tea],
+          baseRev: two[0]!.editRev,
+        });
+        expect(edit.status).toBe(200);
+      },
+    );
+
+    it("and it goes with the recipient's account", async () => {
+      const t = await setup();
+      await take(t);
+      const res = await t.ann.call('DELETE', `/admin/users/${t.bob.id}`);
+      expect(res.status).toBe(204);
+      expect(
+        t.db
+          .prepare('SELECT COUNT(*) FROM meals WHERE received = 1')
+          .pluck()
+          .get(),
+      ).toBe(0);
+    });
+
+    it('only in the app: not in MCP, API v1, the export, webhooks and reports', async () => {
+      const t = await setup();
+      hook(t);
+      t.db
+        .prepare("UPDATE users SET name = 'Zyxanna' WHERE id = ?")
+        .run(t.ann.id);
+      const meal = await take(t);
+      expect(meal.from!.name).toBe('Zyxanna');
+      await t.bob.call('PATCH', '/account/settings', {
+        mcpEnabled: true,
+        mcpWrite: true,
+      });
+      const { token } = (
+        await t.bob.call<{ token: string }>('POST', '/tokens', {
+          name: 'x',
+          scope: 'write',
+        })
+      ).body;
+      const headers = {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      };
+      const tool = async (name: string, args: object) => {
+        const res = await t.app.request('/mcp', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          }),
+        });
+        return res.text();
+      };
+      const v1 = async (path: string) =>
+        (await t.app.request(`/api/v1${path}`, { headers })).text();
+      const day = when.localDate;
+      const outputs = {
+        getDay: await tool('get_day', { date: day }),
+        listMeals: await tool('list_meals', { from: day, to: day }),
+        editMeal: await tool('edit_meal', {
+          id: meal.clientId,
+          rev: meal.editRev,
+          mealType: 'snack',
+        }),
+        v1Day: await v1(`/day?date=${day}`),
+        v1Meals: await v1(`/meals?from=${day}&to=${day}`),
+        export: await (await t.bob.raw('GET', '/export')).text(),
+        webhook: JSON.stringify(hooked(t)),
+        report: JSON.stringify(reportInput(t.db, t.bob.id, day, day, day)),
+      };
+      for (const [name, text] of Object.entries(outputs)) {
+        // The meal is there, so the check looks at something.
+        expect(text, name).toContain(
+          /Day$/.test(name) ? '"kcal":400' : 'pizza',
+        );
+        expect(text, name).not.toMatch(
+          /Zyxanna|personId|received|from_?(user|name)|\\?"from\\?":\s*(\{|null)/i,
+        );
+      }
+    });
   });
 });
 

@@ -274,12 +274,22 @@ export function mealStore({
           : photoTerms(userId, input.photoId, eatenAt);
       if (offer && (!offer.full || (expiresAt !== null && expiresAt <= now)))
         ({ full, expiresAt } = { full: 0, expiresAt: null });
+      // Accepted from someone, now or before the meal was deleted and created again (ADR-0094 §2).
+      const from = db
+        .prepare(
+          `SELECT u.id, u.name FROM splits s JOIN users u ON u.id = s.from_user
+           WHERE s.to_user = ? AND s.client_id = ? AND s.status = 'accepted'
+           ORDER BY s.id DESC LIMIT 1`,
+        )
+        .get(userId, input.clientId) as
+        { id: number; name: string } | undefined;
       const rev = bumpRev(db, userId);
       const id = db
         .prepare(
           `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type,
-           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at, by_assistant, split)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at, by_assistant, split,
+           received, from_user, from_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         )
         .pluck()
         .get(
@@ -304,6 +314,9 @@ export function mealStore({
           now,
           mcpKey === undefined ? 0 : 1,
           input.split ? 1 : 0,
+          from ? 1 : 0,
+          from?.id ?? null,
+          from?.name ?? null,
         ) as number;
       if (mcpKey !== undefined)
         markMcpWrite(db, userId, mcpKey, 'meal', input.clientId, rev);

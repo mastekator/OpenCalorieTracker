@@ -30,6 +30,7 @@ import {
   ownerOf,
   personOf,
   readPeople,
+  relinkReceived,
   removeLink,
   sharesWith,
 } from './links.js';
@@ -220,6 +221,7 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
           const { lastInsertRowid } = link.run(userId, inviterId, now);
           bumpPeople(db, inviterId);
           bumpPeople(db, userId);
+          relinkReceived(db, userId, inviterId);
           return readPeople(db, userId).find((p) => p.id === lastInsertRowid)!;
         });
         // Immediate: the code is read and marked used under one write lock.
