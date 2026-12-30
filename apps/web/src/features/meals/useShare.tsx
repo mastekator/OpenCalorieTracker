@@ -206,6 +206,34 @@ export function useShare({
     undo.current = restore;
   });
 
+  /**
+   * Takes the offers back before a new split. `closeAsk` shows the meal and closes the question:
+   * before a toast, which would land in it. Resolves with whether a row was added for what came
+   * back; undefined when nothing did.
+   */
+  const restoreAll = async (
+    asked: Split[],
+    closeAsk: (meal: Meal | null) => void,
+  ) => {
+    let added: boolean | undefined;
+    await run(
+      async () => {
+        await saveEdits();
+        const before = await sharing!.sent();
+        const { meal } = await sharing!.restoreAll(asked.map((s) => s.id));
+        closeAsk(meal);
+        added = !!meal && meal.items.length > before.items.length;
+      },
+      (err) => {
+        closeAsk(null);
+        toast({
+          text: refusalText(t, err, asked.length > 1 ? undefined : asked[0]),
+        });
+      },
+    );
+    return added;
+  };
+
   /** Withdraws and leaves my part: the meal does not change, so its edits stay as they are. */
   const keepMine = (split: Split) =>
     run(
@@ -261,6 +289,7 @@ export function useShare({
     frozen,
     send,
     restore,
+    restoreAll,
     keepMine,
     hide,
     /** The sheet opened or closed: a closed one forgets the last try. */
