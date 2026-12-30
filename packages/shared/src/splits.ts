@@ -78,6 +78,9 @@ export interface Split {
   given?: { name: string; partOfId?: string; kcal: number }[];
   /** The sender has removed the row; absent from an older server. */
   hidden?: boolean;
+  /** The meal was recognized again since: it has the given part, which never comes back (ADR-0093 §7);
+   * absent from an older server. */
+  whole?: boolean;
 }
 
 export interface SplitResult {
@@ -93,7 +96,8 @@ export interface SplitsRestoreResult {
 
 /**
  * Offers to bring back before `dish` of the meal is split again (ADR-0093 §2): closed without an
- * answer "yes", not restored, not removed, and about the same dish. `dish` is as in `SplitInput`.
+ * answer "yes", not restored, not removed, not in the meal already, and about the same dish. `dish` is
+ * as in `SplitInput`.
  */
 export function relatedSplits(
   splits: readonly Split[],
@@ -111,7 +115,8 @@ export function relatedSplits(
       : meal.items.filter((i) => i.partOf?.id === partOfId);
   return splits.filter((s) => {
     if (s.mealClientId !== meal.clientId || !s.given) return false;
-    if (s.restored || s.hidden || s.status === 'accepted') return false;
+    if (s.restored || s.hidden || s.whole || s.status === 'accepted')
+      return false;
     // Overdue but not closed by the server yet: it closes the offer when asked to restore it.
     if (s.status === 'pending' && Date.parse(s.expiresAt) > now) return false;
     return (

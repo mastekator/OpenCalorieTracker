@@ -47,6 +47,24 @@ export function closeSplits(
   );
 }
 
+/**
+ * The meal describes the whole again: what was given before is in it, and never comes back, even
+ * once the meal is split anew (ADR-0093 §7). Call inside the transaction of the edit.
+ */
+export function markWhole(db: Database, userId: number, mealClientId: string) {
+  const ids = db
+    .prepare(
+      `SELECT id FROM splits WHERE from_user = ? AND meal_client_id = ? AND status <> 'accepted'
+         AND restored_at IS NULL AND hidden_at IS NULL AND whole_at IS NULL`,
+    )
+    .pluck()
+    .all(userId, mealClientId) as number[];
+  const mark = db.prepare(
+    'UPDATE splits SET whole_at = ?, rev = ? WHERE id = ?',
+  );
+  for (const id of ids) mark.run(Date.now(), bumpRev(db, userId), id);
+}
+
 /** Before a recipient's account is deleted: their name leaves the senders' rows, closed long ago or not. */
 export function forgetRecipient(db: Database, userId: number) {
   const rows = db

@@ -728,8 +728,11 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     expect(document.activeElement).toBe(title());
   });
 
-  it('recognized again, the entry is the whole: only «Leave as is» (OCT-1543)', async () => {
-    await start([split()], { split: false });
+  it.each([
+    ['is the whole (OCT-1543)', {}, { split: false }],
+    ['was the whole and is a part again (OCT-1544)', { whole: true }, {}],
+  ])('recognized again, the entry %s: only «Leave as is»', async (_, s, m) => {
+    await start([split(s)], m);
     const card = await news();
     expect(card.textContent).not.toContain('in your diary');
     expect(

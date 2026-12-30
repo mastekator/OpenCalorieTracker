@@ -382,6 +382,11 @@ export const NewsWhole: Story = {
   beforeEach: serve({ splits: [split(1)], meal: { ...DINNER, split: false } }),
 };
 export const NewsWholeDark: Story = { ...NewsWhole, ...dark };
+/** Recognized again, then split anew: still nothing to take back for the older offer (OCT-1544). */
+export const NewsWholeBefore: Story = {
+  beforeEach: serve({ splits: [split(1, { whole: true })] }),
+};
+export const NewsWholeBeforeDark: Story = { ...NewsWholeBefore, ...dark };
 export const NewsWholeOffline: Story = {
   beforeEach: serve({
     splits: [split(1)],

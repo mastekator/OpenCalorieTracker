@@ -353,7 +353,13 @@ async function patch(
   // A sent createMeal may be on the server already, and a resend ignores its body.
   if (last?.kind === 'createMeal' && !last.error && !last.sent)
     await outbox.put({ ...last, body: { ...last.body, ...change } });
-  else if (last?.kind === 'patchMeal' && !last.error)
+  // A split after a new recognition goes on its own: the server must see the whole first
+  // (ADR-0093 §7). shortcut: a parked op still merges, the choice then sends one version.
+  else if (
+    last?.kind === 'patchMeal' &&
+    !last.error &&
+    (last.conflict || !(change.split && last.body.split === false))
+  )
     await outbox.put({
       ...last,
       body: { ...last.body, ...change, editedAt } as MealPatch,

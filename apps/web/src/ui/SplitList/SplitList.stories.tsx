@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import type { Split } from '@oct/shared';
 import {
   brokenWords,
@@ -87,6 +87,27 @@ export const RemovingDark: Story = { ...Removing, globals: dark };
 /** Recognized again, the entry is the whole: nothing to take back (OCT-1543). */
 export const Whole: Story = { args: { splits: all, whole: true } };
 export const WholeDark: Story = { ...Whole, globals: dark };
+/** Recognized again and split anew: only the later offer can come back (OCT-1544). */
+export const WholeBefore: Story = {
+  args: {
+    splits: [
+      offer(3, { status: 'declined' }),
+      offer(2, { status: 'declined', toName: 'Mom', whole: true }),
+      offer(1, { toName: 'Bob', whole: true }),
+    ],
+  },
+  play: async ({ canvas, args }) => {
+    // «Take back», «Remove»; «Remove»; «Withdraw».
+    await waitFor(() => expect(canvas.getAllByRole('button')).toHaveLength(4));
+    await userEvent.click(canvas.getAllByRole('button')[0]!);
+    await expect(args.onRestore).toHaveBeenCalledWith(args.splits[0]);
+  },
+};
+export const WholeBeforeDark: Story = { ...WholeBefore, globals: dark };
+export const WholeBeforeRussian: Story = {
+  ...WholeBefore,
+  globals: { locale: 'ru' },
+};
 export const WholeRemoving: Story = {
   args: {
     splits: all.slice(2, 5),

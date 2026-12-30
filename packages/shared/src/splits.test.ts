@@ -52,6 +52,7 @@ it.each<[string, Partial<Split>, SplitInput['dish'], boolean]>([
   ['recalled', { status: 'recalled' }, 0, true],
   ['canceled', { status: 'canceled' }, 0, true],
   ['accepted', { status: 'accepted' }, undefined, false],
+  ['from before a new recognition', { whole: true }, undefined, false],
   ['waiting', { status: 'pending' }, undefined, false],
   [
     'overdue, not closed yet',

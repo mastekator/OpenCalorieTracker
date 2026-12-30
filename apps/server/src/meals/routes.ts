@@ -28,6 +28,7 @@ import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { mealReadyIds, touchReady } from '../recipes/ready.js';
 import { usesFridge } from '../people/links.js';
 import { bumpRev } from '../sync/rev.js';
+import { markWhole } from '../splits/close.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 import { labelChanged, rememberer } from '../barcodes/remember.js';
 import { parseMicros, readMeal, storedMicros, type MealRow } from './read.js';
@@ -495,7 +496,11 @@ export function mealStore({
         return current;
       throw new ApiError(409, 'edit_conflict', { meal: current });
     }
-    const dropFull = savePatch(userId, meal, patch, onSaved);
+    const dropFull = savePatch(userId, meal, patch, (rev) => {
+      onSaved?.(rev);
+      if (meal.split && patch.split === false)
+        markWhole(db, userId, meal.client_id);
+    });
     if (dropFull) await removePhoto(config.dataDir, userId, dropFull, ['full']);
     return readMeal(db, meal.id);
   };

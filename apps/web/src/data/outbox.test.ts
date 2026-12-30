@@ -210,6 +210,19 @@ describe('local write and merge', () => {
     ]);
   });
 
+  it('a split after a new recognition is an op of its own, sent second (OCT-1544)', async () => {
+    await db.put('meals', { ...(await localMeal(A)), id: 5, split: true });
+    await patchMeal(db, A, { items: [item('Soup', 300)], split: false });
+    await patchMeal(db, A, { mealType: 'dinner' });
+    await patchMeal(db, A, { items: [item('Soup', 150)], split: true });
+    await patchMeal(db, A, { mealType: 'lunch' });
+    await settle();
+    expect(await ops()).toMatchObject([
+      { body: { split: false, mealType: 'dinner', items: [{ kcal: 300 }] } },
+      { body: { split: true, mealType: 'lunch', items: [{ kcal: 150 }] } },
+    ]);
+  });
+
   it('`pack` goes to the server and to the product here, offline too, not into the meal (AC-5.3, AC-5.4)', async () => {
     const code = '4607012345678';
     await db.put('products', {

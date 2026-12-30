@@ -1828,8 +1828,12 @@ export function MealEditScreen({
     const before = { items, split: isPart };
     saving.current = true;
     try {
+      const patch = patchOf();
+      // Recognized again: the server learns of the whole first, then of its part (ADR-0093 §7).
+      const apart = patch?.split === false;
+      if (apart && !(await onSplit(patch))) return;
       const saved = await onSplit({
-        ...patchOf(),
+        ...(!apart && patch),
         items: rows.map((r, i) => mineOf.get(r.id) ?? items[i]!),
         split: true,
       });
@@ -2678,11 +2682,12 @@ export function MealEditScreen({
                 disabled={splitOff || !valid}
                 pending={share.pending}
                 onRecall={(s) =>
-                  isPart ? setRecallAsk(s) : void share.keepMine(s)
+                  isPart && !s.whole ? setRecallAsk(s) : void share.keepMine(s)
                 }
                 onRestore={(s) => void share.restore(s)}
                 onHide={(s) => {
-                  if (s.restored) void share.hide(s, false, () => {});
+                  if (s.restored || (s.whole && s.status !== 'accepted'))
+                    void share.hide(s, false, () => {});
                   else if (isPart || s.status === 'accepted')
                     setHideAsk({ split: s });
                   // Saves the new dishes first: undone later, they would leave a part with no way back.
