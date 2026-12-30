@@ -7,7 +7,7 @@ settings:
 overrides:
   glob@>=9 <14.0.2: ^14.0.2
   minimatch@>=7 <11.0.1: ^11.0.1
-  '@capacitor/cli>tar': ^8.0.2
+  '@capacitor/cli>tar': ^8.1.9
 
 patchedDependencies:
   '@capacitor/background-runner@4.1.0':
@@ -3901,8 +3901,8 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tar@8.1.5:
-    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   temp-dir@2.0.0:
@@ -5230,7 +5230,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
-      tar: 8.1.5
+      tar: 8.2.3
       tslib: 2.9.1
       xcode: 4.0.0
       xml2js: 0.6.2
@@ -8209,7 +8209,7 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tar@8.1.5: {}
+  tar@8.2.3: {}
 
   temp-dir@2.0.0: {}
 
