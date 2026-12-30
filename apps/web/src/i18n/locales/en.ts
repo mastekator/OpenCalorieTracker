@@ -2761,6 +2761,12 @@ export const en = {
     },
     gave: 'gave {n}\u00a0of\u00a0{total}\u00a0shares',
     no_name: 'Deleted account',
+    from: {
+      note: 'Shared part of a meal with you',
+      no_name: 'Part of a meal shared with you',
+      badge: 'From: {name}',
+      badge_no_name: 'Shared with you',
+    },
     status: {
       waiting: {
         one: 'Waiting for a reply · {count}\u00a0day left',

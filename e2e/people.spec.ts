@@ -1096,7 +1096,15 @@ test('from the code to the diary: a part with a photo is accepted and outlives t
   );
   expect(full.status()).toBe(200);
   await boris.reload();
+  await expect(
+    boris.getByRole('button', { name: /Shared pie.*From: Anna/ }),
+  ).toBeVisible();
   await boris.getByText('Shared pie').click();
+  await expect(
+    boris
+      .getByRole('listitem')
+      .filter({ hasText: 'Shared part of a meal with you' }),
+  ).toContainText('Anna');
   await expect(
     boris.getByRole('textbox', { name: 'Weight of Shared pie' }),
   ).toHaveValue('125');

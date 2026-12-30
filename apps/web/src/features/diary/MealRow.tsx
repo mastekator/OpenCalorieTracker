@@ -6,7 +6,14 @@ import {
   type Split,
 } from '@oct/shared';
 import { useState } from 'react';
-import { CircleAlert, CloudOff, GitCompare, Moon, Trash2 } from 'lucide-react';
+import {
+  ChartPie,
+  CircleAlert,
+  CloudOff,
+  GitCompare,
+  Moon,
+  Trash2,
+} from 'lucide-react';
 import { useMealSplits, useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
@@ -100,7 +107,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
           <span className="meal-row__dishes">
             {dishNames(meal.items).join(', ')}
           </span>
-          {(queued || shared.length > 0 || isLate(meal)) && (
+          {(queued || shared.length > 0 || meal.from || isLate(meal)) && (
             <span className="meal-row__badges">
               {status === 'pending' && (
                 <Badge>
@@ -132,6 +139,16 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
                   </Badge>
                 );
               })}
+              {meal.from && (
+                <Badge>
+                  <ChartPie aria-hidden="true" />
+                  <span className="meal-row__split-name">
+                    {meal.from.name === null
+                      ? t('split.from.badge_no_name')
+                      : t('split.from.badge', { name: meal.from.name })}
+                  </span>
+                </Badge>
+              )}
               {isLate(meal) && (
                 <Badge>
                   <Moon aria-hidden="true" />

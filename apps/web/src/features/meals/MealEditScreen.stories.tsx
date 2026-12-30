@@ -1188,6 +1188,59 @@ export const SharedDesktop: Story = {
 /** Eaten whole later: a split entry has no «Same as last time» (OCT-1356). */
 export const SharedLastTime: Story = { ...lastTime, args: shared };
 export const SharedLastTimeDark: Story = { ...SharedLastTime, globals: dark };
+/** An accepted meal says who it came from (OCT-1534 §1). */
+const from = {
+  ...existing,
+  meal: { ...savedMeal, from: { name: 'Anna', personId: 1 } },
+} satisfies Partial<Props>;
+export const From: Story = { args: from };
+export const FromDark: Story = { args: from, globals: dark };
+export const FromRussian: Story = { args: from, globals: { locale: 'ru' } };
+export const FromDesktop: Story = { args: from, globals: desktop };
+export const FromDesktopDark: Story = {
+  args: from,
+  globals: { ...desktop, ...dark },
+};
+export const FromNoName: Story = {
+  args: {
+    ...from,
+    meal: { ...savedMeal, from: { name: null, personId: null } },
+  },
+};
+/** Accepted, then split further: who it came from is above «Shared»; both names of 80 characters are whole at 320 px. */
+const FROM_80 =
+  'Aleksandra Konstantinovna Verkhnepokrovskaya-Zagorodnaya from the third floor, 8';
+const TO_80 =
+  'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside';
+export const FromShared: Story = {
+  args: {
+    ...shared,
+    meal: { ...shared.meal, from: { name: FROM_80, personId: 1 } },
+    sharing: {
+      ...shared.sharing,
+      splits: [{ ...shared.sharing.splits[0]!, toName: TO_80 }],
+    },
+  },
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    const sender = await canvas.findByText(FROM_80);
+    const receiver = canvas.getByText(TO_80);
+    for (const name of [sender, receiver])
+      await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    await expect(sender.getBoundingClientRect().bottom).toBeLessThan(
+      receiver.getBoundingClientRect().top,
+    );
+    await expect(pastWindow(canvasElement, '.meal-edit *')).toEqual([]);
+  },
+};
+export const FromSharedDark: Story = {
+  ...FromShared,
+  globals: { ...FromShared.globals, ...dark },
+};
+export const FromSharedLargeText: Story = {
+  ...FromShared,
+  decorators: [largerText],
+};
 /** «Withdraw» asks what stays in the diary. */
 export const SharedWithdraw: Story = {
   args: shared,
