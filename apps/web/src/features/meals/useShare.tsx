@@ -258,7 +258,7 @@ export function useShare({
     let removed = false;
     await run(
       async () => {
-        let done: 'split.hidden' | 'split.restored' | 'split.restored_dish' =
+        let done: Awaited<ReturnType<typeof restoreWhole>>['done'] =
           'split.hidden';
         if (takeBack) {
           await saveEdits();

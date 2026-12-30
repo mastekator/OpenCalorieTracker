@@ -37,20 +37,32 @@ export const splitActions = (db: Db, mealClientId: string) => ({
   hide: (id: number, restore: boolean) => withSplit(db, hideSplit(id, restore)),
 });
 
-/** Takes the given part back, with `remove` the row goes too: the meal now and what to tell the user. */
+/**
+ * Takes the given part back, with `remove` the row goes too: the meal now and what to tell the user.
+ * An entry recognized again is the whole: the given part would count twice, so it stays out.
+ */
 export async function restoreWhole(
   { sent, recall, restore, hide }: ReturnType<typeof splitActions>,
   split: Split,
   remove = false,
 ) {
   const before = await sent();
+  const back = !!before.split;
+  const status = statusOf(split);
+  if (!back && !remove && status !== 'pending')
+    throw new ApiError(409, 'split_closed', {
+      status,
+      restored: split.restored,
+    });
   const { meal, split: now } = await (remove
-    ? hide(split.id, true)
-    : statusOf(split) === 'pending'
-      ? recall(split.id, true)
+    ? hide(split.id, back)
+    : status === 'pending'
+      ? recall(split.id, back)
       : restore(split.id));
   // Removed on another device without taking the part back: a success, but nothing came back.
-  if (remove && !now.restored) return { meal, done: 'split.hidden' as const };
+  if (remove && !(back && now.restored))
+    return { meal, done: 'split.hidden' as const };
+  if (!back) return { meal, done: 'split.recalled' as const };
   return {
     meal,
     done:

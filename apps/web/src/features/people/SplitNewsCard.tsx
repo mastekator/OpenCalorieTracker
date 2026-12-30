@@ -31,6 +31,8 @@ export function SplitNewsCard({
   const id = useId();
   const block = useSendBlock(news.mealClientId);
   const { meal, dishName } = news;
+  // Recognized again, the entry is the whole: there is no share in it and nothing to take back.
+  const part = !!meal.split;
   // Two dishes or parts with one name, or a renamed one: which is mine is unknown.
   const [mine, other] =
     dishName === null
@@ -62,25 +64,29 @@ export function SplitNewsCard({
             .filter(Boolean)
             .join(SEP)}
         </p>
-        <p className="split-offer__sum">
-          {mine && !other
-            ? t('split.news.kept_kcal', {
-                kcal: t('meal.kcal', { n: num(mine.kcal) }),
-              })
-            : t('split.news.kept')}
-        </p>
+        {part && (
+          <p className="split-offer__sum">
+            {mine && !other
+              ? t('split.news.kept_kcal', {
+                  kcal: t('meal.kcal', { n: num(mine.kcal) }),
+                })
+              : t('split.news.kept')}
+          </p>
+        )}
       </div>
       <div className="split-offer__acts">
-        <Button
-          variant="tonal"
-          small
-          aria-describedby={id}
-          disabled={!!block || act === 'keep'}
-          loading={act === 'restore'}
-          onClick={() => onAct('restore')}
-        >
-          {t('split.restore')}
-        </Button>
+        {part && (
+          <Button
+            variant="tonal"
+            small
+            aria-describedby={id}
+            disabled={!!block || act === 'keep'}
+            loading={act === 'restore'}
+            onClick={() => onAct('restore')}
+          >
+            {t('split.restore')}
+          </Button>
+        )}
         <Button
           variant="plain"
           small
@@ -92,7 +98,7 @@ export function SplitNewsCard({
           {t('split.news.keep')}
         </Button>
       </div>
-      {block && block !== 'demo' && (
+      {block && block !== 'demo' && (part || block === 'offline') && (
         <p className="split-offer__note">{t(`split.later.${block}`)}</p>
       )}
       {more}

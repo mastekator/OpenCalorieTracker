@@ -576,6 +576,7 @@ describe('news of the user’s own offers (OCT-1333)', () => {
       mealType: 'dinner',
       photo: null,
       editRev: 2,
+      split: true,
       items: [
         { ...dish(), kcal: 501 },
         { ...dish({ name: 'Tuna salad' }), kcal: 155 },
@@ -725,6 +726,30 @@ describe('news of the user’s own offers (OCT-1333)', () => {
     await noNews();
     expect(calls.map((c) => c.url)).toEqual(['/api/splits/70/restore']);
     expect(document.activeElement).toBe(title());
+  });
+
+  it('recognized again, the entry is the whole: only «Leave as is» (OCT-1543)', async () => {
+    await start([split()], { split: false });
+    const card = await news();
+    expect(card.textContent).not.toContain('in your diary');
+    expect(
+      within(card)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Leave as is']);
+    await act(async () => {
+      await db.add('outbox', {
+        kind: 'patchMeal',
+        clientId: 'dinner',
+        body: {},
+        error: 'validation_failed',
+      } as never);
+      emitChange();
+    });
+    expect(card.textContent).not.toContain('take back');
+    press('Leave as is');
+    await noNews();
+    expect(calls.map((c) => c.url)).toEqual(['/api/splits/70/seen']);
   });
 
   it('no card for an offer removed from the list (OCT-1537)', async () => {
