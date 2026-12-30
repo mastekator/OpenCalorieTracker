@@ -322,10 +322,10 @@ export const en = {
     server_integrations: 'Server integrations',
     logout: 'Sign out',
     photos: {
-      keep: 'Keep meal photos',
-      hint: 'Photos let you recalculate a meal later. Thumbnails are always kept.',
+      keep: 'Keep photos',
+      hint: 'Photos let you recalculate food later. Thumbnails are always kept.',
       sheet_hint:
-        'While a photo is kept, you can recalculate the meal with AI. Diary thumbnails are always kept. The period starts from the meal time.',
+        'While a photo is kept, you can open it full screen and recalculate food with AI. Thumbnails are always kept. The period starts from the entry time.',
       option: {
         none: 'Don’t keep',
         days: '{days} days',
@@ -577,7 +577,7 @@ export const en = {
       to: 'To',
       bad_dates: 'The start date is after the end date',
       photos: 'Add photos',
-      photos_sub: 'Dish photos go into the ZIP',
+      photos_sub: 'Food and drink photos go into the ZIP',
       photos_more: {
         one: 'The file gets bigger: ~{n} photo',
         other: 'The file gets bigger: ~{n} photos',
@@ -4078,6 +4078,8 @@ export const en = {
   photoViewer: {
     open: 'Open photo full screen',
     alt: 'Meal photo: {title}',
+    open_drink: 'Open photo full screen: {name}',
+    alt_drink: 'Drink photo: {name}',
     close: 'Close photo',
     loading: 'Loading the full photo',
     expired: {

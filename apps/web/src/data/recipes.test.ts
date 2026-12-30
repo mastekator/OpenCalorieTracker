@@ -241,6 +241,10 @@ it('photoIds: meal, recipe and step photos', () => {
   expect(
     photoIds([], [], [{ photoId: 'beer.jpg' }, { photoId: null }] as never),
   ).toEqual(['beer.jpg']);
+  const shot = { photo: { id: 'shot', full: true } };
+  expect(
+    photoIds([], [], [], [shot, shot, { photo: null }, {}] as never),
+  ).toEqual(['shot']);
 });
 
 it('findHistoryDishes: a saved database dish comes back with its foodId, ё = е', async () => {

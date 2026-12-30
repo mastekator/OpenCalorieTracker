@@ -27,7 +27,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** «Keep meal photos»: five periods, 30 days by default (OCT-25 §4). */
+/** «Keep photos»: five periods, 30 days by default (OCT-25 §4). */
 export function RetentionSheet({ open, value, onSelect, onClose }: Props) {
   const { t } = useT();
   const label = useRetentionLabel();

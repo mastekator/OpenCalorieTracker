@@ -6,3 +6,8 @@
   object-fit: cover;
   background: var(--color-surface-2);
 }
+
+/* An entry's own shot looks like a meal photo; circles stay for own drinks (OCT-1409). */
+.drink-thumb--shot {
+  border-radius: var(--radius-sm);
+}

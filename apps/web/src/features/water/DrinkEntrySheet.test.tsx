@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { DrinkEntry } from '@oct/shared';
+import type { DrinkTileInfo } from './WaterCard';
 import type { DrinkEditResult } from '../../data/outbox';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -40,6 +41,7 @@ function open(
     locked?: boolean;
     result?: DrinkEditResult;
     packMicros?: boolean;
+    tiles?: DrinkTileInfo[];
   } = {},
 ) {
   const onSave = vi.fn(async () => over.result ?? 'done');
@@ -49,7 +51,7 @@ function open(
       <ToastProvider>
         <DrinkEntrySheet
           entry={over.entry ?? BEER}
-          tiles={[]}
+          tiles={over.tiles ?? []}
           units="metric"
           today={over.today ?? '2026-11-15'}
           locked={over.locked ?? false}
@@ -236,5 +238,54 @@ describe('DrinkEntrySheet', () => {
       await amount();
       expect(screen.queryByText(/How it was counted/)).toBeNull();
     });
+  });
+});
+
+describe('the photo in «Drink» (OCT-1409)', () => {
+  const photo = (full: boolean) => ({ ...BEER, photo: { id: 'p1', full } });
+  const opener = () =>
+    screen.findByRole('button', { name: 'Open photo full screen: Beer' });
+
+  it('another drink picked: the photo and its name stay; the row shows no shot', async () => {
+    const tea: DrinkTileInfo = {
+      key: 'tea',
+      name: 'Tea',
+      illustration: 'drinks',
+      countsWater: true,
+      per100: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
+    };
+    const { onSave } = open({ entry: photo(true), tiles: [tea] });
+    const button = await opener();
+    // The form's own button would save it.
+    expect(button.getAttribute('type')).toBe('button');
+    expect(document.querySelectorAll('img')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio', { name: 'Tea' }));
+    expect(button.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/photos/p1',
+    );
+    fireEvent.click(button);
+    expect(
+      screen
+        .getByRole('dialog', { name: 'Drink photo: Beer' })
+        .querySelector('.viewer__full')!
+        .getAttribute('src'),
+    ).toBe('/api/photos/p1?size=full');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('locked: it still opens; the period is over: only the preview, with the note', async () => {
+    open({ entry: photo(false), locked: true });
+    fireEvent.click(await opener());
+    expect(screen.getByRole('note').textContent).toContain(
+      'The full photo was deleted',
+    );
+    expect(document.querySelector('.viewer__full')).toBeNull();
+  });
+
+  it('the preview did not load: «Photo unavailable», not a button', async () => {
+    open({ entry: photo(true) });
+    fireEvent.error((await opener()).querySelector('img')!);
+    expect(screen.getByRole('img', { name: 'Photo unavailable' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Open photo/ })).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectFitsWidth } from './width';
 
@@ -130,6 +130,16 @@ for (const story of stories) {
   test(`${story.title} / ${story.name} (${story.id})`, async ({ page }) => {
     test.skip(!!skipped, skipped);
     await page.addInitScript(listen);
+    // The preview server sends /api to a backend that is not there: the photos Storybook serves come from here.
+    await page.route('**/api/photos/*', (route) => {
+      const file = resolve(
+        'apps/server/test-photos',
+        basename(new URL(route.request().url()).pathname),
+      );
+      return existsSync(file)
+        ? route.fulfill({ path: file })
+        : route.fulfill({ status: 404 });
+    });
     await page.goto(`iframe.html?id=${story.id}&viewMode=story`);
     // Waits for the play function too: a sheet or a menu it opens is checked open.
     await page.waitForFunction(

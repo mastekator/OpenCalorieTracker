@@ -158,6 +158,7 @@ function EntryRow({
           drinkKey={entry.drinkKey}
           illustration={entry.illustration}
           size="var(--meal-thumb-size)"
+          entry={entry}
         />
         <span className="water-day__main">
           {onEdit ? (

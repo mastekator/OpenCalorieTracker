@@ -18,49 +18,64 @@
   list-style: none;
 }
 
+/* Two lines: name and kcal, then time and amount (OCT-1409). */
 .drinks-row__entry {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  align-items: baseline;
+  align-content: center;
   min-height: calc(var(--tap-min) - var(--space-2));
+  padding-block: var(--space-2);
   border-top: 1px solid var(--color-separator);
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
   font-variant-numeric: tabular-nums;
 }
 
-.drinks-row__time {
-  color: var(--color-text-secondary);
+/* In the empty column under the header's picture. */
+.drinks-row__shot {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * (var(--meal-thumb-size) + var(--space-3)));
+  display: grid;
+  place-items: center;
+  width: var(--meal-thumb-size);
 }
 
-.drinks-row__what {
-  display: flex;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-}
-
+/* Two lines at most; the edit sheet and the row's label have the full name. With large text on a
+   narrow screen the calories go under it instead of squeezing it to a letter. */
 .drinks-row__name {
-  min-width: 0;
+  flex: 1 1 5em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
-.drinks-row__amount {
-  flex: none;
+.drinks-row__entry-kcal {
+  margin-inline-start: auto;
   white-space: nowrap;
+}
+
+.drinks-row__sub {
+  flex-basis: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
 }
 
 /* OCT-793 AC-1.1: an entry opens the edit sheet. */
 .drinks-row__edit {
   width: 100%;
   min-height: var(--tap-min);
-  padding: 0;
+  padding: var(--space-2) 0;
   border-width: 1px 0 0;
   background: none;
   color: inherit;
-  font: inherit;
+  font-family: inherit;
   text-align: start;
   cursor: pointer;
 }

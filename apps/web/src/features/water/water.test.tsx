@@ -19,13 +19,15 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
-import { openUserDb, type Op } from '../../data/db';
+import { emitChange } from '../../data/changes';
+import { openUserDb, type Op, type StoredDrinkEntry } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { en } from '../../i18n/locales/en';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { TodayScreen } from '../diary/TodayScreen';
 import { UndoDeleteProvider } from '../diary/undoDelete';
+import { requestDialogClose } from '../../ui/useModalDialog';
 import { PILAF, SHAKE } from '../kitchen/fixtures';
 import { amountMl } from './AmountSheet';
 import { HOLD_MS, levelY, SPARKS_KEY, WaterCard } from './WaterCard';
@@ -258,7 +260,7 @@ describe('Water on Today (OCT-147)', () => {
     expect(row.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(row);
     const juice = document.querySelector('.drinks-row__entry')!;
-    expect(juice.textContent).toContain('·\u00a0250\u00a0ml');
+    expect(juice.textContent).toContain(' 250\u00a0ml');
     // Water has no kcal: not in the row.
     expect(juice.parentElement!.textContent).not.toContain('Water');
   });
@@ -1292,5 +1294,185 @@ describe('WaterCard', () => {
     expect(
       screen.getByRole('button', { name: /^Water, add 8\.5\sfl oz$/ }),
     ).toBeTruthy();
+  });
+});
+
+describe('The shot of a drink entry (ADR-0091 §5)', () => {
+  const SHOT = { id: 'shot', full: true };
+  const own = { ...drink(3, 'Oat latte'), photoId: 'own' };
+  const latte = (n: number, over: Partial<StoredDrinkEntry> = {}) =>
+    entry({
+      clientId: `00000000-0000-4000-8000-0000000000e${n}`,
+      drinkKey: 'custom:3',
+      name: `Latte ${n}`,
+      illustration: 'coffee',
+      kcal: 90,
+      ...over,
+    });
+  const change = async (
+    write: (db: Awaited<ReturnType<typeof openUserDb>>) => Promise<unknown>,
+  ) => {
+    const db = await openUserDb(USER.id);
+    await write(db);
+    db.close();
+    await act(async () => emitChange());
+  };
+  const water = () => screen.findByRole('button', { name: /of 2,000\sml/ });
+  const openDay = async () => {
+    fireEvent.click(await water());
+    return screen.findByRole('dialog', { name: 'Water today' });
+  };
+  const openEntry = async (n: number) => {
+    const day = await openDay();
+    fireEvent.click(
+      await within(day).findByRole('button', {
+        name: new RegExp(`^Edit: Latte ${n},`),
+      }),
+    );
+    return screen.findByRole('dialog', { name: 'Drink' });
+  };
+  const thumb = (row: Element) =>
+    row.querySelector('img.drink-thumb')?.getAttribute('src');
+
+  it('in both lists: the shot, then the own drink’s photo; the illustration when it did not load', async () => {
+    serve();
+    await seed(true, [latte(1, { photo: SHOT }), latte(2)], [own]);
+    renderToday();
+    const day = await openDay();
+    const row = (list: Element, n: number) =>
+      [...list.querySelectorAll('li')].find((li) =>
+        li.textContent!.includes(`Latte ${n}`),
+      )!;
+    await waitFor(() => {
+      expect(thumb(row(day, 1))).toBe('/api/photos/shot');
+      expect(thumb(row(day, 2))).toBe('/api/photos/own');
+    });
+    fireEvent.click(within(day).getByRole('button', { name: 'Close' }));
+
+    const group = screen.getByRole('button', { name: /^Drinks/ });
+    fireEvent.click(group);
+    expect(thumb(group)).toBe('/api/photos/shot');
+    const list = document.querySelector('.drinks-row__entries')!;
+    expect(thumb(row(list, 1))).toBe('/api/photos/shot');
+    // No shot of its own: its column stays empty.
+    expect(row(list, 2).querySelector('.drinks-row__shot')).toBeNull();
+    fireEvent.error(row(list, 1).querySelector('img')!);
+    expect(thumb(row(list, 1))).toBeUndefined();
+    expect(
+      row(list, 1).querySelector('.drinks-row__shot')!.childElementCount,
+    ).toBe(1);
+  });
+
+  it('the module off and on again: the shot is back (E-1.5)', async () => {
+    serve();
+    await seed(true, [latte(1, { photo: SHOT })]);
+    renderToday();
+    await screen.findByRole('button', { name: /^Drinks/ });
+    const turn = (waterEnabled: boolean) =>
+      change(async (db) =>
+        db.put(
+          'kv',
+          {
+            ...((await db.get('kv', 'settings')) as AccountSettings),
+            waterEnabled,
+          },
+          'settings',
+        ),
+      );
+    await turn(false);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Drinks/ })).toBeNull(),
+    );
+    await turn(true);
+    expect(thumb(await screen.findByRole('button', { name: /^Drinks/ }))).toBe(
+      '/api/photos/shot',
+    );
+  });
+
+  it('not sent yet: opens full screen, closes alone, and stays while the sheet is open', async () => {
+    serve({ offline: true });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let n = 0;
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation(() => `blob:${++n}`);
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+    const photoKey = 'drinkPhoto:1';
+    const waiting = latte(1, { photoKey });
+    await seed(true, [waiting]);
+    const seeded = await openUserDb(USER.id);
+    await seeded.put(
+      'photos',
+      { data: new ArrayBuffer(1), type: 'image/jpeg' },
+      photoKey,
+    );
+    const { clientId, date, takenAt, ml } = waiting;
+    await seeded.add('outbox', {
+      kind: 'createDrinkEntry',
+      clientId: `drink:${clientId}`,
+      body: { clientId, date, takenAt, ml, drinkKey: 'custom:3' },
+      photoKey,
+      sent: true,
+      error: 'date_in_future',
+    });
+    seeded.close();
+    renderToday();
+    const sheet = await openEntry(1);
+    const amount = within(sheet).getByRole('textbox', { name: 'Amount' });
+    await waitFor(() => expect(amount.matches(':disabled')).toBe(false));
+    fireEvent.change(amount, { target: { value: '330' } });
+
+    const photo = await within(sheet).findByRole('button', {
+      name: 'Open photo full screen: Latte 1',
+    });
+    const src = photo.querySelector('img')!.getAttribute('src')!;
+    expect(src).toMatch(/^blob:/);
+    const viewer = () =>
+      screen.queryByRole('dialog', { name: 'Drink photo: Latte 1' });
+    for (const close of [
+      () => fireEvent.keyDown(viewer()!, { key: 'Escape' }),
+      () => act(() => void requestDialogClose()),
+      () =>
+        fireEvent.click(
+          within(viewer()!).getByRole('button', { name: 'Close photo' }),
+        ),
+    ]) {
+      photo.focus();
+      fireEvent.click(photo);
+      expect(viewer()!.textContent).toMatch(/^Latte 1, /);
+      // The original itself, not «The full photo was deleted».
+      expect(
+        [...viewer()!.querySelectorAll('img')].map((i) =>
+          i.getAttribute('src'),
+        ),
+      ).toEqual([src, src]);
+      expect(within(viewer()!).queryByRole('note')).toBeNull();
+      close();
+      expect(viewer()).toBeNull();
+      expect(document.activeElement).toBe(photo);
+      expect((amount as HTMLInputElement).value).toBe('330');
+    }
+
+    // The upload ends with the sheet and the viewer open.
+    fireEvent.click(photo);
+    await change(async (db) => {
+      await db.delete('photos', photoKey);
+      await db.put('drinkEntries', latte(1, { photo: SHOT }));
+    });
+    const day = screen.getByRole('dialog', { name: 'Water today' });
+    await waitFor(() => expect(thumb(day)).toBe('/api/photos/shot'));
+    expect(photo.querySelector('img')!.getAttribute('src')).toBe(src);
+    expect(viewer()!.querySelector('img')!.getAttribute('src')).toBe(src);
+    expect(revoke).not.toHaveBeenCalledWith(src);
+    fireEvent.keyDown(viewer()!, { key: 'Escape' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(revoke).toHaveBeenCalledWith(src);
+    // Nothing made for a list or the sheet is left behind.
+    fireEvent.click(within(day).getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(revoke.mock.calls.map(([url]) => url).sort()).toEqual(
+        create.mock.results.map((r) => r.value as string).sort(),
+      ),
+    );
   });
 });
