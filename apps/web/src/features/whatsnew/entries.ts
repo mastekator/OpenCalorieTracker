@@ -14,6 +14,36 @@ export type WhatsNewEntry = {
 /** Newest first. A release adds its entry in EN and RU, see CONTRIBUTING.md «Releasing». */
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-30',
+    en: {
+      summary:
+        'Food together: split dishes, share a fridge and recipes, and see a plate as one dish',
+      items: [
+        'Food on one plate is one dish with parts: change the weight of the whole dish or of any part.',
+        'Connect with people on your server and split a meal or a dish: each of you logs your own share.',
+        'Run one fridge together and open your recipes to each other.',
+        'AI checks a recipe against your dietary restrictions and names the ingredients that may not suit you.',
+        'A body fat goal next to the target weight, with progress on the Body fat tab.',
+        'The calorie target no longer jumps after a short change in water weight, and the app says why it keeps it.',
+        'Vitamins and minerals are estimated for dishes from a photo.',
+      ],
+    },
+    ru: {
+      summary:
+        'Еда вместе: делите блюда, ведите общий холодильник и рецепты, а тарелка — одно блюдо',
+      items: [
+        'Еда на одной тарелке — одно блюдо с частями: меняйте вес всего блюда или любой части.',
+        'Свяжитесь с людьми на вашем сервере и делите приём пищи или блюдо: каждый записывает свою долю.',
+        'Ведите один холодильник вместе и открывайте друг другу рецепты.',
+        'ИИ проверяет рецепт по вашим ограничениям в питании и называет ингредиенты, которые могут не подойти.',
+        'Цель по проценту жира рядом с целевым весом и прогресс на вкладке «Жир».',
+        'Норма калорий больше не скачет из-за кратких колебаний воды, и приложение объясняет, почему оставляет её.',
+        'Витамины и минералы оцениваются для блюд с фото.',
+      ],
+    },
+  },
+  {
     version: '0.9.0',
     date: '2026-12-21',
     en: {

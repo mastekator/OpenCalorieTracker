@@ -4,59 +4,116 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-- Today: in the «Burned» line the source «Health» no longer hangs on the right under the steps. It stays at the end of the line or goes under «Burned», and the space above and below the text is equal
-- Today and the diary, a narrow phone with large text: the long word in «Fiber and micronutrients» wraps instead of running under the arrow
-- Full-screen photo: the loading indicator no longer spins forever over a photo that has loaded. A photo that does not arrive within 15 seconds ends as an error, and «Try again» really requests it again, in the mobile app too
+## 0.9.1 — 2026-12-30
+
+Dishes with parts, splitting food with people on the same server, a shared fridge and recipes, recipe checks against dietary restrictions, a body fat goal and a steadier calorie target.
+
+### Dishes with parts
+
 - Food on one plate is one dish with parts: a photo gives one row with its name, weight and calories, and a tap opens the parts. Change the weight of the whole dish or of one part, rename it, delete it or split it into separate dishes; it works offline too. Questions, «May contain» and «as last time» work for the whole dish, and Today, reports and meal ideas name the dish instead of its parts. Meals already saved stay as they are
 - «Refine» and «Recognize again» understand a dish with parts: «it is one dish, 470 g in total» puts rows together, «the egg is separate» takes one out
 - «Split» works for a whole dish with parts or for one part: the other person gets the dish with its parts, and «Restore the whole» brings it back
 - Export and import keep a dish with parts: `partOf` in JSON and a new last column `part_of` in CSV. A CSV import leaves the parts as separate rows, a JSON import puts the dish back together
 - API, webhooks and the assistant (MCP): a meal item has `partOf` with the id and the name of its dish, and the assistant can log a dish with parts, put one together or take it apart
-- Weekly check-in: the AI explanation gets the calories of your drinks as one number, so the week's average and the meals add up for it. What you drank and when is not sent
-- A saved drink on a photo: its option says «My drink» with the volume it will log, a volume you corrected stays with any option, and «it’s a magic» in «What should I fix?» takes the calories and usual volume of your saved drink, or the volume you name
-- With a gluten restriction, pizza, pasta, bread, pastry and noodles always get «May contain: gluten», even when the AI misses it, unless the name says the dish is gluten-free. A restriction in your own words, such as «no gluten» or «celiac disease», works like «Gluten-free». Meals already saved stay as they are: recognize them again to get the mark
-- Period report: calories and macros of drinks count in the average, the day marks and everything built on them, as on the Week screen, and «By meal» has a row for drinks. A saved report with such drinks in its period is marked «Diary changed»; create it again to get the new numbers. Days without meals say «no food entries» instead of «no data»
-- Profile: with «Set my own goal» on, the goal card names the field that is wrong — protein, fat or carbs, not always kcal
-- The assistant (MCP) marks the fiber of older AI dishes as an estimate, as the app does with «≈»
-- «Move mine here» in someone else’s fridge says who else uses yours and will no longer see what you move
-- «First sign-in needs a connection» goes on by itself when the server is slow to answer, with no tap on «Try again»; signing in on a slow server no longer leaves you on the form
-- Adding an ingredient: when the product database has no exact match, the search says so and offers to enter it manually above the similar products. The AI draft of a recipe explains how bones for broth are counted
-- Recipes with AI: bones for broth, a bay leaf and other food that is taken out keep their weight but count only what passes into the dish. Saved recipes stay as they are
-- iPhone and iPad app: blocks on Today and other screens no longer stay stretched in height after the screen width changes
-- With a keyboard, date and time fields show the focus ring in Safari too, and on their calendar button in Chrome
-- Signing out no longer hangs when the server does not answer: after an offline sign-out the next start opens sign-in within seconds, and the old session is ended on a later start
-- Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does
-- Period report: on a phone, a link about calories no longer hides the «Calories» heading under the top bar in older versions of Chrome
-- Fridge: with a keyboard or a screen reader you keep your place after deleting an item, «Undo» and a successful «Try again»
-- Recipe editor: «+ Ingredient» offers what is in the fridge chosen in Kitchen, a shared one too, and says whose it is when there is more than one
-- Recipes others opened to you: cook by them step by step, use up ingredients and keep leftovers, with the cooked weight counted for that cooking only; «Save to my recipes» makes your own copy that you can edit. «Hide from others» in the menu of your recipe keeps it out of what you share, and a cooked dish opens the recipe it was made by, when it is open to you
-- Recipes others opened to you are in Kitchen, with the author's name and a filter by person; open one and log a serving, offline too. Only the author can change a recipe, and it leaves your device when the access is closed
-- Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out
-- Active calories go to the AI provider only if you allow it: «Include activity?» asks once before a report, and the answer can be changed in Settings → Reports and Settings → AI. Every existing consent starts as «not asked»
-- The AI consent for reports no longer says that meal times are not sent: they always were, the advice relies on them
-- Weekly check-in: average active calories for the week, how they compare with your usual level, and one step when there was less movement; works offline and without AI
-- Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
-- Fridge: «Undo» after deleting an item brings it back with the amount it had
-- Adding a dish: a tap on a search result, «Fill in yourself» or, for an ingredient, «Enter manually» is no longer lost when new results arrive during the tap
+
+### People and splitting
+
 - People in Settings: connect with someone on the same server by a one-time link or code, choose whether to share dishes with them, and remove the connection
-- When the AI provider's limit is used up, recipe from text, «Make it lighter», products from a photo, the label and barcode cameras, the package table and the goal chat say so, and whether it is your own key's limit
-- The week's explanation and the report say when the AI provider's limit is reached, and such an attempt no longer uses up the app's own limit; a report that kept its text after a failed «Create again» shows the reason
-- The goal chat opens again after a temporary AI failure or a used-up AI limit; only a wrong key or a missing model closes it
-- The goal chat no longer asks again for a target weight or a date you answered «I don't know» to
-- «AI provider» opens again in the Docker image: a file of the model test was missing from it since 0.8.1, and the screen no longer depends on these files
-- The goal chat asks before it sends body fat and lean mass to an AI provider: in the first consent, or once on its own when the provider is already allowed; «Continue without it» keeps the chat working
-- Body fat goal: a target percentage next to the target weight in the profile and the goal chat, a check that the two agree with your lean mass, and progress on the Body fat tab
-- «What to eat?»: when the first request brings no ideas, a changed wish or option can be sent with «Update ideas» or Return
-- The model test on reports stops at once when the AI provider's limit is used up, and sends each request only once
-- «Your key doesn’t work» appears only when the provider rejects your key; when the provider is down or too slow, the photo, «Refine» and the goal chat say that AI is unavailable. A wrong Gemini key is now named as a wrong key in Settings → AI too
-- «Use up ingredients» checks the fridge again before it uses anything up: a removed item is skipped, one in another unit waits for its amount, and the result names each item that came out otherwise. It warns when the same recipe was used up in the last 3 hours, and «Cooking, last 7 days» lists what was used up
-- An item or leftovers changed by someone else while you edit them: choose the new value or yours, or go back to editing
-- «Move mine here» in a fridge shared with you moves all your items and recent cooked dishes there at once, with «Undo»; when two people share their fridges with each other, a hint suggests keeping one
+- «Split» a saved meal or one dish and keep only your share, or send the other part to someone you are connected with: they get a card on Today to accept or decline it, and you can take the offer back or restore the whole. Imported meals can be split too
+- Change your name in Settings
+
+### Shared fridge
+
 - «Fridge» in People: run one fridge with someone you are connected with. Before it is shared, the app says what they can do and that leftovers hint at how much you ate. When sharing ends, both see beforehand what each keeps: the owner the whole fridge, the other person a copy of what they added
 - Cooked dishes of a shared fridge are shared too: they show on Today, in Kitchen and when adding a dish, with who cooked them, and a serving logged by anyone reduces what is left for everyone. «Keep leftovers» puts the dish into the chosen fridge and says who will see it; for a hidden recipe it stays off until you decide
+- «Move mine here» in a fridge shared with you moves all your items and recent cooked dishes there at once, with «Undo»; when two people share their fridges with each other, a hint suggests keeping one
+- «Move mine here» in someone else’s fridge says who else uses yours and will no longer see what you move
+- An item or leftovers changed by someone else while you edit them: choose the new value or yours, or go back to editing
+- «Use up ingredients» checks the fridge again before it uses anything up: a removed item is skipped, one in another unit waits for its amount, and the result names each item that came out otherwise. It warns when the same recipe was used up in the last 3 hours, and «Cooking, last 7 days» lists what was used up
+- Meal ideas «From fridge» use the fridge chosen in Kitchen, a shared one too: «What to eat?» says whose it is and lets you switch there. Switching sends nothing by itself, «Update ideas» does
+- Recipe editor: «+ Ingredient» offers what is in the fridge chosen in Kitchen, a shared one too, and says whose it is when there is more than one
+
+### Shared recipes and recipe checks
+
+- Recipes others opened to you are in Kitchen, with the author's name and a filter by person; open one and log a serving, offline too. Only the author can change a recipe, and it leaves your device when the access is closed
+- Recipes others opened to you: cook by them step by step, use up ingredients and keep leftovers, with the cooked weight counted for that cooking only; «Save to my recipes» makes your own copy that you can edit. «Hide from others» in the menu of your recipe keeps it out of what you share, and a cooked dish opens the recipe it was made by, when it is open to you
+- «Check against my restrictions» on a recipe: AI names the ingredients that may conflict with them and the ones it cannot judge. Only ingredient names and your restrictions are sent. A recipe of another person can be checked only if its author allows it
+
+### Goals and weight
+
+- Body fat goal: a target percentage next to the target weight in the profile and the goal chat, a check that the two agree with your lean mass, and progress on the Body fat tab
+- The goal chat asks before it sends body fat and lean mass to an AI provider: in the first consent, or once on its own when the provider is already allowed; «Continue without it» keeps the chat working
+- The goal chat opens again after a temporary AI failure or a used-up AI limit; only a wrong key or a missing model closes it
+- The goal chat no longer asks again for a target weight or a date you answered «I don't know» to
+- Profile: with «Set my own goal» on, the goal card names the field that is wrong — protein, fat or carbs, not always kcal
+- Actual expenditure and the pace of your weight use up to 42 days and a method that one jump of water weight hardly moves. When a lower target is not certain yet, the app keeps the current one and says why
+- No new target is offered while «Goal reached» waits for your answer
+- Low, normal and high scales for weight, BMI and body fat
+- The weight change in the weekly check-in and the report always matches the start and end of the trend shown next to it
+
+### Activity, weekly check-in and reports
+
+- Period report: active calories in «Details», among the reasons your weight moved and in what to improve, with one step when there was less movement; «Activity» in «Data in the report» turns it off, and sharing without personal details leaves it out
+- Active calories go to the AI provider only if you allow it: «Include activity?» asks once before a report, and the answer can be changed in Settings → Reports and Settings → AI. Every existing consent starts as «not asked»
+- Weekly check-in: average active calories for the week, how they compare with your usual level, and one step when there was less movement; works offline and without AI
 - Burned calories: the mobile app also sends the days you did not open it, up to 30, and the server knows which days are complete; the export has it as `final`
+- Period report: calories and macros of drinks count in the average, the day marks and everything built on them, as on the Week screen, and «By meal» has a row for drinks. A saved report with such drinks in its period is marked «Diary changed»; create it again to get the new numbers. Days without meals say «no food entries» instead of «no data»
+- Weekly check-in: the AI explanation gets the calories of your drinks as one number, so the week's average and the meals add up for it. What you drank and when is not sent
+- The AI consent for reports no longer says that meal times are not sent: they always were, the advice relies on them
+- Period report: on a phone, a link about calories no longer hides the «Calories» heading under the top bar in older versions of Chrome
+- Period report: today does not count as a finished day in the warnings about low intake, gaps in the diary and the comparison with the weight
+- Period report: a cause of the weight change is worded as a guess in the main takeaway too, and the draft follows the «Body composition» switch
+- Weekly check-in: the AI explanation appears on a new device without opening another screen first
+
+### Recognition, drinks and vitamins
+
+- A saved drink on a photo: its option says «My drink» with the volume it will log, a volume you corrected stays with any option, and «it’s a magic» in «What should I fix?» takes the calories and usual volume of your saved drink, or the volume you name
+- With a gluten restriction, pizza, pasta, bread, pastry and noodles always get «May contain: gluten», even when the AI misses it, unless the name says the dish is gluten-free. A restriction in your own words, such as «no gluten» or «celiac disease», works like «Gluten-free». Meals already saved stay as they are: recognize them again to get the mark
+- Adding an ingredient: when the product database has no exact match, the search says so and offers to enter it manually above the similar products. The AI draft of a recipe explains how bones for broth are counted
+- Recipes with AI: bones for broth, a bay leaf and other food that is taken out keep their weight but count only what passes into the dish. Saved recipes stay as they are
+- The assistant (MCP) marks the fiber of older AI dishes as an estimate, as the app does with «≈»
+- Vitamins and minerals are estimated for dishes from a photo, and a card can estimate the missing ones for a day; estimates are marked with «≈» and can be edited. Health gets them with the meal
+- Fiber is estimated for every recognized dish, and the AI asks «What is it?» about dishes that look alike
+- Two drinks of your own can no longer have the same name, and «Water today» shows which drinks from a photo are already saved
+- A recipe added while editing a meal keeps its fiber and micronutrients
+- Homemade beef and chicken stock in the food database
+- Meal ideas name the dish first and fit the serving to what is left for the day
+
+### AI and privacy
+
+- When the AI provider's limit is used up, recipe from text, «Make it lighter», products from a photo, the label and barcode cameras, the package table and the goal chat say so, and whether it is your own key's limit
+- The week's explanation and the report say when the AI provider's limit is reached, and such an attempt no longer uses up the app's own limit; a report that kept its text after a failed «Create again» shows the reason
+- «Your key doesn’t work» appears only when the provider rejects your key; when the provider is down or too slow, the photo, «Refine» and the goal chat say that AI is unavailable. A wrong Gemini key is now named as a wrong key in Settings → AI too
+- «AI provider» opens again in the Docker image: a file of the model test was missing from it since 0.8.1, and the screen no longer depends on these files
+- The model test on reports stops at once when the AI provider's limit is used up, and sends each request only once
+- The consent sheet names everything each AI action sends: the photo, your dietary restrictions, the names of your own recipes and drinks
+
+### Mobile app
+
+- Mobile app: an entry in Apple Health or Health Connect is updated right after a change, and a reminder is taken off or opens the camera, on the meal screens and in cooking mode too
+- iPhone and iPad app: blocks on Today and other screens no longer stay stretched in height after the screen width changes
+- Invitation links and the report text open the system share menu
+- Android: «Back» closes the open sheet or dialog first
+
+### Fixed
+
+- «What to eat?»: when the first request brings no ideas, a changed wish or option can be sent with «Update ideas» or Return
+- «First sign-in needs a connection» goes on by itself when the server is slow to answer, with no tap on «Try again»; signing in on a slow server no longer leaves you on the form
+- Signing out no longer hangs when the server does not answer: after an offline sign-out the next start opens sign-in within seconds, and the old session is ended on a later start
+- Full-screen photo: the loading indicator no longer spins forever over a photo that has loaded. A photo that does not arrive within 15 seconds ends as an error, and «Try again» really requests it again, in the mobile app too
+- Adding a dish: a tap on a search result, «Fill in yourself» or, for an ingredient, «Enter manually» is no longer lost when new results arrive during the tap
+- Fridge: «Undo» after deleting an item brings it back with the amount it had
+- Fridge: with a keyboard or a screen reader you keep your place after deleting an item, «Undo» and a successful «Try again»
 - With a keyboard, the focused item no longer hides under the top bar, the tab bar or a block pinned to the bottom of the screen
+- With a keyboard, date and time fields show the focus ring in Safari too, and on their calendar button in Chrome
+- Today: in the «Burned» line the source «Health» no longer hangs on the right under the steps. It stays at the end of the line or goes under «Burned», and the space above and below the text is equal
+- Today and the diary, a narrow phone with large text: the long word in «Fiber and micronutrients» wraps instead of running under the arrow
 - Large text: an empty fridge no longer runs past the edge of the screen, and «Throw out» under a swiped row is shown whole
+- Large text at 320 px: many more screens, sheets, lists and buttons stay inside the screen and keep words and numbers whole
+
+### Upgrade from 0.9.0
+
+Back up first, then change the image tag to `0.9.1`. 21 database migrations (0077–0097) run on start; going back to 0.9.0 needs the backup. No new environment variables. The mobile app needs its 0.9.1 build for the changes in the app. API clients: creating or renaming a drink to a name you already have answers `409 drink_name_taken`.
 
 ## 0.9.0 — 2026-12-21
 
