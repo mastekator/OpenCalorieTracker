@@ -88,7 +88,7 @@ export function SplitNewsCard({
           </Button>
         )}
         <Button
-          variant="plain"
+          variant={part ? 'plain' : 'tonal'}
           small
           aria-describedby={id}
           disabled={block === 'offline' || act === 'restore'}
