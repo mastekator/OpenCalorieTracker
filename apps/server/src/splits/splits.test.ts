@@ -17,6 +17,7 @@ import {
   type ReadyDish,
   type Split,
   type SplitResult,
+  type SplitsRestoreResult,
   type SyncResponse,
 } from '@oct/shared';
 import { saveDayMicros, type DayDish } from '../ai/dayMicros.js';
@@ -285,6 +286,11 @@ describe('sending', () => {
       expiresAt: split.expiresAt,
       restored: false,
       seen: false,
+      given: [
+        { name: 'Secret pizza', kcal: expect.closeTo(400, 6) },
+        { name: 'Cake', kcal: 250 },
+      ],
+      hidden: false,
     });
     expect(Date.parse(split.expiresAt) - Date.now()).toBeGreaterThan(
       7 * DAY - 60_000,
@@ -1016,6 +1022,257 @@ describe('getting the whole back', () => {
           (await user.call('POST', `/splits/${split.id}/${action}`, body))
             .status,
         ).toBe(404);
+  });
+});
+
+describe('splitting again (ADR-0093)', () => {
+  type T = Awaited<ReturnType<typeof setup>>;
+  const soup: MealItemInput = { ...tea, name: 'Soup', grams: 400, kcal: 288 };
+  const quarter = { dish: 0, parts: 4 };
+  const kcal = (m: Meal | null) => m!.items.map((i) => i.kcal);
+  const decline = async (t: T, id: number) =>
+    expect((await t.bob.call('POST', `/offers/${id}/decline`)).status).toBe(
+      204,
+    );
+  const accept = async (t: T, id: number) => {
+    const res = await t.bob.call<Meal>('POST', `/offers/${id}/accept`, {
+      eatenAt: '2026-05-01T12:00:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-05-01',
+      mealType: 'lunch',
+    });
+    expect(res.status).toBe(201);
+    return res.body;
+  };
+  const restoreAll = (t: T, ids: number[], who = t.ann) =>
+    who.call<SplitsRestoreResult>('POST', '/splits/restore', { ids });
+  /** 288 → 72 → 18, both offers declined. */
+  const twice = async (t: T, items = [soup]) => {
+    const first = await t.send(await t.addMeal(items), quarter);
+    await decline(t, first.split.id);
+    // Nothing asked for the whole back: what is left is split.
+    expect(first.meal.items[0]!.kcal).toBe(72);
+    const second = await t.send(first.meal, quarter);
+    await decline(t, second.split.id);
+    expect(second.meal.items[0]!.kcal).toBe(18);
+    return { ids: [first.split.id, second.split.id], meal: second.meal };
+  };
+  const state = async (t: T, mealId: number) => ({
+    meal: await t.readMeal(mealId),
+    splits: t.db.prepare('SELECT * FROM splits ORDER BY id').all(),
+    hooks: t.db.prepare('SELECT * FROM webhook_outbox').all(),
+  });
+
+  it.each(['declined', 'expired', 'recalled', 'canceled'])(
+    '%s, restored, split again and accepted: 72 and 216, one row each',
+    async (status) => {
+      const t = await setup();
+      let { personId } = t;
+      const { split } = await t.send(await t.addMeal([soup]), quarter);
+      if (status === 'declined') await decline(t, split.id);
+      if (status === 'expired')
+        t.db.prepare('UPDATE splits SET expires_at = 1').run();
+      if (status === 'recalled')
+        await t.act(split.id, 'recall', { restore: false });
+      if (status === 'canceled') {
+        await t.ann.call('DELETE', `/people/${personId}`);
+        personId = (await t.link()).anns;
+      }
+      const back = await restoreAll(t, [split.id]);
+      expect(back).toMatchObject({
+        status: 200,
+        body: { splits: [{ status, restored: true, given: [] }] },
+      });
+      expect(kcal(back.body.meal)).toEqual([288]);
+      const again = await t.send(back.body.meal!, { ...quarter, personId });
+      const theirs = await accept(t, again.split.id);
+      expect(kcal(await t.readMeal(again.meal.id))).toEqual([72]);
+      expect(kcal(theirs)).toEqual([216]);
+    },
+  );
+
+  it.each([
+    ['oldest first', (ids: number[]) => ids],
+    ['newest first', (ids: number[]) => [...ids].reverse()],
+    ['with repeats', (ids: number[]) => [...ids, ...ids]],
+  ])('brings both back as one whole row, %s', async (_, order) => {
+    const t = await setup();
+    const { ids } = await twice(t);
+    const { status, body } = await restoreAll(t, order(ids));
+    expect(status).toBe(200);
+    expect(dishes(body.meal!)).toEqual([
+      expect.objectContaining({ name: 'Soup', grams: 400, kcal: 288 }),
+    ]);
+    expect(body.meal!.items[0]!.givenG).toBeNull();
+    expect(body.splits.map((s) => [s.id, s.restored])).toEqual([
+      [ids[1], true],
+      [ids[0], true],
+    ]);
+  });
+
+  it('changes nothing when one of them cannot come back', async () => {
+    const t = await setup();
+    t.db
+      .prepare(
+        `INSERT INTO webhooks (user_id, name, url, secret_enc, events, created_at)
+         VALUES (?, 'x', 'https://example.com', 'x', '["meal.saved"]', 0)`,
+      )
+      .run(t.ann.id);
+    const { ids, meal } = await twice(t);
+    const refused = async (error: string) => {
+      const before = await state(t, meal.id);
+      expect(before.hooks).not.toEqual([]);
+      expect(await restoreAll(t, ids)).toMatchObject({
+        status: 409,
+        body: code(error),
+      });
+      expect(await state(t, meal.id)).toEqual(before);
+    };
+    // The older one is reached last, after the newer has been put back.
+    const set = t.db.prepare('UPDATE splits SET status = ? WHERE id = ?');
+    set.run('accepted', ids[0]);
+    await refused('split_closed');
+    set.run('declined', ids[0]);
+    // Both rows come back as new dishes, and there is room for one.
+    await t.ann.call('PATCH', `/meals/${meal.id}`, {
+      items: Array(49).fill(tea),
+    });
+    await refused('split_meal_full');
+    await t.ann.call('DELETE', `/meals/${meal.id}`);
+    await refused('split_meal_gone');
+  });
+
+  it('refuses offers of others and of different meals', async () => {
+    const t = await setup();
+    const { ids, meal } = await twice(t);
+    const other = await t.send(await t.addMeal([soup]));
+    await decline(t, other.split.id);
+    const before = await state(t, meal.id);
+    expect((await restoreAll(t, ids, t.bob)).status).toBe(404);
+    expect((await restoreAll(t, [...ids, 999])).status).toBe(404);
+    expect((await restoreAll(t, [...ids, other.split.id])).status).toBe(400);
+    expect((await restoreAll(t, [])).status).toBe(400);
+    expect(await state(t, meal.id)).toEqual(before);
+  });
+
+  it('tells the sender what was given, and never the whole or the kept part', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal(plate), { parts: 4 });
+    expect(split.given).toEqual([
+      { name: 'Rice', partOfId: 'plate', kcal: 300 },
+      { name: 'Chicken', partOfId: 'plate', kcal: 180 },
+      { name: 'Sauce', partOfId: 'plate', kcal: expect.any(Number) },
+    ]);
+    expect(Object.keys(split).sort()).toEqual(
+      [
+        ...['id', 'mealClientId', 'toName', 'dishName', 'status', 'parts'],
+        ...['mine', 'expiresAt', 'restored', 'seen', 'given', 'hidden'],
+      ].sort(),
+    );
+    expect((await t.ann.sync()).splits).toEqual([split]);
+  });
+
+  describe('removing the row', () => {
+    const hide = (t: T, id: number, restore: boolean) =>
+      t.act(id, 'hide', { restore });
+
+    it('refuses a waiting offer, closes an overdue one first', async () => {
+      const t = await setup();
+      const { split, meal } = await t.send(await t.addMeal([soup], true));
+      const before = await state(t, meal.id);
+      expect(await hide(t, split.id, false)).toMatchObject({
+        status: 409,
+        body: {
+          error: { code: 'split_closed', details: { status: 'pending' } },
+        },
+      });
+      expect(await state(t, meal.id)).toEqual(before);
+      t.db.prepare('UPDATE splits SET expires_at = 1').run();
+      expect((await hide(t, split.id, false)).body.split).toMatchObject({
+        status: 'expired',
+        hidden: true,
+      });
+      expect(await t.bob.files()).toEqual([]);
+    });
+
+    it('keeps the calories without `restore`, for good', async () => {
+      const t = await setup();
+      const { split, meal } = await t.send(await t.addMeal([soup]), quarter);
+      await decline(t, split.id);
+      const { rev } = await t.ann.sync();
+      const res = await hide(t, split.id, false);
+      expect(res.body).toMatchObject({
+        split: { hidden: true, seen: true, restored: false, given: [] },
+        meal: { editRev: meal.editRev, items: [{ kcal: 72 }] },
+      });
+      expect((await t.ann.sync(rev)).splits).toEqual([res.body.split]);
+      const before = await state(t, meal.id);
+      // A repeat succeeds and changes nothing, whatever it asks for.
+      for (const restore of [false, true])
+        expect(await hide(t, split.id, restore)).toEqual(res);
+      expect((await t.act(split.id, 'restore')).status).toBe(409);
+      expect((await restoreAll(t, [split.id])).status).toBe(409);
+      expect(await state(t, meal.id)).toEqual(before);
+    });
+
+    it('brings the whole back with `restore`; the row stays when that fails', async () => {
+      const t = await setup();
+      const { split, meal } = await t.send(await t.addMeal([soup]), quarter);
+      await decline(t, split.id);
+      const patch = (items: MealItemInput[]) =>
+        t.ann.call('PATCH', `/meals/${meal.id}`, { items });
+      await patch(Array<MealItemInput>(50).fill(tea));
+      const before = await state(t, meal.id);
+      expect(await hide(t, split.id, true)).toMatchObject({
+        status: 409,
+        body: code('split_meal_full'),
+      });
+      expect(await state(t, meal.id)).toEqual(before);
+      await patch(meal.items.map(inputItem));
+      const res = await hide(t, split.id, true);
+      expect(res.body.split).toMatchObject({ hidden: true, restored: true });
+      expect(kcal(res.body.meal)).toEqual([288]);
+    });
+
+    it('of a restored offer changes no calories', async () => {
+      const t = await setup();
+      const { split } = await t.send(await t.addMeal([soup]), quarter);
+      await t.act(split.id, 'recall', { restore: true });
+      const res = await hide(t, split.id, true);
+      expect(res.body.split).toMatchObject({ hidden: true, restored: true });
+      expect(kcal(res.body.meal)).toEqual([288]);
+    });
+
+    it("of an accepted offer leaves both people's entries alone", async () => {
+      const t = await setup();
+      const { split, meal } = await t.send(await t.addMeal([soup]), quarter);
+      await accept(t, split.id);
+      const theirs = await t.bob.sync();
+      expect(await hide(t, split.id, true)).toMatchObject({
+        status: 409,
+        body: { error: { details: { status: 'accepted' } } },
+      });
+      const res = await hide(t, split.id, false);
+      expect(res.body).toMatchObject({
+        split: { status: 'accepted', hidden: true },
+        meal: { editRev: meal.editRev, items: [{ kcal: 72 }] },
+      });
+      expect(await hide(t, split.id, true)).toEqual(res);
+      expect(await t.bob.sync()).toEqual(theirs);
+    });
+
+    it('is only for the sender', async () => {
+      const t = await setup();
+      const { split } = await t.send(await t.addMeal([soup]));
+      await decline(t, split.id);
+      expect(
+        (
+          await t.bob.call('POST', `/splits/${split.id}/hide`, {
+            restore: false,
+          })
+        ).status,
+      ).toBe(404);
+    });
   });
 });
 
