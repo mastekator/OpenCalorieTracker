@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { AiTestPhoto } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { SET2_PHOTOS } from './fixtures';
-import { dishLabel, parseExpected, TestPhotoList } from './TestPhotoList';
+import {
+  dishLabel,
+  isProviderFailure,
+  parseExpected,
+  TestPhotoList,
+} from './TestPhotoList';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
@@ -230,3 +235,81 @@ for (const [locale, word, alt] of [
     expect(document.body.textContent).not.toContain('(none)');
   });
 }
+
+const eggs: AiTestPhoto = {
+  file: 'eggs.jpg',
+  expected: 'egg ×3; 170-260 kcal; exact',
+  got: 'Egg, raw, Egg, raw, Egg, raw',
+  kcal: 234,
+  levels: 'exact,exact,exact',
+  ms: 900,
+  result: 'ok',
+};
+
+it('counts a name with a comma whole; an older run without gotNames is cut as before', async () => {
+  render(
+    <I18nProvider>
+      <TestPhotoList
+        photos={[
+          { ...eggs, gotNames: ['Egg, raw', 'Egg, raw', 'Egg, raw'] },
+          { ...eggs, file: 'old.jpg' },
+          { ...chair, gotNames: [], kcal: 0 },
+        ]}
+      />
+    </I18nProvider>,
+  );
+  const lines = (await screen.findAllByText(/^Got/)).map((l) =>
+    plain(l.parentElement!.textContent),
+  );
+  expect(lines).toEqual([
+    'Got: Egg, raw × 3 · 234 kcal · exact',
+    'Got: Egg × 3, raw × 3 · 234 kcal · exact',
+    'Got: empty',
+  ]);
+  // «Expected» of the run is read as before; getByText folds the no-break spaces.
+  expect(screen.getAllByText('egg × 3')).toHaveLength(4);
+});
+
+it('shows a tile with the same name when the photo does not load', async () => {
+  render(
+    <I18nProvider>
+      <TestPhotoList photos={[eggs]} />
+    </I18nProvider>,
+  );
+  const img = await screen.findByRole('img');
+  expect(img.getAttribute('src')).toBe('/api/admin/ai/test-photos/eggs.jpg');
+  const name = img.getAttribute('alt')!;
+  fireEvent.error(img);
+  const tile = screen.getByRole('img', { name });
+  expect(tile.tagName).toBe('SPAN');
+  expect(tile.querySelector('svg')).toBeTruthy();
+});
+
+it('blames the provider only for its own failures (ADR-0089 §3)', async () => {
+  const codes = [
+    'ai_unavailable',
+    'ai_quota_exceeded',
+    'ai_invalid_response',
+    'ai_no_vision',
+    'some raw text',
+  ];
+  render(
+    <I18nProvider>
+      <TestPhotoList photos={codes.map((c) => ({ ...failed(c), file: c }))} />
+    </I18nProvider>,
+  );
+  await screen.findAllByRole('listitem');
+  const why = [...document.querySelectorAll('.test-photos__why')].map((e) =>
+    e.textContent!.replace('Failed: ', ''),
+  );
+  expect(why).toEqual([
+    'Provider error',
+    'Provider error',
+    'No usable answer',
+    'No usable answer',
+    'No usable answer',
+  ]);
+  expect(codes.map((c) => isProviderFailure(`error ${c}`))).toEqual(
+    why.map((w) => w === 'Provider error'),
+  );
+});

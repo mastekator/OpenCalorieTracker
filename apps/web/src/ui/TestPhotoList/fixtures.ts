@@ -127,3 +127,44 @@ export const SET2_PHOTOS: AiTestPhoto[] = [
     result: 'error ai_unavailable',
   },
 ];
+
+/** ADR-0089: a name with a comma, provider failures apart from a bad answer, long names. */
+export const ANSWER_PHOTOS: AiTestPhoto[] = [
+  {
+    file: 'eggs.jpg',
+    expected: 'egg ×3; 170-260 kcal; exact',
+    got: 'Egg, raw, Egg, raw, Egg, raw',
+    gotNames: ['Egg, raw', 'Egg, raw', 'Egg, raw'],
+    kcal: 234,
+    levels: 'exact,exact,exact',
+    ms: 3900,
+    result: 'ok',
+    misses: [],
+  },
+  {
+    file: 'salad.jpg',
+    expected: 'spinach and tuna salad with dressing; 150-650 kcal; notExact',
+    ms: 30000,
+    result: 'error ai_unavailable',
+  },
+  {
+    file: 'borscht.jpg',
+    expected: 'borscht; 150-400 kcal; notExact',
+    ms: 2400,
+    result: 'error ai_invalid_response',
+  },
+  {
+    file: 'pilaf.jpg',
+    expected: 'pilaf; 455-845 kcal; notExact',
+    got: 'Pilaf',
+    gotNames: [
+      'Slow-cooked pilaf with beef, carrots, chickpeas, barberries and a head of garlic',
+      'Rindfleischetikettierungsüberwachungsaufgabe',
+    ],
+    kcal: 720,
+    levels: 'medium,medium',
+    ms: 4600,
+    result: 'ok',
+    misses: [],
+  },
+];

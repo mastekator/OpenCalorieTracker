@@ -412,8 +412,10 @@ export function checkPhoto(
   got: Recognition,
 ) {
   const misses = compare(expected, got);
+  const gotNames = got.dishes.map((d) => d.name);
   return {
-    got: got.dishes.map((d) => d.name).join(', ') || '(none)',
+    got: gotNames.join(', ') || '(none)',
+    gotNames,
     kcal: totalKcal(got),
     levels: got.dishes.map((d) => confidenceLevel(d.confidence)).join(','),
     misses,
@@ -538,10 +540,10 @@ export function checkIngredients(
   got: (GotIngredient & { kcal: number })[],
 ) {
   const misses = compareIngredients(expected, got);
+  const gotNames = got.map((g) => `${g.name} ${Math.round(g.grams)} g`);
   return {
-    got:
-      got.map((g) => `${g.name} ${Math.round(g.grams)} g`).join(', ') ||
-      '(none)',
+    got: gotNames.join(', ') || '(none)',
+    gotNames,
     kcal: Math.round(got.reduce((sum, g) => sum + g.kcal, 0)),
     misses,
     result: misses.map(missText).join(' · ') || 'ok',

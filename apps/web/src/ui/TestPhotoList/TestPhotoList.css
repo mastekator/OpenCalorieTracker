@@ -34,6 +34,17 @@
   background: var(--color-surface-2);
 }
 
+.test-photos__thumb--none {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+}
+
+.test-photos__thumb--none svg {
+  width: 20px;
+  height: 20px;
+}
+
 .test-photos__main {
   display: flex;
   /* 0 with the default text size; with large text all the width, under the picture, so words stay whole (OCT-1504). */

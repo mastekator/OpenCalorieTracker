@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setServerUrl, setToken } from '../native/server';
-import { BROKEN_SRC, prefetchThumbs, usePhotoSrc } from './thumbs';
+import { BROKEN_SRC, prefetchThumbs, usePathSrc, usePhotoSrc } from './thumbs';
 import { clearLocal } from './user';
 
 // NATIVE is a constant read at module load (native/flag.ts).
@@ -171,4 +171,22 @@ it('a thumbnail that left the screen still gets into the cache', async () => {
   expect(vi.mocked(fetch).mock.calls[0]![1]?.signal?.aborted).toBeFalsy();
   answer(new Response(new Blob(['jpeg'], { type: 'image/jpeg' })));
   await waitFor(() => expect(store.has('/api/photos/p1')).toBe(true));
+});
+
+it('a photo of the model test comes with Bearer and is never kept (ADR-0089 §1)', async () => {
+  const path = '/api/admin/ai/test-photos/eggs.jpg';
+  function Test() {
+    const src = usePathSrc(path);
+    return src ? <img src={src} alt="" /> : null;
+  }
+  serve();
+  expect((await srcOf(<Test />)).src).toMatch(/^blob:/);
+  const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+  expect(url).toBe(`${SERVER}${path}`);
+  expect(new Headers(init?.headers).get('Authorization')).toBe(
+    `Bearer ${TOKEN}`,
+  );
+  expect(store.size).toBe(0);
+  serve(404);
+  expect((await srcOf(<Test />)).src).toBe(BROKEN_SRC);
 });

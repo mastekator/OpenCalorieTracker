@@ -3290,6 +3290,7 @@ export const en = {
         user: 'you stopped it',
       },
       not_run_count: { one: '{count} not run', other: '{count} not run' },
+      provider_failures: 'Provider failures: {count}',
       interrupted: 'Interrupted by a restart',
       interrupted_body:
         'The server restarted during the test. The result doesn’t count — you can run it again.',
@@ -3324,6 +3325,7 @@ export const en = {
         may_contain: '{dish}: “May contain” lacks {items}',
         false_may_contain: '{dish}: unexpected “May contain”: {items}',
         error: 'Provider error',
+        no_answer: 'No usable answer',
       },
       copy_row: 'Copy row for MODELS.md',
       copy_report: 'Copy full report',

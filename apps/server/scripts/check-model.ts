@@ -93,14 +93,10 @@ const opts: Parameters<typeof testPhotos>[2] = {
 };
 let stopped: Awaited<ReturnType<typeof testPhotos>>;
 for (const [i, photo] of run.photos.entries()) {
-  // A provider outage says nothing about the model: up to two more tries for that photo.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const one = [photo];
-    stopped = await testPhotos(model, one, opts);
-    run.photos[i] = one[0]!;
-    await sleep(PAUSE_MS);
-    if (one[0]!.result !== 'error ai_unavailable') break;
-  }
+  const one = [photo];
+  stopped = await testPhotos(model, one, opts);
+  run.photos[i] = one[0]!;
+  await sleep(PAUSE_MS);
   if (stopped) break;
 }
 for (const p of run.photos) if (p.result === 'pending') p.result = 'not_run';

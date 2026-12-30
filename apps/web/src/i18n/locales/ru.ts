@@ -3490,6 +3490,7 @@ const ru: DeepPartial<typeof en> = {
         many: '{count} не запускалось',
         other: '{count} не запускалось',
       },
+      provider_failures: 'Сбоев провайдера: {count}',
       interrupted: 'Прерван перезапуском',
       interrupted_body:
         'Сервер перезапустился во время теста. Результат не засчитан\u00a0— можно запустить снова.',
@@ -3524,6 +3525,7 @@ const ru: DeepPartial<typeof en> = {
         may_contain: '{dish}: в «Может содержать» нет {items}',
         false_may_contain: '{dish}: лишняя пометка «Может содержать»: {items}',
         error: 'Ошибка провайдера',
+        no_answer: 'Нет пригодного ответа',
       },
       copy_row: 'Скопировать строку для MODELS.md',
       copy_report: 'Скопировать полный отчёт',

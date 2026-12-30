@@ -1,5 +1,7 @@
-import { Check, X } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ImageOff, X } from 'lucide-react';
 import type { AiTestMiss, AiTestPhoto } from '@oct/shared';
+import { usePathSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
 import { SEP, type Key } from '../../i18n/translate';
@@ -10,7 +12,12 @@ import './TestPhotoList.css';
 /** Where the thumbnails come from (ADR-0019 §2). */
 export const TEST_PHOTO_PATH = '/api/admin/ai/test-photos';
 
-type Why = 'kcal' | 'exact' | 'approx' | 'empty' | 'nothing' | 'error';
+type Why =
+  'kcal' | 'exact' | 'approx' | 'empty' | 'nothing' | 'error' | 'no_answer';
+
+/** The provider failed, not the model; the row and the card's count share this rule (ADR-0089 §3). */
+export const isProviderFailure = (result: string) =>
+  result === 'error ai_unavailable' || result === 'error ai_quota_exceeded';
 
 /** A result without `misses` (set 1, `error <code>`) as a reason in words. */
 export function whyOf(result: string): Why {
@@ -20,7 +27,7 @@ export function whyOf(result: string): Why {
   if (result === 'a mixed dish is exact') return 'approx';
   if (result === 'expected no dishes') return 'empty';
   if (result === 'no dishes') return 'nothing';
-  return 'error';
+  return isProviderFailure(result) ? 'error' : 'no_answer';
 }
 
 /** The server's text for an empty dish set (model-test/compare.ts). */
@@ -32,15 +39,29 @@ const isNone = (dishes?: string) => dishes === '(none)';
  */
 export function dishLabel(dishes: string): string | null {
   if (isNone(dishes)) return null;
+  return folded(
+    dishes.split(', ').map((item) => {
+      const [, name = item, n = '1'] = /^(.*) ×(\d+)$/.exec(item) ?? [];
+      return [name, Number(n)];
+    }),
+  );
+}
+
+function folded(items: [name: string, n: number][]) {
   const counts = new Map<string, number>();
-  for (const item of dishes.split(', ')) {
-    const [, name = item, n = '1'] = /^(.*) ×(\d+)$/.exec(item) ?? [];
-    counts.set(name, (counts.get(name) ?? 0) + Number(n));
-  }
+  for (const [name, n] of items) counts.set(name, (counts.get(name) ?? 0) + n);
   return [...counts]
     .map(([name, n]) => (n > 1 ? `${name}\u00a0×\u00a0${n}` : name))
     .join(', ');
 }
+
+/** «Got»: whole names of `gotNames`; an older run has only `got`, cut at every comma (ADR-0089 §2). */
+const gotLabel = (p: AiTestPhoto) =>
+  p.gotNames
+    ? folded(p.gotNames.map((name) => [name, 1]))
+    : p.got === undefined
+      ? null
+      : dishLabel(p.got);
 
 /** `egg ×3; 150-300 kcal; exact`, `sausage; 172-316 kcal/100 g; exact` (expectedText on the server), set 1's `egg, egg; …` or `(none)`. */
 export function parseExpected(text: string) {
@@ -54,6 +75,31 @@ export function parseExpected(text: string) {
     per100: kcal.endsWith(' kcal/100 g'),
     exact: level === 'exact',
   };
+}
+
+/** The reference photo; an empty tile while it loads, an icon when it cannot. */
+function Thumb({ file, alt }: { file: string; alt: string }) {
+  const src = usePathSrc(`${TEST_PHOTO_PATH}/${encodeURIComponent(file)}`);
+  const [broken, setBroken] = useState(false);
+  if (!src || broken)
+    return (
+      <span
+        className="test-photos__thumb test-photos__thumb--none"
+        role="img"
+        aria-label={alt}
+      >
+        {broken && <ImageOff aria-hidden="true" />}
+      </span>
+    );
+  return (
+    <img
+      className="test-photos__thumb"
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setBroken(true)}
+    />
+  );
 }
 
 const sec = (ms: number) => (ms / 1000).toFixed(1);
@@ -107,18 +153,13 @@ export function TestPhotoList({ photos, running = false }: Props) {
         const name = e.name ?? t('ai.test.not_food');
         const waiting = p.result === 'pending' || p.result === 'not_run';
         const levels = p.levels ? p.levels.split(',') : [];
-        const got = p.got === undefined ? null : dishLabel(p.got);
+        const got = gotLabel(p);
         return (
           <li
             key={p.file}
             className={`test-photos__row${waiting && i !== current ? ' test-photos__row--wait' : ''}`}
           >
-            <img
-              className="test-photos__thumb"
-              src={`${TEST_PHOTO_PATH}/${encodeURIComponent(p.file)}`}
-              alt={t('ai.test.photo_alt', { name })}
-              loading="lazy"
-            />
+            <Thumb file={p.file} alt={t('ai.test.photo_alt', { name })} />
             <span className="test-photos__main">
               <span className="test-photos__name">{name}</span>
               <span className="test-photos__line">

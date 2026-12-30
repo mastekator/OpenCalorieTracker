@@ -55,6 +55,22 @@ export function fatalReason(err: unknown) {
   return FATAL.find((s) => s === state);
 }
 
+const MAX_RETRIES = 2;
+// Free keys allow about 15 requests a minute.
+const RETRY_PAUSE_MS = 6000;
+
+/** Waits `ms`; an abort ends the wait at once. */
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done);
+  });
+
 /**
  * A raw-products photo like `?mode=ingredients` (ADR-0040 §7): barcodes read, the weight picked
  * and the edible part applied as in the app, but no product lookup: it tests the model, not the network.
@@ -101,7 +117,8 @@ export async function pendingPhotos() {
 /**
  * Runs `photos` one by one in English (ADR-0019), filling each in place; shared by check-model
  * and the admin test. Ends early on abort or a fatal provider error, returned as the reason;
- * the photos not reached stay 'pending'.
+ * the photos not reached stay 'pending'. A provider outage says nothing about the model: such a
+ * photo gets up to two more tries, `ms` is the last one's (ADR-0089 §3).
  */
 export async function testPhotos(
   model: AiModel,
@@ -124,66 +141,77 @@ export async function testPhotos(
 ): Promise<AiTestStopReason | undefined> {
   const expected = (await readExpected()).photos;
   for (const [i, photo] of photos.entries()) {
-    if (opts.signal?.aborted) return 'user';
     const exp = expected.find((e) => e.file === photo.file)!;
     const jpeg = await readFile(new URL(exp.file, TEST_PHOTOS_DIR));
-    const started = Date.now();
     let fatal: AiTestStopReason | undefined;
-    try {
-      if ('mode' in exp) {
-        photos[i] = {
-          ...photo,
-          ...(await testIngredients(model, exp, jpeg, {
-            signal: opts.signal,
-            onUsage: opts.onUsage,
-          })),
-        };
-      } else {
-        const stats = newQuestionStats();
-        const answer = await recognizeMeal(
-          { model },
-          jpeg,
-          'en',
-          opts.signal,
-          opts.onUsage,
-          [],
-          [],
-          'diet' in exp ? exp.diet : undefined,
-          [],
-          stats,
-        );
-        opts.onQuestions?.(
-          exp.file,
-          stats,
-          answer.questions,
-          answer.wholeQuestions ?? [],
-        );
-        // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
-        const got = applyEdible(answer, () => new Map(), 'en');
-        opts.onDishes?.(exp.file, got.dishes);
-        const checked = checkPhoto(exp, got);
-        const based = {
-          ...got,
-          dishes: withBase(got.dishes, answer.dishes, foodIndex(), 'en'),
-        };
-        photos[i] = {
-          ...photo,
-          ...checked,
-          ...checkBase(exp, based, checked.result),
-          questions: got.questions.length + (got.wholeQuestions?.length ?? 0),
-        };
-      }
-    } catch (err) {
+    for (let retries = 0; ; retries++) {
       if (opts.signal?.aborted) return 'user';
-      let result: string;
-      if (err instanceof ApiError) {
-        result = err.code;
-        fatal = fatalReason(err.cause);
-      } else
-        result = redactSecrets(String((err as Error)?.message), opts.apiKey);
-      photos[i] = { ...photo, result: `error ${result}` };
+      const started = Date.now();
+      try {
+        if ('mode' in exp) {
+          photos[i] = {
+            ...photo,
+            ...(await testIngredients(model, exp, jpeg, {
+              signal: opts.signal,
+              onUsage: opts.onUsage,
+            })),
+          };
+        } else {
+          const stats = newQuestionStats();
+          const answer = await recognizeMeal(
+            { model },
+            jpeg,
+            'en',
+            opts.signal,
+            opts.onUsage,
+            [],
+            [],
+            'diet' in exp ? exp.diet : undefined,
+            [],
+            stats,
+          );
+          opts.onQuestions?.(
+            exp.file,
+            stats,
+            answer.questions,
+            answer.wholeQuestions ?? [],
+          );
+          // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
+          const got = applyEdible(answer, () => new Map(), 'en');
+          opts.onDishes?.(exp.file, got.dishes);
+          const checked = checkPhoto(exp, got);
+          const based = {
+            ...got,
+            dishes: withBase(got.dishes, answer.dishes, foodIndex(), 'en'),
+          };
+          photos[i] = {
+            ...photo,
+            ...checked,
+            ...checkBase(exp, based, checked.result),
+            questions: got.questions.length + (got.wholeQuestions?.length ?? 0),
+          };
+        }
+      } catch (err) {
+        if (opts.signal?.aborted) return 'user';
+        let result: string;
+        if (err instanceof ApiError) {
+          result = err.code;
+          fatal = fatalReason(err.cause);
+        } else
+          result = redactSecrets(String((err as Error)?.message), opts.apiKey);
+        photos[i] = { ...photo, result: `error ${result}` };
+      }
+      photos[i]!.ms = Date.now() - started;
+      if (
+        fatal ||
+        photos[i]!.result !== 'error ai_unavailable' ||
+        retries === MAX_RETRIES
+      )
+        break;
+      // Pending again: a stop during the pause leaves the photo not run.
+      photos[i] = photo;
+      await pause(RETRY_PAUSE_MS, opts.signal);
     }
-    photos[i]!.ms = Date.now() - started;
     opts.onPhoto?.();
     if (fatal) return fatal;
   }
