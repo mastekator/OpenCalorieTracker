@@ -24,12 +24,15 @@ const dropPhotos = (ops) => {
   for (const o of ops) if (o.type) CapacitorKV.remove(PHOTO + o.seq);
 };
 
-/** The op's request; what the server answered to earlier ops of the same meal goes in, as in the app. */
+/** The op's request; what the server answered to earlier ops of the same meal or drink photo goes in, as in the app. */
 function request(op, sent) {
   const before = sent.filter((s) => s.clientId === op.clientId);
   let { path, body } = op;
   if (op.kind === 'createMeal') {
     const photo = before.find((s) => s.kind === 'uploadPhoto');
+    if (photo) body = { ...body, photoId: photo.answer.photoId };
+  } else if (op.kind === 'createDrinkEntry' && op.photoKey) {
+    const photo = sent.find((s) => s.clientId === op.photoKey);
     if (photo) body = { ...body, photoId: photo.answer.photoId };
   } else if (op.kind === 'patchMeal' || op.kind === 'deleteMeal') {
     const meal = before

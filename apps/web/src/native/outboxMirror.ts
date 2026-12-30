@@ -32,6 +32,8 @@ type MirroredOp = {
   body?: unknown;
   /** The request as mirrored: a later edit goes into the same op (`reconcile`). Text: the bridge changes objects. */
   request: string;
+  /** Whose answer has the photo of a drink entry (ADR-0091 §4). */
+  photoKey?: string;
   /** The photo's MIME type; its base64 is kept apart from the queue. */
   type?: string;
 };
@@ -84,6 +86,8 @@ export async function mirrorOf(db: Db) {
       clientId: op.clientId,
       ...requestOf(op),
       request: requestKey(op),
+      ...(op.kind === 'createDrinkEntry' &&
+        op.photoKey && { photoKey: op.photoKey }),
     };
     if (op.kind === 'uploadPhoto') {
       const photo = await queuedPhoto(db, op.clientId);

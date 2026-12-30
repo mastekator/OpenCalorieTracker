@@ -1128,6 +1128,7 @@ async function route(
           healthId: input.healthId,
           healthEdited: !!input.healthEdited,
         }),
+        photo: input.photoId ? { id: input.photoId, full: true } : null,
         deleted: false,
       };
       entries[input.clientId] = { ...entry, rev: await bump(db) };
