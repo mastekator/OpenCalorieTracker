@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
 import {
   checkWords,
@@ -7,7 +7,7 @@ import {
   providerText,
   screenSides,
 } from '../../../.storybook/largeText';
-import { REPORT_CASES } from '../ReportCaseList/fixtures';
+import { ANSWER_CASES, REPORT_CASES } from '../ReportCaseList/fixtures';
 import { TEST_PHOTOS } from '../TestPhotoList/fixtures';
 import { ModelCompare } from './ModelCompare';
 
@@ -184,6 +184,25 @@ export const ReportsDesktop: Story = {
 export const ReportsDesktopDark: Story = {
   args: Reports.args,
   globals: { ...desktop, theme: 'dark' },
+};
+/** A case opened inside an opened run (ADR-0092 §1). */
+export const ReportAnswer: Story = {
+  ...Reports,
+  args: {
+    ...Reports.args,
+    openRun: { ...REPORT_RUNS[0]!, photos: ANSWER_CASES, report: '|' },
+  },
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByRole('button', {
+      name: /^checkin:wait-spike-ru/,
+    });
+    await userEvent.click(row);
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  },
+};
+export const ReportAnswerDark: Story = {
+  ...ReportAnswer,
+  globals: { theme: 'dark' },
 };
 /** The photos are on their way. */
 export const Loading: Story = { args: { openId: 6, openRun: null } };

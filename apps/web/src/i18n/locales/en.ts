@@ -3275,6 +3275,7 @@ export const en = {
       per_report: '{sec} s per report',
       report_stopped_body: 'The other reports weren’t sent, to save quota.',
       failed_badge: 'failed',
+      answer: 'Model answer',
       unsaved: 'not saved',
       current: 'current, from .env',
       other_model: 'Another model for the test',

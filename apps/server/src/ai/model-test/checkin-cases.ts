@@ -18,6 +18,7 @@ import {
   type Weighing,
 } from '@oct/shared';
 import { checkinRequest } from '../checkin.js';
+import { scoreAnswer, type CaseOptions } from './answer.js';
 import {
   FORBIDDEN,
   FREE_MAX,
@@ -104,23 +105,20 @@ export function checkinCaseInput(c: CheckinCase): CheckinInput {
 export async function testCheckinCase(
   model: LanguageModel,
   c: CheckinCase,
-  opts: {
-    signal?: AbortSignal;
-    onUsage?: (u: { inputTokens: number; outputTokens: number }) => void;
-  } = {},
+  opts: CaseOptions = {},
 ) {
   const input = checkinCaseInput(c);
-  const { output, usage } = await generateText({
-    model,
-    ...checkinRequest(input),
-    maxRetries: 0,
-    abortSignal: opts.signal,
-  });
-  opts.onUsage?.({
-    inputTokens: usage.inputTokens ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-  });
-  return { text: output, problems: checkinProblems(output, input) };
+  return scoreAnswer(
+    () =>
+      generateText({
+        model,
+        ...checkinRequest(input),
+        maxRetries: 0,
+        abortSignal: opts.signal,
+      }),
+    (output) => checkinProblems(output, input),
+    opts,
+  );
 }
 
 const WEIGHT = /weigh|взвеш|\bkg\b|кг|(^|[^а-яё])вес([аеуы]|ом)?(?![а-яё])/i;

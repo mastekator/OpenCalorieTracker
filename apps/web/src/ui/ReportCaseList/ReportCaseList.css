@@ -6,7 +6,8 @@
   list-style: none;
 }
 
-.report-cases__row {
+.report-cases__main {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -37,7 +38,10 @@
 }
 
 .report-cases__end {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
   color: var(--color-text-secondary);
@@ -61,4 +65,66 @@
   line-height: var(--text-footnote-lh);
   color: var(--color-danger);
   overflow-wrap: anywhere;
+}
+
+.report-cases__chevron {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.report-cases__chevron svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.report-cases__row--open .report-cases__chevron svg {
+  transform: rotate(180deg);
+}
+
+/* No place of its own: the row is the button; the focus ring stays off the text. */
+.report-cases__toggle {
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.report-cases__toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.report-cases__answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.report-cases__label {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The model's own line breaks; raw JSON has no spaces to break at. */
+.report-cases__text {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .report-cases__chevron svg {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
 }

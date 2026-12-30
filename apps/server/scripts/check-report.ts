@@ -1,4 +1,4 @@
-// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model. `--activity`: only the six activity cases (ADR-0079 §6). `--checkin=a,b`: only these check-in weeks.
+// Runs the report diaries through periodReview and the check-in weeks through checkinExplain with the provider from env (ADR-0059 §4, ADR-0058 §6). Manual; CI runs the cases on a mock model. `--activity`: only the six activity cases (ADR-0079 §6). `--cases=a,checkin:b`: only these reports and check-in weeks. `--text`: print the answers.
 import { readActivityCases } from '../src/ai/model-test/activity-cases.js';
 import {
   CHECKIN_ROW,
@@ -23,30 +23,34 @@ const { model, settings } = await modelFromEnv('check-report');
 const verbose = process.argv.includes('--text');
 
 const activityOnly = process.argv.includes('--activity');
-const weeks = process.argv
-  .find((a) => a.startsWith('--checkin='))
-  ?.slice('--checkin='.length)
+const names = process.argv
+  .find((a) => a.startsWith('--cases='))
+  ?.slice('--cases='.length)
   .split(',');
-const allWeeks = await readCheckinCases();
-const unknown = weeks?.filter((w) => !allWeeks.some((c) => c.name === w));
-if (unknown?.length)
-  fail('check-report', `no check-in week named ${unknown.join(', ')}.`);
+const opts = { apiKey: settings.apiKey };
 
 const report = (c: ReportCase) => ({
   name: c.name,
-  run: () => testReportCase(model, c),
+  run: () => testReportCase(model, c, opts),
 });
 const checkin = (c: CheckinCase) => ({
   name: CHECKIN_ROW + c.name,
-  run: () => testCheckinCase(model, c),
+  run: () => testCheckinCase(model, c, opts),
 });
-const runs = weeks
-  ? allWeeks.filter((c) => weeks.includes(c.name)).map(checkin)
+const all = [
+  ...(await readReportCases()).map(report),
+  ...(await readCheckinCases()).map(checkin),
+];
+const unknown = names?.filter((n) => !all.some((c) => c.name === n));
+if (unknown?.length)
+  fail('check-report', `no case named "${unknown.join('", "')}".`);
+const runs = names
+  ? all.filter((c) => names.includes(c.name))
   : activityOnly
     ? (await readActivityCases()).map((a) =>
         a.kind === 'report' ? report(a.case) : checkin(a.case),
       )
-    : [...(await readReportCases()).map(report), ...allWeeks.map(checkin)];
+    : all;
 const startedAt = Date.now();
 const rows = [];
 let errors = 0;
@@ -55,9 +59,9 @@ for (const c of runs) {
   const started = Date.now();
   let result;
   try {
-    const { text, problems } = await c.run();
-    if (verbose) console.log(`\n${c.name}\n${JSON.stringify(text, null, 2)}`);
+    const { answer, problems } = await c.run();
     result = problems.join('; ') || 'ok';
+    if (verbose) console.log(`\n${c.name}: ${result}\n${answer}`);
   } catch (err) {
     errors++;
     stopped = fatalReason(err);
@@ -84,7 +88,7 @@ if (stopped) {
   process.exit(1);
 }
 // A row of docs/MODELS.md is about the whole set.
-if (!activityOnly && !weeks)
+if (!activityOnly && !names)
   console.log(
     modelsMdRow({
       provider: settings.provider,

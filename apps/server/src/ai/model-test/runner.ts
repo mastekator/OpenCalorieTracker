@@ -249,7 +249,7 @@ export async function testReports(
     const started = Date.now();
     let fatal: AiTestStopReason | undefined;
     try {
-      const { problems } = row.file.startsWith(CHECKIN_ROW)
+      const { problems, answer } = row.file.startsWith(CHECKIN_ROW)
         ? await testCheckinCase(
             model,
             checkins.find((c) => CHECKIN_ROW + c.name === row.file)!,
@@ -260,7 +260,12 @@ export async function testReports(
             cases.find((c) => c.name === row.file)!,
             opts,
           );
-      rows[i] = { ...row, result: problems.join('; ') || 'ok', problems };
+      rows[i] = {
+        ...row,
+        result: problems.join('; ') || 'ok',
+        problems,
+        ...(answer && { answer }),
+      };
     } catch (err) {
       if (opts.signal?.aborted) return 'user';
       fatal = fatalReason(err);
