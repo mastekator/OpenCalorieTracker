@@ -16,8 +16,9 @@
 .viewer[open] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* The photo keeps a quarter of the screen; what no longer fits scrolls. */
-  grid-template-rows: auto minmax(25%, 1fr) auto;
+  /* The photo keeps a quarter of the screen; what no longer fits scrolls.
+     max-content: with its min-height the footer in an auto row would shrink below its content. */
+  grid-template-rows: auto minmax(25%, 1fr) max-content;
   animation: viewer-in var(--duration-fast) var(--ease-out);
 }
 

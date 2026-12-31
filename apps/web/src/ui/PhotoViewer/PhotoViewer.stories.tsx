@@ -93,10 +93,15 @@ const fits: Story['play'] = async ({ args }) => {
   if (!document.documentElement.style.fontSize)
     await expect(viewer.scrollHeight).toBeLessThanOrEqual(viewer.clientHeight);
   if (args.full !== GONE) return;
-  find(last).scrollIntoView();
+  // Scrolled to the end, «Try again» keeps the footer's space below it.
+  viewer.scrollTop = viewer.scrollHeight;
   const { top, bottom } = find(last).getBoundingClientRect();
+  const space = parseFloat(
+    getComputedStyle(find('.viewer__foot')).paddingBottom,
+  );
+  await expect(space).toBeGreaterThan(0);
   await expect(top).toBeGreaterThanOrEqual(-0.5);
-  await expect(bottom).toBeLessThanOrEqual(innerHeight + 0.5);
+  await expect(innerHeight - bottom).toBeGreaterThanOrEqual(space - 0.5);
   viewer.scrollTop = 0;
 };
 const narrow = { viewport: { value: 'phone320' } };
