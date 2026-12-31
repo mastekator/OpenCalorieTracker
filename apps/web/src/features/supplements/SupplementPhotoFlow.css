@@ -45,12 +45,19 @@
 }
 
 .supp-photo__footer {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   /* 320 px with large text: a word longer than the button breaks inside it (OCT-1557). */
   overflow-wrap: anywhere;
-  hyphens: auto;
+}
+
+/* Only where «Сфотографировать» does not fit: with automatic hyphens WebKit also breaks words that do. */
+@container (max-width: 10.7rem) {
+  .supp-photo__footer > * {
+    hyphens: auto;
+  }
 }
 
 /* OCT-144 D.2: the desktop photo zone in «Add»; drop, ⌘V or click to choose. */

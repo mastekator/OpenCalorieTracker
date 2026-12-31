@@ -124,6 +124,11 @@ export const Check320LargestTextRu: Story = {
   ...Check320LargestText,
   globals: { ...narrow, ...ru },
 };
+/** WebKit broke «label» here, though it fits in a line. */
+export const Check390LargestText: Story = {
+  ...Check320LargestText,
+  globals: { viewport: { value: 'iphone390' } },
+};
 /** 4.6 on «Check»: no dose on the bottle. */
 export const CheckNoDose: Story = {
   beforeEach: answer({

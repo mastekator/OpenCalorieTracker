@@ -141,18 +141,19 @@ export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
   play: threeInRow,
 };
-/** The narrowest side column: the window without the sidebar and the page sides. */
+/** The narrowest side column: the window without the sidebar and the page sides. The stories test opens it at 320 px, as a phone. */
 export const Desktop1024: Story = {
   globals: { viewport: { value: 'desktop1024' } },
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div
-        style={{
-          marginInlineStart: 'var(--sidebar-width)',
-          paddingInline: 'var(--desktop-gutter)',
-        }}
-      >
+      <div className="desktop-1024">
+        <style>{`@media (min-width: 1024px) {
+          .desktop-1024 {
+            margin-inline-start: var(--sidebar-width);
+            padding-inline: var(--desktop-gutter);
+          }
+        }`}</style>
         {Story()}
       </div>
     ),
