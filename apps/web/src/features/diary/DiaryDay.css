@@ -43,6 +43,7 @@
 }
 
 .day-total {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -88,6 +89,13 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
+}
+
+/* Large text on a narrow phone: one under another instead of breaking the names (OCT-1557). */
+@container (max-width: 14rem) {
+  .day-total__macros {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* OCT-147 4.4: «Water: X of Y» under the total, opens the day's entries. */

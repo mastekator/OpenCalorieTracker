@@ -7,6 +7,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-variant-numeric: tabular-nums;
+  container-type: inline-size;
 }
 
 .supp-card__head {
@@ -151,6 +152,28 @@
 .supp-card__count--ok {
   color: var(--color-accent);
   font-weight: 600;
+}
+
+/* Large text on a narrow phone: the name takes the whole line, the count goes under it (OCT-1557). */
+@container (max-width: 14rem) {
+  .supp-card__row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .supp-card__main {
+    flex-basis: calc(100% - var(--dose-mark-size) - var(--space-3));
+  }
+
+  .supp-card__name,
+  .supp-card__sub {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .supp-card__count {
+    margin-inline-start: calc(var(--dose-mark-size) + var(--space-3));
+  }
 }
 
 .supp-card__empty {

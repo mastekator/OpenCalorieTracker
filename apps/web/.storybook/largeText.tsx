@@ -104,6 +104,14 @@ export const clippedTexts = (root: HTMLElement, selector: string) =>
     })
     .map((el) => el.textContent);
 
+/** Children of the `grid` in its first row (OCT-1557). */
+export const inFirstRow = (root: HTMLElement, grid: string) => {
+  const tops = [...root.querySelector(grid)!.children].map((el) =>
+    Math.round(el.getBoundingClientRect().top),
+  );
+  return tops.filter((top) => top === tops[0]).length;
+};
+
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
   // An icon may come first, as in a button.
