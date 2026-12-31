@@ -70,8 +70,10 @@ function wordMatch(q: string, word: string): 0 | 1 | null {
   return null;
 }
 
-/** Sort key of a name against query words (lower is better), or null when some query word is missing. */
+/** Sort key of a name against query words (lower is better, -1: the whole name), or null when some query word is missing. */
 export function nameScore(query: string[], words: string[]): number | null {
+  if (query.length === words.length && query.every((q, i) => q === words[i]))
+    return -1;
   let fuzzy = 0;
   let missingNumber = 0;
   for (const q of query) {
@@ -92,8 +94,9 @@ export function nameScore(query: string[], words: string[]): number | null {
 }
 
 /**
- * What people say → the words of the database (ADR-0090). Only for queries that find nothing without
- * it, so the results of the others stay the same. "eggs" is not "egg": that also starts "eggplant" and
+ * What people say → the words of the database (ADR-0090). A row is either for a query that finds
+ * nothing without it, or adds words to the query ("flour" → "wheat flour") and only puts the usual
+ * food first: it finds nothing new. "eggs" is not "egg": that also starts "eggplant" and
  * "eggnog". A name is searched in one language, so "eggs" with a state needs its own English row.
  */
 export const SPOKEN_NAMES: [string, string][] = [
@@ -115,6 +118,10 @@ export const SPOKEN_NAMES: [string, string][] = [
   ['prawns', 'shrimp'],
   ['beef mince', 'ground beef'],
   ['chicken fillet', 'chicken breast'],
+  ['flour', 'wheat flour'],
+  ['rice', 'white rice'],
+  ['bread', 'white bread'],
+  ['corn', 'sweet corn'],
 ];
 const SPOKEN = SPOKEN_NAMES.map((row) =>
   row.map((side) => searchKey(side).split(' ')),
@@ -163,7 +170,8 @@ export interface FoodMatch {
 
 /**
  * Every food whose name (either language, or the query in Cyrillic transliteration) holds all query words,
- * in the order of ADR-0042 §3: exact starts → first word matched → shorter name → rank.
+ * in the order of ADR-0042 §3: the whole name → asked number in the name → no typos → first word
+ * matched → rank (usual foods come first in the file).
  * shortcut: a full scan sized for ≤ 10 000 foods; move to FTS5 trigram beyond that.
  */
 export function searchFoods(
@@ -184,10 +192,7 @@ export function searchFoods(
     found.push({ score, name: food.names[locale], rank, food });
   }
   return found
-    .sort(
-      (a, b) =>
-        a.score - b.score || a.name.length - b.name.length || a.rank - b.rank,
-    )
+    .sort((a, b) => a.score - b.score || a.rank - b.rank)
     .map(({ food, name }) => ({ food, name }));
 }
 
