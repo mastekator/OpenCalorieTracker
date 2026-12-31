@@ -128,6 +128,32 @@ export const StoppedInterruptedDark: Story = {
   ...StoppedInterrupted,
   globals: { ...desktop, theme: 'dark' },
 };
+/** OCT-1559: complete runs with nothing passed have no best. */
+export const NonePassed: Story = {
+  args: {
+    runs: [
+      run(12, { model: 'llava-next:13b', passed: 0, total: 26 }),
+      run(11, { passed: 0, total: 26, msPerPhoto: 2900 }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findAllByText('0/26'),
+    ).toHaveLength(2);
+    await expect(
+      canvasElement.querySelector('.compare__item--best, .badge'),
+    ).toBeNull();
+  },
+};
+export const NonePassedDark: Story = {
+  ...NonePassed,
+  globals: { theme: 'dark' },
+};
+export const NonePassedDesktop: Story = { ...NonePassed, globals: desktop };
+export const NonePassedDesktopDark: Story = {
+  ...NonePassed,
+  globals: { ...desktop, theme: 'dark' },
+};
 /** A row opened: copy and delete buttons, then the photos with the dishes the model returned (6.2, OCT-300). */
 export const Opened: Story = { args: { openId: 6, openRun: opened } };
 export const OpenedDark: Story = { ...Opened, globals: { theme: 'dark' } };

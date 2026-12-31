@@ -57,6 +57,12 @@ describe('bestRunId', () => {
     ).toBe(3);
   });
 
+  it('skips runs with nothing passed, even faster ones', () => {
+    expect(bestRunId([run(1, 0, 1000)])).toBeNull();
+    expect(bestRunId([run(1, 0, 1000), run(2, 0, 900)])).toBeNull();
+    expect(bestRunId([run(1, 0, 1000), run(2, 1, 9000)])).toBe(2);
+  });
+
   it('has none without a complete run', () => {
     expect(bestRunId([run(1, 3, 1000, 'stopped')])).toBeNull();
     expect(bestRunId([])).toBeNull();
