@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 import type { SupplementPhoto } from '@oct/shared';
+import {
+  brokenShortWords,
+  largestText,
+  pastBox,
+} from '../../../.storybook/largeText';
 import { SupplementPhotoFlow } from './SupplementPhotoFlow';
 
 /** A drawn stand-in for a bottle: the browser must be able to decode it. */
@@ -86,6 +92,42 @@ export const CheckRu: Story = { ...Check, globals: ru };
 export const CheckLongName: Story = {
   beforeEach: answer({ ...guess, draft: { ...guess.draft!, name: LONG } }),
   globals: narrow,
+};
+/** OCT-1557: 200 % text at 320 px — the buttons keep to the sheet, a long word breaks inside its button. */
+export const Check320LargestText: Story = {
+  ...Check,
+  globals: narrow,
+  decorators: [largestText],
+  play: async () => {
+    // The sheet is a portal outside the canvas.
+    const buttons = () =>
+      document.querySelectorAll<HTMLElement>('.supp-photo__footer button');
+    await waitFor(() => expect(buttons()).toHaveLength(3));
+    for (const el of document.querySelectorAll('.sheet, .sheet *'))
+      if (getComputedStyle(el).overflowX !== 'visible')
+        await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    await expect(pastBox(document.body, '.supp-photo__footer')).toEqual([]);
+    for (const button of buttons()) {
+      await expect(pastBox(button.parentElement!, 'button')).toEqual([]);
+      const { paddingLeft, paddingRight } = getComputedStyle(button);
+      const line =
+        button.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      await expect(brokenShortWords(button, line)).toEqual([]);
+    }
+  },
+};
+export const Check320LargestTextDark: Story = {
+  ...Check320LargestText,
+  globals: { ...narrow, ...dark },
+};
+export const Check320LargestTextRu: Story = {
+  ...Check320LargestText,
+  globals: { ...narrow, ...ru },
+};
+/** WebKit broke «label» here, though it fits in a line. */
+export const Check390LargestText: Story = {
+  ...Check320LargestText,
+  globals: { viewport: { value: 'iphone390' } },
 };
 /** 4.6 on «Check»: no dose on the bottle. */
 export const CheckNoDose: Story = {

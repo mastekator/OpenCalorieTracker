@@ -2,8 +2,24 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor } from 'storybook/test';
 import { useState } from 'react';
 import { dayProgress, type Dose, type Supplement } from '@oct/shared';
-import { largeText } from '../../../.storybook/largeText';
-import { D3, dose, LONG, MELATONIN, MG, OMEGA, SUPPS } from './fixtures';
+import {
+  brokenWords,
+  largestText,
+  largeText,
+  overlappingTexts,
+  pastBox,
+  wideTexts,
+} from '../../../.storybook/largeText';
+import {
+  D3,
+  dose,
+  LONG,
+  LONG_WORD,
+  MELATONIN,
+  MG,
+  OMEGA,
+  SUPPS,
+} from './fixtures';
 import { SupplementsCard } from './SupplementsCard';
 
 const DAY = '2026-11-14';
@@ -136,4 +152,59 @@ export const LargeText320Dark: Story = {
 export const LargeText320Russian: Story = {
   ...LargeText320,
   globals: { ...LargeText320.globals, locale: 'ru' },
+};
+
+const NAMES = [...LONG, { ...LONG[1]!, id: 7, name: LONG_WORD.slice(0, 40) }];
+const TAKEN = [...ALL, ...NAMES.map((s, i) => dose(10 + i, s, DAY, '09:15'))];
+
+/** The count is beside the name, or under it with the name whole (OCT-1557). */
+const counts =
+  (place: 'beside' | 'under'): Story['play'] =>
+  async ({ canvasElement }) => {
+    const all = (selector: string) =>
+      canvasElement.querySelectorAll<HTMLElement>(selector);
+    await waitFor(() => expect(all('.supp-card__count').length).toBeTruthy());
+    await expect(pastBox(canvasElement, '.supp-card')).toEqual([]);
+    for (const count of all('.supp-card__count')) {
+      const main = count.previousElementSibling!.getBoundingClientRect();
+      const { top, left } = count.getBoundingClientRect();
+      if (place === 'under') {
+        await expect(top).toBeGreaterThanOrEqual(main.bottom - 0.5);
+        await expect(left).toBeCloseTo(main.left, 0);
+      } else await expect(left).toBeGreaterThanOrEqual(main.right - 0.5);
+    }
+    if (place === 'beside') return;
+    await expect(
+      overlappingTexts(
+        canvasElement,
+        '.supp-card__name, .supp-card__sub, .supp-card__count',
+      ),
+    ).toEqual([]);
+    await expect(
+      wideTexts(canvasElement, '.supp-card__name, .supp-card__sub'),
+    ).toEqual([]);
+    for (const name of all('.supp-card__name'))
+      await expect(brokenWords(name).filter((w) => w.length < 40)).toEqual([]);
+  };
+
+/** OCT-1557: 200 % text at 320 px — «Taken», «Taken: 1» go under the names, which are read in full. */
+export const LargestText320: Story = {
+  args: args(TAKEN, [...SUPPS, ...NAMES]),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: counts('under'),
+};
+export const LargestText320Dark: Story = {
+  ...LargestText320,
+  globals: { ...LargestText320.globals, ...dark },
+};
+export const LargestText320Russian: Story = {
+  ...LargestText320,
+  globals: { ...LargestText320.globals, locale: 'ru' },
+};
+/** The usual text size keeps the count beside the name. */
+export const AllTaken320: Story = {
+  args: args(TAKEN, [...SUPPS, ...NAMES]),
+  globals: { viewport: { value: 'phone320' } },
+  play: counts('beside'),
 };

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   brokenWords,
+  inFirstRow,
   largestText,
   pastWindow,
   largerText,
@@ -129,8 +130,21 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 
+/** The usual text size: three macros and three tiles in a row (OCT-1557). */
+const threeInRow: Story['play'] = async ({ canvasElement }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelector('.remaining__macros')).not.toBeNull(),
+  );
+  for (const grid of ['.remaining__macros', '.today__capture'])
+    await expect(inFirstRow(canvasElement, grid)).toBe(3);
+};
+
 /** 2.1 */
-export const Normal: Story = {};
+export const Normal: Story = { play: threeInRow };
+export const Normal320: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  play: threeInRow,
+};
 export const NormalDark: Story = { globals: dark };
 /** 2.2 */
 export const Over: Story = { args: { meals: OVER, weekRemainingKcal: -350 } };
@@ -151,7 +165,7 @@ export const LoadingDark: Story = { ...Loading, globals: dark };
 export const JustSaved: Story = { args: { highlight: 'm2' } };
 export const Russian: Story = { globals: { locale: 'ru' } };
 /** D.1: 3 : 2, drop zone and «Enter manually» on the right. */
-export const Desktop: Story = { globals: desktop };
+export const Desktop: Story = { globals: desktop, play: threeInRow };
 export const DesktopDark: Story = { globals: { ...desktop, ...dark } };
 export const DesktopEmpty: Story = { ...EmptyDay, globals: desktop };
 
@@ -303,7 +317,8 @@ export const Normal320LargeTextRussian: Story = {
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
 
-/** OCT-1358: 200 % text, five digits: the page never scrolls sideways. */
+/** OCT-1358: 200 % text, five digits: the page never scrolls sideways.
+    OCT-1557: macros and tiles go one under another, their words stay whole. */
 const BIG_NORM = { ...NORM, kcal: 13930 };
 const firstWeight = (
   <WeightCard
@@ -327,7 +342,17 @@ export const FiveDigits320LargestText: Story = {
       expect(canvasElement.querySelector('.remaining')).not.toBeNull(),
     );
     await expect(pastWindow(canvasElement, '.screen *')).toEqual([]);
+    for (const grid of ['.remaining__macros', '.today__capture'])
+      await expect(inFirstRow(canvasElement, grid)).toBe(1);
+    for (const el of canvasElement.querySelectorAll(
+      '.remaining .macro__name, .today__tile',
+    ))
+      await expect(brokenWords(el)).toEqual([]);
   },
+};
+export const FiveDigits320LargestTextDark: Story = {
+  ...FiveDigits320LargestText,
+  globals: { viewport: { value: 'phone320' }, ...dark },
 };
 export const FiveDigits320LargestTextRussian: Story = {
   ...FiveDigits320LargestText,

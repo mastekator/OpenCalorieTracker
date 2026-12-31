@@ -3,6 +3,9 @@ import {
   brokenWords,
   pastWindow,
   largerText,
+  inFirstRow,
+  largestText,
+  pastBox,
 } from '../../../.storybook/largeText';
 import type { Macros, Meal } from '@oct/shared';
 import { expect, waitFor, fn } from 'storybook/test';
@@ -84,8 +87,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The usual text size: three macros in a row (OCT-1557). */
+const threeInRow: Story['play'] = async ({ canvasElement }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelector('.day-total__macros')).not.toBeNull(),
+  );
+  await expect(inFirstRow(canvasElement, '.day-total__macros')).toBe(3);
+};
+
 /** 6.1 */
-export const PastDay: Story = {};
+export const PastDay: Story = { play: threeInRow };
+export const PastDay320: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  play: threeInRow,
+};
 /** 6.2: «›» disabled, the full date under «Today», «Add entry». */
 export const Today: Story = {
   args: { date: TODAY, meals: MEALS.map((m) => ({ ...m, localDate: TODAY })) },
@@ -122,7 +137,29 @@ export const NarrowRussian: Story = {
   globals: { viewport: { value: 'iphoneSE' }, locale: 'ru' },
 };
 /** D.2: list left, total and «Add» right, trash buttons. */
-export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
+export const Desktop: Story = {
+  globals: { viewport: { value: 'desktop' } },
+  play: threeInRow,
+};
+/** The narrowest side column: the window without the sidebar and the page sides. The stories test opens it at 320 px, as a phone. */
+export const Desktop1024: Story = {
+  globals: { viewport: { value: 'desktop1024' } },
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="desktop-1024">
+        <style>{`@media (min-width: 1024px) {
+          .desktop-1024 {
+            margin-inline-start: var(--sidebar-width);
+            padding-inline: var(--desktop-gutter);
+          }
+        }`}</style>
+        {Story()}
+      </div>
+    ),
+  ],
+  play: threeInRow,
+};
 export const DesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
@@ -204,5 +241,28 @@ export const PastDay320LargeText: Story = {
 };
 export const PastDay320LargeTextRussian: Story = {
   ...PastDay320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1557: 200 % text at 320 px — the macros go one under another, their names stay whole. */
+export const PastDay320LargestText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largestText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.day-total__macros')).not.toBeNull(),
+    );
+    await expect(inFirstRow(canvasElement, '.day-total__macros')).toBe(1);
+    await expect(pastBox(canvasElement, '.day-total')).toEqual([]);
+    for (const el of canvasElement.querySelectorAll('.macro__name'))
+      await expect(brokenWords(el)).toEqual([]);
+  },
+};
+export const PastDay320LargestTextDark: Story = {
+  ...PastDay320LargestText,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+export const PastDay320LargestTextRussian: Story = {
+  ...PastDay320LargestText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

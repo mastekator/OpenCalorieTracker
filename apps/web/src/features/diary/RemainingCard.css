@@ -86,6 +86,13 @@
   gap: var(--space-3);
 }
 
+/* Large text on a narrow phone: one under another instead of breaking the names (OCT-1557). */
+@container (max-width: 14rem) {
+  .remaining__macros {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Full-bleed bottom row of the card, like a list cell. */
 .remaining__week {
   display: flex;
