@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { confidenceLevel, packageRecognitionSchema } from '@oct/shared';
+import { answer, toRows } from '../features/meals/refine';
 import { SAMPLES, sampleAnswer, sampleFileName, sampleOf } from './samples';
 
 describe('demo samples (OCT-608)', () => {
@@ -29,8 +30,59 @@ describe('demo samples (OCT-608)', () => {
       ['Fried eggs with toast'],
       [undefined],
       ['Pilaf with beef and flatbread'],
+      ['Rice with chicken and egg'],
     ]);
   });
+
+  it.each(['en', 'ru'] as const)(
+    'only the rice bowl asks, and an answer changes the rice alone (OCT-1547, %s)',
+    (locale) => {
+      const answers = SAMPLES.map((s) => sampleAnswer(s, locale));
+      expect(answers.map((a) => a.questions?.length)).toEqual([0, 0, 0, 0, 1]);
+      const { dishes, questions } = answers[4]!;
+      const asked = toRows(dishes, questions);
+      const totals = (rows: typeof asked) => {
+        const { name, grams, kcal, proteinG, fatG, carbsG } = rows[0]!.original;
+        return {
+          rice: { name, grams, kcal, proteinG, fatG, carbsG },
+          total: rows.reduce((sum, r) => sum + r.original.kcal, 0),
+        };
+      };
+      const before = totals(asked);
+      expect(before).toMatchObject({
+        rice: { grams: 180, kcal: 234 },
+        total: 681,
+      });
+      const tap = (rows: typeof asked, option: number) =>
+        answer(rows, rows[0]!.id, option).rows;
+      const less = tap(asked, 0);
+      expect(totals(less)).toEqual({
+        rice: {
+          name: before.rice.name,
+          grams: 100,
+          kcal: 130,
+          proteinG: 2.8,
+          fatG: 0.6,
+          carbsG: 28.3,
+        },
+        total: 577,
+      });
+      const more = tap(less, 2);
+      expect(totals(more)).toEqual({
+        rice: {
+          name: before.rice.name,
+          grams: 250,
+          kcal: 325,
+          proteinG: 6.9,
+          fatG: 1.4,
+          carbsG: 70.8,
+        },
+        total: 772,
+      });
+      // The guess is the dish as recognized.
+      expect(totals(tap(more, 1))).toEqual(before);
+    },
+  );
 
   it('knows a sample by its file name only', () => {
     expect(sampleOf(new File([''], sampleFileName('snack')))?.file).toBe(

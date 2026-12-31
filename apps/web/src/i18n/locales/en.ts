@@ -6472,11 +6472,12 @@ export const en = {
     version: 'Demo {version}\u00a0· {date}',
     samples: {
       title: 'Try a sample photo',
-      note: 'The demo recognizes these four photos. In your own install, the AI model you choose reads any photo.',
+      note: 'The demo recognizes these sample photos. In your own install, the AI model you choose reads any photo.',
       plate: { title: 'Lunch plate', sub: 'Crepes, salad' },
       breakfast: { title: 'Breakfast', sub: 'Eggs, toast' },
       snack: { title: 'Snack', sub: 'Banana' },
       mixed: { title: 'Harder one', sub: 'Pilaf, flatbread' },
+      rice: { title: 'Rice bowl', sub: 'Chicken, egg' },
       own: 'Use your own photo',
       own_sub: 'You’ll enter the dishes by hand',
     },

@@ -63,6 +63,65 @@ test('the demo works offline from its own origin', async ({
   expect(foreign).toEqual([]);
 });
 
+// The only sample with a question: its answer changes the rice and the whole plate, and is saved.
+test('the rice bowl asks how much rice there was (OCT-1547)', async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const foreign: string[] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (
+      !['data:', 'blob:'].includes(url.protocol) &&
+      (url.origin !== origin || url.pathname.includes('/api/'))
+    )
+      foreign.push(r.url());
+  });
+  const plate = 'Rice with chicken and egg';
+  const dish = (kcal: number) =>
+    page.getByRole('button', {
+      name: new RegExp(`^${plate}, .*\\b${kcal}\\b`),
+    });
+  const rice = page.getByRole('textbox', { name: 'Weight of Rice' });
+  const riceRow = page.getByRole('listitem').filter({ has: rice }).last();
+
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Add food' }).last().click();
+  await page.getByRole('button', { name: /Rice bowl/ }).click();
+  await page.waitForURL(/meal\/new\/edit/);
+  // The folded plate says it has a question; the line opens it at the rice.
+  await page.getByRole('button', { name: `1 question: ${plate}` }).click();
+  const options = page
+    .getByRole('radiogroup', { name: /How much rice was under the toppings/ })
+    .getByRole('radio');
+  await expect(options).toHaveText(['100 g', '180 g', '250 g']);
+  await expect(options.nth(1)).toBeChecked();
+  await expect(rice).toHaveValue('180');
+  await expect(dish(681)).toBeVisible();
+  for (const [option, grams, kcal, total] of [
+    [0, '100', 130, 577],
+    [2, '250', 325, 772],
+    [1, '180', 234, 681],
+    [2, '250', 325, 772],
+  ] as const) {
+    await options.nth(option).click();
+    await expect(options.nth(option)).toBeChecked();
+    await expect(rice).toHaveValue(grams);
+    await expect(riceRow).toContainText(`${kcal} kcal`);
+    await expect(dish(total)).toBeVisible();
+  }
+
+  await saveToday(page);
+  await page.waitForURL((url) => !url.pathname.includes('/edit'));
+  const meal = page.getByRole('button', { name: new RegExp(plate) }).first();
+  await expect(meal).toContainText('772');
+  await meal.click();
+  await dish(772).click();
+  await expect(rice).toHaveValue('250');
+  expect(foreign).toEqual([]);
+});
+
 // ADR-0084: the parts follow the weight of the dish by the rules of packages/shared.
 test('a dish with parts in the demo is opened and weighed as a whole (OCT-1430)', async ({
   page,

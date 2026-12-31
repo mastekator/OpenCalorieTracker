@@ -12,11 +12,18 @@
 
 .demo-samples__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Two columns; one when large text leaves no room for the longest word («Breakfast»). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(4rem + 2 * var(--space-3), (100% - var(--space-3)) / 2), 1fr)
+  );
   gap: var(--space-3);
 }
 
 .demo-samples__item {
+  /* A button centers its content: keep the photo at the top when the next tile is taller. */
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   padding: 0;
   border: 0;

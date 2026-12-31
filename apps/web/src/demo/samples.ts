@@ -1,13 +1,20 @@
-import type { Locale, PackageRecognition } from '@oct/shared';
+import type { AiQuestion, Locale, PackageRecognition } from '@oct/shared';
 
 type Name = Record<Locale, string>;
 type Dish = Omit<PackageRecognition['dishes'][number], 'name' | 'partOf'> & {
   name: Name;
 };
+/** «How much?» about the dish at index `dish`; `guess` is the index of the dish's own weight. */
+type Question = {
+  dish: number;
+  text: Name;
+  grams: readonly number[];
+  guess: number;
+};
 
 /**
- * The demo's sample photos (ADR-0043 §3): CC0 files of apps/server/test-photos, copied into the demo
- * build, and the prepared answer the demo «recognizes» on each. Numbers are for the whole portion,
+ * The demo's sample photos (ADR-0043 §3): files of apps/server/test-photos (authors and licenses are in
+ * its README.md), copied into the demo build, and the prepared answer the demo «recognizes» on each. Numbers are for the whole portion,
  * near the reference of expected.json; one dish in each answer is unsure, so «check» shows.
  * `plate` names the dish whose parts lie on one plate (ADR-0084).
  */
@@ -113,11 +120,85 @@ export const SAMPLES = [
       },
     ],
   },
+  {
+    id: 'rice',
+    file: 'rice-bowl.jpg',
+    plate: {
+      en: 'Rice with chicken and egg',
+      ru: 'Рис с курицей и яйцом',
+    },
+    dishes: [
+      {
+        name: { en: 'Rice', ru: 'Рис' },
+        grams: 180,
+        kcal: 234,
+        proteinG: 5,
+        fatG: 1,
+        carbsG: 51,
+        confidence: 0.45,
+      },
+      {
+        name: { en: 'Fried chicken', ru: 'Жареная курица' },
+        grams: 100,
+        kcal: 280,
+        proteinG: 19,
+        fatG: 15,
+        carbsG: 16,
+        confidence: 0.85,
+      },
+      {
+        name: { en: 'Sambal', ru: 'Самбал' },
+        grams: 30,
+        kcal: 47,
+        proteinG: 1,
+        fatG: 4,
+        carbsG: 3,
+        confidence: 0.8,
+      },
+      {
+        name: { en: 'Fried egg', ru: 'Жареное яйцо' },
+        grams: 55,
+        kcal: 115,
+        proteinG: 7,
+        fatG: 8,
+        carbsG: 1,
+        confidence: 0.9,
+      },
+      {
+        name: { en: 'Cucumber', ru: 'Огурец' },
+        grams: 15,
+        kcal: 2,
+        proteinG: 0.1,
+        fatG: 0,
+        carbsG: 0.5,
+        confidence: 0.85,
+      },
+      {
+        name: { en: 'Lettuce', ru: 'Салат' },
+        grams: 20,
+        kcal: 3,
+        proteinG: 0.3,
+        fatG: 0,
+        carbsG: 0.6,
+        confidence: 0.85,
+      },
+    ],
+    question: {
+      dish: 0,
+      text: {
+        en: 'How much rice was under the toppings?',
+        ru: 'Сколько риса было под остальной едой?',
+      },
+      grams: [100, 180, 250],
+      guess: 1,
+    },
+  },
 ] as const satisfies readonly {
   id: string;
   file: string;
   plate?: Name;
   dishes: readonly Dish[];
+  question?: Question;
 }[];
 
 export type SampleId = (typeof SAMPLES)[number]['id'];
@@ -131,6 +212,34 @@ export const sampleOf = (blob: Blob) =>
     ? SAMPLES.find((s) => blob.name === sampleFileName(s.id))
     : undefined;
 
+/** The options are the dish itself at each weight, so an answer changes only its numbers. */
+const questionOf = (
+  { dish, text, grams, guess }: Question,
+  dishes: readonly Dish[],
+  locale: Locale,
+): AiQuestion => {
+  const d = dishes[dish]!;
+  return {
+    dish,
+    text: text[locale],
+    guess,
+    options: grams.map((g) => {
+      // No round1 of @oct/shared: vite.config.ts loads this file before that package is built.
+      const at = (value: number) =>
+        Math.round(((value * g) / d.grams) * 10) / 10;
+      return {
+        label: `${g}\u00a0${locale === 'ru' ? 'г' : 'g'}`,
+        name: d.name[locale],
+        grams: g,
+        kcal: Math.round((d.kcal * g) / d.grams),
+        proteinG: at(d.proteinG),
+        fatG: at(d.fatG),
+        carbsG: at(d.carbsG),
+      };
+    }),
+  };
+};
+
 /** The answer of POST /api/photos/:id/recognize on a sample, in the user's language. */
 export const sampleAnswer = (
   sample: (typeof SAMPLES)[number],
@@ -143,5 +252,8 @@ export const sampleAnswer = (
       partOf: { id: sample.id, name: sample.plate[locale] },
     }),
   })),
-  questions: [],
+  questions:
+    'question' in sample
+      ? [questionOf(sample.question, sample.dishes, locale)]
+      : [],
 });
