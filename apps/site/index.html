@@ -134,7 +134,7 @@
                 media="(prefers-color-scheme: dark)" />
               <img
                 src="img/today-light.png"
-                alt="The Today screen: 1,244 kcal left of 2,100, protein, fat and carbs, today's lunch and breakfast."
+                alt="The Today screen: 1,196 kcal left of 2,050, protein, fat and carbs, today's lunch and breakfast."
                 width="752"
                 height="1592"
                 loading="lazy" /></picture
@@ -164,8 +164,9 @@
               <h3>Photo → calories</h3>
               <p>
                 One photo gives you the dishes with grams, kcal, protein, fat
-                and carbs. Change the grams and everything recalculates. It's an
-                estimate — you check it.
+                and carbs. If the AI isn't sure what something is, it asks — one
+                tap answers. Change the grams and everything recalculates. It's
+                an estimate — you check it.
               </p>
             </li>
             <li class="card">
@@ -205,10 +206,12 @@
                   <rect x="3" y="5" width="18" height="16" rx="3" />
                   <path d="M3 10h18M8 3v4M16 3v4" /></svg
               ></span>
-              <h3>Today, diary and week</h3>
+              <h3>Your day, week and goal</h3>
               <p>
-                What's left for today at a glance, a day-by-day diary and a
-                weekly budget that evens out the odd big dinner.
+                What's left for today at a glance, and a weekly budget that
+                evens out the odd big dinner. The daily goal is calculated from
+                your profile, set in a short chat with the AI, or typed in by
+                you.
               </p>
             </li>
             <li class="card">
@@ -222,14 +225,13 @@
                   stroke-linejoin="round"
                   aria-hidden="true"
                 >
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="5" />
-                  <circle cx="12" cy="12" r="1" /></svg
+                  <path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" />
+                  <path d="M2.5 11h19M9 7.5V4M12 7.5V3M15 7.5V4" /></svg
               ></span>
-              <h3>A daily goal that fits you</h3>
+              <h3>Recipes and a fridge</h3>
               <p>
-                Calculated from your profile with Mifflin–St Jeor, or set in a
-                short chat. Change it any time.
+                Save a recipe once and log a serving in a few taps. List what's
+                at home and see which of your recipes you can cook right now.
               </p>
             </li>
             <li class="card">
@@ -249,7 +251,8 @@
               <h3>Works offline, installs like an app</h3>
               <p>
                 A PWA for iPhone, Android and desktop. Log meals without a
-                connection — they sync when you're back online.
+                connection — they sync when you're back online. Photo
+                recognition has to wait for the network.
               </p>
             </li>
             <li class="card">
@@ -271,8 +274,9 @@
               ></span>
               <h3>For the whole family</h3>
               <p>
-                Separate accounts with passwords or passkeys, invite-only. One
-                light container — a Raspberry Pi is enough.
+                Everyone you invite has their own account and diary. Split a
+                dish so each of you logs your own share, open your recipes to
+                each other, or run one fridge together.
               </p>
             </li>
           </ul>
@@ -345,11 +349,8 @@
                   >Full installation guide →</a
                 >
                 <span
-                  >On your phone, add it to the Home Screen like an app —
-                  <a
-                    href="https://github.com/mastekator/OpenCalorieTracker/blob/main/docs/SELF_HOSTING.md"
-                    >see how</a
-                  >.</span
+                  >On your phone, open it in Safari or Chrome and add it to the
+                  Home Screen — the app shows how.</span
                 >
               </div>
             </div>
@@ -445,7 +446,7 @@ docker compose logs opencalorietracker | grep "Setup code"</pre>
       <div class="wrap">
         <div>
           <p class="ftr__priv">
-            No analytics, no cookies, no tracking — on this site and in the app.
+            No analytics, no ads, no tracking — on this site and in the app.
           </p>
           <div class="ftr__links">
             <a href="privacy.html">Privacy</a
