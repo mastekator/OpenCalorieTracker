@@ -254,6 +254,12 @@ export const ReportAnswer320LargeText: Story = {
     }
     await expect(pastBox(document.body, '.report-cases__head')).toEqual([]);
     await expect(pastWindow(document.body, '.report-cases *')).toEqual([]);
+    // «Очистить всё» beside the title keeps its words whole (OCT-1560).
+    await checkWords(
+      document.body,
+      '.compare__head > *, .compare .button',
+      '.compare, .compare__card, .compare .button',
+    );
   },
 };
 /** The photos are on their way. */
@@ -322,7 +328,8 @@ export const DesktopLargeText: Story = {
     openRun: { ...opened, photos: ANSWER_PHOTOS },
   },
   globals: desktop,
-  decorators: [providerText, beside, largestText],
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, beside, screenSides, largestText],
   play: checkBeside,
 };
 export const DesktopLargeTextDark: Story = {

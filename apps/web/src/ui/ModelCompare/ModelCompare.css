@@ -15,6 +15,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  /* «AI provider» breaks words at any letter: «Очистить» would be torn beside the title. */
+  overflow-wrap: normal;
 }
 
 /* Large text: «Clear all» goes under the title (OCT-1504). */
