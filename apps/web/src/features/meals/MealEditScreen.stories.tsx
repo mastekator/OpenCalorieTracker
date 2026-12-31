@@ -3,12 +3,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Meal } from '@oct/shared';
 import { expect, fireEvent, fn, screen, waitFor, within } from 'storybook/test';
 import {
+  brokenNumbers,
   brokenWords,
   cutValues,
   largerText,
   largestText,
   pastBox,
   pastWindow,
+  wideTexts,
 } from '../../../.storybook/largeText';
 import { Router, useLocation } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -1525,4 +1527,52 @@ export const DishWholeLong320RussianLargeText: Story = {
   ...DishWholeLong320,
   globals: { locale: 'ru', viewport: { value: 'phone320' } },
   decorators: [largerText],
+};
+
+/** The day and the time in the title are whole at 320 px with any text size (OCT-1551). */
+const wholeTitle: Story = {
+  globals: small,
+  decorators: [largestText],
+  play: async ({ canvasElement, globals }) => {
+    // Russian loads after the first render.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('.navbar__title')?.textContent,
+      ).toMatch(globals.locale === 'ru' ? /[а-я]/i : /[a-z]/i),
+    );
+    const title = canvasElement.querySelector('.navbar__title')!;
+    for (const size of ['100%', '125%', '150%', '200%']) {
+      document.documentElement.style.fontSize = size;
+      await expect({
+        size,
+        cut: wideTexts(canvasElement, '.navbar__title'),
+        broken: [...brokenWords(title), ...brokenNumbers(title)],
+        past: pastWindow(canvasElement, '.navbar, .navbar *'),
+      }).toEqual({ size, cut: [], broken: [], past: [] });
+    }
+  },
+};
+const smallRu = { ...small, locale: 'ru' };
+export const Title320LargestText: Story = wholeTitle;
+export const Title320LargestTextRussian: Story = {
+  ...wholeTitle,
+  globals: smallRu,
+};
+export const TitlePastDay320LargestText: Story = {
+  ...wholeTitle,
+  args: pastDay,
+};
+export const TitlePastDay320LargestTextRussian: Story = {
+  ...wholeTitle,
+  args: pastDay,
+  globals: smallRu,
+};
+export const TitleExisting320LargestText: Story = {
+  ...wholeTitle,
+  args: existing,
+};
+export const TitleExisting320LargestTextRussian: Story = {
+  ...wholeTitle,
+  args: existing,
+  globals: smallRu,
 };

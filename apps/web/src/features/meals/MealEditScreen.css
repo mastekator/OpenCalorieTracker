@@ -17,6 +17,11 @@
   margin-inline: auto;
 }
 
+/* The title is the day and the time: with large text it wraps rather than hides the time (OCT-1551). */
+.meal-edit__window .navbar__title {
+  white-space: normal;
+}
+
 .meal-edit__error,
 .meal-edit__body,
 .meal-edit__footer {

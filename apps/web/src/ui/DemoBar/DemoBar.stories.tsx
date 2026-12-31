@@ -5,6 +5,7 @@ import {
   largestText,
   largeText,
   pastWindow,
+  wideTexts,
 } from '../../../.storybook/largeText';
 import { DemoBar } from './DemoBar';
 
@@ -123,4 +124,36 @@ export const LargestTextNoStore: Story = {
   globals: phone320,
   parameters: { layout: 'fullscreen' },
   play: wraps,
+};
+
+/** The line under the title is whole at 320 px with any text size (OCT-1551). */
+const wholeLine: Story = {
+  decorators: [largestText],
+  globals: phone320,
+  parameters: { layout: 'fullscreen' },
+  play: async (ctx) => {
+    // Russian loads after the first render: the 100 % check must not see English.
+    await within(ctx.canvasElement).findByText(
+      ctx.globals.locale === 'ru' ? 'Демо' : 'Demo',
+    );
+    for (const size of ['100%', '125%', '150%', '200%']) {
+      document.documentElement.style.fontSize = size;
+      await wraps(ctx);
+      await expect({
+        size,
+        cut: wideTexts(ctx.canvasElement, '.demo-bar__sub'),
+      }).toEqual({ size, cut: [] });
+    }
+  },
+};
+const russian = { globals: { ...phone320, locale: 'ru' } };
+export const WholeLine320: Story = wholeLine;
+export const WholeLine320Russian: Story = { ...wholeLine, ...russian };
+export const WholeLine320InFrame: Story = {
+  ...wholeLine,
+  args: { framed: true },
+};
+export const WholeLine320InFrameRussian: Story = {
+  ...WholeLine320InFrame,
+  ...russian,
 };
