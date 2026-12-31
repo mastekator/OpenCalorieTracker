@@ -83,6 +83,12 @@ export const pastBox = (root: HTMLElement, box: string) =>
     });
   });
 
+/** Texts of the shown `selector` matches wider than their own box: cut with an ellipsis or spilling out (OCT-1551). */
+export const wideTexts = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll(selector)]
+    .filter((el) => el.scrollWidth > el.clientWidth)
+    .map((el) => el.textContent);
+
 /** Texts of the `selector` matches cut by a clipping parent, e.g. past its line clamp (OCT-1521). */
 export const clippedTexts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)]
