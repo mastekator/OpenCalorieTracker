@@ -27,7 +27,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 9;
+export const REPORT_PROMPT_VERSION = 10;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -248,7 +248,7 @@ const activityPrompt = (step: ActivityStep | null) => `
 - Level "usual" is not a cause of anything: with it, movement is only one more way to help.
 - ${
   step
-    ? `The only step about it, written to the person as "you", never "them": ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" when the first reason in "weightBlock" is about activity, else as the "step" of the item about activity. No other step mentions movement.`
+    ? `The only step about it, written to the person as "you", never "them": ${ACTIVITY_STEPS[step.kind]}. Give it once: as the "step" of "weight" itself when the item about activity is in "weight", else as the "step" of the item about activity. No other step mentions movement.`
     : 'There is no step about it: never suggest moving more or less, in any item or step. An item about activity has "step" null; in "improve", where a step is required, write "-". When the first reason in "weightBlock" is about activity, the "step" of "weight" is null.'
 }
 ${ACTIVITY_TONE}`;
@@ -265,6 +265,7 @@ export function reportPrompt(
 The code already found what matters: "findings" (each with "id", "kind" good / improve / gap, and ready numbers in "values") and "weightBlock" (the verdict on weight and the likely reasons, each with "id" and "likelihood"). "takeaway" is the id of the main finding, or "weight" for the weight block.
 "days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals, kcal of drinks]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. The kcal of drinks are already in the day's kcal but in no meal; what was drunk is unknown, so never name or guess it. "weighings" are [date, kg] or [date, kg, body fat % or null].
 Answer:
+- "v": always 2.
 - "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.${
     withWeight
       ? ` The weight, its pace and the numbers are facts: state them plainly. Any cause it names for them${activity ? ', activity or anything else,' : ''} is a hypothesis, also when the weight goes to plan: "may have slowed", "likely because", never a plain "because of" or "due to".`
@@ -273,10 +274,10 @@ Answer:
 - "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".
 - "ref" is {"finding": "<id>"} for a finding. At most 2 items in the whole answer may be your own observation instead: {"days": [dates], "dishes": [names]} with dates and dish names exactly as in "days".
 - "text": one or two sentences that word the finding. Totals, averages and shares come only from "findings": copy their numbers, never compute new ones. You may cite a day, a meal time or a dish from "days".
-- "step" for "improve" is required; for "good" and "gaps" it may be null. A step is one concrete action at a place in the day, built on the person's own meals and dishes: "add 2 eggs to the 08:30 breakfast", not "watch your protein". Never "keep an eye on", "be mindful of" or "try to eat better".
+- "step" for "improve" is required; for "good" and "gaps" it may be null. A step is one concrete action at a place in the day, built on the person's own meals and dishes: "add 2 eggs to the 08:30 breakfast", not "watch your protein". Any step may name a portion of food or drink in grams, millilitres or pieces, also one that is not in the data; calories, protein, fat, carbs, totals, averages and shares come only from the data. Never "keep an eye on", "be mindful of" or "try to eat better".
 - "weight": ${
     withWeight
-      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", its reasons first, then the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
+      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text", "step" (always null here) and "likelihood" copied from the reason, in this order; for "on_plan", its reasons first, then the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". Then "step" of "weight" itself, after "items": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
       : 'always null. Do not judge the weight or its pace against the goal, and never suggest changing calories because of the weight.'
   }${
     withWeight

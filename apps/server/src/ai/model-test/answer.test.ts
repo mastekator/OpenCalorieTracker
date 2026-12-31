@@ -13,14 +13,18 @@ const KEY = 'my-own-key-123456';
 const report = (await readReportCases())[0]!.name;
 const week = CHECKIN_ROW + (await readCheckinCases())[0]!.name;
 
-const raw = (text: string, unified: Exclude<FinishReason, undefined>) =>
+const raw = (
+  text: string,
+  unified: Exclude<FinishReason, undefined>,
+  reason?: string,
+) =>
   new MockLanguageModelV4({
     provider: 'mock',
     modelId: 'text-1',
     doGenerate: vi.fn(async () => ({
       ...reply(null),
       content: text ? [{ type: 'text' as const, text }] : [],
-      finishReason: { unified, raw: undefined },
+      finishReason: { unified, raw: reason },
     })),
   });
 
@@ -96,6 +100,28 @@ it.each([
   }
 });
 
+it.each([
+  [cut, 'not valid JSON', 21],
+  ['', 'empty', 0],
+])(
+  "shows the provider's own reason next to `other` (%j)",
+  async (text, why, chars) => {
+    const reason = 'schema_enforcement_failed';
+    for (const file of [report, week]) {
+      const { row } = await run(raw(text, 'other', reason), file);
+      expect(row.result).toBe(
+        `answer not parsed: ${why}, finish reason other(${reason}), ${chars} characters`,
+      );
+      const plain = await run(raw(text, 'other'), file);
+      expect(plain.row.result).toContain('finish reason other, ');
+      const known = await run(raw(text, 'length', 'max_tokens'), file);
+      expect(known.row.result).toContain('finish reason length, ');
+      const leak = await run(raw(text, 'other', `bad ${KEY}`), file);
+      expect(leak.row.result).toContain('other(bad [redacted])');
+    }
+  },
+);
+
 it('names the wrong fields', async () => {
   const bad = { ...review, takeaway: 'x'.repeat(201), good: [] };
   expect((await run(mockModel(bad), report)).row.result).toMatch(
@@ -139,28 +165,47 @@ it('copies an answer that did not parse as such, a provider failure as a failure
   ).toBe(true);
 });
 
-it('logs the reason, length and tokens of a real call, never its text', async () => {
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const model = raw('{"secret dinner', 'length');
-  await expect(
-    callModel(
-      { model },
-      { op: 'x', promptVersion: 1, timeoutMs: 1000, logExtra: () => 'n=0' },
-      async (abortSignal, m) =>
-        (
-          await generateText({
-            model: m,
-            prompt: 'x',
-            output: Output.object({ schema: z.object({ a: z.string() }) }),
-            maxRetries: 0,
-            abortSignal,
-          })
-        ).output,
-    ),
-  ).rejects.toMatchObject({ code: 'ai_invalid_response' });
-  const line = log.mock.calls.flat().join('\n');
-  expect(line).toContain(
-    'error=AI_NoObjectGeneratedError finish=length chars=15 in=1 out=1',
-  );
-  expect(line).not.toContain('dinner');
-});
+it.each([
+  ['{"secret dinner', 'length', 'max_tokens', 'NoObject', 'length chars=15'],
+  [
+    '{"secret dinner',
+    'other',
+    'schema_enforcement_failed',
+    'NoObject',
+    'other(schema_enforcement_failed) chars=15',
+  ],
+  [
+    '',
+    'other',
+    'schema_enforcement_failed',
+    'NoOutput',
+    'other(schema_enforcement_failed) chars=0',
+  ],
+] as const)(
+  'logs the reason, length and tokens of a real call, never its text: %j %s',
+  async (text, unified, reason, error, finish) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const model = raw(text, unified, reason);
+    await expect(
+      callModel(
+        { model },
+        { op: 'x', promptVersion: 1, timeoutMs: 1000, logExtra: () => 'n=0' },
+        async (abortSignal, m) =>
+          (
+            await generateText({
+              model: m,
+              prompt: 'x',
+              output: Output.object({ schema: z.object({ a: z.string() }) }),
+              maxRetries: 0,
+              abortSignal,
+            })
+          ).output,
+      ),
+    ).rejects.toMatchObject({ code: 'ai_invalid_response' });
+    const line = log.mock.calls.flat().join('\n');
+    expect(line).toContain(
+      `error=AI_${error}GeneratedError finish=${finish} in=1 out=1`,
+    );
+    expect(line).not.toContain('dinner');
+  },
+);

@@ -5,6 +5,7 @@ import {
   type LanguageModelUsage,
 } from 'ai';
 import type { CheckinText, ReviewAnswerV2 } from '@oct/shared';
+import { finishText } from '../common.js';
 import { redactSecrets } from '../status.js';
 
 const ANSWER_MAX = 20_000;
@@ -53,12 +54,8 @@ function wrongFields(err: TypeValidationError) {
   return `wrong fields${names.length ? ` (${[...new Set(names)].join(', ')})` : ''}`;
 }
 
-const notParsed = (
-  text: string,
-  finishReason: FinishReason | undefined,
-  why: string,
-) =>
-  `answer not parsed: ${text.trim() ? why : 'empty'}, finish reason ${finishReason ?? 'unknown'}, ${text.length.toLocaleString('en-US')} characters`;
+const notParsed = (text: string, finish: string, why: string) =>
+  `answer not parsed: ${text.trim() ? why : 'empty'}, finish reason ${finish}, ${text.length.toLocaleString('en-US')} characters`;
 
 /**
  * One request of a report case, never repeated: the test measures the first answer. An answer that
@@ -66,7 +63,10 @@ const notParsed = (
  * errors are thrown (ADR-0092 §2).
  */
 export async function scoreAnswer<T extends ReviewAnswerV2 | CheckinText>(
-  request: () => Promise<{
+  request: (
+    /** For `generateText`: a parse error does not carry the provider's own reason. */
+    onStepEnd: (step: { rawFinishReason: string | undefined }) => void,
+  ) => Promise<{
     text: string;
     finishReason: FinishReason;
     usage: LanguageModelUsage;
@@ -84,9 +84,14 @@ export async function scoreAnswer<T extends ReviewAnswerV2 | CheckinText>(
     problems,
     answer: redactSecrets(answer, apiKey, ANSWER_MAX),
   });
+  let raw: string | undefined;
+  const finish = (reason: FinishReason | undefined) =>
+    finishText(reason, raw && redactSecrets(raw, apiKey));
   let res;
   try {
-    res = await request();
+    res = await request((step) => {
+      raw = step.rawFinishReason;
+    });
   } catch (err) {
     if (!NoObjectGeneratedError.isInstance(err)) throw err;
     count(err.usage);
@@ -94,7 +99,7 @@ export async function scoreAnswer<T extends ReviewAnswerV2 | CheckinText>(
     const why = TypeValidationError.isInstance(err.cause)
       ? wrongFields(err.cause)
       : 'not valid JSON';
-    return scored([notParsed(text, err.finishReason, why)], text);
+    return scored([notParsed(text, finish(err.finishReason), why)], text);
   }
   count(res.usage);
   let output: T;
@@ -103,7 +108,7 @@ export async function scoreAnswer<T extends ReviewAnswerV2 | CheckinText>(
   } catch {
     // The SDK does not parse an empty answer that ended by anything but `stop`; its error has no reason.
     return scored(
-      [notParsed(res.text, res.finishReason, 'no final answer')],
+      [notParsed(res.text, finish(res.finishReason), 'no final answer')],
       res.text,
     );
   }

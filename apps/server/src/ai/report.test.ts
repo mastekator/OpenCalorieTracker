@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   buildReport,
+  reviewTextV2Schema,
   toldByWeight,
   type AiActivity,
   type ReportDataV2,
@@ -541,7 +542,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=9 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=10 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] activity=0 low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -617,6 +618,23 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
     expect(system).toContain('never suggest changing calories because of');
     expect(system).not.toContain('may have slowed');
   });
+
+  it('the prompt names the fields of a weight item, and `v`, as the schema has them (ADR-0092 §8)', () => {
+    const { weight, v } = reviewTextV2Schema.shape;
+    const fields = Object.keys(weight.unwrap().shape.items.element.shape);
+    const lines = reportPrompt('en', true, false).split('\n');
+    const line = lines.find((l) => l.startsWith('- "weight"'))!;
+    const list = /each with (.*?), in this order/
+      .exec(line)![1]!
+      .replace(/\{.*?\}/, '');
+    expect([...list.matchAll(/"(\w+)"/g)].map((m) => m[1])).toEqual(fields);
+    expect(lines).toContain(`- "v": always ${v.value}.`);
+  });
+
+  it('the prompt allows portions in a step and nothing else outside the data (ADR-0092 §3)', () =>
+    expect(reportPrompt('en', false, false)).toContain(
+      'Any step may name a portion of food or drink in grams, millilitres or pieces, also one that is not in the data; calories, protein, fat, carbs, totals, averages and shares come only from the data.',
+    ));
 
   it('the takeaway names a cause of the weight only as a hypothesis, on plan too (OCT-1380)', () => {
     for (const verdict of ['slower', 'on_plan'] as const) {
@@ -718,6 +736,34 @@ describe('reviewProblems v2', () => {
         c,
       ),
     ).toContain('weight text without the weight block');
+  });
+
+  it('frees a portion only in a step, never grams of a macro', () => {
+    const c = byName('week-no-profile');
+    const ok = answer(c);
+    const problems = (text: string, step: string) =>
+      reviewProblems(
+        { ...ok, good: [{ ...ok.good[0]!, text, step }] },
+        caseData(c),
+        c,
+      );
+    expect(problems('As found.', 'Добавьте 777 г творога')).toEqual([]);
+    expect(problems('As found.', 'Add 777 g of rice')).toEqual([]);
+    for (const [text, step] of [
+      ['As found.', 'Добавьте 777 г белка'],
+      ['As found.', 'Add 777 g of protein'],
+      ['Вы съели 777 г творога', 'Add rice'],
+      ['You ate 777 g of rice', 'Add rice'],
+    ] as const)
+      expect(problems(text, step)).toEqual(['number 777 not in the input']);
+    // The takeaway is no step either; the step of the weight is one.
+    const weight = answer(control);
+    const main = { ...weight, takeaway: `${weight.takeaway} Add 777 g.` };
+    expect(reviewProblems(main, controlData, control)).toEqual([
+      'number 777 not in the input',
+    ]);
+    weight.weight!.step = 'Добавьте 777 г творога';
+    expect(reviewProblems(weight, controlData, control)).toEqual([]);
   });
 
   it('reads en and ru number formats', () =>
@@ -843,6 +889,14 @@ describe('activity in the review (ADR-0079 §5–6)', () => {
       ).toBe(withWeight);
     },
   );
+
+  it('puts the step about activity into `weight.step` whenever its item is in "weight", never into the item', () => {
+    const system = reportPrompt('en', true, false, { step: { kind: 'any' } });
+    expect(system).toContain(
+      'Give it once: as the "step" of "weight" itself when the item about activity is in "weight", else as the "step" of the item about activity.',
+    );
+    expect(system).toContain('"step" (always null here)');
+  });
 
   it('sends the allowed activity with its rules', async () => {
     const { system, input } = await ask(withReasons('gaps'), sent());

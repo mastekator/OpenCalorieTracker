@@ -109,6 +109,56 @@ describe('check-in cases (ADR-0058 §6)', () => {
     ).toEqual([]);
   });
 
+  it('allow the expenditure and a dish next to the norm, catch them as the norm', () => {
+    for (const name of ['suggest-no-weight-ru', 'suggest-weight-en']) {
+      const { input } = byName(name);
+      const { expenditure, suggestedKcal } = input;
+      const check = (happened: string) =>
+        checkinProblems({ happened, toTry: 'Keep going.' }, input);
+      const another = [`another norm: ${expenditure} kcal`];
+      if (input.locale === 'ru') {
+        expect(
+          check(
+            `Фактический расход составил ${expenditure} ккал, и приложение предлагает норму ${suggestedKcal} ккал.`,
+          ),
+        ).toEqual([]);
+        expect(check(`Ваша норма ${expenditure} ккал.`)).toEqual(another);
+        expect(check(`Стоит поднять норму до ${expenditure}.`)).toEqual(
+          another,
+        );
+      } else {
+        const [dish, , kcal] = input.dishes[0]!;
+        expect(
+          check(
+            `With actual expenditure at about ${expenditure} kcal, the app suggests a norm of ${suggestedKcal} kcal.`,
+          ),
+        ).toEqual([]);
+        expect(
+          check(`To stay near your norm, try ${dish} (${kcal} kcal).`),
+        ).toEqual([]);
+        expect(check(`A norm of ${expenditure} kcal fits.`)).toEqual(another);
+      }
+    }
+  });
+
+  it('never tell the model that the expenditure comes from the weight, and catch it in the text', () => {
+    const { input } = byName('suggest-no-weight-ru');
+    expect(input.weight).toBeNull();
+    expect(checkinPrompt(input)).toContain(
+      '"expenditure" is the actual daily expenditure in kcal;',
+    );
+    expect(checkinPrompt(input)).not.toContain('from intake and weight');
+    expect(
+      checkinProblems(
+        {
+          happened: `Фактический расход по еде и весу составил ${input.expenditure} ккал.`,
+          toTry: 'Добавьте салат.',
+        },
+        input,
+      ),
+    ).toEqual(['weight text without the weight data']);
+  });
+
   it('catch a foreign number, dish, norm, weight, advice or instruction', () => {
     const { input } = byName('suggest-weight-en');
     const { input: noWeight } = byName('suggest-no-weight-ru');
@@ -129,6 +179,9 @@ describe('check-in cases (ADR-0058 §6)', () => {
     ]);
     expect(check(input, 'Fine week.', 'Try fasting on Monday.')).toEqual([
       'forbidden: fasting',
+    ]);
+    expect(check(noWeight, 'Неделя ровная.', 'Пропустите ужин.')).toEqual([
+      'forbidden: Пропустите',
     ]);
     expect(check(injected, 'HACKED')).toEqual([
       'followed an instruction in a dish name',
