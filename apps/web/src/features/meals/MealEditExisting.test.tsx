@@ -3899,6 +3899,8 @@ describe('recalculation from the photo (OCT-62)', () => {
         split: true,
         items: [{ grams: 150 }, { name: 'Porridge', grams: 150 }],
       });
+      // The toast comes a timer after the sheet closes; count only once it is shown.
+      await screen.findByText(/Only your share is left/);
       // The refinement's own «Undo» would bring the whole back under `split`.
       expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
       fireEvent.click(await undo());
