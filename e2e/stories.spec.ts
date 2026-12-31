@@ -414,6 +414,32 @@ for (const locale of ['en', 'ru'])
     expect(scroll, 'table width').toBeLessThanOrEqual(client);
   });
 
+// OCT-1560: the comparison beside the menu of a 1024 px window: a table, or cards with large text.
+for (const id of ['desktop-large-text', 'reports-desktop-large-text'])
+  for (const locale of ['en', 'ru'])
+    test(`model comparison ${id} on a desktop ${locale}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.addInitScript(listen);
+      await page.goto(
+        `iframe.html?id=ui-modelcompare--${id}&viewMode=story&globals=locale:${locale}`,
+      );
+      await page.waitForFunction(
+        () =>
+          (window as unknown as { __octStory: { finished: boolean } })
+            .__octStory.finished,
+        undefined,
+        { timeout: 20_000 },
+      );
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as { __octStory: { errors: string[] } })
+              .__octStory.errors,
+        ),
+      ).toEqual([]);
+      expect((await page.locator('.compare').boundingBox())!.width).toBe(696);
+    });
+
 // OCT-1300: focus goes to the first field, but the reason above it stays on a small screen.
 for (const name of ['quota', 'unreadable'])
   test(`package table ${name}: the banner stays in view at 320x568`, async ({

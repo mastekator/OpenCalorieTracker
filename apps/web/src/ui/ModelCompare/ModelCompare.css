@@ -52,7 +52,7 @@
   border-top: 1px solid var(--color-separator);
 }
 
-/* Phone (4.6): model and N/9 on the first line, provider · date · tag and metrics
+/* Card (4.6): model and N/9 on the first line, provider · date · tag and metrics
    on the second; flex lets each line split its own width. */
 .compare__row {
   position: relative;
@@ -64,8 +64,12 @@
   padding: var(--space-3) 0;
 }
 
-/* order lines the items up on a phone only: on a desktop it would reorder the grid. */
-@media (max-width: 1023.98px) {
+/* Cards or the table by the block's own width, as the columns grow with the text (OCT-1560).
+   32.5rem + 140px is the narrowest table: columns of 12 + 4.5 + 7 + 9rem, a 44px chevron,
+   four 16px gaps and the card's 32px sides. Change it with the columns, in both queries. */
+
+/* order lines the items up in a card only: it would reorder the table's grid. */
+@container compare (width < calc(32.5rem + 140px)) {
   .compare__mono {
     order: 1;
   }
@@ -204,7 +208,7 @@
   padding: 0 var(--space-1);
 }
 
-@media (min-width: 1024px) {
+@container compare (width >= calc(32.5rem + 140px)) {
   .compare__row {
     display: grid;
     grid-template-columns:
@@ -263,7 +267,7 @@
     font-weight: 600;
   }
 
-  /* Desktop: time and cost are table cells of their own. */
+  /* Table: time and cost are table cells of their own. */
   .compare__metrics {
     display: contents;
     font-size: var(--text-body-size);
