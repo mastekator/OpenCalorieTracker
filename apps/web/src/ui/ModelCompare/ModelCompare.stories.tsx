@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
@@ -253,6 +254,12 @@ export const ReportAnswer320LargeText: Story = {
     }
     await expect(pastBox(document.body, '.report-cases__head')).toEqual([]);
     await expect(pastWindow(document.body, '.report-cases *')).toEqual([]);
+    // «Очистить всё» beside the title keeps its words whole (OCT-1560).
+    await checkWords(
+      document.body,
+      '.compare__head > *, .compare .button',
+      '.compare, .compare__card, .compare .button',
+    );
   },
 };
 /** The photos are on their way. */
@@ -287,4 +294,57 @@ export const Answers320LargeText: Story = {
 export const Answers320LargeTextDark: Story = {
   ...Answers320LargeText,
   globals: { theme: 'dark' },
+};
+
+/** OCT-1560: the block in a 1024 px window beside the menu. */
+const beside = (Story: () => ReactNode) => (
+  <div style={{ maxWidth: 696 }}>{Story()}</div>
+);
+/** 80 characters, and a word of 40 without a break. */
+const LONG_NAMES = [
+  'qwen/qwen3-vl-235b-a22b-instruct-2026-12-31-preview-extended-context-quantized-8',
+  'visionlanguagemodelwithoutanybreakpoints',
+];
+const longNames = (runs: AiTestRunSummary[]) =>
+  runs.map((r, i) => ({ ...r, model: LONG_NAMES[i] ?? r.model }));
+/** On a desktop the table with the default text size, cards with a larger one; nothing past the card. */
+const checkBeside = () =>
+  checkWords(
+    document.body,
+    '.compare__num, .compare .button',
+    '.compare, .compare__card, .compare .button',
+    async (size) => {
+      const head = document.querySelector('.compare__row--head')!;
+      await expect({ size, head: getComputedStyle(head).display }).toEqual({
+        size,
+        head: size === '100%' && innerWidth >= 1024 ? 'grid' : 'none',
+      });
+    },
+  );
+export const DesktopLargeText: Story = {
+  args: {
+    runs: longNames(RUNS),
+    openId: 6,
+    openRun: { ...opened, photos: ANSWER_PHOTOS },
+  },
+  globals: desktop,
+  parameters: { layout: 'fullscreen' },
+  decorators: [providerText, beside, screenSides, largestText],
+  play: checkBeside,
+};
+export const DesktopLargeTextDark: Story = {
+  ...DesktopLargeText,
+  globals: { ...desktop, theme: 'dark' },
+};
+export const ReportsDesktopLargeText: Story = {
+  ...DesktopLargeText,
+  args: { ...ReportAnswer.args, runs: longNames(REPORT_RUNS) },
+  play: async (context) => {
+    await ReportAnswer.play!(context);
+    await checkBeside();
+  },
+};
+export const ReportsDesktopLargeTextDark: Story = {
+  ...ReportsDesktopLargeText,
+  globals: { ...desktop, theme: 'dark' },
 };
