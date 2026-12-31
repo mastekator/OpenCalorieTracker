@@ -111,8 +111,8 @@ describe('model test', () => {
       model: 'gpt-r',
       status: 'done',
       promptVersion: REPORT_PROMPT_VERSION,
-      testSet: 6,
-      currentSet: 6,
+      testSet: 7,
+      currentSet: 7,
       total: cases.length + checkins.length,
     });
     // The check-in explanations run after the reports (ADR-0058 §6).
@@ -141,7 +141,7 @@ describe('model test', () => {
 
     // A run of the set before the check-in cases is stale now.
     t.db.prepare('UPDATE ai_test_runs SET test_set = 3 WHERE id = ?').run(id);
-    expect(await t.get(id)).toMatchObject({ testSet: 3, currentSet: 6 });
+    expect(await t.get(id)).toMatchObject({ testSet: 3, currentSet: 7 });
   });
 
   it('runs every photo and gives the MODELS.md row', async () => {

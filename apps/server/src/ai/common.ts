@@ -4,6 +4,7 @@ import {
   NoOutputGeneratedError,
   TypeValidationError,
   wrapLanguageModel,
+  type FinishReason,
   type LanguageModelMiddleware,
 } from 'ai';
 import { AI_KEY_REJECTED } from '@oct/shared';
@@ -81,14 +82,15 @@ type ModelAnswer = Awaited<
  * Error class, provider status and, for a 4xx, the provider's error text (OCT-437): it names the
  * rejected request part. The text is cut and stripped of anything key-like; never user content (AC-6.2).
  * An answer that did not parse gives its finish reason, length and tokens, never its text (ADR-0092 §2).
- * NoOutputGeneratedError carries none of these: they come from `answer`, the reply it was thrown for.
+ * NoOutputGeneratedError carries none of these: they come from `answer`, the reply it was thrown for,
+ * and so does the provider's own word for a reason the SDK does not know.
  */
 export function failureNote(err: unknown, answer?: ModelAnswer) {
   let note = ` error=${(err as Error)?.name ?? 'unknown'}`;
   if (NoObjectGeneratedError.isInstance(err))
-    return `${note} finish=${err.finishReason ?? 'unknown'} chars=${err.text?.length ?? 0} in=${err.usage?.inputTokens ?? '?'} out=${err.usage?.outputTokens ?? '?'}`;
+    return `${note} finish=${finishText(err.finishReason, answer?.finishReason.raw)} chars=${err.text?.length ?? 0} in=${err.usage?.inputTokens ?? '?'} out=${err.usage?.outputTokens ?? '?'}`;
   if (NoOutputGeneratedError.isInstance(err) && answer)
-    return `${note} finish=${answer.finishReason.unified} chars=0 in=${answer.usage.inputTokens.total ?? '?'} out=${answer.usage.outputTokens.total ?? '?'}`;
+    return `${note} finish=${finishText(answer.finishReason.unified, answer.finishReason.raw)} chars=0 in=${answer.usage.inputTokens.total ?? '?'} out=${answer.usage.outputTokens.total ?? '?'}`;
   if (!APICallError.isInstance(err) || !err.statusCode) return note;
   note += ` status=${err.statusCode}`;
   // 5xx and 429 bodies say nothing useful; a 4xx body describes our request.
@@ -107,6 +109,15 @@ export const providerText = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 300);
+
+/** Why an answer stopped; the SDK turns a reason it does not know into `other`, so the provider's own goes next to it. */
+export const finishText = (
+  reason: FinishReason | undefined,
+  raw: string | undefined,
+) =>
+  reason === 'other' && raw
+    ? `other(${providerText(raw)})`
+    : (reason ?? 'unknown');
 
 interface CallOptions<T> {
   /** Log name: ai.<op>. */
