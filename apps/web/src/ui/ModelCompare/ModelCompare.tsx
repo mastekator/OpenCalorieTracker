@@ -17,11 +17,11 @@ import { SEP } from '../../i18n/translate';
 /** Another test set's score is not comparable (ADR-0033 §4). */
 const oldSet = (r: AiTestRunSummary) => r.testSet !== r.currentSet;
 
-/** The best run: most passed among complete runs of the current set, then the faster one per photo (AC-2.9). */
+/** The best run: most passed among complete runs of the current set, then the faster one per photo (AC-2.9). A run with nothing passed is never the best. */
 export function bestRunId(runs: AiTestRunSummary[]): number | null {
   let best: AiTestRunSummary | null = null;
   for (const r of runs) {
-    if (r.status !== 'done' || oldSet(r)) continue;
+    if (r.status !== 'done' || oldSet(r) || r.passed === 0) continue;
     if (
       !best ||
       r.passed > best.passed ||
