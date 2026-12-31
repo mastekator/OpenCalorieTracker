@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Food search puts the usual food first: «eggs» starts with a chicken egg, not a duck one, «potato» with raw potatoes, «flour», «rice», «bread» and «corn» with the plain product
 - Android: Back in a window opened over a sheet closes only that window, so unsaved changes in the sheet stay
 - An open app shows by itself what another person changed: recipes and a fridge opened or closed, a part of a dish sent to you. Before, it had to be hidden and opened again
 - «The shared fridge is closed» goes by itself when the same person opens the fridge again. With copied food in it, it stays until «Got it»
