@@ -148,6 +148,36 @@ describe('searchFoods', () => {
     expect(names('apple', 'en')[0]).toBe('Apple');
   });
 
+  it.each([
+    ['яйца', 'ru', 'Egg, whole, raw'],
+    ['яйцо', 'ru', 'Egg, whole, raw'],
+    ['eggs', 'en', 'Egg, whole, raw'],
+    ['egg', 'en', 'Egg, whole, raw'],
+    ['картошка', 'ru', 'Potatoes, raw'],
+    ['картофель', 'ru', 'Potatoes, raw'],
+    ['potato', 'en', 'Potatoes, raw'],
+    // The whole name beats an earlier food.
+    ['чеснок', 'ru', 'Garlic'],
+    ['garlic', 'en', 'Garlic'],
+    ['figs', 'en', 'Figs'],
+    ['молоко 2%', 'ru', 'Milk, 2% fat'],
+    // A row of SPOKEN_NAMES for one word leaves the narrower queries alone.
+    ['almond flour', 'en', 'Flour, almond'],
+    ['rice noodles', 'en', 'Rice noodles, dry'],
+    ['bread flour', 'en', 'Bread flour'],
+    ['rye bread', 'en', 'Rye bread'],
+    ['brown rice', 'en', 'Brown long-grain rice, cooked'],
+  ] as const)('usual food first (OCT-1558): "%s" (%s) → %s', (q, l, name) => {
+    expect(searchFoods(index, searchKey(q), l)[0]?.food.names.en).toBe(name);
+  });
+
+  it('every full name gets the best score, so its food is first', () => {
+    const missed = index
+      .flatMap((f) => f.words)
+      .filter((words) => nameScore(words, words) !== -1);
+    expect(missed).toEqual([]);
+  });
+
   it('ignores case, ё and punctuation', () => {
     expect(top3('ЁЖЕВИКА')[0]).toBe('Ежевика');
     expect(top3('свекла')).toContain('Свёкла, варёная');
@@ -239,6 +269,10 @@ describe('spoken names (ADR-0090)', () => {
     prawns: /^Shrimp/,
     'beef mince': /^Ground beef/,
     'chicken fillet': /^Chicken breast/,
+    flour: /^Wheat flour/,
+    rice: /^White .*rice, cooked$/,
+    bread: /^White bread/,
+    corn: /^Sweet corn.*raw/,
   };
   const search = (q: string) => searchFoods(index, searchKey(q), 'ru');
 
@@ -251,15 +285,31 @@ describe('spoken names (ADR-0090)', () => {
     },
   );
 
+  const wordsOf = (s: string) => searchKey(s).split(' ');
+  const typedHits = (said: string) => {
+    const typed = [said, translit(said)].map(wordsOf);
+    return index
+      .filter(({ words }) =>
+        typed.some((q) => words.some((w) => nameScore(q, w) !== null)),
+      )
+      .map((f) => f.food.names.en);
+  };
+  const narrows = ([said, base]: [string, string]) =>
+    wordsOf(said).every((w) => wordsOf(base).includes(w));
+
+  it.each(SPOKEN_NAMES.filter(narrows))(
+    '"%s" → "%s" changes only the order',
+    (said) => {
+      const found = search(said).map((m) => m.food.names.en);
+      expect(found.sort()).toEqual(typedHits(said).sort());
+    },
+  );
+
   // Every query word is required, so a longer query with these words found nothing either.
-  it.each(SPOKEN_NAMES.map(([said]) => said))(
+  it.each(SPOKEN_NAMES.filter((r) => !narrows(r)).map(([said]) => said))(
     '"%s" finds nothing as typed, so no working query changes',
     (said) => {
-      const typed = [said, translit(said)].map((q) => searchKey(q).split(' '));
-      const hits = index.filter(({ words }) =>
-        typed.some((q) => words.some((w) => nameScore(q, w) !== null)),
-      );
-      expect(hits.map((f) => f.food.names.en)).toEqual([]);
+      expect(typedHits(said)).toEqual([]);
     },
   );
 
