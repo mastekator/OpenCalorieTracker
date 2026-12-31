@@ -32,10 +32,14 @@
   background: var(--color-surface);
 }
 
-/* «From library» / «Manually» / «Just kcal» under the day total: three equal tiles, icon over label (OCT-592 §1). */
+/* «From library» / «Manually» / «Just kcal» under the day total: three equal tiles, icon over label (OCT-592 §1);
+   fewer in a row when large text makes a tile narrower than its words (OCT-1557). */
 .today__capture {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(5rem, 100% / 3 - var(--space-2))), 1fr)
+  );
   gap: var(--space-2);
 }
 

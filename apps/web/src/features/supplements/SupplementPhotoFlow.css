@@ -46,7 +46,11 @@
 
 .supp-photo__footer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  /* 320 px with large text: a word longer than the button breaks inside it (OCT-1557). */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 /* OCT-144 D.2: the desktop photo zone in «Add»; drop, ⌘V or click to choose. */
