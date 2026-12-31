@@ -42,3 +42,20 @@ export const LargeText320: Story = {
     ).toHaveLength(SAMPLES.length);
   },
 };
+/** Titles of one and two lines in a row: every photo stays at the top of its tile (OCT-1547). */
+export const Russian320: Story = {
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText('Рис с курицей');
+    const photos = canvasElement.querySelectorAll('.demo-samples__item img');
+    await expect(photos).toHaveLength(SAMPLES.length);
+    for (const photo of photos) {
+      const tile = photo.closest('.demo-samples__item')!;
+      await expect(
+        Math.abs(
+          photo.getBoundingClientRect().top - tile.getBoundingClientRect().top,
+        ),
+      ).toBeLessThan(1);
+    }
+  },
+};

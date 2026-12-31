@@ -21,6 +21,9 @@
 }
 
 .demo-samples__item {
+  /* A button centers its content: keep the photo at the top when the next tile is taller. */
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   padding: 0;
   border: 0;

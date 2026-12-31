@@ -8,7 +8,7 @@ import './DemoSamplePicker.css';
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** The sample photos, 2×2, with the address of each file. */
+  /** The sample photos, with the address of each file. */
   samples: { id: SampleId; src: string }[];
   onSample: (id: SampleId) => void;
   /** «Use your own photo»: the file picker, then manual entry. */
