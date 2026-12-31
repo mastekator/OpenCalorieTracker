@@ -10,7 +10,8 @@
   color: var(--color-text);
 }
 
-/* The buttons go below once the title has no room beside them. The line under it clips, so its length does not count. */
+/* The buttons go below once the title has no room beside them. The long line under it clips, so its length does not count;
+   of the phones' short one the longest word counts (OCT-1551). */
 .demo-bar__lead {
   display: flex;
   flex: 1 1 min-content;
@@ -79,6 +80,7 @@
 
   .demo-bar__sub--short {
     display: block;
+    overflow: visible;
     white-space: normal;
     text-wrap: balance;
   }
