@@ -59,6 +59,7 @@ import {
   type DrinkInput,
   type Meal,
   type MealInput,
+  type MealItemInput,
   type DishItemInput,
   type QuickItemInput,
   type Recipe,
@@ -259,9 +260,14 @@ export type MealDraftState = MealEditState & {
   idea?: string;
 };
 
+/** Dishes to compare. Without `confidence`: any edit drops it, and putting the edit back does not return it (OCT-1578). */
+const keyOfItems = (items: MealItemInput[]) =>
+  JSON.stringify(items, (key, value: unknown) =>
+    key === 'confidence' ? undefined : value,
+  );
 /** The saved dishes in the form the screen compares its own with. */
 const keyOf = (meal: Meal) =>
-  JSON.stringify(normalizeParts(meal.items.map(savedRow).map(itemOf)));
+  keyOfItems(normalizeParts(meal.items.map(savedRow).map(itemOf)));
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
 export type Draft = {
@@ -900,7 +906,7 @@ export function MealEditScreen({
     groups.every((g) => !g.partOf || weightOf(g).grams !== null) &&
     (!meal || !!when);
   // What a saved meal compares against: the screen is dirty once any of it differs (AC-2.10).
-  const itemsKey = JSON.stringify(items);
+  const itemsKey = keyOfItems(items);
   // Against the saved meal, not a draft brought back from a recalculation.
   const [initial, setInitial] = useState(() =>
     meal
@@ -2085,7 +2091,9 @@ export function MealEditScreen({
         e.preventDefault();
         keys.current.onEnter();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
-        keys.current.onClose(); // the leave guard asks (4.7)
+        // The leave guard asks (4.7); the same press would close its question at once.
+        e.preventDefault();
+        keys.current.onClose();
       }
     };
     document.addEventListener('keydown', onKey);

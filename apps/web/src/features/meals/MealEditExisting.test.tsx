@@ -555,6 +555,20 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
       },
     );
 
+    it('a dish from a photo: the old weight brings «Done» back, the badge stays off', async () => {
+      const meal = saved();
+      meal.items[0] = { ...meal.items[0]!, source: 'ai', confidence: 0.3 };
+      await setup(meal);
+      const badge = () => screen.queryByLabelText('Confidence: low, check it');
+      expect(badge()).toBeTruthy();
+      const was = (weight() as HTMLInputElement).value;
+      fireEvent.change(weight(), { target: { value: '400' } });
+      unsaved();
+      fireEvent.change(weight(), { target: { value: was } });
+      clean();
+      expect(badge()).toBeNull();
+    });
+
     it('an invalid weight: Save, off', async () => {
       await setup();
       fireEvent.change(weight(), { target: { value: '0' } });
