@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 ### Drinks
 
 - A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well
+- The assistant (MCP) sees the protein, fat and carbs of each drink of the day, not only its kcal
 
 ### Fixed
 

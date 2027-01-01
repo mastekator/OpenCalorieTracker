@@ -226,8 +226,8 @@ Food amounts are metric, as in the API. `list_meals` gives at most 31 days from 
 answer is cut and has `truncated: true`, so ask again for a shorter period. A bad argument or a too long `get_days`
 period comes back as a tool result with `isError: true` and the error in the text.
 
-`get_day` adds a block for each module that is on, computed as in the app: `water` (drinks, `drunk` and `goal` in
-`unit`, `ml` or `fl oz`), `supplements` (taken today of `timesPerDay`), `micros` (the day's total and reference per
+`get_day` adds a block for each module that is on, computed as in the app: `water` (drinks, each with its
+`kcal`, `proteinG`, `fatG` and `carbsG`, already part of `eaten`; `drunk` and `goal` in `unit`, `ml` or `fl oz`), `supplements` (taken today of `timesPerDay`), `micros` (the day's total and reference per
 key; `null` means no data, not zero; `estimated: true`, here and in `list_meals`, means at least part of the value is
 estimated from a photo, for a composite dish by summing its likely ingredients; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and best).
 With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
@@ -277,6 +277,7 @@ standard MCP hints, so the client asks the user before anything that changes or 
   body fat goal in percent (3–60) and `null` removes it; it stays when `goal` changes. To lose, it must be below the
   current body fat: otherwise nothing is saved and the answer is `target_fat_not_below_current`.
   Under 18 this is not checked.
+- A drink in the answers of `log_drink`, `edit_drink` and `delete_entry` has the same kcal and macros as in `get_day`.
 - An edit needs the `rev` the assistant last read. If the entry changed since, nothing is saved and the answer is
   `conflict` with the entry as it is now.
 - In `save_recipe`, food cooked only for flavour and taken out (bones for broth, a bay leaf) keeps its full weight, with

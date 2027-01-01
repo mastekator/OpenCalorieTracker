@@ -1356,6 +1356,48 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     ]);
   });
 
+  it('shows the macros of each drink, and food plus drinks make `eaten` (OCT-1581)', async () => {
+    const t = await writer();
+    const dish = { name: 'Oats', grams: 50, kcal: 185 };
+    const macros = { proteinG: 6.5, fatG: 3.5, carbsG: 30 };
+    await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [{ ...dish, ...macros }],
+    });
+    const log = { key: 'drink-0001', drinkKey: 'milk', volume: 233 };
+    await t.tool('log_drink', log);
+    // A drink logged in the app can keep unrounded numbers.
+    t.db
+      .prepare(
+        'UPDATE drink_entries SET kcal = 121.16, protein_g = 6.524, fat_g = 5.825, carbs_g = 10.951',
+      )
+      .run();
+    await t.tool('log_drink', { key: 'drink-0002', volume: 250 });
+
+    const today = serverToday();
+    const day = await t.tool('get_day', { date: today });
+    const shown = (name: string) =>
+      day.water.drinks.find((d: { name: string }) => d.name === name);
+    expect(shown('milk')).toMatchObject({
+      ...{ kcal: 121, proteinG: 6.5, fatG: 5.8, carbsG: 11 },
+    });
+    expect(shown('water')).toMatchObject({
+      ...{ kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
+    });
+    // A drink looks the same in the answer of a write.
+    const again = await t.tool('log_drink', log);
+    expect(again.entry).toMatchObject(shown('milk'));
+
+    const { meals } = await t.tool('list_meals', { from: today, to: today });
+    const rows = [...meals[0].dishes, ...day.water.drinks];
+    for (const key of ['kcal', 'proteinG', 'fatG', 'carbsG']) {
+      const sum = rows.reduce((n, r) => n + r[key], 0);
+      // Two drinks, each rounded to 1 kcal or 0.1 g.
+      const off = Math.abs(sum - day.eaten[key]);
+      expect(off, key).toBeLessThanOrEqual(key === 'kcal' ? 1 : 0.1);
+    }
+  });
+
   it('marks only own supplements, once per key', async () => {
     const t = await writer();
     const id = Number(
@@ -2303,7 +2345,8 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
     const t = await editor();
     const { entry } = await t.tool('log_drink', {
       key: 'drink-0001',
-      volume: 250,
+      drinkKey: 'milk',
+      volume: 200,
     });
     const edited = await t.tool('edit_drink', {
       id: entry.id,
@@ -2314,6 +2357,9 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
       before: entry,
       after: { id: entry.id, volume: 400 },
     });
+    expect(entry.proteinG).toBeGreaterThan(0);
+    for (const key of ['proteinG', 'fatG', 'carbsG'])
+      expect(edited.after[key]).toBeCloseTo(entry[key] * 2, 0);
     const stale = await t.tool('edit_drink', {
       id: entry.id,
       rev: entry.rev,
