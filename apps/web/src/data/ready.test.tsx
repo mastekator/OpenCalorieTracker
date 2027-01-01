@@ -56,8 +56,8 @@ afterEach(async () => {
   await clearLocal(7);
 });
 
-function Left() {
-  const ready = useReadyDishes(PILAF.id);
+function Left({ without }: { without?: string }) {
+  const ready = useReadyDishes(PILAF.id, without);
   if (!ready) return null;
   return (
     <>
@@ -460,6 +460,27 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
 
     await act(() => deleteMeal(db!, meal.clientId));
     await screen.findByText('left: 1=1000,2=1000');
+  });
+
+  it('without a meal: its portions are not counted, the dish it finished is in the list, others’ are not (OCT-1565)', async () => {
+    db = await openUserDb(7);
+    await db.put('readyDishes', OLD);
+    await db.put('readyDishes', NEW);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    const edited = portionMeal(item(400, 1), 'lunch', new Date());
+    await createMeal(db, edited);
+    await createMeal(db, portionMeal(item(1000, 1), 'dinner', new Date()));
+    await createMeal(db, portionMeal(item(1000, 2), 'dinner', new Date()));
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <DataProvider user={{ id: 7, email: 'a@example.com' } as MeResponse}>
+            <Left without={edited.clientId} />
+          </DataProvider>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('left: 1=0');
   });
 
   it('a copy appended to a meal with a serving from a ready dish leaves «Left» as it was', async () => {

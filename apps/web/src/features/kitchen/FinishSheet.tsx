@@ -53,7 +53,7 @@ const REFRESH_MS = 5000;
 
 /** «≈ 6 servings · 2 100 g», «< ½ serving · 120 g» or just the weight without servings (ADR-0047 §5). */
 export function useLeftText(units?: Units, unit: DishUnit = 'g') {
-  const { t, num } = useT();
+  const { t, locale } = useT();
   const w = useWeight(units, unit);
   /** `servings` overrides the count, e.g. summed per cooking for several dishes. */
   return (
@@ -65,7 +65,12 @@ export function useLeftText(units?: Units, unit: DishUnit = 'g') {
     const n = servings;
     if (n === null) return `${g.w}\u00a0${g.u}`;
     if (n < 0.5) return t('ready.left_lt_half', g);
-    return t('ready.left_servings', { count: n, n: num(n), ...g });
+    // `num` is for whole numbers: 5.5 would read «6».
+    return t('ready.left_servings', {
+      count: n,
+      n: new Intl.NumberFormat(locale).format(n),
+      ...g,
+    });
   };
 }
 

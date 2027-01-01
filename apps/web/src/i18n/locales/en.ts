@@ -5927,6 +5927,17 @@ export const en = {
       one: '≈\u00a0{n} serving\u00a0· {w}\u00a0{u}',
       other: '≈\u00a0{n} servings\u00a0· {w}\u00a0{u}',
     },
+    /** The «From cooked» switch under a dish by recipe (ADR-0095). */
+    row: {
+      title: 'From cooked · {when}',
+      a11y: 'From cooked, {when}: {name}',
+      on: 'Uses {g}. Left: {left}.',
+      on_given: 'Uses {g}, including what you gave away. Left: {left}.',
+      on_last: 'Uses {g}. Nothing left.',
+      on_last_given: 'Uses {g}, including what you gave away. Nothing left.',
+      over: 'More than is left ({left}). The dish will be finished.',
+      off: 'Not used. Left: {left}.',
+    },
     meal_note:
       '{left} left in cooked. Change the grams and the leftovers follow; delete the dish and {g} go back.',
     left_lt_half: '<\u00a0½ serving\u00a0· {w}\u00a0{u}',
