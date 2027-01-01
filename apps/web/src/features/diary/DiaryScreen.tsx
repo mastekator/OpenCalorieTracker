@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Redirect, useLocation } from 'wouter';
-import { waterGoalOn, waterOfDay } from '@oct/shared';
+import { waterGoalOn, waterOfDay, type Meal } from '@oct/shared';
 import { useSession } from '../../app/SessionContext';
 import {
   useDb,
@@ -23,6 +23,12 @@ import { useCapture } from '../meals/CaptureContext';
 import { diaryDay, localToday } from './day';
 import { CopyDay } from '../meals/CopyDay';
 import { DiaryDay } from './DiaryDay';
+import {
+  keepReturn,
+  useSourcesReturn,
+  type SourcesReturn,
+} from '../../app/sourcesReturn';
+import { useMacroSheet } from './MacroSheet';
 import { useMicros } from '../micros/useMicros';
 import { mealPath, type TodayState } from './TodayScreen';
 import { useUndoDelete } from './undoDelete';
@@ -62,13 +68,31 @@ function Diary({ date, today }: { date: string; today: string }) {
     settings?.supplementsEnabled && supp?.progress.items.size ? supp : null;
   const [copyDay, setCopyDay] = useState(false);
   const shown = meals?.filter((m) => !hidden.has(m.clientId));
+  const back = useSourcesReturn(date);
+  const openSource = (meal: Meal, row: string, list: SourcesReturn['list']) => {
+    const path = mealPath(meal.clientId);
+    keepReturn({ date: date, list, row, path });
+    navigate(path);
+  };
+  const macros = useMacroSheet({
+    back,
+    day: date === today ? null : date,
+    meals: shown,
+    drinks,
+    norm,
+    units,
+    onMeal: openSource,
+    onDrink: editDrink.open,
+  });
   const micros = useMicros(
     date,
     shown,
     drinks,
     date === today,
-    (meal) => navigate(mealPath(meal.clientId)),
+    openSource,
     editDrink.open,
+    back,
+    norm !== undefined,
   );
   // As on Today: read once, so a reload doesn't flash again.
   const [highlight] = useState(
@@ -93,6 +117,7 @@ function Diary({ date, today }: { date: string; today: string }) {
         meals={norm === undefined || drinks === undefined ? undefined : shown}
         onCopyDay={() => setCopyDay(true)}
         micros={micros.line}
+        onMacro={macros.onMacro}
         drinks={drinks}
         norm={norm ?? null}
         onDate={(next) => navigate(`/diary/${next}`, { replace: true })}
@@ -139,6 +164,7 @@ function Diary({ date, today }: { date: string; today: string }) {
           }
         />
       )}
+      {macros.sheet}
       {editDrink.sheet}
       {micros.sheet}
       {suppDay && (

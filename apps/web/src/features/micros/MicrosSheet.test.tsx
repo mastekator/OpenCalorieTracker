@@ -134,7 +134,11 @@ describe('MicrosSheet', () => {
     expect(sheet.textContent).toContain('1 more dish has no data.');
     fireEvent.click(within(sheet).getByRole('button', { name: /^Buckwheat/ }));
     expect(onClose).toHaveBeenCalled();
-    expect(onMeal).toHaveBeenCalledWith(FULL_DAY[1]);
+    expect(onMeal).toHaveBeenCalledWith(
+      FULL_DAY[1],
+      'l:0:Buckwheat with chicken',
+      'potassiumMg',
+    );
   });
 
   it('a recipe portion with a gap in its data is a source with «≥» (ADR-0063 §1)', async () => {
@@ -351,7 +355,11 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
       'from supplements 500\u00a0mg',
     );
     fireEvent.click(row);
-    expect(onSupplement).toHaveBeenCalledWith(2);
+    expect(onSupplement).toHaveBeenCalledWith(
+      2,
+      'supplement:2',
+      expect.any(String),
+    );
   });
 
   it('OCT-1091: a drink entry counts once with a supplement, a row of its own that opens the drink', async () => {

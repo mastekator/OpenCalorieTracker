@@ -20,9 +20,11 @@ export type MicrosProfile = {
   birthDate: string | null;
 };
 
-/** The day's dishes with their meal, for the totals and «Top sources». */
+/** The day's dishes with their meal and place in it, for the totals and «Top sources». */
 export const dishesOf = (meals: readonly Meal[]) =>
-  meals.flatMap((meal) => meal.items.map((item) => ({ ...item, meal })));
+  meals.flatMap((meal) =>
+    meal.items.map((item, at) => ({ ...item, meal, at })),
+  );
 
 /**
  * The day's drinks: their kcal lower the coverage as they add to the day's total (OCT-890); a scanned

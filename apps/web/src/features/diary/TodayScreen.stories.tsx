@@ -114,6 +114,7 @@ const meta = {
   decorators: [(Story) => <InScreen>{Story()}</InScreen>, atPath],
   parameters: { layout: 'fullscreen' },
   args: {
+    onMacro: () => {},
     today: '2026-11-14',
     meals: MEALS,
     norm: NORM,

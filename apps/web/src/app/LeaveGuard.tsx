@@ -10,6 +10,7 @@ import { navigate } from 'wouter/use-browser-location';
 import { useT } from '../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
 import { isDirty, leaveText, saveDirty } from './dirty';
+import { keepReturn, takeReturn } from './sourcesReturn';
 
 const url = () => location.pathname + location.search + location.hash;
 const pathOf = (to: string) => to.split(/[?#]/)[0];
@@ -22,6 +23,8 @@ type Question = {
   /** From askLeave: goes on after a save even if the screen left by itself. */
   always?: boolean;
   saved?: boolean;
+  /** Asked by «back»: its save still returns to the list of sources. */
+  back?: boolean;
 };
 let ask: ((question: Question) => void) | undefined;
 // The person has already answered: navigations made now pass.
@@ -68,7 +71,7 @@ addEventListener('popstate', (e) => {
   // shortcut: puts the page back as a new entry (works for back and forward alike), so the
   // history keeps a duplicate; track entry indexes if that ever matters.
   history.pushState(null, '', here);
-  ask({ go: () => navigate(to, { replace: true }) });
+  ask({ go: () => navigate(to, { replace: true }), back: true });
 });
 
 /**
@@ -147,12 +150,17 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
           setQuestion(null);
           const at = url();
           let saved = false;
+          // Leaving for elsewhere: the day shown after the save must not open the list.
+          const list = question.back ? null : takeReturn();
           try {
             saved = await saveDirty();
           } finally {
             if (saved && (question.always || url() === at))
               setQuestion({ ...question, saved: true });
-            else busy.current = false;
+            else {
+              busy.current = false;
+              if (!saved && list) keepReturn(list);
+            }
           }
         }}
         onSecondary={() => {

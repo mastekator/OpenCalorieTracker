@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { MacroStat } from './MacroStat';
 
 const meta = {
@@ -34,6 +35,34 @@ export const LongValuesDark: Story = {
 export const NoNorm: Story = {
   args: { norm: null, remaining: null },
   decorators: narrow,
+};
+
+/** A button (Today, diary): the chevron is on the bar's line, the height is the same. */
+export const Clickable: Story = {
+  args: { onClick: fn() },
+  decorators: narrow,
+  play: async ({ canvasElement }) => {
+    const stat = await within(canvasElement).findByRole('button');
+    await expect(stat.offsetHeight).toBeGreaterThanOrEqual(44);
+    await userEvent.tab();
+    await expect(stat).toHaveFocus();
+  },
+};
+export const ClickableDark: Story = {
+  ...Clickable,
+  globals: { theme: 'dark' },
+};
+export const ClickableOver: Story = {
+  ...Over,
+  args: { ...Over.args, onClick: fn() },
+};
+export const ClickableNoNorm: Story = {
+  ...NoNorm,
+  args: { ...NoNorm.args, onClick: fn() },
+};
+export const ClickableNoNormDark: Story = {
+  ...ClickableNoNorm,
+  globals: { theme: 'dark' },
 };
 export const Row: Story = {
   args: { variant: 'row', value: 92, remaining: undefined },

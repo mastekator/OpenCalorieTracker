@@ -13,6 +13,12 @@ All notable changes to this project are documented in this file.
 - A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
 - «Split» of a meal you accepted is in its «⋯» menu, and the person who shared it with you is not in the list of who to split it with
 
+### Day totals
+
+- Protein, fat and carbs on «Today» and in the diary can be tapped: a sheet shows which dishes and drinks they came from, in grams and as a share of the day
+- After a dish or a drink opened from that list, or from «Top sources» of a micronutrient, you are back in the same list
+- «Top sources» of a micronutrient says which dish a part belongs to
+
 ### Drinks
 
 - A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well
