@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file.
 - A meal you accepted from another person says who it came from: at the top of the meal and as «From: …» in the day list. Meals accepted before this version have it where the link to the offer was kept
 - «Split» of a meal you accepted is in its «⋯» menu, and the person who shared it with you is not in the list of who to split it with
 
+### Editing a saved meal
+
+- A saved meal with nothing to save has «Done» at the bottom, which only closes it. «Save» and «Cancel» come with the first edit and go when everything is as it was. After «Split» it is «Done» too: the share is stored already
+- Text typed in «What should I fix?» and not sent is no longer lost silently: closing a saved meal, going to another screen or to the camera asks whether to send it first
+
 ### Day totals
 
 - Protein, fat and carbs on «Today» and in the diary can be tapped: a sheet shows which dishes and drinks they came from, in grams and as a share of the day

@@ -5,7 +5,20 @@ let count = 0;
 // «Save and leave» of the screen with edits; resolves true once saved.
 let saver: (() => Promise<boolean>) | undefined;
 /** Title and body of the leave dialog when the screen has its own (OCT-16 4.7). */
-export type LeaveText = { title: string; body: string };
+export type LeaveText = {
+  title: string;
+  body: string;
+  /** Nothing to save, but the typed `quote` would be lost: the dialog offers to send it, not to save. */
+  unsent?: {
+    quote: string;
+    /** «Close without it». */
+    leave: string;
+    /** Left out when it can't be sent now. */
+    send?: { label: string; run: () => void };
+    /** «Stay»: back to the field. */
+    stay: () => void;
+  };
+};
 let text: (() => LeaveText) | undefined;
 
 export const isDirty = () => count > 0;
@@ -43,7 +56,7 @@ export function markDirty(
 /**
  * Keeps the app from updating while `flag` is true (edit, profile and agent
  * screens); leaving the screen asks first (OCT-22 8.19), `save` backs «Save and leave»,
- * `leave` replaces the dialog's title and body.
+ * `leave` replaces the dialog's texts.
  */
 export function useDirty(
   flag: boolean,

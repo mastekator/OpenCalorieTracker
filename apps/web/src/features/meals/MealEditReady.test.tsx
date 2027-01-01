@@ -241,7 +241,9 @@ describe('a recipe picked while checking a photo is taken from cooked (OCT-1565)
     fireEvent.click(
       await screen.findByRole('button', { name: /^Homemade pilaf/ }),
     );
-    click('Done');
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }),
+    );
     expect(isOn()).toBe(true);
     expect(note()).toMatch(/^Uses 400 g, including what you gave away\. Left/);
     const items = await save();

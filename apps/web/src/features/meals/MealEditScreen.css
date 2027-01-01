@@ -291,7 +291,7 @@
     width: auto;
   }
 
-  .meal-edit__cancel {
+  .meal-edit__cancel:not([hidden]) {
     display: contents;
   }
 

@@ -59,6 +59,7 @@ import {
   type DrinkInput,
   type Meal,
   type MealInput,
+  type MealItemInput,
   type DishItemInput,
   type QuickItemInput,
   type Recipe,
@@ -160,6 +161,7 @@ import { NoKcalHint } from '../../ui/NoKcalHint/NoKcalHint';
 import { OffSuggestCard } from '../../ui/OffSuggestCard/OffSuggestCard';
 import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { NavBar } from '../../ui/NavBar/NavBar';
+import { justClosed } from '../../ui/useModalDialog';
 import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { QuickKcalSheet } from '../../ui/QuickKcalSheet/QuickKcalSheet';
@@ -258,9 +260,14 @@ export type MealDraftState = MealEditState & {
   idea?: string;
 };
 
+/** Dishes to compare. Without `confidence`: any edit drops it, and putting the edit back does not return it (OCT-1578). */
+const keyOfItems = (items: MealItemInput[]) =>
+  JSON.stringify(items, (key, value: unknown) =>
+    key === 'confidence' ? undefined : value,
+  );
 /** The saved dishes in the form the screen compares its own with. */
 const keyOf = (meal: Meal) =>
-  JSON.stringify(normalizeParts(meal.items.map(savedRow).map(itemOf)));
+  keyOfItems(normalizeParts(meal.items.map(savedRow).map(itemOf)));
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
 export type Draft = {
@@ -899,7 +906,7 @@ export function MealEditScreen({
     groups.every((g) => !g.partOf || weightOf(g).grams !== null) &&
     (!meal || !!when);
   // What a saved meal compares against: the screen is dirty once any of it differs (AC-2.10).
-  const itemsKey = JSON.stringify(items);
+  const itemsKey = keyOfItems(items);
   // Against the saved meal, not a draft brought back from a recalculation.
   const [initial, setInitial] = useState(() =>
     meal
@@ -1953,15 +1960,52 @@ export function MealEditScreen({
     }
   }
 
-  // A new meal asks while there are dishes, edited or not (4.7, AC-3.12); a saved one only after edits (6.8).
+  const canRefine = !!recognition && recognition !== 'not_configured';
+  // Refine can't run now: Save stays primary and the dialog says why (OCT-776 1.4).
+  const refineWaits = !online || refine.limitReached;
+  const unsentText = canRefine && !working && !!refineText.trim();
+  // A new meal asks while there are dishes, edited or not (4.7, AC-3.12); a saved one only after
+  // edits (6.8) or with text typed in Refine and not sent (OCT-1577).
   useDirty(
-    meal ? dirty : rows.length > 0,
-    save,
+    meal ? dirty || unsentText : rows.length > 0,
+    async () => {
+      const ok = await save();
+      // Dropped, as the dialog said: nothing is left to ask about.
+      if (ok) setRefineText('');
+      return ok;
+    },
     meal
-      ? {
-          title: t('edit.leave_existing.title'),
-          body: t('edit.leave_existing.body'),
-        }
+      ? dirty
+        ? {
+            title: t('edit.leave_existing.title'),
+            body: t(
+              unsentText
+                ? 'edit.leave_existing.body_text'
+                : 'edit.leave_existing.body',
+            ),
+          }
+        : {
+            title: t(
+              refineWaits
+                ? 'edit.refine.unsent.blocked_title'
+                : 'edit.refine.unsent.title',
+            ),
+            body: t(
+              !online
+                ? 'edit.refine.unsent.close_offline'
+                : refine.limitReached
+                  ? 'edit.refine.unsent.close_limit'
+                  : 'edit.refine.unsent.close_body',
+            ),
+            unsent: {
+              quote: refineText.trim(),
+              leave: t('edit.refine.unsent.close'),
+              send: refineWaits
+                ? undefined
+                : { label: t('edit.refine.refine'), run: () => sendText() },
+              stay: () => setFocusOn({ selector: '.refine__input' }),
+            },
+          }
       : {
           title: t('edit.leave.title'),
           body: t(dishes.length ? 'edit.leave.body' : 'edit.leave.body_manual'),
@@ -2010,21 +2054,46 @@ export function MealEditScreen({
     el.focus();
   }, [rows]);
 
+  const busy = status === 'saving' || share.busy;
+  // Without anything to send a saved meal has «Done» in place of Save (OCT-1577). A refused one is
+  // sent again even unchanged.
+  const saves = !meal || dirty || !!refused || busy || uploading;
+  // «Cancel» goes together with Save: focus must not go with it.
+  const cancelBox = useRef<HTMLSpanElement>(null);
+  const mainButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!saves && cancelBox.current?.contains(document.activeElement))
+      mainButton.current?.focus();
+  }, [saves]);
+  // Said once when an edit brings Save or takes it away. Not after a split or a sync, which change
+  // `initial`: those have their own toast.
+  const [said, setSaid] = useState<'unsaved' | 'clean' | null>(null);
+  const before = useRef({ dirty, initial });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { dirty, initial };
+    if (was.dirty === dirty) return;
+    setSaid(was.initial !== initial ? null : dirty ? 'unsaved' : 'clean');
+  }, [dirty, initial]);
+
   // Save from the button or ⌘/Ctrl+Enter must not drop unsent Refine text (OCT-776);
   // the leave guard's Save keeps calling save() directly.
   function trySave() {
     if (canRefine && !working && refineText.trim()) setUnsent(true);
     else void save();
   }
-  const keys = useRef({ save: trySave, onClose });
-  keys.current = { save: trySave, onClose };
+  const onEnter = saves ? trySave : () => void (locked || onClose());
+  const keys = useRef({ onEnter, onClose });
+  keys.current = { onEnter, onClose };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        void keys.current.save();
+        keys.current.onEnter();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
-        keys.current.onClose(); // the leave guard asks (4.7)
+        // The leave guard asks (4.7); the same press would close its question at once.
+        e.preventDefault();
+        keys.current.onClose();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -2070,7 +2139,6 @@ export function MealEditScreen({
           day: t('day.today'),
           time: timeOf(opened),
         });
-  const busy = status === 'saving' || share.busy;
   const editingRow = rows.find((r) => r.id === editing);
   const editingDish = groupOf(editing);
   const editingPart = groups.some(
@@ -2081,7 +2149,6 @@ export function MealEditScreen({
   const serverPhoto =
     photo && 'id' in photo && !photoGone ? photo.id : undefined;
   const queued = !!photo && 'blob' in photo;
-  const canRefine = !!recognition && recognition !== 'not_configured';
   const vision = recognition === 'ready' && !noVision;
   const packRead = usePackRead();
   const canAgain = canRefine && vision && !!serverPhoto;
@@ -2266,9 +2333,6 @@ export function MealEditScreen({
       text: refineText.trim(),
       dishes: toRequest(rows),
     });
-  // Refine can't run now: Save stays primary and the dialog says why (OCT-776 1.4).
-  const refineWaits = !online || refine.limitReached;
-  const unsentText = canRefine && !working && !!refineText.trim();
   const closeUnsent = () => {
     setUnsent(false);
     setFocusOn({ selector: '.refine__input' });
@@ -3052,6 +3116,11 @@ export function MealEditScreen({
           </div>
         </div>
         <footer className="meal-edit__footer" ref={bottomBar}>
+          {meal && (
+            <p className="sr-only" role="status">
+              {said && t(`edit.status.${said}`)}
+            </p>
+          )}
           {canRefine && (
             <RefineBar
               value={refineText}
@@ -3114,7 +3183,7 @@ export function MealEditScreen({
             <p className="meal-edit__note">{t('edit.offline_note')}</p>
           )}
           <div className="meal-edit__actions button-row">
-            <span className="meal-edit__cancel">
+            <span className="meal-edit__cancel" ref={cancelBox} hidden={!saves}>
               <Button variant="plain" onClick={onClose}>
                 {t('common.cancel')}
               </Button>
@@ -3126,17 +3195,29 @@ export function MealEditScreen({
               </Button>
             ) : (
               <Button
-                variant={unsentText && !refineWaits ? 'tonal' : undefined}
-                onClick={trySave}
+                ref={mainButton}
+                variant={
+                  !saves || (unsentText && !refineWaits) ? 'tonal' : undefined
+                }
+                onClick={
+                  saves
+                    ? trySave
+                    : () => {
+                        // The second tap on a sheet's button must not close the screen.
+                        if (!justClosed()) onClose();
+                      }
+                }
                 disabled={!valid || locked}
                 loading={busy || (!!meal && uploading)}
               >
                 {t(
                   busy
                     ? 'edit.saving'
-                    : status === 'error'
-                      ? 'common.retry'
-                      : 'edit.save',
+                    : !saves
+                      ? 'common.done'
+                      : status === 'error'
+                        ? 'common.retry'
+                        : 'edit.save',
                 )}
               </Button>
             )}

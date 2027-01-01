@@ -33,11 +33,12 @@
 
 .confirm__quote {
   margin: var(--space-2) 0 0;
+  padding-inline: 0.5em; /* room for the clamp's «…»: Chromium adds it after centring the line, so it sticks out */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  overflow: hidden;
+  overflow: clip; /* hidden would count that room as overflow */
   overflow-wrap: anywhere;
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);

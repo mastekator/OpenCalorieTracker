@@ -23,7 +23,7 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { renderLoaded } from '../../test-utils';
+import { renderLoaded, unhurried } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { AiConsentProvider } from '../ai/AiConsent';
 import { CaptureProvider, useCapture } from '../meals/CaptureContext';
@@ -304,6 +304,13 @@ describe('sources of a macro (OCT-1573)', () => {
     await edit('50');
     fireEvent.click(button('Close'));
     fireEvent.click(await screen.findByRole('button', { name: 'Don’t save' }));
+    expect(rows(await sheet())[0]).toBe('Omelette');
+  });
+
+  it('«Done» of an unedited meal goes back to the sheet (OCT-1578)', async () => {
+    await open('/', today);
+    await toMeal();
+    unhurried(() => fireEvent.click(button('Done')));
     expect(rows(await sheet())[0]).toBe('Omelette');
   });
 

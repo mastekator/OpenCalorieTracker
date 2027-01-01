@@ -108,6 +108,10 @@ function unlockScroll() {
   window.scrollTo({ top: y, behavior: 'instant' });
 }
 
+let closedAt = -Infinity;
+/** A dialog closed a moment ago: the second tap of a double one lands on the screen under it. */
+export const justClosed = () => performance.now() - closedAt < 400;
+
 // Open dialogs in the order they opened: the last one is on top, wherever it is in the DOM.
 const opened: HTMLDialogElement[] = [];
 const watchers = new Set<() => void>();
@@ -200,6 +204,7 @@ export function useModalDialog(open: boolean, onClose: () => void) {
       dialog.removeEventListener('close', closed);
       const inner = at === -1 ? null : { dialog, at };
       dialog.close();
+      closedAt = performance.now();
       opened.splice(opened.indexOf(dialog), 1);
       changed();
       unlockScroll();

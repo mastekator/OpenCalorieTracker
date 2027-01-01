@@ -29,7 +29,7 @@ import { emitChange } from '../../data/changes';
 import { openUserDb, type Op } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { renderLoaded } from '../../test-utils';
+import { renderLoaded, unhurried } from '../../test-utils';
 import { isDirty, saveDirty } from '../../app/dirty';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { SessionContext } from '../../app/SessionContext';
@@ -379,7 +379,7 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     ]);
   });
 
-  it('a saved quick dish opens as one, not a 0 g dish, and saves unchanged', async () => {
+  it('a saved quick dish opens as one, not a 0 g dish, and is unchanged', async () => {
     const base = saved();
     const { onPatch } = await setup(
       saved({
@@ -402,8 +402,8 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
       1,
     );
     expect(isDirty()).toBe(false);
-    await act(async () => fireEvent.click(button('Save')));
-    expect(onPatch).toHaveBeenCalledWith(null);
+    expect(button('Done')).toBeTruthy();
+    expect(onPatch).not.toHaveBeenCalled();
   });
 
   const withQuick = () => {
@@ -494,10 +494,131 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     },
   );
 
-  it('Save without edits queues nothing', async () => {
-    const { onPatch } = await setup();
-    await act(async () => fireEvent.click(button('Save')));
-    expect(onPatch).toHaveBeenCalledWith(null);
+  describe('«Done» while there is nothing to save (OCT-1578)', () => {
+    const main = () =>
+      document.querySelector<HTMLButtonElement>(
+        '.meal-edit__actions > .button',
+      )!;
+    const cancel = () => screen.queryByRole('button', { name: 'Cancel' });
+    const said = () =>
+      document.querySelector('.meal-edit__footer > [role="status"]')!
+        .textContent;
+    const type = (name: string) =>
+      fireEvent.click(screen.getByRole('radio', { name }));
+    const clean = () => {
+      expect(main().textContent).toBe('Done');
+      expect(main().className).toContain('tonal');
+      expect(cancel()).toBeNull();
+    };
+    const unsaved = () => {
+      expect(main().textContent).toBe('Save');
+      expect(main().className).toContain('primary');
+      expect(cancel()).toBeTruthy();
+    };
+
+    it('closes the screen and saves nothing; silent at first', async () => {
+      const { onPatch } = await setup();
+      clean();
+      expect(said()).toBe('');
+      unhurried(() => fireEvent.click(main()));
+      expect(dialog()).toBeNull();
+      expect(screen.getByText('Day page')).toBeTruthy();
+      expect(onPatch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'weight',
+        () => fireEvent.change(weight(), { target: { value: '400' } }),
+        () => fireEvent.change(weight(), { target: { value: '200' } }),
+      ],
+      ['type', () => type('Lunch'), () => type('Dinner')],
+      [
+        'time',
+        () =>
+          fireEvent.change(when(), { target: { value: '2026-11-12T10:00' } }),
+        () =>
+          fireEvent.change(when(), { target: { value: '2026-11-12T19:55' } }),
+      ],
+    ])(
+      'another %s brings Save, the old one «Done»; each is said once, on the same button',
+      async (_, edit, back) => {
+        await setup();
+        const button = main();
+        edit();
+        unsaved();
+        expect(said()).toBe('You have unsaved changes');
+        back();
+        clean();
+        expect(said()).toBe('No unsaved changes');
+        expect(main()).toBe(button);
+      },
+    );
+
+    it('a dish from a photo: the old weight brings «Done» back, the badge stays off', async () => {
+      const meal = saved();
+      meal.items[0] = { ...meal.items[0]!, source: 'ai', confidence: 0.3 };
+      await setup(meal);
+      const badge = () => screen.queryByLabelText('Confidence: low, check it');
+      expect(badge()).toBeTruthy();
+      const was = (weight() as HTMLInputElement).value;
+      fireEvent.change(weight(), { target: { value: '400' } });
+      unsaved();
+      fireEvent.change(weight(), { target: { value: was } });
+      clean();
+      expect(badge()).toBeNull();
+    });
+
+    it('an invalid weight: Save, off', async () => {
+      await setup();
+      fireEvent.change(weight(), { target: { value: '0' } });
+      unsaved();
+      expect(main().disabled).toBe(true);
+    });
+
+    it('focus on «Cancel» goes to «Done» as «Cancel» leaves', async () => {
+      await setup();
+      type('Lunch');
+      cancel()!.focus();
+      type('Dinner');
+      expect(document.activeElement).toBe(main());
+    });
+
+    it('⌘Enter closes; with an edit it saves', async () => {
+      const { onPatch } = await setup();
+      const enter = () =>
+        act(
+          async () =>
+            void fireEvent.keyDown(document, { key: 'Enter', metaKey: true }),
+        );
+      await enter();
+      expect(screen.getByText('Day page')).toBeTruthy();
+      expect(onPatch).not.toHaveBeenCalled();
+      cleanup();
+
+      const second = await setup();
+      type('Lunch');
+      await enter();
+      expect(second.onPatch).toHaveBeenCalledWith({ mealType: 'lunch' });
+    });
+
+    it('the second tap of a double one on a sheet does not close the screen', async () => {
+      await setup();
+      const now = vi.spyOn(performance, 'now').mockReturnValue(50_000);
+      fireEvent.click(button('Edit Buckwheat'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Close',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(main());
+      expect(screen.queryByText('Day page')).toBeNull();
+      now.mockReturnValue(50_400);
+      fireEvent.click(main());
+      expect(screen.getByText('Day page')).toBeTruthy();
+      now.mockRestore();
+    });
   });
 
   it('leaving without edits asks nothing (AC-2.10)', async () => {
@@ -531,9 +652,9 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
 
   it('«Delete entry» under Save; with every dish deleted it replaces Save (E-2.3)', async () => {
     const { onDelete } = await setup();
-    expect(button('Save')).toBeTruthy();
+    expect(button('Done')).toBeTruthy();
     fireEvent.click(button('Delete Buckwheat'));
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Save|Done)$/ })).toBeNull();
     expect(
       screen.getAllByRole('button', { name: 'Delete entry' }),
     ).toHaveLength(1);
@@ -850,7 +971,9 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       }),
       { target: { value: '300' } },
     );
-    fireEvent.click(button('Done'));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }),
+    );
     await act(async () => fireEvent.click(button('Save')));
     await waitFor(() =>
       expect(sent).toMatchObject([{ method: 'PATCH', url: '/api/meals/5' }]),
@@ -1532,7 +1655,7 @@ describe('recalculation from the photo (OCT-62)', () => {
     expect(patches()).toEqual([]);
   });
 
-  it('a failed upload frees Save: the meal saves without a photo (OCT-317)', async () => {
+  it('a failed upload frees the button: the meal saves without a photo (OCT-317)', async () => {
     const { release } = await uploadHeld(
       Response.json({ error: { code: 'internal' } }, { status: 500 }),
     );
@@ -1541,7 +1664,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       expect(screen.queryByRole('button', { name: 'Add photo' })).toBeNull(),
     );
     expect(document.querySelector('.meal-edit__thumb img')).toBeNull();
-    expect(button('Save').getAttribute('aria-busy')).toBeNull();
+    expect(button('Done').getAttribute('aria-busy')).toBeNull();
     fireEvent.change(weight(), { target: { value: '250' } });
     fireEvent.click(button('Save'));
     await waitFor(() => expect(patches()).toHaveLength(1));
@@ -1958,6 +2081,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       });
       await weightIs('100');
       expect(isDirty()).toBe(false);
+      expect(button('Done')).toBeTruthy();
       const row = await screen.findByText('Whole dinner · gave 1 of 2 shares');
       expect(row.closest('li')!.textContent).toMatch(
         /Waiting for a reply · 7\sdays left/,
@@ -1965,6 +2089,7 @@ describe('recalculation from the photo (OCT-62)', () => {
 
       await press('Undo');
       await weightIs('200');
+      expect(button('Done')).toBeTruthy();
       expect(posts()[1]).toMatchObject({
         url: '/api/splits/7/recall',
         body: { restore: true },
@@ -2198,7 +2323,12 @@ describe('recalculation from the photo (OCT-62)', () => {
         await waitFor(() => expect(sheet()).toBeNull());
         fireEvent.click(button('Edit Rice plate'));
         setWeight('150');
-        fireEvent.click(button('Done'));
+        fireEvent.click(
+          within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'Done',
+          }),
+        );
+        expect(button('Save')).toBeTruthy();
         expect(label()).toBe('Rice plate, 150 g, 215 kcal, 2 parts');
       });
     });
@@ -2439,12 +2569,17 @@ describe('recalculation from the photo (OCT-62)', () => {
           });
         },
       });
+      fireEvent.change(weight(), { target: { value: '90' } });
       fireEvent.click(await screen.findByRole('button', { name: /^Withdraw/ }));
       expect(within(dialog()!).getByText('Withdraw the offer?')).toBeTruthy();
       await press('Keep my share');
       await screen.findByText('Withdrawn');
       expect(posts().at(-1)!.body).toEqual({ restore: false });
-      expect((weight() as HTMLInputElement).value).toBe('100');
+      // The edit made before is still there, and still to save (OCT-1578).
+      expect((weight() as HTMLInputElement).value).toBe('90');
+      expect(button('Save')).toBeTruthy();
+      fireEvent.change(weight(), { target: { value: '100' } });
+      expect(button('Done')).toBeTruthy();
       // The sync that follows the answer is on the screen before the next step.
       await screen.findByText('Declined');
 
@@ -2457,6 +2592,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         method: 'PATCH',
         body: { mealType: 'lunch' },
       });
+      expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy();
     });
 
     it('past its time an offer is restored, not withdrawn, marked by the server or not', async () => {
@@ -3788,6 +3924,12 @@ describe('recalculation from the photo (OCT-62)', () => {
       // What is left in the pot does not change (AC-I.2).
       expect(taken(half)).toBe(300);
       expect(isDirty()).toBe(false);
+      // Stored already: «Done», and nothing of it is announced over the toast (OCT-1578).
+      expect(button('Done')).toBeTruthy();
+      expect(
+        document.querySelector('.meal-edit__footer > [role="status"]')!
+          .textContent,
+      ).toBe('');
 
       fireEvent.click(await undo());
       await waitFor(async () => expect((await stored()).split).toBe(false));
@@ -4006,12 +4148,29 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
     });
 
+    it('offline, «Done» after the split loses nothing; an edit brings Save back (OCT-1578)', async () => {
+      await setup(dinner(), { offline: true });
+      fireEvent.click(button('Split'));
+      await keep();
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      expect(button('Save')).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: 'Dinner' }));
+      const before = sent.length;
+      unhurried(() => fireEvent.click(button('Done')));
+      expect(await screen.findByText('Day page')).toBeTruthy();
+      expect(await stored()).toMatchObject({
+        split: true,
+        items: [{ grams: 100.5 }, { grams: 150 }],
+      });
+      expect(sent).toHaveLength(before);
+    });
+
     it('a part under 1 g keeps the entry valid', async () => {
       const [salt] = saved().items;
       await setup(dinner({ items: [{ ...salt!, grams: 0.4 }] }));
       expect((weight() as HTMLInputElement).value).toBe('0.4');
       expect(weight().getAttribute('aria-invalid')).toBe('false');
-      expect((button('Save') as HTMLButtonElement).disabled).toBe(false);
+      expect((button('Done') as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('off with an invalid weight and while the AI refines', async () => {

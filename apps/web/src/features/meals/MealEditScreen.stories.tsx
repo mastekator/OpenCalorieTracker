@@ -129,6 +129,15 @@ type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
+const offline = () => {
+  Object.defineProperty(navigator, 'onLine', {
+    configurable: true,
+    get: () => false,
+  });
+  return () => {
+    delete (navigator as { onLine?: boolean }).onLine;
+  };
+};
 const failing = { onSave: fn(() => Promise.reject(new Error('quota'))) };
 
 export const Recognized: Story = {};
@@ -942,6 +951,128 @@ export const RefinePhotoGoneNarrowDark: Story = {
   globals: { ...narrow, ...dark },
 };
 
+/** OCT-1578: «Done» while there is nothing to save; an edit brings Save in its place, at the same height. */
+const main = (root: HTMLElement) =>
+  root.querySelector<HTMLButtonElement>('.meal-edit__actions > .button')!;
+const loaded = (root: HTMLElement) =>
+  waitFor(() => expect(main(root)?.textContent).toMatch(/^(Done|Готово)$/));
+const editType = (root: HTMLElement) =>
+  fireEvent.click(within(root).getByRole('radio', { name: /^(Lunch|Обед)$/ }));
+const edited: Story = {
+  args: { ...byAssistant, recognition: 'ready' },
+  play: async ({ canvasElement: root }) => {
+    await loaded(root);
+    const footer = root.querySelector('.meal-edit__footer')!;
+    const check = () => expect(pastWindow(root, '.meal-edit *')).toEqual([]);
+    const height = footer.getBoundingClientRect().height;
+    await check();
+    editType(root);
+    await waitFor(() =>
+      expect(main(root).textContent).toMatch(/^(Save|Сохранить)$/),
+    );
+    await expect(footer.getBoundingClientRect().height).toBe(height);
+    await check();
+  },
+};
+export const ExistingEdited: Story = { ...edited, globals: small };
+export const ExistingEditedRussianDark: Story = {
+  ...edited,
+  globals: { ...small, ...dark, locale: 'ru' },
+};
+export const ExistingEditedDesktop: Story = { ...edited, globals: desktop };
+export const ExistingEditedLargeText: Story = {
+  ...edited,
+  globals: small,
+  decorators: largestText,
+};
+export const ExistingEditedLargeTextRussian: Story = {
+  ...edited,
+  globals: { ...small, locale: 'ru' },
+  decorators: largestText,
+};
+/** OCT-1578: closing a saved meal with text typed in Refine and not sent. */
+const unsentText: Story = {
+  args: { ...byAssistant, recognition: 'ready' },
+  play: async ({ canvasElement: root }) => {
+    await loaded(root);
+    fireEvent.change(root.querySelector('.refine__input')!, {
+      target: { value: `${GUESS_80} ${LONG_WORD}` },
+    });
+    fireEvent.click(
+      within(root).getAllByRole('button', { name: /^(Close|Закрыть)$/ })[0]!,
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    await expect(wideTexts(dialog, '*')).toEqual([]);
+    await expect(pastWindow(dialog, '*')).toEqual([]);
+  },
+};
+export const ExistingUnsentText: Story = { ...unsentText, globals: small };
+export const ExistingUnsentTextRussianDark: Story = {
+  ...unsentText,
+  globals: { ...small, ...dark, locale: 'ru' },
+};
+export const ExistingUnsentTextDesktop: Story = {
+  ...unsentText,
+  globals: desktop,
+};
+export const ExistingUnsentTextLargeText: Story = {
+  ...unsentText,
+  globals: { ...small, locale: 'ru' },
+  decorators: largestText,
+};
+const unsentOffline: Story = { ...unsentText, beforeEach: offline };
+export const ExistingUnsentTextOffline: Story = {
+  ...unsentOffline,
+  globals: small,
+};
+export const ExistingUnsentTextOfflineRussianDark: Story = {
+  ...unsentOffline,
+  globals: { ...small, ...dark, locale: 'ru' },
+};
+/** The refine limit is used up: the reason is the limit. */
+const unsentLimit: Story = {
+  ...unsentText,
+  beforeEach: refineLimit.beforeEach,
+  play: async (context) => {
+    await loaded(context.canvasElement);
+    await refineLimit.play!(context);
+    await context.canvas.findByText(/^(Refinement limit|Лимит уточнений)/);
+    await unsentText.play!(context);
+  },
+};
+export const ExistingUnsentTextLimit: Story = { ...unsentLimit };
+export const ExistingUnsentTextLimitDark: Story = {
+  ...unsentLimit,
+  globals: dark,
+};
+/** With an edit too: the usual «Save changes?», and that the text goes either way. */
+const editedUnsent: Story = {
+  ...unsentText,
+  play: async (context) => {
+    await loaded(context.canvasElement);
+    editType(context.canvasElement);
+    fireEvent.change(context.canvasElement.querySelector('.refine__input')!, {
+      target: { value: 'there is an egg' },
+    });
+    fireEvent.click(
+      within(context.canvasElement).getAllByRole('button', {
+        name: /^(Close|Закрыть)$/,
+      })[0]!,
+    );
+    await expect((await screen.findByRole('alertdialog')).textContent).toMatch(
+      /either way|в любом случае/,
+    );
+  },
+};
+export const ExistingEditedUnsentText: Story = {
+  ...editedUnsent,
+  globals: small,
+};
+export const ExistingEditedUnsentTextRussianDark: Story = {
+  ...editedUnsent,
+  globals: { ...small, ...dark, locale: 'ru' },
+};
+
 /** OCT-234 H.1: the AI's question under its dish, the guess checked, the count on the estimate line. */
 const questions = {
   ...refineReady,
@@ -960,15 +1091,7 @@ export const QuestionAnsweredDark: Story = { ...answered, globals: dark };
 /** H.8: K4 and K5 offline — the options work, «Other…» says it needs a connection. */
 const offlineQuestions: Story = {
   args: { ...refineReady, ...QUESTION_CASES.k4k5 },
-  beforeEach: () => {
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      get: () => false,
-    });
-    return () => {
-      delete (navigator as { onLine?: boolean }).onLine;
-    };
-  },
+  beforeEach: offline,
 };
 export const QuestionsOffline: Story = offlineQuestions;
 /** The bar spans the window above the centred one (OCT-980). */
