@@ -225,8 +225,8 @@ async function setup() {
   };
 }
 
-/** A ready dish of Ann's, 1000 g. */
-async function cookStew(t: Awaited<ReturnType<typeof setup>>) {
+/** A ready dish of Ann's. */
+async function cookStew(t: Awaited<ReturnType<typeof setup>>, cookedG = 1000) {
   const recipe = await t.ann.call<{ id: number }>('POST', '/recipes', {
     name: 'Stew',
     cookedG: 1000,
@@ -252,7 +252,7 @@ async function cookStew(t: Awaited<ReturnType<typeof setup>>) {
   const ready = (
     await t.ann.call<ReadyDish>('POST', '/ready-dishes', {
       recipeId: recipe.body.id,
-      cookedG: 1000,
+      cookedG,
     })
   ).body;
   return { recipeId: recipe.body.id, ready };
@@ -762,6 +762,152 @@ describe('getting the whole back', () => {
     recipeId,
     readyDishId,
   });
+
+  describe('of a portion linked to leftovers or unlinked since the split (ADR-0095 §4)', () => {
+    /** 534.5 g of a 3400 g dish, a third given: 356.3 g kept. */
+    const portion = async (linked: boolean) => {
+      const t = await setup();
+      const { recipeId, ready } = await cookStew(t, 3400);
+      const whole: MealItemInput = {
+        ...stew(recipeId, ready.id),
+        grams: 534.5,
+        kcal: 801.75,
+        micros: { fiberG: 5 },
+        ...(!linked && { readyDishId: undefined }),
+      };
+      const meal = await t.addMeal([whole, tea]);
+      const left = async () =>
+        readyLeftG(
+          ready,
+          (await t.ann.sync()).meals.flatMap((m) => m.items),
+        );
+      /** Saves the meal as the app does, with the first row changed. */
+      const edit = async (now: Meal, over: object) => {
+        const i = now.items[0]!;
+        const res = await t.ann.call<Meal>('PATCH', `/meals/${meal.id}`, {
+          items: [
+            {
+              ...whole,
+              grams: i.grams,
+              kcal: i.kcal,
+              proteinG: i.proteinG,
+              fatG: i.fatG,
+              carbsG: i.carbsG,
+              micros: i.micros,
+              givenG: i.givenG ?? undefined,
+              readyDishId: i.readyDishId ?? undefined,
+              ...over,
+            },
+            tea,
+          ],
+        });
+        expect(res.status).toBe(200);
+        return res.body;
+      };
+      const third = { dish: 0, parts: 3, mine: 2 };
+      const undo = async (id: number) => {
+        const res = await t.act(id, 'recall', { restore: true });
+        expect(res.status).toBe(200);
+        return res.body.meal!;
+      };
+      return { t, ready, meal, left, edit, third, undo };
+    };
+    const stews = (m: Meal) => m.items.filter((i) => i.name === 'Stew');
+    const sum = (m: Meal, of: (i: Meal['items'][number]) => number | null) =>
+      stews(m).reduce((s, i) => s + (of(i) ?? 0), 0);
+
+    it.each(['recall', 'decline'])(
+      'untouched: the leftovers never move, after %s too',
+      async (how) => {
+        const { t, meal, left, third } = await portion(true);
+        expect(await left()).toBe(2865.5);
+        const { split } = await t.send(meal, third);
+        expect(await left()).toBe(2865.5);
+        if (how === 'recall')
+          await t.act(split.id, 'recall', { restore: false });
+        else {
+          const offer = (await t.bob.sync()).offers![0]!;
+          expect(
+            (await t.bob.call('POST', `/offers/${offer.id}/decline`)).status,
+          ).toBe(204);
+        }
+        expect(await left()).toBe(2865.5);
+        expect((await t.act(split.id, 'restore')).status).toBe(200);
+        expect(await left()).toBe(2865.5);
+        await t.ann.call('DELETE', `/meals/${meal.id}`);
+        expect(await left()).toBe(3400);
+      },
+    );
+
+    it('linked: the part comes from the leftovers too, with the values of the row', async () => {
+      const { t, ready, meal, left, edit, third, undo } = await portion(false);
+      const { split, meal: mine } = await t.send(meal, third);
+      expect(await left()).toBe(3400);
+      // The ready dish has twice the calories of the recipe.
+      const kcal = mine.items[0]!.kcal * 2;
+      await edit(mine, { readyDishId: ready.id, kcal });
+      expect(await left()).toBe(2865.5);
+      const back = await undo(split.id);
+      expect(await left()).toBe(2865.5);
+      expect(stews(back).map((i) => [i.readyDishId, i.givenG])).toEqual([
+        [ready.id, null],
+        [ready.id, null],
+      ]);
+      expect(sum(back, (i) => i.grams)).toBeCloseTo(534.5, 6);
+      expect(Math.abs(sum(back, (i) => i.kcal) - 1603.5)).toBeLessThan(1);
+      expect(sum(back, (i) => i.micros?.fiberG ?? 0)).toBeCloseTo(5, 1);
+      await t.ann.call('DELETE', `/meals/${meal.id}`);
+      expect(await left()).toBe(3400);
+    });
+
+    it('unlinked: nothing is taken from the leftovers', async () => {
+      const { t, meal, left, edit, third, undo } = await portion(true);
+      const { split, meal: mine } = await t.send(meal, third);
+      await edit(mine, { readyDishId: undefined });
+      expect(await left()).toBe(3400);
+      const back = await undo(split.id);
+      expect(await left()).toBe(3400);
+      expect(stews(back).map((i) => i.readyDishId)).toEqual([null, null]);
+      expect(sum(back, (i) => i.grams)).toBeCloseTo(534.5, 6);
+    });
+
+    it('deleted: the part keeps the link it was given with', async () => {
+      const { t, ready, meal, left, third, undo } = await portion(true);
+      const { split } = await t.send(meal, third);
+      await t.ann.call('PATCH', `/meals/${meal.id}`, { items: [tea] });
+      const [part, ...rest] = stews(await undo(split.id));
+      expect(rest).toEqual([]);
+      expect(part!.readyDishId).toBe(ready.id);
+      expect(await left()).toBeCloseTo(3400 - part!.grams!, 6);
+    });
+
+    it.each([
+      ['linked', 'first', false, [0, 1]],
+      ['linked', 'second', false, [1, 0]],
+      ['unlinked', 'first', true, [0, 1]],
+      ['unlinked', 'second', true, [1, 0]],
+    ])(
+      '%s between two splits, the %s undone first',
+      async (_, __, linked, order) => {
+        const { t, ready, meal, left, edit, third, undo } =
+          await portion(linked);
+        const a = await t.send(meal, third);
+        const b = await t.send(
+          await edit(a.meal, { readyDishId: linked ? undefined : ready.id }),
+          third,
+        );
+        const expected = linked ? 3400 : 2865.5;
+        let now = b.meal;
+        for (const n of order) {
+          now = await undo([a, b][n]!.split.id);
+          expect(await left()).toBe(expected);
+        }
+        expect(sum(now, (i) => i.grams)).toBeCloseTo(534.5, 6);
+        expect(now.items.every((i) => i.givenG === null)).toBe(true);
+      },
+    );
+  });
+
   /** Saves an estimate for the first dish of the day; a recipe portion is never asked about, so all dishes are read here. */
   const estimate = (t: Setup, micros: Micros) => {
     const day = t.db
