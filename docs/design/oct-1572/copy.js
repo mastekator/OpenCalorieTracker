@@ -1,0 +1,21 @@
+/* key, RU, EN, where [RU, EN]. Only new strings; the rest is shipped. Plurals: one|few|many|other (RU), one|other (EN). */
+const COPY = [
+  ['sources.title_day.protein', 'Белки за {date}', 'Protein on {date}', ['Заголовок листа в дневнике за прошлый день. На «Сегодня» — просто «Белки» (готовый macro.protein)', 'Sheet title in the diary for a past day. On Today just “Protein” (shipped macro.protein)']],
+  ['sources.title_day.fat', 'Жиры за {date}', 'Fat on {date}', ['То же', 'Same']],
+  ['sources.title_day.carbs', 'Углеводы за {date}', 'Carbs on {date}', ['То же', 'Same']],
+  ['sources.rest', 'Остальное', 'Everything else', ['Последняя строка, если источников 7 и больше', 'The last row, with 7 sources or more']],
+  ['sources.rest_sub', 'Ещё {count} источник|Ещё {count} источника|Ещё {count} источников|Ещё {count} источника', '{count} more source|{count} more sources', ['Подпись строки «Остальное»', 'Under “Everything else”']],
+  ['sources.less_than_one', '<\u00a01', '<\u00a01', ['Вместо «0 г» и «0 %», когда значение меньше половины', 'Instead of “0 g” and “0%” when the value is under a half']],
+  ['sources.missing', 'У {count} записи БЖУ не указаны.|У {count} записей БЖУ не указаны.|У {count} записей БЖУ не указаны.|У {count} записи БЖУ не указаны.', '{count} entry has no protein, fat or carbs.|{count} entries have no protein, fat or carbs.', ['Под списком: быстрые записи только с калориями', 'Under the list: quick entries with calories only']],
+  ['sources.part_of', 'Часть блюда «{dish}»', 'Part of “{dish}”', ['Под названием части, отдельной строкой. Так же в листе микронутриентов', 'Under a part’s name, on its own line. The same in the micronutrient sheet']],
+  ['sources.empty.title', 'Записей пока нет', 'No entries yet', ['День без еды и напитков', 'A day with no food or drinks']],
+  ['sources.empty.text', 'Добавьте еду, и здесь появятся блюда, которые дали больше всего.', 'Add food, and the dishes that gave the most will show up here.', ['То же', 'Same']],
+  ['sources.zero.protein', 'В записях за день нет белков', 'No protein in this day’s entries', ['Записи есть, но этого макроса 0 г', 'There are entries, but 0 g of this macro']],
+  ['sources.zero.fat', 'В записях за день нет жиров', 'No fat in this day’s entries', ['То же', 'Same']],
+  ['sources.zero.carbs', 'В записях за день нет углеводов', 'No carbs in this day’s entries', ['То же', 'Same']],
+  ['sources.no_macros.title', 'БЖУ не указаны', 'No protein, fat or carbs yet', ['За день только быстрые записи без БЖУ', 'Only quick entries without macros that day']],
+  ['sources.no_macros.text', 'За день есть только быстрые записи с калориями. Добавьте в них белки, жиры и углеводы, и здесь будет видно, откуда они.', 'This day has only quick entries with calories. Add protein, fat and carbs to them to see where they came from.', ['То же', 'Same']],
+  ['sources.a11y', '{macro}: {value} г', '{macro}: {value} g', ['Экранный диктор на показателе, без нормы. Роль — кнопка, aria-haspopup="dialog"', 'Screen reader name of a stat, no goal. Role button, aria-haspopup="dialog"']],
+  ['sources.a11y_left', '{macro}: {value} из {norm} г, ещё {n} г', '{macro}: {value} of {norm} g, {n} g left', ['То же, норма не набрана', 'Same, under the goal']],
+  ['sources.a11y_over', '{macro}: {value} из {norm} г, сверх {n} г', '{macro}: {value} of {norm} g, {n} g over', ['То же, перебор', 'Same, over the goal']],
+];

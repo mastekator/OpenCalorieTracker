@@ -1,0 +1,65 @@
+/* Prototype for OCT-1572. No new tokens. */
+
+/* ======== NEW in the app: MacroStat as a button ======== */
+button.macro { width: calc(100% + 2 * var(--space-1)); min-height: var(--tap-min); margin: calc(-1 * var(--space-1)); padding: var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
+/* The chevron shares the bar's line (or the number's, without a norm), so the card does not grow. */
+.macro__go { display: flex; align-items: center; gap: var(--space-1); }
+.macro__go > :first-child { flex: 1; min-width: 0; }
+.macro__go > .lucide { flex: none; width: var(--icon-size-xs); height: var(--icon-size-xs); margin-inline-end: calc(-1 * var(--space-1)); color: var(--color-text-secondary); }
+@media (hover: hover) { button.macro:hover { background: var(--color-hover); } }
+button.macro:active { background: var(--color-surface-2); }
+button.macro.is-hover { background: var(--color-hover); } /* prototype: a frozen hover */
+.macro .progress { min-width: 0; }
+
+/* ======== NEW in the app: the sheet ======== */
+/* What is left or over, under the big number. */
+.sources__top { display: grid; gap: var(--space-1); margin-bottom: var(--space-4); }
+.sources__top .micros__big { margin-bottom: 0; }
+.sources__top .macro__rest { gap: var(--space-1); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+/* «Everything else» has no chevron, its numbers stay in the column above. */
+.micros__src--rest { margin-inline-end: calc(var(--icon-size-sm) + var(--space-3)); }
+.sources__part { display: block; overflow-wrap: break-word; }
+
+/* ======== Prototype frame ======== */
+body { padding: var(--space-10) var(--space-8); min-height: 0; }
+#doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); max-width: 1720px; margin: 0 auto; }
+#doc > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.pt { font-size: var(--text-large-title-size); line-height: var(--text-large-title-lh); }
+.ph { font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.pp { max-width: 72ch; color: var(--color-text-secondary); }
+.frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-8); }
+figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 392px; max-width: 100%; margin: 0; }
+figure.w320 { width: 322px; } figure.wdesk { width: 1102px; max-width: none; }
+.scrollx { overflow-x: auto; }
+figcaption { min-height: 2lh; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.phone { --app-height: 844px; container: screen / inline-size; position: relative; overflow: hidden; height: 844px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); background: var(--color-bg); font-size: var(--text-body-size); }
+.phone.desk { height: 720px; }
+.phone.short { height: auto; }
+.scr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-content: start; height: 100%; overflow-y: auto; padding: var(--space-6) var(--screen-gutter) var(--space-10); }
+.desk .scr { padding-inline: var(--space-8); }
+.desk .scr > .two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-4); align-items: start; }
+.desk .scr > .day-pager + .two { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.scr .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.scr > h3 { font-size: var(--text-large-title-size); line-height: var(--text-large-title-lh); }
+.over { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: var(--color-scrim); }
+.over > .sheet { position: static; display: flex; animation: none; max-height: 92%; margin: 0; }
+.desk .over { align-items: center; justify-content: center; } .desk .over > .sheet { width: 480px; border-radius: var(--radius-lg); }
+.short .over { position: static; } .short .over > .sheet { max-height: none; }
+.phone .toast { position: absolute; inset: auto var(--space-4) var(--space-6); z-index: 30; width: auto; max-width: none; margin: 0; transform: none; translate: none; }
+iframe { display: block; width: 320px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); background: var(--color-bg); }
+html.framed { scrollbar-width: none; } html.framed body { padding: 0; } html.framed .pv-bar { display: none; } html.framed .phone { border: 0; border-radius: 0; height: 100vh; } html.framed .phone.short { height: auto; }
+.ctl { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ctl button { min-height: var(--tap-min); padding: 0 var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
+.ctl button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.ctl button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.live { display: grid; grid-template-columns: 392px minmax(0, 60ch); gap: var(--space-8); align-items: start; }
+.live > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-content: start; }
+.spec { max-width: 1200px; overflow-x: auto; }
+.spec table { width: 100%; border-collapse: collapse; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.spec th, .spec td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: start; vertical-align: top; }
+.spec td:first-child { font-family: var(--font-mono); font-size: var(--text-footnote-size); }
+.spec ul { display: grid; gap: var(--space-2); max-width: 80ch; padding-inline-start: var(--space-5); }
+.pv-bar { flex-wrap: wrap; }
+@media (max-width: 900px) { .live { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { body { padding: var(--space-10) var(--space-2); } .pv-bar { margin-inline: calc(-1 * var(--space-2)) !important; padding-inline: var(--space-2) !important; } }
