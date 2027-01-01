@@ -1,5 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
-import { nameKey, round1, scaleMicros, type MealItemInput } from '@oct/shared';
+import {
+  nameKey,
+  round1,
+  scaleItem,
+  scaleMicros,
+  type MealItemInput,
+} from '@oct/shared';
 
 /** One dish of a split: whole, the sender's part as stored, and what was given. */
 export interface SplitDish {
@@ -59,6 +65,22 @@ const wholeOf = ({ before, mine }: SplitDish, now: MealItemInput) =>
       };
 
 /**
+ * The given part as the row it returns to counts now: once the row's ready dish is another one or
+ * none, the part follows it, with its values, so both come from one food (ADR-0095 §4).
+ */
+const partOfRow = (row: MealItemInput, given: MealItemInput): MealItemInput =>
+  row.source === 'quick' ||
+  given.source === 'quick' ||
+  readyOf(row) === readyOf(given)
+    ? given
+    : {
+        ...scaleItem(row, given.grams),
+        givenG: undefined,
+        aiGrams: undefined,
+        partOf: given.partOf,
+      };
+
+/**
  * The meal's dishes with a split undone (ADR-0073 §5): an untouched dish gets its whole values back,
  * for a changed or deleted one the given part is added as a dish of its own. Either way the given
  * grams leave `givenG`, so a ready dish keeps what is left and splits can be undone in any order.
@@ -107,19 +129,28 @@ export function restoreDishes(
     return false;
   });
   for (const { mine, given } of changed) {
-    // The edited dish this part was taken from: by its ready dish, else by name.
-    const [i] = find(
-      mine,
-      (item) =>
-        givenOf(item) > 0 &&
-        givenOf(item) >= gramsOf(given) &&
-        readyOf(item) === readyOf(mine) &&
-        (readyOf(mine) !== undefined ||
-          nameKey(item.name) === nameKey(mine.name)),
-    );
-    if (i !== undefined)
-      items[i] = withGiven(items[i]!, givenOf(items[i]!) - gramsOf(given));
-    items.push(given);
+    // The edited dish this part was taken from: by its ready dish, else by name, also when it was
+    // linked to leftovers or unlinked since (ADR-0095 §4).
+    const enough = (item: MealItemInput) =>
+      givenOf(item) > 0 && givenOf(item) >= gramsOf(given);
+    const named = (item: MealItemInput) =>
+      enough(item) && nameKey(item.name) === nameKey(mine.name);
+    const [i] = [
+      ...find(
+        mine,
+        (item) =>
+          readyOf(item) === readyOf(mine) &&
+          (readyOf(mine) === undefined ? named(item) : enough(item)),
+      ),
+      ...find(mine, named),
+    ];
+    if (i === undefined) {
+      items.push(given);
+      continue;
+    }
+    const row = items[i]!;
+    items[i] = withGiven(row, givenOf(row) - gramsOf(given));
+    items.push(partOfRow(row, given));
   }
   return items;
 }
