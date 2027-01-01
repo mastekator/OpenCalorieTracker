@@ -20,12 +20,17 @@ const TO_MEAL = re(
   String.raw`^\s+к\s+(?:\p{L}+\s+)?(?:завтраку|обеду|ужину|перекусу|полднику|при[её]му\s+пищи)`,
 );
 const PILL_KIND =
-  /(пищев|витаминн|минеральн|биолог|активн|спортивн)\p{L}*\s+$/iu;
+  /(пищев|белков|протеинов|витаминн|минеральн|биолог|активн|спортивн)\p{L}*\s+$/iu;
+/** "Место для небольшой белковой добавки" is a bit more food; "место для белковой добавки" is a powder. */
+const ROOM_FOR_SMALL =
+  /(?<!\p{L})мест\p{L}*\s+для\s+(небольш|маленьк)\p{L}*\s+(белков\p{L}*\s+)?$/iu;
 /** "Добавка к обеду" and "место для добавок" are more food; anything else is a supplement. */
 const isMoreFood = (before: string, after: string) =>
   !TAKEN.test(before + after) &&
-  !PILL_KIND.test(before) &&
-  (TO_MEAL.test(after) || /(?<!\p{L})мест\p{L}*\s+для\s+$/iu.test(before));
+  (ROOM_FOR_SMALL.test(before) ||
+    (!PILL_KIND.test(before) &&
+      (TO_MEAL.test(after) ||
+        /(?<!\p{L})мест\p{L}*\s+для\s+$/iu.test(before))));
 
 const NOT_SKIP =
   /((?<!\p{L})(не(льзя)?|без)\s+((стоит|нужно|надо|следует|советуем|рекомендуется)\s+)?|(\bnever|(?<!\bwhy )\bnot|\bavoid|\bwithout|\binstead of|\brather than|n['’]t)\s+(to\s+)?)$/iu;
