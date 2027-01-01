@@ -29,6 +29,14 @@ if (typeof document !== 'undefined') {
   );
 }
 
+// WebKit focuses the dialog itself when a button inside it is tapped: that is not a spot either.
+const onDialog = () => document.activeElement instanceof HTMLDialogElement;
+
+/** Focus has no spot: on the page, or on the dialog while the button pressed last is gone. */
+export const focusLost = () =>
+  document.activeElement === document.body ||
+  (onDialog() && pressed?.isConnected === false);
+
 // A sheet that replaces another in the same commit (one closes, the next opens)
 // can't see the real opener: focus has already left. The closing dialog leaves its
 // opener and where focus last was inside it; the next one to open in the same
@@ -145,7 +153,9 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     const active = document.activeElement;
     const opener = from
       ? from.opener
-      : active instanceof HTMLElement && active !== document.body
+      : active instanceof HTMLElement &&
+          active !== document.body &&
+          !(onDialog() && active.contains(pressed))
         ? active
         : pressed;
     // Where focus is inside, kept as it moves: at close the content may already be

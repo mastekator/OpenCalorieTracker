@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import { ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
 import { Sheet } from './Sheet/Sheet';
@@ -138,6 +144,18 @@ describe('useModalDialog focus between sheets (OCT-503)', () => {
     rerender(<Chain a b={false} c />);
     rerender(<Chain a b={false} />);
     expect(document.activeElement).toBe(button('y'));
+  });
+
+  it('a dialog opened by a tap that left focus on the sheet returns it to the button (WebKit)', () => {
+    const { rerender } = start();
+    const sheet = button('y').closest('dialog')!;
+    fireEvent.pointerDown(button('x'));
+    sheet.tabIndex = -1;
+    sheet.focus();
+    expect(document.activeElement).toBe(sheet);
+    rerender(<Chain a b={false} c />);
+    rerender(<Chain a b={false} />);
+    expect(document.activeElement).toBe(button('x'));
   });
 });
 

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { useT } from '../../i18n';
 import { ListRow } from '../../ui/List/List';
-import { restore } from '../../ui/useModalDialog';
+import { focusLost, restore } from '../../ui/useModalDialog';
 import { useVolume } from '../water/format';
 import type { dishesOf } from '../micros/day';
 // .micros-sr
@@ -124,7 +124,7 @@ export function useSourceFocus(open: boolean) {
     if (open && row.current) restore(row.current);
   }, [open]);
   useLayoutEffect(() => {
-    if (open && document.activeElement === document.body)
+    if (open && focusLost())
       top.current?.closest('dialog')?.querySelector('h2')?.focus();
   });
   return { top, row };
