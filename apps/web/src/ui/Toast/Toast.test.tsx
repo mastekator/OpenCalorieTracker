@@ -14,6 +14,7 @@ import {
   useToast,
   type ToastOptions,
 } from './Toast';
+import { useModalDialog } from '../useModalDialog';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -27,6 +28,11 @@ function Grab() {
   show = useToast();
   dismiss = useDismissToast();
   return null;
+}
+
+function Modal({ open = true }: { open?: boolean }) {
+  const { ref } = useModalDialog(open, () => {});
+  return <dialog ref={ref} data-testid="sheet" />;
 }
 
 const toast = (options: ToastOptions) =>
@@ -131,7 +137,7 @@ describe('Toast', () => {
     render(
       <ToastProvider>
         <Grab />
-        <dialog open data-testid="sheet" />
+        <Modal />
       </ToastProvider>,
     );
     const sheet = screen.getByTestId('sheet');
@@ -152,7 +158,7 @@ describe('Toast', () => {
     render(
       <ToastProvider>
         <Grab />
-        <dialog open data-testid="sheet" />
+        <Modal />
       </ToastProvider>,
     );
     toast({ text: 'First' });
@@ -165,7 +171,7 @@ describe('Toast', () => {
     render(
       <ToastProvider>
         <Grab />
-        <dialog open data-testid="sheet" />
+        <Modal />
       </ToastProvider>,
     );
     toast({ text: 'Copied' });
@@ -176,11 +182,40 @@ describe('Toast', () => {
     expect(screen.getByRole('status').parentElement).toBe(document.body);
   });
 
+  it('goes along with a sheet that opens and closes, in the same 5 s (OCT-1573)', () => {
+    const undo = vi.fn();
+    const app = (open: boolean) => (
+      <ToastProvider>
+        <Grab />
+        <Modal open={open} />
+      </ToastProvider>
+    );
+    const { rerender } = render(app(false));
+    const host = () =>
+      screen.getByRole('status', { hidden: true }).parentElement;
+    toast({
+      text: 'Deleted',
+      ms: 5000,
+      action: { label: 'Undo', onClick: undo },
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    rerender(app(true));
+    expect(host()).toBe(screen.getByTestId('sheet'));
+    expect(host()!.textContent).toContain('Deleted');
+    act(() => vi.advanceTimersByTime(2000));
+    rerender(app(false));
+    expect(host()).toBe(document.body);
+    act(() => vi.advanceTimersByTime(999));
+    expect(screen.getByText('Deleted')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Deleted')).toBeNull();
+  });
+
   it('clears pending timers on unmount', () => {
     const { unmount } = render(
       <ToastProvider>
         <Grab />
-        <dialog open />
+        <Modal />
       </ToastProvider>,
     );
     toast({ text: 'Copied' });

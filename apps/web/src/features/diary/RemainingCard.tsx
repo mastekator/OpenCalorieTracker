@@ -4,7 +4,7 @@ import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
-import { MacroStat } from '../../ui/MacroStat/MacroStat';
+import { MacroStat, type Macro } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import './RemainingCard.css';
 
@@ -26,6 +26,8 @@ type Props = {
   burned?: ReactNode;
   /** Micronutrients module on: its line at the card's bottom (OCT-786 B). */
   micros?: ReactNode;
+  /** A tap on a macro: where it came from (OCT-1572). */
+  onMacro?: (macro: Macro) => void;
 };
 
 const MACROS = [
@@ -43,6 +45,7 @@ export function RemainingCard({
   ideas,
   burned,
   micros,
+  onMacro,
 }: Props) {
   const { t, num } = useT();
   const whyId = useId();
@@ -123,6 +126,7 @@ export function RemainingCard({
             value={eaten[key]}
             norm={goal ? goal.norm[key] : null}
             remaining={goal ? goal.remaining[key] : null}
+            onClick={onMacro && (() => onMacro(macro))}
           />
         ))}
       </div>

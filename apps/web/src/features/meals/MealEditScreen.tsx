@@ -130,6 +130,8 @@ import { DishGroupSheet } from '../../ui/DishGroupSheet/DishGroupSheet';
 import { useBarVariant } from '../../app/connection';
 import { useSession } from '../../app/SessionContext';
 import { useDirty } from '../../app/dirty';
+import { opensBack } from '../../app/sourcesReturn';
+import { requestDialogClose } from '../../ui/useModalDialog';
 import { AiQuestion as Question } from '../../ui/AiQuestion/AiQuestion';
 import { Badge } from '../../ui/Badge/Badge';
 import { BarcodeConsentSheet } from '../../ui/BarcodeConsentSheet/BarcodeConsentSheet';
@@ -4104,7 +4106,11 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
               ms: UNDO_MS,
               action: {
                 label: t('edit.open'),
-                onClick: () => navigate(`/diary/${to}`),
+                onClick: () => {
+                  // The list of sources may have opened again over the first day.
+                  requestDialogClose();
+                  navigate(`/diary/${to}`);
+                },
               },
             });
         }}
@@ -4114,7 +4120,8 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
           navigate(back, { replace: true });
           undo.remove(meal);
         }}
-        onClose={() => navigate(back)}
+        // From a list of sources: a real «Back», which opens the list again.
+        onClose={() => (opensBack() ? history.back() : navigate(back))}
         onRecipe={(state) => navigate(NEW_RECIPE_PATH, { state })}
         onCopy={() => setCopying(true)}
       />

@@ -4239,6 +4239,37 @@ export const en = {
       other: '+{count} drinks\u00a0· {kcal}\u00a0kcal',
     },
   },
+  sources: {
+    title_day: {
+      protein: 'Protein on {date}',
+      fat: 'Fat on {date}',
+      carbs: 'Carbs on {date}',
+    },
+    rest: 'Everything else',
+    rest_sub: { one: '{count} more source', other: '{count} more sources' },
+    less_than_one: '<\u00a01',
+    missing: {
+      one: '{count} entry has no protein, fat or carbs.',
+      other: '{count} entries have no protein, fat or carbs.',
+    },
+    part_of: 'Part of “{dish}”',
+    empty: {
+      title: 'No entries yet',
+      text: 'Add food, and the dishes that gave the most will show up here.',
+    },
+    zero: {
+      protein: 'No protein in this day’s entries',
+      fat: 'No fat in this day’s entries',
+      carbs: 'No carbs in this day’s entries',
+    },
+    no_macros: {
+      title: 'No protein, fat or carbs yet',
+      text: 'This day has only quick entries with calories. Add protein, fat and carbs to them to see where they came from.',
+    },
+    a11y: '{macro}: {value} g',
+    a11y_left: '{macro}: {value} of {norm} g, {n} g left',
+    a11y_over: '{macro}: {value} of {norm} g, {n} g over',
+  },
   micros: {
     title: 'Fiber and micronutrients',
     dish: {

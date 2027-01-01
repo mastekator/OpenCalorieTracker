@@ -102,3 +102,49 @@
 .macro--row .progress {
   grid-column: 1 / -1;
 }
+
+/* The padding is outside the column: its content stays where it is without the button (OCT-1572). */
+button.macro {
+  width: calc(100% + 2 * var(--space-1));
+  min-height: var(--tap-min);
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  button.macro:hover {
+    background: var(--color-hover);
+  }
+}
+
+button.macro:active {
+  background: var(--color-surface-2);
+}
+
+.macro__go {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.macro__go > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.macro__go > .lucide {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-inline-end: calc(-1 * var(--space-1));
+  color: var(--color-text-secondary);
+}

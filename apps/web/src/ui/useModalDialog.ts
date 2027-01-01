@@ -29,6 +29,14 @@ if (typeof document !== 'undefined') {
   );
 }
 
+// WebKit focuses the dialog itself when a button inside it is tapped: that is not a spot either.
+const onDialog = () => document.activeElement instanceof HTMLDialogElement;
+
+/** Focus has no spot: on the page, or on the dialog while the button pressed last is gone. */
+export const focusLost = () =>
+  document.activeElement === document.body ||
+  (onDialog() && pressed?.isConnected === false);
+
 // A sheet that replaces another in the same commit (one closes, the next opens)
 // can't see the real opener: focus has already left. The closing dialog leaves its
 // opener and where focus last was inside it; the next one to open in the same
@@ -106,6 +114,17 @@ export const justClosed = () => performance.now() - closedAt < 400;
 
 // Open dialogs in the order they opened: the last one is on top, wherever it is in the DOM.
 const opened: HTMLDialogElement[] = [];
+const watchers = new Set<() => void>();
+
+/** The dialog on top, the only part of the page that is not inert. */
+export const topDialog = () => opened.at(-1);
+
+/** Calls `fn` when a dialog opens or closes; returns the unsubscribe. */
+export function watchDialogs(fn: () => void) {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+}
+const changed = () => watchers.forEach((fn) => fn());
 
 /** Asks the top dialog to close, as its own close would; false when none is open. */
 export function requestDialogClose() {
@@ -138,7 +157,9 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     const active = document.activeElement;
     const opener = from
       ? from.opener
-      : active instanceof HTMLElement && active !== document.body
+      : active instanceof HTMLElement &&
+          active !== document.body &&
+          !(onDialog() && active.contains(pressed))
         ? active
         : pressed;
     // Where focus is inside, kept as it moves: at close the content may already be
@@ -165,6 +186,7 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     dialog.addEventListener('close', closed);
     dialog.showModal();
     opened.push(dialog);
+    changed();
     lockScroll();
     const back = from?.back?.dialog === dialog ? from.back.at : -1;
     const spot = dialog.querySelectorAll<HTMLElement>(SPOTS)[back];
@@ -184,6 +206,7 @@ export function useModalDialog(open: boolean, onClose: () => void) {
       dialog.close();
       closedAt = performance.now();
       opened.splice(opened.indexOf(dialog), 1);
+      changed();
       unlockScroll();
       pass({ opener, inner, back: from?.inner ?? null });
       if (opener) restore(opener);

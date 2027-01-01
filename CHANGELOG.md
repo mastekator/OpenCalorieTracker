@@ -18,6 +18,12 @@ All notable changes to this project are documented in this file.
 - A saved meal with nothing to save has «Done» at the bottom, which only closes it. «Save» and «Cancel» come with the first edit and go when everything is as it was. After «Split» it is «Done» too: the share is stored already
 - Text typed in «What should I fix?» and not sent is no longer lost silently: closing a saved meal, going to another screen or to the camera asks whether to send it first
 
+### Day totals
+
+- Protein, fat and carbs on «Today» and in the diary can be tapped: a sheet shows which dishes and drinks they came from, in grams and as a share of the day
+- After a dish or a drink opened from that list, or from «Top sources» of a micronutrient, you are back in the same list
+- «Top sources» of a micronutrient says which dish a part belongs to
+
 ### Drinks
 
 - A photo of drinks alone stays with them: it is in «Water» and in the «Drinks» group instead of the illustration, and opens full screen from the entry, offline too. Several drinks of one photo share it, and it goes with the last of them. «Keep photos» covers these photos as well

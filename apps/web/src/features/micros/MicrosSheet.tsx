@@ -17,14 +17,20 @@ import {
   type SupplementTotals,
   type Units,
 } from '@oct/shared';
-import { ChevronRight, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from '../supplements/format';
-import { useVolume } from '../water/format';
+import {
+  shortDay,
+  SourceRow,
+  sourceId,
+  useSourceFocus,
+  useSourceText,
+} from '../diary/SourceRow';
 import { microsDay, type MicrosProfile } from './day';
 import { DayEstimate, type Estimate } from './DayEstimate';
 import { Signed } from './MicrosLine';
@@ -46,15 +52,17 @@ type Props = {
   profile: MicrosProfile;
   onProfile: () => void;
   /** A dish in «Top sources»: the screen closes the sheet and opens its meal. */
-  onMeal: (meal: Meal) => void;
+  onMeal: (meal: Meal, row: string, key: MicroKey) => void;
   /** The day's marks and supplements; absent with either module off — no supplements at all (ADR-0060 §5). */
   supplements?: { doses: readonly Dose[]; list: readonly Supplement[] };
   /** A supplement in «Top sources»: the screen closes the sheet and opens it. */
-  onSupplement?: (id: number) => void;
-  /** A drink in «Top sources»: the screen closes the sheet and opens its «Drink» sheet. */
+  onSupplement?: (id: number, row: string, key: MicroKey) => void;
+  /** A drink in «Top sources»: its «Drink» sheet opens over this one. */
   onDrink?: (entry: DrinkEntry) => void;
   /** The day's dishes without data and their estimate by AI; absent with no AI or nothing to estimate. */
   estimate?: Estimate;
+  /** Back from a row of «Top sources»: the nutrient to start on and the row to focus (OCT-1573). */
+  start?: { key: MicroKey; row: string };
 };
 
 /** «Micronutrients today» and its «Top sources» step (ADR-0053 §5, OCT-786 D–G). No judgement colours. */
@@ -73,11 +81,13 @@ export function MicrosSheet({
   onSupplement,
   onDrink,
   estimate,
+  start,
 }: Props) {
-  const { t, num, locale } = useT();
-  const volume = useVolume(units);
+  const { t, locale } = useT();
+  const sourceText = useSourceText(units);
   const doseText = useDoseText();
-  const [key, setKey] = useState<MicroKey | null>(null);
+  const [key, setKey] = useState<MicroKey | null>(start?.key ?? null);
+  const focus = useSourceFocus(open);
   const {
     dishes,
     drinks,
@@ -140,11 +150,7 @@ export function MicrosSheet({
   };
   const title = pastDay
     ? t('micros.sheet_title_day', {
-        date: new Intl.DateTimeFormat(locale, {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(`${pastDay}T00:00:00Z`)),
+        date: shortDay(locale, pastDay),
       })
     : t('micros.sheet_title');
 
@@ -189,7 +195,7 @@ export function MicrosSheet({
           onClick: () => setKey(null),
         }}
       >
-        <p className="micros__big">
+        <p ref={focus.top} className="micros__big">
           <Signed sign={signOf(key)} strong>
             {amount(key, total, isEst(key))}
           </Signed>{' '}
@@ -213,7 +219,7 @@ export function MicrosSheet({
           footer={missing > 0 && t('micros.missing', { count: missing })}
         >
           {top.map((c, i) => {
-            const { value, share: part } = c;
+            const { value } = c;
             // A supplement is exact; a recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
             const m = c.kind === 'supplement' ? undefined : c.item.micros;
             const est = isEstimate(
@@ -223,69 +229,34 @@ export function MicrosSheet({
             );
             const sign = microSign(key, est, m?.known?.[key] !== undefined);
             const v = amount(key, value, est);
-            let description;
-            if (c.kind === 'supplement') description = suppSub(c.supplementId);
-            else if (c.kind === 'drink')
-              description = t('micros.dish_sub', {
-                meal: t('water.drinks'),
-                grams: volume(c.item.ml),
-              });
-            else {
-              const { item } = c;
-              const meal = t(`meal.type.${item.meal.mealType}`);
-              description =
-                item.grams === null
-                  ? meal
-                  : t('micros.dish_sub', {
-                      meal,
-                      grams: `${num(item.grams)}\u00a0${t(`unit.${item.unit ?? 'g'}`)}`,
-                    });
-            }
+            const id =
+              c.kind === 'supplement'
+                ? `supplement:${c.supplementId}`
+                : sourceId(c);
             return (
-              <ListRow
+              <SourceRow
                 key={i}
-                description={description}
-                value={
-                  <>
-                    {/* Two lines, so a long dish name keeps its width at 320 px (OCT-998 design review). */}
-                    <span className="micros__src" aria-hidden="true">
-                      <span>{sign ? `${sign}\u00a0${v}` : v}</span>
-                      <span>{pct(part)}</span>
-                    </span>
-                    <span className="micros-sr">
-                      {t('micros.dish_share', {
-                        value: sign
-                          ? t(
-                              sign === '≈' ? 'micros.about' : 'micros.at_least',
-                              { value: v },
-                            )
-                          : v,
-                        pct: pct(part),
-                      })}
-                    </span>
-                    {/* The chevron wraps with the value, never alone (OCT-998 design review). */}
-                    <ChevronRight
-                      className="list-row__chevron"
-                      aria-hidden="true"
-                    />
-                  </>
+                ref={id === start?.row ? focus.row : undefined}
+                {...(c.kind === 'supplement'
+                  ? { name: c.name, description: suppSub(c.supplementId) }
+                  : sourceText(c))}
+                shown={sign ? `${sign}\u00a0${v}` : v}
+                spoken={
+                  sign
+                    ? t(sign === '≈' ? 'micros.about' : 'micros.at_least', {
+                        value: v,
+                      })
+                    : v
                 }
-                chevron={false}
+                share={pct(c.share)}
                 onClick={() => {
+                  // A drink's sheet opens over this one; the others are screens.
+                  if (c.kind === 'drink') return onDrink?.(c.item);
                   close();
-                  if (c.kind === 'dish') onMeal(c.item.meal);
-                  else if (c.kind === 'supplement')
-                    onSupplement?.(c.supplementId);
-                  else onDrink?.(c.item);
+                  if (c.kind === 'dish') onMeal(c.item.meal, id, key);
+                  else onSupplement?.(c.supplementId, id, key);
                 }}
-              >
-                {c.kind === 'supplement'
-                  ? c.name
-                  : c.kind === 'drink'
-                    ? (c.item.name ??
-                      t(`drinks.${c.item.drinkKey}` as 'drinks.water'))
-                    : c.item.name}
-              </ListRow>
+              />
             );
           })}
         </List>
