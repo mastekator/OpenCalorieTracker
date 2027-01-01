@@ -342,6 +342,21 @@ describe('sources of a macro (OCT-1573)', () => {
     await waitFor(() => expect(rows(again)).toEqual(['Latte', 'Soup']));
   });
 
+  it('«Open» after a move shows the other day without the sheet', async () => {
+    const before = addDays(today, -2);
+    await open(`/diary/${yesterday}`, yesterday);
+    await toMeal();
+    fireEvent.change(screen.getByLabelText('Date and time'), {
+      target: { value: `${before}T12:00` },
+    });
+    fireEvent.click(button('Save'));
+    const again = await sheet(/^Fat on /);
+    fireEvent.click(await within(again).findByRole('button', { name: 'Open' }));
+    expect(location.pathname).toBe(`/diary/${before}`);
+    await settle();
+    noSheet();
+  });
+
   it.each(['Tab today', 'Tab week'])(
     'leaving by «%s» drops the list',
     async (tab) => {
