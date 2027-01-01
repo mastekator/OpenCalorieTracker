@@ -505,7 +505,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
   return {
     log_meal: {
       description:
-        'Log a meal. Each dish is one of: {name, grams, kcal, proteinG?, fatG?, carbsG?}; only kcal {kcal, name?}; or {recipeId | readyDishId | foodId | productCode, grams} — the server counts kcal and macros. All dishes are saved or none. Answers the meal and `created`; `deleted: true` — the user deleted it in the app.',
+        'Log a meal. Each dish is one of: {name, grams, kcal, proteinG?, fatG?, carbsG?}; only kcal {kcal, name?}; or {recipeId | readyDishId | foodId | productCode, grams} — the server counts kcal and macros. Food from leftovers: readyDishId, not recipeId. All dishes are saved or none. Answers the meal and `created`; `deleted: true` — the user deleted it in the app.',
       args: logMealArgs,
       annotations: ADD,
       visible: canWrite,
