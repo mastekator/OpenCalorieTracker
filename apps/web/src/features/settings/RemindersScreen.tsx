@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocation } from 'wouter';
 import { mealTypeSchema, type MealType } from '@oct/shared';
+import { askLeave } from '../../app/LeaveGuard';
 import { useUserId } from '../../app/SessionContext';
 import { useDb } from '../../data/DataContext';
 import { useT } from '../../i18n';
@@ -39,7 +40,10 @@ export function RemindersSync() {
           ),
     [db, userId, t],
   );
-  useEffect(() => listenReminderTaps(() => navigate('/?capture')), []);
+  useEffect(
+    () => listenReminderTaps(() => askLeave(() => navigate('/?capture'))),
+    [],
+  );
   return null;
 }
 

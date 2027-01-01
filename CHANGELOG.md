@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- A photo no longer closes a screen with unsaved changes: in a recipe, the profile or a meal the app asks before the camera, the gallery, a dropped or pasted photo, a reminder or an app link. «Save and leave» saves and goes on to the photo, «Stay» sends nothing
+- «Save and leave» in a recipe says why it cannot save: no connection, or a photo that is still uploading
 - Your recipe picked while checking a photo is taken from the dish you cooked, when there is one: what is left goes down. «From cooked» under the dish shows how much is used and left, and turns it off; in saved entries it can be turned on
 - Half servings of cooked dishes are shown as «5.5», not rounded to «6»
 - Food search puts the usual food first: «eggs» starts with a chicken egg, not a duck one, «potato» with raw potatoes, «flour», «rice», «bread» and «corn» with the plain product

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Router, type AroundNavHandler } from 'wouter';
 import { navigate } from 'wouter/use-browser-location';
 import { useT } from '../i18n';
@@ -10,7 +16,37 @@ const pathOf = (to: string) => to.split(/[?#]/)[0];
 
 // The page the user is on: «back» has already changed the URL by the time we hear of it.
 let here = url();
-let ask: ((go: () => void) => void) | undefined;
+type Answer = 'clean' | 'discarded' | 'saved';
+type Question = {
+  go: (answer: Answer) => void;
+  /** From askLeave: goes on after a save even if the screen left by itself. */
+  always?: boolean;
+  saved?: boolean;
+};
+let ask: ((question: Question) => void) | undefined;
+// The person has already answered: navigations made now pass.
+let passing = false;
+
+/** Runs `go` without the question: the person has already answered it. */
+export function passLeave(go: () => void) {
+  passing = true;
+  try {
+    go();
+  } finally {
+    passing = false;
+  }
+}
+
+/**
+ * For what ends in leaving the screen but starts elsewhere (the camera, a dropped photo, a link of
+ * the app): with unsaved edits asks first and runs `go` only after «Don't save» or a successful save.
+ * Ignored while a question is open or its save is running.
+ */
+export function askLeave(go: (answer: Answer) => void) {
+  if (ask) ask({ go, always: true });
+  else go('clean');
+}
+
 // A new screen opens at its top (OCT-1151); redirects (replace), back and forward keep
 // the browser's own restoring. Putting the page back on «back» below compares equal to `here`.
 addEventListener('pushState', () => {
@@ -32,7 +68,7 @@ addEventListener('popstate', (e) => {
   // shortcut: puts the page back as a new entry (works for back and forward alike), so the
   // history keeps a duplicate; track entry indexes if that ever matters.
   history.pushState(null, '', here);
-  ask(() => navigate(to, { replace: true }));
+  ask({ go: () => navigate(to, { replace: true }) });
 });
 
 /**
@@ -43,10 +79,24 @@ addEventListener('popstate', (e) => {
  */
 export function LeaveGuard({ children }: { children: ReactNode }) {
   const { t } = useT();
-  const [go, setGo] = useState<(() => void) | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const busy = useRef(false);
+  const open = useCallback((next: Question) => {
+    busy.current = true;
+    setQuestion(next);
+  }, []);
+  const close = () => {
+    busy.current = false;
+    setQuestion(null);
+  };
 
   useEffect(() => {
-    ask = (next) => setGo(() => next);
+    ask = (next) => {
+      if (!next.always) open(next);
+      else if (busy.current) return;
+      else if (isDirty()) open(next);
+      else next.go('clean');
+    };
     return () => {
       ask = undefined;
     };
@@ -54,12 +104,26 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
 
   // Redirects (replace) pass: they are the app's own, not the user leaving.
   const aroundNav = useCallback<AroundNavHandler>((nav, to, opts) => {
-    if (!isDirty() || opts?.replace || pathOf(to) === location.pathname)
+    if (
+      passing ||
+      !isDirty() ||
+      opts?.replace ||
+      pathOf(to) === location.pathname
+    )
       return nav(to, opts);
-    setGo(() => () => nav(to, opts));
+    open({ go: () => nav(to, opts) });
   }, []);
 
-  const close = () => setGo(null);
+  // In an effect: by now the saved screen has rendered and dropped its unsaved mark.
+  useEffect(() => {
+    if (!question?.saved) return;
+    // Edited while it was being saved: that edit needs an answer too.
+    if (question.always && isDirty())
+      return open({ ...question, saved: false });
+    close();
+    passLeave(() => question.go('saved'));
+  }, [question]);
+
   const text = leaveText();
   return (
     // BASE_URL has a trailing slash, wouter's base must not ('/' → '').
@@ -69,7 +133,7 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
     >
       {children}
       <ConfirmDialog
-        open={go !== null}
+        open={!!question && !question.saved}
         title={text?.title ?? t('leave.title')}
         body={text?.body ?? t('leave.body')}
         tone="primary"
@@ -79,13 +143,21 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
         // A failed save stays on the screen, which shows its own error; a screen that
         // left by itself after saving (edit → Today) isn't navigated a second time.
         onConfirm={async () => {
-          close();
+          if (!question) return;
+          setQuestion(null);
           const at = url();
-          if ((await saveDirty()) && url() === at) go?.();
+          let saved = false;
+          try {
+            saved = await saveDirty();
+          } finally {
+            if (saved && (question.always || url() === at))
+              setQuestion({ ...question, saved: true });
+            else busy.current = false;
+          }
         }}
         onSecondary={() => {
           close();
-          go?.();
+          passLeave(() => question?.go('discarded'));
         }}
         onCancel={close}
       />

@@ -30,7 +30,7 @@ import { openUserDb, type Op } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { isDirty } from '../../app/dirty';
+import { isDirty, saveDirty } from '../../app/dirty';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { SessionContext } from '../../app/SessionContext';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -1517,6 +1517,19 @@ describe('recalculation from the photo (OCT-62)', () => {
         }),
       ]),
     );
+  });
+
+  it('Save and leave during the upload stays and says why (OCT-1575)', async () => {
+    await uploadHeld(Response.json({ photoId: 'p1' }, { status: 201 }));
+    fireEvent.change(when(), { target: { value: '2026-11-12T18:00' } });
+    await waitFor(() => expect(isDirty()).toBe(true));
+    await act(async () => void (await saveDirty()));
+    expect(
+      await screen.findByText(
+        'The photo is still uploading. Try again in a few seconds.',
+      ),
+    ).toBeTruthy();
+    expect(patches()).toEqual([]);
   });
 
   it('a failed upload frees Save: the meal saves without a photo (OCT-317)', async () => {
