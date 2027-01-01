@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { topDialog, watchDialogs } from '../useModalDialog';
 import './Toast.css';
 
 export type ToastOptions = {
@@ -48,6 +49,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<Element>(() => document.body);
   const hostRef = useRef(host);
   const seq = useRef(0);
+  /** The region is in its new host, the text comes after ANNOUNCE_DELAY_MS. */
+  const filling = useRef(false);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   const later = useCallback((fn: () => void, ms = 0) => {
@@ -76,21 +79,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       // same handler is gone by then.
       later(() => {
         const id = ++seq.current;
-        const open = document.querySelectorAll('dialog[open]');
-        const next = open[open.length - 1] ?? document.body;
+        const next = topDialog() ?? document.body;
         if (next === hostRef.current) {
+          filling.current = false;
           setToast({ ...options, id });
           return;
         }
         // The region is recreated in the new host: mount it empty, fill it after a pause.
         setToast(null);
         moveTo(next);
+        filling.current = true;
         later(() => {
-          if (seq.current === id) setToast({ ...options, id });
+          if (seq.current !== id) return;
+          filling.current = false;
+          setToast({ ...options, id });
         }, ANNOUNCE_DELAY_MS);
       });
     },
     [later, moveTo],
+  );
+
+  // A sheet that opens or closes under a toast takes it along: left behind, it is inert or hidden.
+  // Its time does not start again.
+  useEffect(
+    () =>
+      watchDialogs(() => {
+        if (toastRef.current || filling.current)
+          moveTo(topDialog() ?? document.body);
+      }),
+    [moveTo],
   );
 
   const dismiss = useCallback(

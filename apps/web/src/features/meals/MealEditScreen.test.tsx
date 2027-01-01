@@ -1294,9 +1294,10 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
     };
     expect(listed()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Use the recipe' }));
-    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await screen.findByRole('button', { name: 'Undo' });
     expect(listed()).toBe(false);
-    fireEvent.click(undo);
+    // The toast has gone along with the sheet and back: a new button.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(listed()).toBe(true);
     await save();
     expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({ micros });

@@ -3,6 +3,7 @@ import { addDays } from '../dates.js';
 import type { Meal } from '../meals.js';
 import type { DrinkEntry } from '../drinks/drinks.js';
 import {
+  macroSources,
   periodDays,
   remainingOf,
   sumDay,
@@ -173,5 +174,81 @@ describe('periodDays', () => {
     ]);
     expect(day).toMatchObject({ kcal: 600, carbsG: 80, meals: 1 });
     expect(next).toMatchObject({ kcal: 100, meals: 0 });
+  });
+});
+
+describe('macroSources', () => {
+  const dish = (
+    name: string,
+    fatG: number,
+    over: { source?: string; proteinG?: number; partOf?: object } = {},
+  ) => ({ name, ...ZERO, kcal: 100, fatG, source: 'manual', ...over });
+  const latte = { ...ZERO, kcal: 177, fatG: 9.1 };
+  const water = { ...ZERO };
+  const names = (s: ReturnType<typeof macroSources>) =>
+    s.top.map(({ item }) => ('name' in item ? item.name : 'drink'));
+
+  it('puts the largest first, drinks among dishes, and counts shares of the unrounded total', () => {
+    const s = macroSources(
+      [dish('Omelette', 18.4), dish('Apple', 0), dish('Soup', 2.5)],
+      [latte, water],
+      'fatG',
+    );
+    expect(names(s)).toEqual(['Omelette', 'drink', 'Soup']);
+    expect(s.total).toBeCloseTo(30);
+    expect(s.top.map((t) => t.share)).toEqual([
+      18.4 / s.total,
+      9.1 / s.total,
+      2.5 / s.total,
+    ]);
+    expect(s).toMatchObject({ rest: null, missing: 0 });
+  });
+
+  it('lists 6 sources whole; from 7 on, 5 and the rest, which add up to sumDay', () => {
+    const of = (n: number) =>
+      Array.from({ length: n }, (_, i) => dish(`D${i}`, 0.3 + i * 1.1));
+    expect(macroSources(of(6), [], 'fatG')).toMatchObject({
+      top: { length: 6 },
+      rest: null,
+    });
+    const dishes = of(8);
+    const s = macroSources(dishes, [latte], 'fatG');
+    expect(s.top).toHaveLength(5);
+    expect(s.rest!.count).toBe(4);
+    const sum = s.top.reduce((n, t) => n + t.value, s.rest!.value);
+    expect(sum).toBeCloseTo(sumDay([...dishes, latte]).fatG, 10);
+    expect(s.top.reduce((n, t) => n + t.share, s.rest!.share)).toBeCloseTo(
+      1,
+      10,
+    );
+  });
+
+  it('keeps parts of a dish and the same dish eaten twice as rows of their own', () => {
+    const partOf = { id: 'b', name: 'Burger' };
+    const s = macroSources(
+      [
+        dish('Cheese', 9, { partOf }),
+        dish('Sauce', 13, { partOf }),
+        dish('Egg', 5),
+        dish('Egg', 5),
+      ],
+      [],
+      'fatG',
+    );
+    expect(names(s)).toEqual(['Sauce', 'Cheese', 'Egg', 'Egg']);
+  });
+
+  it('counts a quick entry as missing only with all three macros at 0', () => {
+    const s = macroSources(
+      [
+        dish('Cafe', 0, { source: 'quick' }),
+        dish('Bar', 0, { source: 'quick', proteinG: 20 }),
+        dish('Tea', 0),
+      ],
+      [water],
+      'fatG',
+    );
+    expect(s).toEqual({ total: 0, top: [], rest: null, missing: 1 });
+    expect(macroSources([], [], 'fatG')).toMatchObject({ total: 0, top: [] });
   });
 });

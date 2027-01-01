@@ -1,7 +1,14 @@
-import { lacksMicros, type DrinkEntry, type Meal } from '@oct/shared';
+import {
+  lacksMicros,
+  MICRO_KEYS,
+  type DrinkEntry,
+  type Meal,
+  type MicroKey,
+} from '@oct/shared';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { ApiError, isDemoOff } from '../../api/client';
+import { keepReturn, type SourcesReturn } from '../../app/sourcesReturn';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import {
   estimateDayMicros,
@@ -12,6 +19,7 @@ import {
   useSupplementList,
   useSupplements,
 } from '../../data/DataContext';
+import { useReopen } from '../diary/SourceRow';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { useAiConsent } from '../ai/AiConsent';
 import type { EstimateState } from './DayEstimate';
@@ -27,8 +35,11 @@ export function useMicros(
   meals: readonly Meal[] | undefined,
   drinks: readonly DrinkEntry[] | undefined,
   today: boolean,
-  onMeal: (meal: Meal) => void,
+  onMeal: (meal: Meal, row: string, key: MicroKey) => void,
   onDrink: (entry: DrinkEntry) => void,
+  /** Back from a row of «Top sources»: opens there again once the day `loaded`. */
+  back: SourcesReturn | null = null,
+  loaded = true,
 ) {
   const settings = useSettings();
   const profile = useProfile()?.profile;
@@ -46,6 +57,18 @@ export function useMicros(
   const [estimates, setEstimates] = useState<
     Partial<Record<string, EstimateState>>
   >({});
+  const key = MICRO_KEYS.find((k) => k === back?.list);
+  const supps = !settings?.supplementsEnabled || (!!doses && !!list);
+  useReopen(
+    !!key &&
+      loaded &&
+      !!settings?.microsEnabled &&
+      !!meals &&
+      !!drinks &&
+      supps,
+    '.micros-line',
+    () => setOpen(true),
+  );
   if (!settings?.microsEnabled || !meals || !drinks)
     return { line: undefined, sheet: undefined };
   const supplements =
@@ -109,9 +132,13 @@ export function useMicros(
         onProfile={() => navigate('/profile')}
         onMeal={onMeal}
         supplements={supplements}
-        onSupplement={(id) => navigate(`${SUPPLEMENTS_PATH}?open=${id}`)}
+        onSupplement={(id, row, list) => {
+          keepReturn({ date, list, row, path: SUPPLEMENTS_PATH });
+          navigate(`${SUPPLEMENTS_PATH}?open=${id}`);
+        }}
         onDrink={onDrink}
         estimate={estimate}
+        start={key && { key, row: back!.row }}
       />
     ),
   };

@@ -28,6 +28,7 @@ const meta = {
   args: {
     ...day({ kcal: 1240, proteinG: 68, fatG: 52, carbsG: 141 }),
     weekRemainingKcal: 7270,
+    onMacro: fn(),
   },
 } satisfies Meta<typeof RemainingCard>;
 export default meta;

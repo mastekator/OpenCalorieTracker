@@ -108,6 +108,12 @@ import { NATIVE } from '../../native/flag';
 import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
+import {
+  keepReturn,
+  useSourcesReturn,
+  type SourcesReturn,
+} from '../../app/sourcesReturn';
+import { useMacroSheet } from './MacroSheet';
 import { useMicros } from '../micros/useMicros';
 import { BurnedLine, StepsLine } from './BurnedLine';
 import { useHealthSteps } from '../../native/health';
@@ -170,6 +176,8 @@ type ViewProps = {
   ideas?: ComponentProps<typeof RemainingCard>['ideas'];
   /** Micronutrients module on: the line in the day total (OCT-786 B). */
   micros?: ReactNode;
+  /** A tap on a macro of the day total: where it came from (OCT-1572). */
+  onMacro?: ComponentProps<typeof RemainingCard>['onMacro'];
   /** Today's «Burned» line, when the phone sent a total (ADR-0048 §7). */
   burned?: ReactNode;
 };
@@ -206,6 +214,7 @@ export function TodayView(live: ViewProps) {
     onQuick,
     ideas,
     micros,
+    onMacro,
     burned,
   } = useHeld(live.today, live, CAPTURE_BUTTONS);
   const { t, locale } = useT();
@@ -254,6 +263,7 @@ export function TodayView(live: ViewProps) {
           ideas={ideas}
           burned={burned}
           micros={micros}
+          onMacro={onMacro}
         />
         {splitOffers}
         {offer}
@@ -416,13 +426,31 @@ export function TodayScreen() {
     'today',
     chosen,
   );
+  const back = useSourcesReturn(today);
+  const openSource = (meal: Meal, row: string, list: SourcesReturn['list']) => {
+    const path = mealPath(meal.clientId);
+    keepReturn({ date: today, list, row, path });
+    navigate(path);
+  };
+  const macros = useMacroSheet({
+    back,
+    day: null,
+    meals: meals,
+    drinks,
+    norm,
+    units,
+    onMeal: openSource,
+    onDrink: editDrink.open,
+  });
   const micros = useMicros(
     today,
     meals,
     drinks,
     true,
-    (meal) => navigate(mealPath(meal.clientId)),
+    openSource,
     editDrink.open,
+    back,
+    norm !== undefined,
   );
 
   // Through the outbox, so it works offline; no AI (ADR-0044 §1).
@@ -467,6 +495,7 @@ export function TodayScreen() {
         drinks={drinks}
         ideas={ideas.card}
         micros={micros.line}
+        onMacro={macros.onMacro}
         burned={
           energy ? (
             <BurnedLine
@@ -567,6 +596,7 @@ export function TodayScreen() {
       {quick && (
         <QuickKcalSheet onSave={saveQuick} onClose={() => setQuick(false)} />
       )}
+      {macros.sheet}
       {editDrink.sheet}
       {ideas.sheet?.()}
       {micros.sheet}

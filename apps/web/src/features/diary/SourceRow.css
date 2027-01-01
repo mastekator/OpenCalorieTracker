@@ -1,0 +1,38 @@
+/* A row of sources: the name gets at least ~6 letters' width (em, so it grows with
+   the text size); short of that the value and chevron wrap under it, so names break
+   only between words (OCT-998 design review). */
+.list-row:has(.source__value) {
+  flex-wrap: wrap;
+}
+
+.list-row:has(.source__value) .list-row__label {
+  flex: 999 1 6em;
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+/* Value and chevron are one block: side by side, wrapping together. */
+.list-row:has(.source__value) .list-row__value {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.source__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+/* «Everything else» has no chevron: its numbers stay in the column above. */
+.source__value--rest {
+  margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+}
+
+/* A line of its own: «Burger · 30 g» would read as the weight of the burger. */
+.source__part {
+  display: block;
+}

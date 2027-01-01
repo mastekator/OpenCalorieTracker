@@ -19,7 +19,7 @@ import {
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { List } from '../../ui/List/List';
-import { MacroStat } from '../../ui/MacroStat/MacroStat';
+import { MacroStat, type Macro } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
@@ -61,6 +61,8 @@ type Props = {
   onCopyDay?: () => void;
   /** Micronutrients module on: its line at the bottom of the day total (OCT-786 B). */
   micros?: ReactNode;
+  /** A tap on a macro: where it came from (OCT-1572). */
+  onMacro?: (macro: Macro) => void;
 };
 
 const MACROS = [
@@ -86,6 +88,7 @@ export function DiaryDay({
   highlight,
   onCopyDay,
   micros,
+  onMacro,
 }: Props) {
   const { t } = useT();
   // A swipe on a meal row deletes it, not turns the day.
@@ -113,7 +116,11 @@ export function DiaryDay({
       ) : (
         <div className="diary__body">
           <div className="diary__total">
-            <DayTotal eaten={sumDay([...meals, ...drinks])} norm={norm}>
+            <DayTotal
+              eaten={sumDay([...meals, ...drinks])}
+              norm={norm}
+              onMacro={onMacro}
+            >
               {water && (
                 <WaterLine
                   ml={waterOfDay(drinks)}
@@ -252,10 +259,12 @@ function WaterLine({
 function DayTotal({
   eaten,
   norm,
+  onMacro,
   children,
 }: {
   eaten: Macros;
   norm: Macros | null;
+  onMacro?: (macro: Macro) => void;
   children?: ReactNode;
 }) {
   const { t, num } = useT();
@@ -302,6 +311,7 @@ function DayTotal({
             value={eaten[key]}
             norm={norm ? norm[key] : null}
             remaining={remaining ? remaining[key] : null}
+            onClick={onMacro && (() => onMacro(macro))}
           />
         ))}
       </div>

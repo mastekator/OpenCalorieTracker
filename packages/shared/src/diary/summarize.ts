@@ -98,3 +98,44 @@ export interface SummaryResponse extends Summary {
   days: DayTotals[];
   norm: EffectiveNorm | null;
 }
+
+/** Up to this many sources are listed whole; more: the first ones and «Everything else». */
+const SOURCES_ALL = 6;
+const SOURCES_TOP = 5;
+
+/**
+ * Where a macro of the day came from, most first. Shares are of the unrounded total: `top` plus
+ * `rest` give exactly it. `missing` counts quick entries with calories only; a drink without macros
+ * is not "no data".
+ */
+export function macroSources<
+  T extends Macros & { source: string },
+  D extends Macros,
+>(
+  dishes: readonly T[],
+  drinks: readonly D[],
+  key: 'proteinG' | 'fatG' | 'carbsG',
+) {
+  const all = [
+    ...dishes.map((item) => ({ kind: 'dish' as const, item })),
+    ...drinks.map((item) => ({ kind: 'drink' as const, item })),
+  ]
+    .map((s) => ({ ...s, value: s.item[key] }))
+    .filter((s) => s.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const sum = (of: typeof all) => of.reduce((n, s) => n + s.value, 0);
+  const total = sum(all);
+  const top = all.slice(0, all.length > SOURCES_ALL ? SOURCES_TOP : undefined);
+  const others = all.slice(top.length);
+  const rest = sum(others);
+  return {
+    total,
+    top: top.map((s) => ({ ...s, share: s.value / total })),
+    rest: others.length
+      ? { count: others.length, value: rest, share: rest / total }
+      : null,
+    missing: dishes.filter(
+      (d) => d.source === 'quick' && !d.proteinG && !d.fatG && !d.carbsG,
+    ).length,
+  };
+}

@@ -73,6 +73,7 @@ const meta = {
   title: 'Diary/DiaryDay',
   component: DiaryDay,
   args: {
+    onMacro: noop,
     date: DAY,
     today: TODAY,
     meals: MEALS,
