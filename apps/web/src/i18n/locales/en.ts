@@ -4011,6 +4011,12 @@ export const en = {
     leave_existing: {
       title: 'Save changes?',
       body: 'Otherwise your edits to this entry will be lost.',
+      body_text:
+        'Otherwise your edits to this entry will be lost. The refinement wasn’t sent, so its text is dropped either way.',
+    },
+    status: {
+      unsaved: 'You have unsaved changes',
+      clean: 'No unsaved changes',
     },
     time: 'Time',
     offline_note:
@@ -4048,6 +4054,13 @@ export const en = {
         limit:
           'The refinement limit is reached. The entry is saved as it is and the text is dropped.',
         save_as_is: 'Save as is',
+        close_body:
+          'If you close now, the text is dropped. The entry won’t change.',
+        close: 'Close without it',
+        close_offline:
+          'You’re offline, so the AI can’t get it. If you close, the text is dropped. The entry won’t change.',
+        close_limit:
+          'The refinement limit is reached. If you close, the text is dropped. The entry won’t change.',
       },
       again: 'Recognize again',
       busy: 'Refining…',

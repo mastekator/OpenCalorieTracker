@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import type {
   DishItemInput,
+  Meal,
   MealInput,
   RecognitionStatus,
   RecognizedDish,
@@ -16,9 +17,9 @@ import type {
 } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { loadDict } from '../../i18n/translate';
-import { renderLoaded } from '../../test-utils';
+import { renderLoaded, unhurried } from '../../test-utils';
 import { useLocation } from 'wouter';
-import { LeaveGuard } from '../../app/LeaveGuard';
+import { askLeave, LeaveGuard } from '../../app/LeaveGuard';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
 import { MEAL_EDIT_PATH, SLOW_MS } from './RecognitionScreen';
@@ -689,6 +690,187 @@ describe('Save with unsent text in «Refine» (OCT-776)', () => {
     expect(
       within(dialog()!).getByText(/The refinement limit is reached/),
     ).toBeTruthy();
+  });
+});
+
+describe('leaving a saved meal with unsent text (OCT-1578)', () => {
+  const PATH = '/meal/m1';
+  const meal: Meal = {
+    id: 1,
+    clientId: 'm1',
+    eatenAt: new Date(2026, 10, 12, 19, 55).toISOString(),
+    tzOffsetMin: -new Date(2026, 10, 12, 19, 55).getTimezoneOffset(),
+    localDate: '2026-11-12',
+    mealType: 'dinner',
+    photo: null,
+    recalcOffer: false,
+    items: [
+      {
+        name: 'Fried egg',
+        grams: 50,
+        kcal: 98,
+        proteinG: 7,
+        fatG: 8,
+        carbsG: 0,
+        confidence: 0.98,
+        unit: 'g',
+        source: 'ai',
+        aiProvider: null,
+        aiModel: null,
+        recipeId: null,
+        barcode: null,
+        illustration: 'eggs',
+        illustrationManual: false,
+      },
+    ],
+    kcal: 98,
+    proteinG: 7,
+    fatG: 8,
+    carbsG: 0,
+  };
+  let camera: ReturnType<typeof vi.fn<(answer: string) => void>>;
+
+  async function existing() {
+    const onPatch = vi.fn();
+    camera = vi.fn();
+    function Flow() {
+      const [path, navigate] = useLocation();
+      return (
+        <>
+          <button onClick={() => askLeave(camera)}>Camera</button>
+          <button onClick={() => navigate('/week')}>Week</button>
+          {path !== PATH ? (
+            <p>Left</p>
+          ) : (
+            <MealEditScreen
+              meal={meal}
+              dishes={[]}
+              units="metric"
+              recognition="ready"
+              onSave={async () => {}}
+              onPatch={async (patch) => {
+                onPatch(patch);
+                navigate('/', { replace: true });
+              }}
+              onClose={() => navigate('/')}
+            />
+          )}
+        </>
+      );
+    }
+    history.replaceState(null, '', '/');
+    history.pushState(null, '', PATH);
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <LeaveGuard>
+            <Flow />
+          </LeaveGuard>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    return onPatch;
+  }
+  const dialog = () => screen.queryByRole('alertdialog');
+  const press = (name: string) =>
+    act(async () => fireEvent.click(within(dialog()!).getByText(name)));
+  const left = () => screen.queryByText('Left');
+  const done = () => unhurried(() => fireEvent.click(button('Done')!));
+
+  it.each([
+    ['«Done»', done],
+    ['the cross', () => void fireEvent.click(button('Close')!)],
+    ['Esc', () => void fireEvent.keyDown(document, { key: 'Escape' })],
+    [
+      '⌘Enter',
+      () => void fireEvent.keyDown(document, { key: 'Enter', metaKey: true }),
+    ],
+    ['another screen', () => void fireEvent.click(button('Week')!)],
+    ['«Back»', () => history.back()],
+  ])('%s asks; Stay goes back to the text', async (_, leave) => {
+    const onPatch = await existing();
+    type('there is chicken');
+    expect(button('Done')).toBeTruthy();
+    act(leave);
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    expect(dialog()!.textContent).toContain('Refine first?');
+    expect(dialog()!.textContent).toContain('there is chicken');
+    expect(dialog()!.textContent).toContain('The entry won’t change.');
+    await press('Stay');
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(field());
+    expect(field()).toHaveProperty('value', 'there is chicken');
+
+    act(leave);
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    await press('Close without it');
+    expect(left()).toBeTruthy();
+    expect(onPatch).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('spaces are no text', async () => {
+    await existing();
+    type('   ');
+    done();
+    expect(dialog()).toBeNull();
+    expect(left()).toBeTruthy();
+  });
+
+  it('«Refine» sends it and stays; the camera asks again later', async () => {
+    await existing();
+    type('there is chicken');
+    fireEvent.click(button('Camera')!);
+    await press('Refine');
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body.text).toBe('there is chicken');
+    expect(button('Done')!.disabled).toBe(true);
+    await act(async () => calls[0]!.settle(failure(503, 'ai_unavailable')));
+    expect(left()).toBeNull();
+    expect(camera).not.toHaveBeenCalled();
+
+    fireEvent.click(button('Camera')!);
+    await press('Close without it');
+    expect(camera).toHaveBeenCalledExactlyOnceWith('discarded');
+  });
+
+  it('offline: says why, no «Refine»', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await existing();
+    type('there is chicken');
+    done();
+    expect(dialog()!.textContent).toContain('Refinement not sent');
+    expect(dialog()!.textContent).toContain('You’re offline');
+    expect(
+      within(dialog()!)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Close without it', 'Stay']);
+    await press('Close without it');
+    expect(left()).toBeTruthy();
+  });
+
+  it('at the limit: the limit is the reason', async () => {
+    await existing();
+    await refine('there is chicken', failure(429, 'refine_limit_reached'));
+    done();
+    expect(dialog()!.textContent).toContain('The refinement limit is reached.');
+    await press('Stay');
+    expect(field()).toHaveProperty('value', 'there is chicken');
+  });
+
+  it('with an edit too: «Save changes?» says the text goes; the camera asks once', async () => {
+    const onPatch = await existing();
+    type('there is chicken');
+    fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+    fireEvent.click(button('Camera')!);
+    expect(dialog()!.textContent).toContain('Save changes?');
+    expect(dialog()!.textContent).toContain('its text is dropped either way');
+    await press('Save and leave');
+    expect(onPatch).toHaveBeenCalledOnce();
+    expect(dialog()).toBeNull();
+    expect(camera).toHaveBeenCalledExactlyOnceWith('saved');
   });
 });
 

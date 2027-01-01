@@ -125,6 +125,27 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
   }, [question]);
 
   const text = leaveText();
+  const unsent = text?.unsent;
+  const send = unsent?.send;
+  const discard = () => {
+    close();
+    passLeave(() => question?.go('discarded'));
+  };
+  const save = async () => {
+    if (!question) return;
+    setQuestion(null);
+    const at = url();
+    let saved = false;
+    try {
+      saved = await saveDirty();
+    } finally {
+      // A failed save stays on the screen, which shows its own error; a screen that
+      // left by itself after saving (edit → Today) isn't navigated a second time.
+      if (saved && (question.always || url() === at))
+        setQuestion({ ...question, saved: true });
+      else busy.current = false;
+    }
+  };
   return (
     // BASE_URL has a trailing slash, wouter's base must not ('/' → '').
     <Router
@@ -137,29 +158,33 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
         title={text?.title ?? t('leave.title')}
         body={text?.body ?? t('leave.body')}
         tone="primary"
-        confirmLabel={t('leave.save')}
-        secondaryLabel={t('leave.discard')}
+        quote={unsent?.quote}
+        stack
+        {...(!unsent
+          ? {
+              confirmLabel: t('leave.save'),
+              onConfirm: () => void save(),
+              secondaryLabel: t('leave.discard'),
+              onSecondary: discard,
+            }
+          : send
+            ? {
+                confirmLabel: send.label,
+                // Stays, like «Stay»: the person sees the result before leaving.
+                onConfirm: () => {
+                  close();
+                  send.run();
+                },
+                secondaryLabel: unsent.leave,
+                secondaryVariant: 'tonal' as const,
+                onSecondary: discard,
+              }
+            : { confirmLabel: unsent.leave, onConfirm: discard })}
         cancelLabel={t('leave.stay')}
-        // A failed save stays on the screen, which shows its own error; a screen that
-        // left by itself after saving (edit → Today) isn't navigated a second time.
-        onConfirm={async () => {
-          if (!question) return;
-          setQuestion(null);
-          const at = url();
-          let saved = false;
-          try {
-            saved = await saveDirty();
-          } finally {
-            if (saved && (question.always || url() === at))
-              setQuestion({ ...question, saved: true });
-            else busy.current = false;
-          }
-        }}
-        onSecondary={() => {
+        onCancel={() => {
           close();
-          passLeave(() => question?.go('discarded'));
+          unsent?.stay();
         }}
-        onCancel={close}
       />
     </Router>
   );
