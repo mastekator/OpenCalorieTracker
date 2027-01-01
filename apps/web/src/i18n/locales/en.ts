@@ -2404,6 +2404,7 @@ export const en = {
     drop: 'Drop to recognize',
     drop_hint: 'Drag a food photo here or paste: ⌘/Ctrl + V',
     formats: 'JPEG, PNG, HEIC, WebP',
+    uploading: 'The photo is still uploading. Try again in a few seconds.',
     upload_failed: 'Couldn’t upload the photo',
     err: {
       open: {
@@ -6143,6 +6144,7 @@ export const en = {
         other: 'Added {count} ingredients',
       },
     },
+    save_offline: 'You can save the recipe once you’re online.',
     save_error: 'Couldn’t save the recipe. Try again.',
     changed:
       'The recipe changed on another device — showing the latest version.',

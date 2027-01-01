@@ -9,6 +9,7 @@ import { listenDeepLinks } from '../native/links';
 import { serverUrl } from '../native/server';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
 import { useToast } from '../ui/Toast/Toast';
+import { askLeave } from './LeaveGuard';
 import { useSession } from './SessionContext';
 
 /**
@@ -30,7 +31,9 @@ export function DeepLinks() {
           );
         const url = link.kind === 'connect' ? encodeURIComponent(link.url) : '';
         if (signedIn.current)
-          navigate(url ? `/?connect=${url}` : '/?capture', { replace: true });
+          askLeave(() =>
+            navigate(url ? `/?connect=${url}` : '/?capture', { replace: true }),
+          );
         else navigate(url ? `/login?url=${url}` : '/login', { replace: true });
       }),
     [],

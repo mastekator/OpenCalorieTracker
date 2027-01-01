@@ -1723,7 +1723,11 @@ export function MealEditScreen({
   /** Resolves true once saved; false when invalid, already saving or failed (the screen shows why). */
   async function save() {
     if (saving.current || !valid) return false; // a second tap sends nothing (E-4.2)
-    if (meal && uploading) return false; // a saved entry would lose the photo being uploaded
+    // A saved entry would lose the photo being uploaded.
+    if (meal && uploading) {
+      toast({ text: t('capture.uploading') });
+      return false;
+    }
     saving.current = true;
     setStatus('saving');
     const at = date ? pastAt() : now();
