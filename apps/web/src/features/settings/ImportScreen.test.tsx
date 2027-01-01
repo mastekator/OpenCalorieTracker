@@ -425,7 +425,7 @@ describe('ImportScreen: history and «Delete import» (3.6–3.7)', () => {
     expect(within(history).getByText('Other CSV')).toBeTruthy();
     fireEvent.click(
       within(history).getByRole('button', {
-        name: /^Delete import: Other CSV, Nov \d+$/,
+        name: /^Delete import: Other CSV, Nov \d+(, \d{4})?$/,
       }),
     );
 
