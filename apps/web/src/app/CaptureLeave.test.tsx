@@ -303,8 +303,7 @@ describe('a photo over an unsaved recipe (OCT-1575)', () => {
   });
 
   it('a draft: saved once, a second Save updates the same recipe', async () => {
-    const { id: _id, updatedAt: _at, ...draft } = PILAF;
-    const onSave = await recipe({ draft });
+    const onSave = await recipe({ draft: PILAF });
     fireEvent.click(button('Camera'));
     await answer('Save and leave');
     await screen.findByText('Take photo');
