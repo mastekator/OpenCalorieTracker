@@ -37,7 +37,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { AiConsentProvider } from '../ai/AiConsent';
 import { localToday } from '../diary/day';
 import { UNDO_MS, UndoDeleteProvider } from '../diary/undoDelete';
-import { PILAF_READY } from '../kitchen/fixtures';
+import { PILAF, PILAF_READY } from '../kitchen/fixtures';
 import type { RecipeEditorState } from '../kitchen/RecipeEditor';
 import {
   MealEditExisting,
@@ -3787,6 +3787,46 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
       expect(isDirty()).toBe(false);
       expect(sent.at(-1)!.body).toMatchObject({ mealType: 'lunch' });
+    });
+
+    it('«From cooked» switched on, then split offline: the whole portion leaves the pot once (OCT-1565)', async () => {
+      const meal = dinner();
+      const { readyDishId, ...pilaf } = meal.items[1]!;
+      const pot = {
+        ...PILAF_READY,
+        cookedAt: new Date(`${yesterday}T08:00`).toISOString(),
+      };
+      await setup(
+        { ...meal, items: [meal.items[0]!, pilaf] },
+        {
+          offline: true,
+          sync: (since) =>
+            since === '0'
+              ? {
+                  recipes: [{ ...PILAF, id: pot.recipeId! }],
+                  readyDishes: [pot],
+                }
+              : {},
+        },
+      );
+      const toggle = await screen.findByRole('switch', {
+        name: /^From cooked, yesterday: Pilaf$/,
+      });
+      fireEvent.click(toggle);
+      fireEvent.click(button('Split'));
+      await keep();
+      const half = await stored();
+      expect(half.items[1]).toMatchObject({
+        grams: 150,
+        givenG: 150,
+        readyDishId,
+      });
+      expect(readyLeftG(pot, half.items)).toBe(pot.poolG - 300);
+      await waitFor(() =>
+        expect(
+          document.querySelector('.ready-switch__notes')!.textContent,
+        ).toMatch(/^Uses 300\sg, including what you gave away\. .*1,800\sg\.$/),
+      );
     });
 
     describe('«Same as last time» (OCT-1356)', () => {

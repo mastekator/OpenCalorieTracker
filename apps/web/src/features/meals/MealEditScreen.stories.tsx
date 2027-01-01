@@ -657,6 +657,39 @@ export const FromCookedRussianDark: Story = {
   args: fromCooked,
   globals: { locale: 'ru', ...dark },
 };
+/** OCT-1565: switched off, a part given away; 320 px with a name of 80 letters and a word of 40. */
+const fromCookedLong = {
+  ...fromCooked,
+  meal: {
+    ...fromCooked.meal,
+    // After the pilaf was cooked, or there is nothing to switch on.
+    localDate: '2026-11-15',
+    items: [
+      {
+        ...fromCooked.meal.items[0]!,
+        name: 'Chicken pilaf with barberries, chickpeas, sweet carrots and whole garlic, homema',
+        givenG: 175,
+      },
+      {
+        ...fromCooked.meal.items[0]!,
+        name: 'Featherstonehaughcholmondeleywolfeschleg',
+        readyDishId: undefined,
+      },
+    ],
+  },
+} satisfies Partial<Props>;
+export const FromCookedNarrow: Story = {
+  args: fromCookedLong,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const FromCookedNarrowDark: Story = {
+  args: fromCookedLong,
+  globals: { viewport: { value: 'phone320' }, ...dark },
+};
+/** OCT-1565: the recipe is gone — no numbers to switch to, so the badge and the note stay. */
+export const FromCookedNoRecipe: Story = {
+  args: { ...fromCooked, recipes: [] },
+};
 /** OCT-160 3.6: «⋯» of a saved meal → «Save as recipe». */
 const existingMenu: Story = {
   args: existing,
@@ -984,6 +1017,24 @@ const recipeAnswered: Story = {
 };
 export const RecipeAnswered: Story = recipeAnswered;
 export const RecipeAnsweredDark: Story = { ...recipeAnswered, globals: dark };
+/** OCT-1565: the cheesecake was cooked — the portion is taken from it, the switch is under the question. */
+const recipeFromCooked: Story = {
+  ...recipeAnswered,
+  args: {
+    ...recipeQuestion,
+    ready: [
+      {
+        ...READY_LEFT[1]!,
+        dish: { ...READY_LEFT[1]!.dish, recipeId: CHEESECAKE.id },
+      },
+    ],
+  },
+};
+export const RecipeFromCooked: Story = recipeFromCooked;
+export const RecipeFromCookedDark: Story = {
+  ...recipeFromCooked,
+  globals: dark,
+};
 const k7 = QUESTION_CASES.k7;
 const [mine, regular] = k7.questions[0]!.options;
 export const RecipeAnsweredRu: Story = {

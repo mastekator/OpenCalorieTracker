@@ -8,6 +8,7 @@ import {
   edibleGrams,
   findOwnDrink,
   flOzToMl,
+  fromPer100,
   illustrationIdSchema,
   nameKey,
   normalizeParts,
@@ -33,7 +34,9 @@ import {
   type MealItemInput,
   type QuickItemInput,
   type MergedDish,
+  type Nutrients,
   type Product,
+  type ReadyDish,
   type Recipe,
   type RecognizedDish,
   type RefineDishIn,
@@ -125,6 +128,8 @@ export type Row = {
   recipeId?: number;
   /** The ready dish a recipe portion was taken from (ADR-0047 §4): its leftovers count it. */
   readyDishId?: number;
+  /** The ready dish it was switched off from: switched on again, it is the same one. */
+  readyOff?: number;
   /** Grams of the dish given away by splits (ADR-0073 §2), sent back as they came. */
   givenG?: number;
   /** The food database product of a `food` dish (ADR-0042 §5). */
@@ -846,6 +851,37 @@ export const previousRows = (prev: PreviousWhole, partOf: Row['partOf']) =>
     };
   });
 
+/** `row` with the numbers of `per` at its weight; the name, the weight and what was given away stay. */
+const withNumbers = (
+  row: Row,
+  { kcal, proteinG, fatG, carbsG, micros }: Nutrients,
+): Row => ({
+  ...row,
+  original: {
+    ...row.original,
+    grams: row.shown,
+    kcal,
+    proteinG,
+    fatG,
+    carbsG,
+    micros,
+  },
+});
+
+/** A recipe portion taken from the cooked `dish`: its numbers, as in PortionSheet (ADR-0095 §2). */
+export const takeReady = (row: Row, dish: ReadyDish): Row => ({
+  ...withNumbers(row, fromPer100(dish.per100, row.shown)),
+  readyDishId: dish.id,
+  readyOff: undefined,
+});
+
+/** The same portion by the recipe, not from cooked (ADR-0095 §3). */
+export const leaveReady = (row: Row, recipe: Recipe): Row => ({
+  ...withNumbers(row, recipePortion(recipe, row.shown)),
+  readyDishId: undefined,
+  readyOff: row.readyDishId,
+});
+
 type Option = Question['options'][number];
 
 /** The AI's own dish, as it was before any option; another source's exact micros are not its estimate. */
@@ -889,13 +925,15 @@ function optionWeight(row: Row, o: Option): { grams: number; kept: boolean } {
  * (ADR-0020 §4). A weight set by hand stays and the option's numbers follow it; one that came
  * from the whole dish gives way when the options are about the weight (E-5).
  * A recipe option (`recipeId`, ADR-0035 §6) makes the dish a portion of `recipe` at the
- * photo's weight or the user's own; the option's own numbers are unused.
+ * photo's weight or the user's own; the option's own numbers are unused. `link` takes that
+ * portion from a ready dish when there is one (ADR-0095 §1).
  */
 export function answer(
   rows: Row[],
   id: string,
   option: number,
   recipe?: Recipe,
+  link: (row: Row) => Row = (row) => row,
 ): Applied {
   const marks: Applied['marks'] = {};
   const next = rows.map((row) => {
@@ -920,7 +958,7 @@ export function answer(
         recipePortion(recipe, g);
       // «was 480 kcal», not the old name: the «recipe» badge already tells what it is (OCT-352 3.2).
       marks[row.id] = { ...changedMark(row), name };
-      return {
+      return link({
         ...row,
         ...common,
         original: {
@@ -935,11 +973,12 @@ export function answer(
         ...(g !== row.shown && { grams: inRange(g) ? g : null, shown: g }),
         source: 'recipe' as const,
         recipeId: recipe.id,
+        readyDishId: undefined,
         drinkId: undefined,
         edible: undefined,
         // As «Use the recipe»: a weight edit recalculates from the recipe.
         fixed: [],
-      };
+      });
     }
     const { name, grams, kcal, proteinG, fatG, carbsG } = o;
     const e = o.edible;
@@ -970,6 +1009,7 @@ export function answer(
       },
       source: 'ai' as const,
       recipeId: undefined,
+      readyDishId: undefined,
       // An answer about the volume alone keeps the link; next to an own drink it means «from the photo».
       drinkId:
         o.drinkId ??

@@ -51,6 +51,9 @@ import {
   nameKey,
   per100,
   recipePortion,
+  round1,
+  pickReady,
+  readyLeftG,
   relatedSplits,
   type Drink,
   type DrinkInput,
@@ -158,6 +161,7 @@ import { NavBar } from '../../ui/NavBar/NavBar';
 import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { QuickKcalSheet } from '../../ui/QuickKcalSheet/QuickKcalSheet';
+import { ReadySwitch } from '../../ui/ReadySwitch/ReadySwitch';
 import { RecipeHint } from '../../ui/RecipeHint/RecipeHint';
 import { RefineBar } from '../../ui/RefineBar/RefineBar';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -214,6 +218,8 @@ import {
   toRequest,
   quickRow,
   toRow,
+  takeReady,
+  leaveReady,
   toRows,
   aiPackAmount,
   aiPackProduct,
@@ -466,6 +472,8 @@ type Props = {
   history?: (q: string) => Promise<HistoryDish[]>;
   /** «Cooked at home» first in the manual sheet's search (OCT-629 §2). */
   ready?: ReadyLeft[];
+  /** The same without the portions of the saved meal being edited; none: `ready` (ADR-0095). */
+  pots?: ReadyLeft[];
   /** PATCH /api/ready-dishes/:id: «Change» and «Throw out» from that group. */
   onSaveReady?: (
     id: number,
@@ -538,6 +546,7 @@ export function MealEditScreen({
   off,
   history,
   ready,
+  pots = ready ?? [],
   onSaveReady,
   fridge,
   onSaveDrink,
@@ -976,6 +985,63 @@ export function MealEditScreen({
     if (meal && dirty) dismissToast(splitToastKey(meal.clientId));
   }, [dirty]);
 
+  /** A drink entry has no link to a ready dish. */
+  const takesReady = (r: Row) => r.source === 'recipe' && !isDrink(r);
+  /** What is left for the row: without it, `own` and the saved meal, but minus the other rows here. */
+  const potsFor = (row: Row, own: string[] = []) => {
+    const others = rows
+      .filter((r) => takesReady(r) && r.id !== row.id && !own.includes(r.id))
+      .map(({ readyDishId, shown, givenG }) => ({
+        readyDishId,
+        grams: shown,
+        givenG,
+      }));
+    return pots.map((p) => ({
+      ...p,
+      leftG: readyLeftG({ id: p.dish.id, poolG: p.leftG }, others),
+    }));
+  };
+  const pickPot = (row: Row, left: ReadyLeft[]) =>
+    pickReady(left, {
+      recipeId: row.recipeId!,
+      grams: row.shown + (row.givenG ?? 0),
+      // Noon of the day it is saved on.
+      at: new Date(
+        `${
+          meal
+            ? changed.when
+              ? when.slice(0, 10)
+              : meal.localDate
+            : (date ?? entryDay(opened, offsetAt(opened), day))
+        }T12:00`,
+      ),
+      person: fridge,
+    });
+  /** A new portion of the user's recipe comes from a ready dish when there is one (ADR-0095 §1). */
+  const link = (row: Row, own?: string[]) => {
+    if (!takesReady(row) || !recipes.some((r) => r.id === row.recipeId))
+      return row;
+    const pot = pickPot(row, potsFor(row, own));
+    return pot ? takeReady(row, pot.dish) : row;
+  };
+  /** The «From cooked» switch of a row; none without the recipe to go back to or a dish to take from. */
+  const switchOf = (row: Row) => {
+    const recipe =
+      takesReady(row) && recipes.find((r) => r.id === row.recipeId);
+    if (!recipe) return null;
+    const left = potsFor(row);
+    const on = row.readyDishId !== undefined;
+    const pot = on
+      ? left.find((p) => p.dish.id === row.readyDishId)
+      : (left.find(
+          (p) =>
+            p.dish.id === row.readyOff &&
+            p.dish.recipeId === row.recipeId &&
+            p.leftG > 0,
+        ) ?? pickPot(row, left));
+    return pot ? { recipe, on, pot } : null;
+  };
+
   /** A typed weight puts a product dish into «Grams» (AC-3.6). */
   const setGrams = (index: number, grams: number | null, amount?: Amount) => {
     setApplied(null);
@@ -1156,7 +1222,7 @@ export function MealEditScreen({
       setRows((rs) =>
         rs.map((r) =>
           r.id === id
-            ? {
+            ? link({
                 ...toRow(
                   {
                     name,
@@ -1175,9 +1241,10 @@ export function MealEditScreen({
                 recipeId: swap.recipeId,
                 foodId: swap.foodId,
                 ...dishFields(rs, r.partOf?.id),
+                givenG: r.givenG,
                 byHand: grams !== r.grams || r.byHand,
                 before: r.before ?? r,
-              }
+              })
             : r,
         ),
       );
@@ -1383,6 +1450,8 @@ export function MealEditScreen({
                 ...(micros && { micros }),
               },
               source: 'history',
+              recipeId: undefined,
+              readyDishId: undefined,
               edible: undefined,
               grams,
               shown: grams,
@@ -1403,33 +1472,32 @@ export function MealEditScreen({
       recipe,
       row.shown,
     );
-    focusRow.current = row.id;
+    const next = link({
+      ...row,
+      original: {
+        name: row.original.name,
+        grams: row.shown,
+        kcal,
+        proteinG,
+        fatG,
+        carbsG,
+        ...(micros && { micros }),
+      },
+      source: 'recipe',
+      recipeId: recipe.id,
+      readyDishId: undefined,
+      drinkId: undefined,
+      edible: undefined,
+      fixed: [],
+      recipe: undefined,
+      question: undefined,
+    });
+    // The button goes: focus to what it turned on, else to the dish.
+    if (next.readyDishId)
+      setFocusOn({ selector: `[data-row="${row.id}"] .ready-switch .switch` });
+    else focusRow.current = row.id;
     setApplied(null);
-    setRows((rs) =>
-      rs.map((r) =>
-        r.id === row.id
-          ? {
-              ...r,
-              original: {
-                name: r.original.name,
-                grams: row.shown,
-                kcal,
-                proteinG,
-                fatG,
-                carbsG,
-                ...(micros && { micros }),
-              },
-              source: 'recipe',
-              recipeId: recipe.id,
-              drinkId: undefined,
-              edible: undefined,
-              fixed: [],
-              recipe: undefined,
-              question: undefined,
-            }
-          : r,
-      ),
-    );
+    setRows((rs) => rs.map((r) => (r.id === row.id ? next : r)));
     undoToast(row, 'edit.recipe.applied');
   };
 
@@ -1538,7 +1606,7 @@ export function MealEditScreen({
     answeredRow.current = row.id;
     answeredDish.current = false;
     const recipe = shown.options[option]!.recipe;
-    const next = answer(rows, row.id, shown.at[option]!, recipe);
+    const next = answer(rows, row.id, shown.at[option]!, recipe, link);
     setRows(next.rows);
     setApplied({ ...next, answered: true, byRecipe: !!recipe });
   };
@@ -1552,6 +1620,8 @@ export function MealEditScreen({
     if (recipe) {
       const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
         recipePortion(recipe, weightOf(g).now);
+      const parts = g.at.map((i) => rows[i]!);
+      const givenG = round1(parts.reduce((s, r) => s + (r.givenG ?? 0), 0));
       const row: Row = {
         ...toRow(
           {
@@ -1566,8 +1636,18 @@ export function MealEditScreen({
           'recipe',
         ),
         recipeId: recipe.id,
+        ...(givenG && { givenG }),
       };
-      return replaceDish(g, [row], t('edit.recipe.applied'));
+      return replaceDish(
+        g,
+        [
+          link(
+            row,
+            parts.map((r) => r.id),
+          ),
+        ],
+        t('edit.recipe.applied'),
+      );
     }
     refine.remember({ rows, recalced, rescanned });
     answeredRow.current = rows[g.at[0]!]!.id;
@@ -2283,11 +2363,13 @@ export function MealEditScreen({
     const row = rows[i]!;
     const item = items[i]!;
     const share = shareOf(row);
+    const fromReady = switchOf(row);
     return (
       <li key={row.id} data-row={row.id}>
         <DishRow
           dish={{
             ...item,
+            readySwitch: !!fromReady,
             grams: row.grams,
             ...(item.source !== 'quick' && {
               confidence: item.confidence,
@@ -2331,7 +2413,7 @@ export function MealEditScreen({
               : undefined
           }
         >
-          {row.readyDishId != null && (
+          {!fromReady && row.readyDishId != null && (
             <ReadyNote
               left={ready?.find((r) => r.dish.id === row.readyDishId)}
               grams={row.original.grams}
@@ -2359,6 +2441,37 @@ export function MealEditScreen({
               app={shown[i].app}
               onOther={() => other(row.original.name)}
               otherOff={otherOff}
+            />
+          )}
+          {fromReady && (
+            <ReadySwitch
+              ready={fromReady.pot}
+              on={fromReady.on}
+              name={row.original.name}
+              grams={row.shown}
+              givenG={row.givenG}
+              saved={meal?.items.some(
+                (i) =>
+                  i.readyDishId === row.readyDishId &&
+                  i.name === row.original.name &&
+                  i.grams === row.shown &&
+                  (i.givenG ?? 0) === (row.givenG ?? 0),
+              )}
+              unit={row.original.unit}
+              units={units}
+              now={opened}
+              onChange={(on) => {
+                setApplied(null);
+                setRows((rs) =>
+                  rs.map((r) =>
+                    r.id !== row.id
+                      ? r
+                      : on
+                        ? takeReady(r, fromReady.pot.dish)
+                        : leaveReady(r, fromReady.recipe),
+                  ),
+                );
+              }}
             />
           )}
         </DishRow>
@@ -3527,7 +3640,10 @@ function SaveDrinkSheet({
   );
 }
 
-/** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
+/**
+ * Under a dish from cooked whose recipe is gone, so there is nothing to switch to: what is left and
+ * what an edit or delete does (OCT-629 3.5); gone leftovers: nothing.
+ */
 function ReadyNote({
   left,
   grams,
@@ -3811,6 +3927,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
     [db],
   );
   const ready = useReadyDishes();
+  const pots = useReadyDishes(undefined, clientId);
   const { person } = useChosenFridge();
   const settings = useSettings();
   const choices = useIllustrationChoices();
@@ -3856,6 +3973,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         off={settings?.offEnabled ? searchOff : undefined}
         history={findHistory}
         ready={ready}
+        pots={pots}
         fridge={person}
         onSaveReady={(id, patch, from) => saveReadyDish(db, patch, id, from)}
         refused={refused}

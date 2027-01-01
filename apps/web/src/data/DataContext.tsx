@@ -1011,8 +1011,14 @@ export type ReadyLeft = {
  * Visible leftovers in every fridge open to the user (ADR-0047 §5), oldest cooked first;
  * `recipeId` narrows to one recipe. Counted from local meals, unsent ones included, so logging
  * offline subtracts at once; the portions of others are out of `poolG` already (ADR-0075 §5).
+ * `without`: the client id of a meal being edited — its portions are not counted, and the dishes
+ * it finished are in the list (OCT-1565).
  */
-async function readyLeft(db: Db, recipeId?: number): Promise<ReadyLeft[]> {
+async function readyLeft(
+  db: Db,
+  recipeId?: number,
+  without?: string,
+): Promise<ReadyLeft[]> {
   const people = ((await db.get('kv', 'people')) ?? []) as Person[];
   const names = new Map(people.map((p) => [p.id, p.name]));
   const mine = { shared: people.some((p) => p.shares.fridge) };
@@ -1030,8 +1036,13 @@ async function readyLeft(db: Db, recipeId?: number): Promise<ReadyLeft[]> {
   const meals = (await db.getAll('meals')).sort((a, b) =>
     a.eatenAt.localeCompare(b.eatenAt),
   );
-  const items = meals.flatMap((m) =>
-    m.items.filter((i) => i.readyDishId != null),
+  const portions = (ms: Meal[]) =>
+    ms.flatMap((m) => m.items.filter((i) => i.readyDishId != null));
+  const items = portions(meals.filter((m) => m.clientId !== without));
+  const own = new Set(
+    portions(meals.filter((m) => m.clientId === without)).map(
+      (i) => i.readyDishId,
+    ),
   );
   // Eaten order, so the last one set wins: a dish without servings starts from it.
   const last = new Map(items.map((i) => [i.readyDishId!, i.grams]));
@@ -1045,13 +1056,19 @@ async function readyLeft(db: Db, recipeId?: number): Promise<ReadyLeft[]> {
           ? names.get(r.dish.addedBy)
           : undefined,
     }))
-    .filter(({ dish, leftG }) => readyVisible(dish, leftG))
+    .filter(
+      ({ dish, leftG }) =>
+        readyVisible(dish, leftG) ||
+        (own.has(dish.id) && dish.discardedAt === null),
+    )
     .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
 }
 
 /** `readyLeft` of all fridges; for the chosen one only — useChosenReady. */
-export const useReadyDishes = (recipeId?: number) =>
-  useLocal(`readyDishes:${recipeId ?? ''}`, (db) => readyLeft(db, recipeId));
+export const useReadyDishes = (recipeId?: number, without?: string) =>
+  useLocal(`readyDishes:${recipeId ?? ''}:${without ?? ''}`, (db) =>
+    readyLeft(db, recipeId, without),
+  );
 
 /**
  * Grams of servings from ready dish `id` in queued meal creates, refused ones included

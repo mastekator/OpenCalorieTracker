@@ -55,6 +55,8 @@ export type DishRowDish = Nutrients & {
   illustration?: IllustrationId;
   /** A serving from cooked leftovers: «from cooked» instead of «recipe» (ADR-0047 §4). */
   readyDishId?: number | null;
+  /** «From cooked» is a switch under the row, so there is no badge for it. */
+  readySwitch?: boolean;
 };
 
 type Props = {
@@ -239,10 +241,12 @@ export function DishRow({
                 from === undefined
               ) && <MarkBadge kind={mark.kind} />}
             {dish.readyDishId != null ? (
-              <Badge>
-                <CookingPot aria-hidden="true" />
-                {t('ready.badge')}
-              </Badge>
+              !dish.readySwitch && (
+                <Badge>
+                  <CookingPot aria-hidden="true" />
+                  {t('ready.badge')}
+                </Badge>
+              )
             ) : dish.source === 'barcode' || dish.source === 'label' ? (
               <SourceBadge kind={dish.mine ? 'mine' : dish.source} />
             ) : (

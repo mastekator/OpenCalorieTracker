@@ -88,6 +88,37 @@ export function readyAgeDays(cookedAt: string, now: Date) {
   return Math.round((day(now) - day(new Date(cookedAt))) / 86_400_000);
 }
 
+/**
+ * The ready dish a recipe portion is taken from (ADR-0095 §2); none: nothing suitable. `list`: what
+ * is left without this portion; `at`: when it is eaten; `person`: whose fridge is chosen.
+ */
+export function pickReady<
+  T extends {
+    dish: Pick<ReadyDish, 'recipeId' | 'cookedAt' | 'discardedAt'>;
+    leftG: number;
+    person?: number;
+  },
+>(
+  list: readonly T[],
+  portion: { recipeId: number; grams: number; at: Date; person?: number },
+): T | undefined {
+  const fit = list
+    .filter(
+      ({ dish, leftG }) =>
+        dish.recipeId === portion.recipeId &&
+        readyVisible(dish, leftG) &&
+        // Not cooked yet on the day of an old entry.
+        readyAgeDays(dish.cookedAt, portion.at) >= 0,
+    )
+    .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
+  const chosen = fit.filter((r) => r.person === portion.person);
+  const from = chosen.length ? chosen : fit;
+  return (
+    from.find((r) => r.leftG >= portion.grams) ??
+    [...from].sort((a, b) => b.leftG - a.leftG)[0]
+  );
+}
+
 /** Grams a portion starts with: one serving, else the last portion from it, else 100 g. */
 export const readyPortionDefault = (
   dish: Pick<ReadyDish, 'servingG'>,

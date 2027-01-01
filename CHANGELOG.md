@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Your recipe picked while checking a photo is taken from the dish you cooked, when there is one: what is left goes down. «From cooked» under the dish shows how much is used and left, and turns it off; in saved entries it can be turned on
+- Half servings of cooked dishes are shown as «5.5», not rounded to «6»
 - Food search puts the usual food first: «eggs» starts with a chicken egg, not a duck one, «potato» with raw potatoes, «flour», «rice», «bread» and «corn» with the plain product
 - «Model comparison»: a model that passed nothing is no longer marked «best»
 - Android: Back in a window opened over a sheet closes only that window, so unsaved changes in the sheet stay
