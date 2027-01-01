@@ -100,12 +100,18 @@ export function pickReady<
   },
 >(
   list: readonly T[],
-  portion: { recipeId: number; grams: number; at: Date; person?: number },
+  /** `recipeId` 'any': the list is already the dishes to choose from (ADR-0096 §6). */
+  portion: {
+    recipeId: number | 'any';
+    grams: number;
+    at: Date;
+    person?: number;
+  },
 ): T | undefined {
   const fit = list
     .filter(
       ({ dish, leftG }) =>
-        dish.recipeId === portion.recipeId &&
+        (portion.recipeId === 'any' || dish.recipeId === portion.recipeId) &&
         readyVisible(dish, leftG) &&
         // Not cooked yet on the day of an old entry.
         readyAgeDays(dish.cookedAt, portion.at) >= 0,

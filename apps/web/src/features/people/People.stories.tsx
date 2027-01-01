@@ -545,6 +545,22 @@ export const Remove: Story = {
 };
 export const RemoveDark: Story = { ...Remove, ...dark };
 
+/** 320 px and 200 % text: words about the AI break only at a soft hyphen (OCT-1566). */
+const factsFit = (story: Story, open: Play): Story => ({
+  ...story,
+  decorators: [largestText],
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async (context) => {
+    await open(context);
+    const root = context.canvasElement.ownerDocument.body;
+    await within(root).findByText(/уйти в ИИ другого/);
+    const texts = root.querySelectorAll('.people-facts b, .people-facts__hint');
+    await expect([...texts].flatMap(brokenWords)).toEqual([]);
+    await expect(pastWindow(root, 'dialog[open] *')).toEqual([]);
+  },
+});
+export const OpenRecipesLargestTextRussian = factsFit(PersonSharing, turn);
+
 /** The fridge is shared both ways (OCT-1362). */
 const FRIDGES = [person(1, 'Sasha', true, true, 'both')];
 export const FridgeShared: Story = {
@@ -582,6 +598,12 @@ export const GotFridgeOffline: Story = {
   ...GotFridge,
   beforeEach: serve({ people: FRIDGES, offline: true }),
 };
+
+export const OpenFridgeLargestTextRussian = factsFit(PersonSharing, turnFridge);
+export const GotFridgeLargestTextRussian = factsFit(
+  FridgeShared,
+  openGotFridge,
+);
 
 /** The numbers come with the sync: 1000 items take over a second on a slow CI machine. */
 const counted: Play = async ({ canvasElement }) => {

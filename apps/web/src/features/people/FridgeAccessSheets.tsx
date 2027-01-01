@@ -124,6 +124,8 @@ export function GotFridgeSheet({
               t('people.fridge_got_left_hint'),
               true,
             ],
+            // Their cooked dishes are named to the owner's AI too (ADR-0096 §1).
+            [<Sparkle />, t('people.fridge_ai'), t('people.fridge_ai_hint')],
           ]}
         />
       </div>

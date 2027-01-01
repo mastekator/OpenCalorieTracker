@@ -1188,13 +1188,16 @@ export const en = {
     recipes_use_hint: 'Your recipe can’t be changed or deleted',
     recipes_hide: 'You can hide any recipe',
     recipes_hide_hint: 'In the recipe menu: “Hide from others”',
+    recipes_ai: 'Recipe and ingredient names may go to the other person’s AI',
+    recipes_ai_hint:
+      'Recipe names when they log food from a photo, ingredient names when they check a recipe against dietary restrictions. Your name, photos, steps and amounts are not sent.',
     recipes_open_ok: 'Open recipes',
     checks: 'Dietary restriction checks',
     checks_none: 'Not allowed',
     checks_title: 'Allow recipe checks?',
     checks_fact: 'Ingredient names may go to the other person’s AI',
     checks_fact_hint:
-      'If they check a recipe against dietary restrictions. Your name, the recipe name, photos, steps and amounts are not sent.',
+      'Only when they check a recipe against dietary restrictions. That check doesn’t send your name, the recipe name, photos, steps or amounts.',
     checks_same: 'Your recipes stay open as before',
     checks_same_hint: 'Without permission, they just can’t be checked',
     checks_off: 'Checks can’t be turned off separately',
@@ -1228,9 +1231,9 @@ export const en = {
     fridge_left: 'Leftovers can hint at how much you ate',
     fridge_left_hint:
       'We never show who logged what or when. Your diary stays private.',
-    fridge_ai: 'The list can be used for AI ideas',
+    fridge_ai: 'The list may go to the other person’s AI',
     fridge_ai_hint:
-      'Names and amounts go to the AI provider the other person has set up',
+      'For meal ideas: item names and amounts. When they log food from a photo: names of cooked dishes. Your name is not sent.',
     fridge_open_ok: 'Share the fridge',
     fridge_got: 'You run this fridge together',
     fridge_got_hint: 'Your own list stays separate',
@@ -3426,17 +3429,17 @@ export const en = {
       what: 'What’s sent',
       route_server: 'Through your server',
       what_dishes:
-        'Food photo; if you have them, names of your recipes and drinks, and dietary restrictions',
+        'Food photo; if you have them, names of recipes and cooked dishes (yours and those shared with you), names of your drinks, and dietary restrictions',
       what_dishes_sub: 'No location or camera data',
       what_photo: 'Your photo',
       what_photo_sub: 'No location or camera data',
       what_agent: 'Your answers in the goal chat',
       what_agent_sub: 'Age, height, weight, activity, goal',
       what_refine:
-        'Food photo, the dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
+        'Food photo, the dishes of the meal and your notes; if you have them, names of recipes and cooked dishes (yours and those shared with you), names of your drinks, and dietary restrictions',
       what_refine_sub: 'No location or camera data',
       what_refine_text:
-        'The dishes of the meal and your notes; if you have them, names of your recipes and drinks, and dietary restrictions',
+        'The dishes of the meal and your notes; if you have them, names of recipes and cooked dishes (yours and those shared with you), names of your drinks, and dietary restrictions',
       what_refine_text_sub: 'No photos',
       what_paste: 'The recipe text you pasted',
       what_paste_sub: 'No photos',

@@ -50,7 +50,7 @@ export const RussianDark: Story = { globals: { locale: 'ru', theme: 'dark' } };
 /** OCT-1200: «New» on the versions released after the mark read at launch. */
 export const NewTags: Story = {
   // Two versions newer than the last look, whatever the newest release is.
-  args: { seen: ENTRIES[2]!.version },
+  args: { entries: ENTRIES, seen: ENTRIES[2]!.version },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('.badge--new').length).toBe(2),

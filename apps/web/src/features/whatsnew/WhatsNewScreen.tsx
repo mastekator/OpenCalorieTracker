@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import type { WhatsNewEntry } from './entries';
-import { isNewSince, markWhatsNewSeen, whatsNewSeen } from './seen';
+import {
+  compareVersions,
+  isNewSince,
+  markWhatsNewSeen,
+  whatsNewSeen,
+} from './seen';
 import './whatsnew.css';
 
 export const WHATS_NEW_PATH = '/settings/about/whats-new';
@@ -22,7 +27,15 @@ export function WhatsNewScreen({
   useEffect(() => markWhatsNewSeen(), []);
   useEffect(() => {
     // Its own chunk: the texts load only on this screen and are precached like other chunks.
-    if (!entries) void import('./entries').then((m) => setList(m.ENTRIES));
+    if (!entries)
+      void import('./entries').then((m) =>
+        // An entry may be written before its release.
+        setList(
+          m.ENTRIES.filter(
+            (e) => compareVersions(e.version, __APP_VERSION__) <= 0,
+          ),
+        ),
+      );
   }, [entries]);
   if (!list) return null;
   const date = new Intl.DateTimeFormat(locale, {
