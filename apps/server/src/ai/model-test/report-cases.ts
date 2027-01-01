@@ -51,7 +51,7 @@ export async function readReportCases(): Promise<ReportCase[]> {
 }
 
 /** The version of the report cases, `test_set` of a report run: v2 answers (ADR-0059 §4) and the check-in explanations (ADR-0058 §6). */
-export const REPORT_CASES_SET = 7;
+export const REPORT_CASES_SET = 8;
 
 /**
  * One case the way periodReview sends it, but scored on the raw answer, before sanitizeReview:
