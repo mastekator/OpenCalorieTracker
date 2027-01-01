@@ -156,12 +156,19 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       }
       lookup={(code) => lookupProduct(db, code)}
       onSave={(input, base) =>
-        saveRecipe(db, input, base).catch((err: unknown) => {
-          // The form holds an older version: back to the fresh card.
-          if (isRecipeChanged(err))
-            navigate(`/kitchen/${id}`, { replace: true });
-          throw err;
-        })
+        saveRecipe(db, input, base).then(
+          (saved) => {
+            // The draft is a recipe now: «Back» must not bring it as a new one again.
+            if (!base) history.replaceState(null, '');
+            return saved;
+          },
+          (err: unknown) => {
+            // The form holds an older version: back to the fresh card.
+            if (isRecipeChanged(err))
+              navigate(`/kitchen/${base!.id}`, { replace: true });
+            throw err;
+          },
+        )
       }
       onSaved={(r) => navigate(`/kitchen/${r.id}`, { replace: true })}
     />
@@ -450,9 +457,9 @@ export function RecipeEditor({
         },
     servingG: byIngredients ? null : typedServing,
   });
-  const [initial] = useState(() => JSON.stringify(input()));
+  const [initial, setInitial] = useState(() => JSON.stringify(input()));
   // A draft from elsewhere is unsaved work from the start (as new dishes, OCT-16 4.7).
-  const dirty = (!recipe && !!draft) || JSON.stringify(input()) !== initial;
+  const dirty = (!opened && !!draft) || JSON.stringify(input()) !== initial;
 
   const errors = {
     name: !name.trim() ? t('editor.name_err') : undefined,
@@ -546,7 +553,12 @@ export function RecipeEditor({
 
   /** Resolves true once saved; invalid fields are marked and the first one focused. */
   async function save(leave: boolean) {
-    if (saveLock.current || uploading || !online) return false;
+    if (saveLock.current) return false;
+    // «Save» is disabled then: only «Save and leave» gets here and has to say why it stays.
+    if (uploading || !online) {
+      toast({ text: t(online ? 'capture.uploading' : 'editor.save_offline') });
+      return false;
+    }
     if (!byIngredients) {
       if (errors.name || !parsed?.success) {
         flushSync(() => setTouched({ name: true, per100: true }));
@@ -591,8 +603,11 @@ export function RecipeEditor({
     saveLock.current = true;
     setSaving(true);
     try {
-      const saved = await onSave(input(), opened);
+      const sent = input();
+      const saved = await onSave(sent, opened);
       setOpened(saved);
+      // What was sent, not what the fields hold by now: an edit made meanwhile is still unsaved.
+      setInitial(JSON.stringify(sent));
       if (leave) onSaved(saved);
       return true;
     } catch (err) {

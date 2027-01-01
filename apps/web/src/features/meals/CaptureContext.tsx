@@ -13,6 +13,7 @@ import {
 import { useLocation, useSearch } from 'wouter';
 import { z } from 'zod';
 import { api, ApiError } from '../../api/client';
+import { askLeave, passLeave } from '../../app/LeaveGuard';
 import { useUserId } from '../../app/SessionContext';
 import { readConsents } from '../../data/aiConsents';
 import { readDeviceAi, useDeviceAi } from '../../data/deviceAi';
@@ -194,7 +195,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       const url = URL.createObjectURL(file);
       // The screen opens before the slow part (decoding, re-encoding, upload), so it shows that work.
       flushSync(() => setPending({ url, status: 'uploading' }));
-      navigate(flowPath(), { replace: inFlow });
+      // Whoever starts a photo has asked about unsaved edits already.
+      passLeave(() => navigate(flowPath(), { replace: inFlow }));
       let blob: Blob;
       try {
         blob = await prepareImage(file);
@@ -230,6 +232,23 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const startRef = useRef(start);
   startRef.current = start;
 
+  // «Don't save» was the answer for the photo being taken: its screen stays unsaved until it closes.
+  const discarded = useRef(false);
+  /** Every way to a camera or a picker: asks about unsaved edits before it opens, not after the shot. */
+  const enter = (day: string | null, open: () => void) =>
+    askLeave((answer) => {
+      date.current = day;
+      discarded.current = answer === 'discarded';
+      // A browser opens a picker only from a tap, and the save has outlived it: one more in the menu.
+      if (answer === 'saved' && !NATIVE && !DEMO) setMenu(true);
+      else open();
+    });
+  /** A taken or chosen photo; asks only about edits made since `enter` (an upload that ended, say). */
+  const arrive = (file: Blob) => {
+    if (discarded.current) void start(file);
+    else askLeave(() => void startRef.current(file));
+  };
+
   /**
    * AI off on this device: plain manual entry (no recalc offer). Offline without a consent to the
    * current provider in the local copy: manual entry saying «No connection», offering «Recalculate»
@@ -257,7 +276,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const fromApp = (source: 'camera' | 'gallery') =>
     nativePhoto(source).then(
       (photo) => {
-        if (photo) void start(photo);
+        if (photo) arrive(photo);
       },
       (err: unknown) =>
         err instanceof PhotoAccessDenied
@@ -283,6 +302,9 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!linked) return;
     navigate('/', { replace: true });
+    // DeepLinks and the reminders have asked.
+    date.current = null;
+    discarded.current = false;
     camera();
   }, [linked]);
   const startSample = async (id: SampleId) => {
@@ -291,7 +313,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch(demoPhotoUrl(`sample:${sample.file}`));
       if (!res.ok) throw new Error(String(res.status));
-      void start(
+      arrive(
         new File([await res.blob()], sampleFileName(id), {
           type: 'image/jpeg',
         }),
@@ -305,13 +327,20 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const onPicked = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ''; // so the same file can be chosen again
-    if (file) void start(file); // closing the picker without a file does nothing (AC-1.6)
+    if (file) arrive(file); // closing the picker without a file does nothing (AC-1.6)
   };
 
   // Desktop E.1: drop anywhere in the window, ⌘/Ctrl+V.
   useEffect(() => {
     // Counted, as dragenter / dragleave fire on every nested element.
     let depth = 0;
+    const dropped = (file: File) => {
+      const day = flowDate();
+      askLeave(() => {
+        date.current = day;
+        void startRef.current(file);
+      });
+    };
     const enter = (event: DragEvent) => {
       if (!hasFiles(event)) return;
       event.preventDefault();
@@ -332,9 +361,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       setDragging(false);
       // Not an image → prepareImage fails → dialog 3.8.
       const file = event.dataTransfer?.files[0];
-      if (!file) return;
-      date.current = flowDate();
-      void startRef.current(file);
+      if (file) dropped(file);
     };
     const paste = (event: ClipboardEvent) => {
       const file = Array.from(event.clipboardData?.files ?? []).find((f) =>
@@ -342,8 +369,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       );
       if (!file) return; // text paste into fields stays as is
       event.preventDefault();
-      date.current = flowDate();
-      void startRef.current(file);
+      dropped(file);
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragleave', leave);
@@ -369,14 +395,14 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   };
   const closeDialogThenPick = () => {
     setDialog(null);
-    pick();
+    enter(date.current, pick);
   };
 
   return (
     <CaptureContext
       value={{
-        camera: today(camera),
-        pick: today(pick),
+        camera: () => enter(flowDate(), camera),
+        pick: () => enter(flowDate(), pick),
         manual: today(manual),
         menu: today(() => setMenu(true)),
         addTo: (day) => {
@@ -408,8 +434,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       <CaptureMenu
         open={menu}
         onClose={() => setMenu(false)}
-        onPhoto={closeMenuThen(camera)}
-        onGallery={closeMenuThen(pick)}
+        onPhoto={closeMenuThen(() => enter(date.current, camera))}
+        onGallery={closeMenuThen(() => enter(date.current, pick))}
         onManual={closeMenuThen(manual)}
         aiOff={!deviceAi}
       />
