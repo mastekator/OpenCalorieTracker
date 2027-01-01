@@ -120,7 +120,7 @@ const period = z
 const id = z.number().int().positive();
 
 /** kcal whole, macros to 0.1 g; micros left out to keep answers short. */
-const nutrients = (n: Nutrients) => ({
+export const nutrients = (n: Nutrients) => ({
   kcal: Math.round(n.kcal),
   proteinG: round1(n.proteinG),
   fatG: round1(n.fatG),
@@ -223,7 +223,7 @@ const dayModules = (
         name: e.name ?? e.drinkKey,
         volume: volume(e.ml),
         countsWater: e.countsWater,
-        kcal: Math.round(e.kcal),
+        ...nutrients(e),
       })),
     };
   }
@@ -364,7 +364,7 @@ export const mcpRecipe = (db: Database, userId: number, id: number) => {
 export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
   get_day: {
     description:
-      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks with `id` and `rev`, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed; `doseIds` — the day's marks), `micros` (total and daily reference per key, the unit in the key; null — no data; `estimated` — from a photo; `coverage` — kcal share with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
+      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks with `id`, `rev`, kcal and macros, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed; `doseIds` — the day's marks), `micros` (total and daily reference per key, the unit in the key; null — no data; `estimated` — from a photo; `coverage` — kcal share with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
     args: z.object({ date: date.optional() }),
     annotations: READ,
     run: (userId, { date }: { date?: string }, ctx: ToolCtx) => {

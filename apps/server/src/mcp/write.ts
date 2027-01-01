@@ -60,7 +60,13 @@ import {
 } from '../supplements/routes.js';
 import { putWeighing, syncProfileWeight } from '../weight/store.js';
 import { isOwnEntry, markMcpEdit, markMcpWrite, type McpKind } from './mark.js';
-import { mcpMeal, mcpRecipe, type Tool, type ToolCtx } from './read.js';
+import {
+  mcpMeal,
+  mcpRecipe,
+  nutrients,
+  type Tool,
+  type ToolCtx,
+} from './read.js';
 import { removePhoto } from '../photos/store.js';
 
 /** Adds an entry; a repeat with the same key is safe (ADR-0062 §1). */
@@ -420,7 +426,7 @@ export const drinkOut = (row: EntryRow, us: boolean) => {
     volume: us ? mlToFlOz(e.ml) : e.ml,
     unit: us ? 'fl oz' : 'ml',
     countsWater: e.countsWater,
-    kcal: Math.round(e.kcal),
+    ...nutrients(e),
   };
 };
 
