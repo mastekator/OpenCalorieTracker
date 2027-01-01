@@ -1,0 +1,3343 @@
+/* Generated from the shipped component CSS. Breakpoints are container queries here, so a frame behaves like a screen. */
+/* styles/base.css */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  /* iOS standalone (black-translucent) samples the root for the status bar; without it WebKit blurs the edge. */
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS home-screen app: a document shorter than the screen makes the window lose the status bar height (OCT-983). */
+@media (display-mode: standalone) {
+  html {
+    min-height: 100lvh;
+  }
+
+  /* With the keyboard over a sheet that extra height puts the caret below its field. */
+  html:has(dialog[open] :is(input, textarea):read-write:focus) {
+    min-height: 0;
+  }
+}
+
+body {
+  min-height: var(--app-height);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: var(--text-body-weight);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* A swipe on a modal or its backdrop must not chain to the page (body is also fixed, ui/useModalDialog). */
+dialog {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-selection);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A date or time reached with the keyboard: WebKit never matches :focus-visible on it, nor does Chromium
+   on its picker button. .picker-cover holds a transparent field over a text and shows the ring for it.
+   :where(): a field whose box shows focus itself turns the ring off. */
+:where([data-keyboard])
+  :where(
+    .picker-cover,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  ):where(:focus-within) {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Keyboard focus stops between the top and bottom bars (OCT-1387). Not inside the bars, where the page
+   would jump, nor in what scrolls by itself. :where(): a screen's own scroll-margin wins. */
+:where(
+  :focus-visible:not(
+    [data-pointer-focus],
+    dialog *,
+    .navbar *,
+    .offline-bar *,
+    .tabbar *,
+    .sidebar *,
+    .save-bar *,
+    .report-bar *,
+    .cook__bar *,
+    .consent__foot *,
+    .meal-edit__body *,
+    .meal-edit__footer *,
+    .toast *,
+    .award-toast *,
+    :is(input, textarea):read-write,
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+  )
+) {
+  scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+}
+
+/* Fields. Not on touch screens, where this would change the scroll with the on-screen keyboard. */
+@media (pointer: fine) {
+  /* WebKit scrolls to the caret and ignores the field's margin, so there is extra room for the field
+     around it. Chromium does the same with the parts of a date or time. */
+  html:has(
+    :is(
+      :is(input, textarea):read-write,
+      input:is([type='date'], [type='datetime-local'], [type='time'])
+    ):focus-visible
+  ) {
+    scroll-padding-block: calc(var(--under-navbar) + var(--space-2))
+      calc(var(--above-bottom-bars) + var(--space-4));
+  }
+
+  /* Where a date or time does not match :focus-visible: any part of it in WebKit, the picker button in
+     Chromium. */
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  ),
+  :where(
+    input:is([type='date'], [type='datetime-local'], [type='time']):not(
+        dialog *,
+        .meal-edit__body *
+      )
+  )::-webkit-calendar-picker-indicator {
+    scroll-margin-block: var(--under-navbar) var(--above-bottom-bars);
+  }
+}
+
+/* Programmatic focus targets (headings moved to for screen readers) are not controls. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Focus returned to a sheet's opener after a tap (useModalDialog): no ring. */
+[data-pointer-focus]:focus-visible {
+  outline: none;
+}
+
+.tabular-nums {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lucide icons: one stroke for the whole app (OCT-13 §3). */
+.lucide {
+  flex: none;
+  stroke-width: var(--icon-stroke);
+}
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* styles/layout.css */
+/* The only place with the 1024px breakpoint (CSS vars can't be used in @media); JS uses styles/breakpoints.ts. */
+
+.page {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: calc(var(--space-6) + var(--safe-top, env(safe-area-inset-top)))
+    max(var(--screen-gutter), env(safe-area-inset-right))
+    calc(var(--space-6) + env(safe-area-inset-bottom))
+    max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .page {
+    padding-inline: var(--desktop-gutter);
+  }
+}
+
+/* Sheets become centred dialogs (ui/Sheet). :root wins over the component CSS, which loads later. */
+@container screen (min-width: 1024px) {
+  :root .sheet {
+    margin: auto;
+    width: calc(100% - 2 * var(--desktop-gutter));
+    max-width: var(--dialog-max-width);
+    max-height: 90dvh;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-toast);
+  }
+
+  :root .sheet[open] {
+    animation: none;
+  }
+
+  :root .sheet.sheet--full {
+    max-width: var(--modal-flow-max-width);
+    height: var(--chat-sheet-height);
+    max-height: var(--chat-sheet-height);
+    border-radius: var(--radius-lg);
+  }
+
+  /* After --full: same specificity, so the later rule wins the width. */
+  :root .sheet.sheet--wide {
+    /* As wide as the desktop app frame (sidebar + main area): three idea cards without cramped wraps. */
+    max-width: calc(var(--sidebar-width) + var(--content-max-width-wide));
+    /* Nearly the full screen: at 1280×800 the first row of ideas fits whole (OCT-860). */
+    max-height: calc(100dvh - 2 * var(--space-3));
+  }
+
+  /* fit-content, not auto: a modal dialog spans its inset box, so auto fills the screen. */
+  :root .sheet.sheet--full.sheet--fit {
+    height: fit-content;
+  }
+
+  :root .sheet--full .sheet__grab {
+    padding-top: var(--space-2);
+  }
+
+  :root .sheet__handle {
+    display: none;
+  }
+
+  :root .sheet__grab {
+    padding-top: var(--space-2);
+    touch-action: auto;
+  }
+
+  :root .toast {
+    bottom: var(--space-8);
+  }
+
+  /* Centred over the content area, right of the sidebar. */
+  :root .award-toast {
+    left: calc(50% + var(--sidebar-width) / 2);
+  }
+
+  /* No swipe on desktop: no handle, and no room left for it. */
+  :root .award-toast__inner {
+    padding-bottom: var(--space-3);
+  }
+
+  :root .award-toast__inner::after {
+    display: none;
+  }
+}
+
+/* What keyboard focus stays above (base.css): the tab bar with its camera button, or the screen's own
+   pinned block (bottomBar.ts). */
+:root {
+  --above-bottom-bars: calc(
+    max(
+        var(--tabbar-height) + var(--camera-button-lift) +
+          env(safe-area-inset-bottom),
+        var(--bottom-bar-pinned, 0px)
+      ) +
+      var(--space-2)
+  );
+}
+
+@container screen (min-width: 1024px) {
+  :root {
+    --above-bottom-bars: calc(var(--bottom-bar-pinned, 0px) + var(--space-2));
+  }
+}
+
+/* App shell (app/AppShell): tab bar below 1024px, sidebar from 1024px. */
+.app-shell .sidebar {
+  display: none;
+}
+
+.app-shell__content {
+  min-width: 0;
+  /* Room for the fixed tab bar and the camera button rising above it. */
+  padding-bottom: calc(
+    var(--tabbar-height) + var(--camera-button-lift) +
+      env(safe-area-inset-bottom)
+  );
+}
+
+/* Opaque strip under the iOS black-translucent status bar so scrolled content never shows
+   (blurred) behind it. Below OfflineBar, which paints its own colour there; zero height elsewhere. */
+.app-shell::before,
+.auth-layout::before {
+  content: '';
+  position: fixed;
+  /* --viewport-top: the app's keyboard pan (main.tsx). */
+  inset: var(--viewport-top, 0) 0 auto;
+  height: env(safe-area-inset-top);
+  z-index: var(--z-tabbar);
+  background: var(--color-bg);
+  pointer-events: none;
+}
+
+/* An app screen: navbar + content column. */
+.screen {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+}
+
+.screen__body {
+  padding: var(--space-4) max(var(--screen-gutter), env(safe-area-inset-right))
+    var(--space-6) max(var(--screen-gutter), env(safe-area-inset-left));
+}
+
+@container screen (min-width: 1024px) {
+  .app-shell {
+    display: flex;
+  }
+
+  .app-shell .sidebar {
+    display: flex;
+  }
+
+  .app-shell .tabbar,
+  .app-shell .navbar--mobile-only {
+    display: none;
+  }
+
+  .app-shell__content {
+    flex: 1;
+    padding-bottom: 0;
+  }
+
+  /* Desktop gutter around both the navbar and the content. */
+  .screen {
+    padding-inline: calc(var(--desktop-gutter) - var(--screen-gutter));
+  }
+
+  .screen--wide {
+    max-width: var(--content-max-width-wide);
+  }
+}
+
+/* Screens outside the app (app/AuthLayout): plain page on the phone, centred card on the desktop. */
+@container screen (min-width: 1024px) {
+  .auth-layout {
+    display: grid;
+    place-items: center;
+    min-height: calc(var(--app-height) - var(--offline-bar-height, 0px));
+    padding: var(--desktop-gutter);
+  }
+
+  .auth-layout__card {
+    width: 100%;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-toast);
+  }
+
+  /* The card has no full-height page to push the passkey-only button against. */
+  .auth-layout .login,
+  .auth-layout .setup {
+    min-height: 0;
+  }
+
+  /* A navbar in the card (2.7) takes the card's surface, not the page background. */
+  .auth-layout .navbar {
+    background: var(--color-surface);
+  }
+}
+
+/* OCT-33 D.1: the illustration picker has 5 columns in the dialog. */
+@container screen (min-width: 1024px) {
+  :root .illo-picker__grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(17%, 3.75rem), 1fr));
+  }
+}
+
+/* A group of buttons: wraps with a gap on both axes, never edge to edge (OCT-457). */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--button-row-gap-y) var(--button-row-gap-x);
+}
+
+/* ui/Button/Button.css */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  text-decoration: none; /* also styles a link that looks like a button */
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.button:active:not(:disabled, [aria-busy]) {
+  transform: scale(var(--press-scale));
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:active:not(:disabled, [aria-busy]) {
+  background: var(--color-accent-pressed);
+}
+
+.button--tonal {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.button--danger-tonal {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.button--plain,
+.button--danger-plain {
+  min-height: var(--control-height);
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.button--danger-plain {
+  color: var(--color-danger);
+}
+
+.button--small {
+  width: auto;
+  min-height: var(--control-height);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+/* Loading keeps its colours; only a disabled button greys out. */
+.button:disabled,
+.button[aria-busy] {
+  cursor: default;
+}
+
+.button:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.button--plain:disabled,
+.button--danger-plain:disabled {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-accent-pressed);
+  }
+
+  .button--plain:hover:not(:disabled, [aria-busy]),
+  .button--danger-plain:hover:not(:disabled, [aria-busy]) {
+    background: var(--color-hover);
+  }
+}
+
+.button__spinner {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border: calc(var(--icon-stroke) * 1px) solid currentColor; /* same stroke as Lucide icons */
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: button-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ui/NavBar/NavBar.css */
+/* The `scroll-margin` of what a screen scrolls to: clear of the sticky bar. NavBar measures its own
+   height: the large title's row grows with the text and wraps. */
+:root {
+  --under-navbar: calc(
+    var(--offline-bar-height, 0px) +
+      var(
+        --navbar-measured,
+        calc(var(--navbar-height) + var(--safe-top, env(safe-area-inset-top)))
+      ) +
+      var(--space-4)
+  );
+}
+
+.navbar {
+  position: sticky;
+  top: var(--offline-bar-height, 0px);
+  z-index: var(--z-tabbar);
+  padding: var(--safe-top, env(safe-area-inset-top))
+    max(var(--space-2), env(safe-area-inset-right)) 0
+    max(var(--space-2), env(safe-area-inset-left));
+  background: var(--color-bg);
+}
+
+/* Back | title | action: equal outer columns keep the title centred; a long title
+   takes the room down to --tap-min or a text action per side and ends with an ellipsis, so «Back»
+   shrinks to its chevron. */
+.navbar__bar {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--tap-min), 1fr) minmax(0, max-content)
+    minmax(min-content, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--navbar-height);
+}
+
+/* No title shown: «Back» takes the free room (OCT-1358). */
+.navbar__bar--untitled {
+  grid-template-columns: minmax(var(--tap-min), 1fr) auto;
+}
+
+.navbar__start {
+  container-type: inline-size;
+}
+
+.navbar__end {
+  min-width: var(--tap-min);
+  grid-column: 3; /* large titles leave the middle column empty */
+  display: flex;
+  justify-content: flex-end;
+}
+
+.navbar__bar--untitled .navbar__end {
+  grid-column: 2;
+}
+
+.navbar__title {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__large-title {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  font-weight: var(--text-large-title-weight);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+
+.navbar__large-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: var(--button-row-gap-y);
+}
+
+.navbar__large-row:first-child {
+  /* Room for a 44px action and its bottom gap: the title stays put when Diary's «Today» comes and goes. */
+  min-height: calc(var(--tap-min) + var(--space-2) * 2);
+  padding-top: var(--space-2);
+}
+
+.navbar__aside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.navbar__back,
+.navbar__action {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.navbar__back {
+  max-width: 100%;
+  padding-inline-end: var(--space-2);
+}
+
+.navbar__back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Too narrow for a readable label: chevron only (container queries cannot read tokens). */
+@container (max-width: 80px) {
+  .navbar__back span {
+    display: none;
+  }
+}
+
+.navbar__action {
+  justify-content: center;
+}
+
+.navbar__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.navbar__action--text {
+  padding-inline: var(--space-2);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.navbar__back .lucide,
+.navbar__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+@media (hover: hover) {
+  .navbar__back:hover,
+  .navbar__action:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/List/List.css */
+.list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list__title,
+.list__footer {
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: var(--text-footnote-weight);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+/* A title that takes focus (`titleRef`). */
+.list__title[tabindex] {
+  scroll-margin-block-start: var(--under-navbar);
+}
+
+/* The title and its action; the button's tap area overlaps the gap, not the rows.
+   With large text on a narrow screen the action wraps under the title (OCT-1181). */
+.list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-2));
+  padding-inline-end: var(--space-2);
+}
+
+.list__head .list__title {
+  padding-inline-end: 0;
+}
+
+.list__head .button {
+  padding-inline: var(--space-2);
+}
+
+.list__head .button svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list__rows {
+  container: list / inline-size;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* Separator inset to the text, as in iOS grouped lists. */
+.list__item + .list__item .list-row::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item .list-row--icon::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: start;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.list-row--interactive {
+  cursor: pointer;
+}
+
+.list-row:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.list-row--interactive:active:not([aria-disabled]) {
+  background: var(--color-surface-2);
+}
+
+.list-row--danger {
+  color: var(--color-danger);
+}
+
+.list-row--accent {
+  color: var(--color-accent);
+}
+
+.list-row[aria-current],
+.list-row[aria-current] .list-row__description {
+  color: var(--color-accent);
+}
+
+.list-row[aria-disabled] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list__item--action {
+  position: relative;
+  display: flex;
+}
+
+/* The row is narrower than the item here, so the separator is drawn on the item to reach the end. */
+.list__item + .list__item--action > .list-row::before {
+  content: none;
+}
+
+.list__item + .list__item--action::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-4) 0;
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.list__item + .list__item--action:has(.list-row--icon)::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
+  );
+}
+
+.list__item + .list__item--action:has(> .list-row__lead)::before {
+  inset-inline-start: calc(var(--space-2) + var(--tap-min));
+}
+
+.list__item--action > .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A text button at the end («Log»): its own height, so the hover fill does not cover the card's edge (OCT-1349). */
+.list__item--action > .button,
+.list-row__under > .button--plain {
+  align-self: center;
+  padding-inline: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+/* The row's own start button, e.g. a drag handle: the row text moves next to it. */
+.list-row__lead {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  margin-inline-start: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.list-row__lead:disabled {
+  color: var(--color-text-disabled);
+}
+
+.list-row__lead + .list-row {
+  padding-inline-start: 0;
+}
+
+.list-row__lead svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* A text action beside a long text («Undo»): goes under it when the list is narrow, see below. */
+.list-row__under {
+  display: flex;
+  flex: none;
+}
+
+/* The row's own end button: a full-height tap zone behind a separator. */
+.list-row__action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  min-width: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.list-row__action::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: var(--space-2);
+  border-inline-start: 1px solid var(--color-separator);
+}
+
+.list-row__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.list-row__action .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.list-row__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--icon-size) * 1.25); /* 30 */
+  height: calc(var(--icon-size) * 1.25);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.list-row__icon .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.list-row--danger .list-row__icon {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.list-row[aria-disabled] .list-row__icon {
+  background: var(--color-surface-2);
+  color: var(--color-text-disabled);
+}
+
+.list-row__label {
+  flex: 1;
+  /* A long value wraps instead of squeezing the label to a letter per line. */
+  min-width: min(6em, 50%);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Controls (a switch, a time field) cannot wrap: there the label gives way, or the row spills past a narrow sheet. */
+.list-row__label:has(+ .list-row__value :is(button, input, select)) {
+  min-width: 0;
+}
+
+.list-row__description {
+  display: block;
+  margin-block-start: 2px;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.list-row__description--nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row[aria-disabled] .list-row__description,
+.list-row[aria-disabled] .list-row__chevron {
+  color: var(--color-text-disabled);
+}
+
+.list-row__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): the parts of any row wrap. */
+@container list (max-width: 15rem) {
+  .list-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* A narrow list (320 px with the default text size, wider with large text): a value that does not fit
+   beside the label moves under it with its chevron, pushed to the end, instead of breaking inside
+   a word (OCT-1185, OCT-1382). */
+@container list (max-width: 20rem) {
+  .list-row:where(:has(> .list-row__value)) {
+    flex-wrap: wrap;
+  }
+
+  /* The label asks for its longest word («Холодильник»), so it is the value that moves, not a letter of
+     the label. Not beside controls, which never wrap, nor with a one-line description, which is cut.
+     `:where` keeps the lists' own label rules stronger. */
+  .list-row__label:where(
+    :has(+ .list-row__value):not(
+      :has(
+        + .list-row__value :is(button, input, select),
+        .list-row__description--nowrap
+      )
+    )
+  ) {
+    flex-basis: min-content;
+    max-width: var(--list-row-label-max, 100%);
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon {
+    --list-row-label-max: calc(
+      100% - var(--icon-size) * 1.25 - var(--space-3) - 1px
+    );
+  }
+
+  .list-row__value {
+    margin-inline-start: auto;
+  }
+
+  /* The value reserves the chevron's room, so the chevron never wraps alone. */
+  .list-row__value:has(+ .list-row__chevron) {
+    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+    /* A value longer than the line (a name) wraps inside it, not the chevron; 1px less for rounding. */
+    max-width: calc(100% - var(--icon-size-sm) - var(--space-3) - 1px);
+  }
+
+  .list-row__value + .list-row__chevron {
+    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): a label word can be wider than the whole row
+   («Холодильник» at 200 %), so it breaks with a hyphen, not at any letter (OCT-1382). */
+@container list (max-width: 15rem) {
+  .list-row__label {
+    hyphens: auto;
+  }
+
+  /* With automatic hyphens WebKit lets a long English word run past the edge (OCT-1436). */
+  .list-row__label:lang(en) {
+    hyphens: manual;
+  }
+
+  /* Beside a drag handle a short name («Magnesium» at 200 %) needs the room of the gap and of half the end padding (OCT-1484). */
+  .list-row__lead + .list-row {
+    column-gap: 0;
+    padding-inline-end: var(--space-2);
+  }
+}
+
+/* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):
+   from the default text size at 320 px, where the list is 18rem wide (OCT-1330). */
+@container list (max-width: 19rem) {
+  .list-row:has(> .list-row__value > .button) {
+    flex-wrap: wrap;
+  }
+
+  .list-row__value:has(> .button) {
+    margin-inline-start: auto;
+  }
+
+  .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
+  }
+
+  .list__item--action:has(> .list-row__under) {
+    flex-wrap: wrap;
+  }
+
+  .list__item--action:has(> .list-row__under) > .list-row {
+    flex-basis: 100%;
+  }
+
+  .list-row__under {
+    min-height: var(--tap-min);
+    margin-inline-start: auto;
+  }
+
+  .list-row__under::before {
+    content: none;
+  }
+}
+
+.list-row[aria-disabled] .list-row__value {
+  color: var(--color-text-disabled);
+}
+
+.list-row__chevron {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .list-row--interactive:hover:not([aria-disabled]) {
+    background: var(--color-hover);
+  }
+}
+
+.list-row__action--danger {
+  color: var(--color-danger);
+}
+
+/* The card's footer under the row, aligned with its text: the state, then a text action at the end (OCT-187 1.2). */
+.list__item--action:has(> .list-row__foot) {
+  flex-wrap: wrap;
+}
+
+.list__item--action:has(> .list-row__foot) > .list-row {
+  flex-basis: 100%;
+}
+
+.list-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-4);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The indent sits on the state, so an action on its own line gets the whole width. */
+.list-row--icon ~ .list-row__foot > :first-child {
+  margin-inline-start: calc(var(--icon-size) * 1.25 + var(--space-3));
+}
+
+/* Large text on a narrow screen: a one-word state («Выключено») does not fit beside the indent, so it starts at the edge. */
+@container list (max-width: 15rem) {
+  .list-row--icon ~ .list-row__foot > :first-child {
+    margin-inline-start: 0;
+  }
+}
+
+/* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
+.list-row__foot > :first-child {
+  flex: 1 1 6em;
+  min-width: 0;
+}
+
+.list-row__foot > .list-row__action {
+  margin-inline-start: auto;
+  min-height: var(--tap-min);
+  padding-inline: 0;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+}
+
+.list-row__foot > .list-row__action::before {
+  content: none;
+}
+
+/* ui/Banner/Banner.css */
+/* Appears by height (OCT-13 §3, motion): the grid row grows from 0fr to 1fr. */
+.banner {
+  display: grid;
+  grid-template-rows: 1fr;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  animation: banner-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes banner-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+.banner__body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+}
+
+.banner__icon {
+  display: flex;
+}
+
+.banner__icon .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.banner__title {
+  font-weight: 600;
+}
+
+.banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.banner__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+}
+
+/* A short word («No») still gets a 44 px wide hit area, centred, with no visual change. */
+.banner__actions button::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: max(100%, var(--tap-min));
+  translate: -50%;
+}
+
+.banner__actions .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__actions button:first-child {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.banner__actions button:disabled,
+.banner__actions button[aria-disabled='true']:not([aria-busy]) {
+  background: none;
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Loading keeps its colours; only a disabled button fades. */
+.banner__actions button[aria-busy] {
+  cursor: default;
+}
+
+.banner__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  /* The 44×44 hit area overlaps the padding so the icon lines up with the text. */
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1)
+    calc(var(--space-3) * -1) 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.banner__close .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.banner__close:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+@media (hover: hover) {
+  .banner__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+.banner--notice {
+  background: var(--color-notice);
+  color: var(--color-text);
+}
+
+.banner--notice .banner__icon {
+  color: var(--color-text-secondary);
+}
+
+.banner--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.banner--warning .banner__icon {
+  color: var(--color-warning);
+}
+
+.banner--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+}
+
+.banner--danger .banner__icon {
+  color: var(--color-danger);
+}
+
+.banner--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.banner--accent .banner__icon {
+  color: var(--color-accent);
+}
+
+/* OCT-189: «Goal reached» on the weight card, the weight hue. */
+.banner--weight {
+  background: var(--color-weight-soft);
+  color: var(--color-text);
+}
+
+.banner--weight .banner__icon {
+  color: var(--color-weight);
+}
+
+/* OCT-184 3.3: «Week frozen», the freeze hue. */
+.banner--freeze {
+  background: var(--color-freeze-soft);
+  color: var(--color-text);
+}
+
+.banner--freeze .banner__icon {
+  color: var(--color-freeze);
+}
+
+/* ui/Sheet/Sheet.css */
+/* Phone: bottom sheet. Desktop (≥ 1024px) overrides live in styles/layout.css. */
+.sheet {
+  /* How far a focus ring reaches out of its control. */
+  --sheet-ring: calc(var(--focus-ring-width) + var(--focus-ring-offset));
+
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  animation: sheet-in var(--duration-slow) var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: var(--color-scrim);
+}
+
+.sheet__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.sheet__grab {
+  flex: none;
+  touch-action: none;
+  padding-top: var(--space-2);
+}
+
+.sheet__handle {
+  width: var(--sheet-handle-width);
+  height: var(--sheet-handle-height);
+  margin-inline: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-separator);
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The rest of the gap under it is the body's top padding. */
+  padding: var(--space-2) var(--space-2)
+    calc(var(--space-2) - var(--sheet-ring)) var(--screen-gutter);
+}
+
+.sheet__header--back {
+  padding-left: var(--space-2);
+}
+
+.sheet__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.sheet__title {
+  outline: none; /* focused on open for screen readers, not a control */
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere; /* never push the close button off a narrow screen */
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+}
+
+.sheet__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.sheet__close svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* What Tab scrolls to stops with its focus ring in view, not against the edge (OCT-1401). */
+  scroll-padding-block: var(--sheet-ring);
+  /* The top is room for the ring of the first element, above which nothing scrolls (OCT-1402). */
+  padding: var(--sheet-ring) var(--screen-gutter) var(--space-4);
+}
+
+/* Not on touch screens, where this would change the scroll with the on-screen keyboard. */
+@media (pointer: fine) {
+  /* WebKit scrolls to the caret, not to the field: extra room for the field around it, as on the
+     screens (styles/base.css). :where(): a sheet's own scroll-padding wins. */
+  .sheet__body:has(:where(:is(input, textarea):read-write:focus-visible)) {
+    scroll-padding-block: var(--space-6);
+  }
+}
+
+/* A Tab stop while nothing inside takes focus (useScrollStop): the sheet would clip an outer ring. */
+.sheet__body:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.sheet__footer {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--screen-gutter) var(--space-4);
+}
+
+/* Bottom edge sits on the home indicator. */
+.sheet__panel > :last-child {
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
+/* Full screen on the phone (chat with the assistant, OCT-22 §3); desktop size in styles/layout.css. */
+.sheet.sheet--full {
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--color-bg);
+}
+
+.sheet--full .sheet__grab {
+  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+}
+
+@media (hover: hover) {
+  .sheet__close:hover {
+    background: var(--color-hover);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ui/Toast/Toast.css */
+/* Phone: above the tab bar, or above the screen's own bottom block (bottomBar.ts). Desktop (≥ 1024px): bottom centre, in styles/layout.css. */
+.toast {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  bottom: calc(
+    max(
+        var(--tabbar-height) + env(safe-area-inset-bottom),
+        min(var(--bottom-bar-offset, 0px), var(--toast-bottom-max, 100dvh))
+      ) +
+      var(--space-2)
+  );
+  width: max-content;
+  max-width: min(
+    calc(100vw - 2 * var(--screen-gutter)),
+    calc(var(--content-max-width) - 2 * var(--screen-gutter))
+  );
+  transform: translateX(-50%);
+}
+
+.toast:empty {
+  display: none;
+}
+
+.toast__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  color: var(--color-bg);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.toast__icon {
+  flex: none;
+  display: grid;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* With under about 8em left beside it, the action goes below the text; a shorter text keeps one line.
+   In ex: Android's system text size changes the letters and not em. */
+.toast__text {
+  flex: 1 1 15ex;
+  min-width: 0;
+  max-width: max-content;
+  overflow-wrap: break-word;
+}
+
+.toast__action {
+  flex: none;
+  min-height: var(--tap-min);
+  margin-block: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--space-2));
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--text-headline-weight);
+  cursor: pointer;
+}
+
+.toast__action:focus-visible {
+  outline-color: var(--color-bg);
+}
+
+/* Over an open sheet or dialog there is no tab bar: sit on the scrim at the top, covering nothing. */
+:root dialog[open] .toast {
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  bottom: auto;
+}
+
+/* Two actions: the text on its line, the actions under it on the right. */
+.toast__inner--two {
+  row-gap: 0;
+}
+
+.toast__actions {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.toast__inner--two .toast__action {
+  margin-block: 0;
+  margin-left: 0;
+}
+
+/* ui/Badge/Badge.css */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2); /* 20px tall, OCT-13 §3 */
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  flex-shrink: 0; /* keep its width in rows; wrap only past the row edge */
+  overflow-wrap: anywhere;
+}
+
+.badge--neutral {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.badge--ok {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.badge--warn {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.badge--err {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* Optional leading icon, e.g. «late» with a moon (OCT-19 §1). */
+.badge .lucide {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* «New» on an award (OCT-184). */
+.badge--new {
+  background: var(--color-streak-soft);
+  color: var(--color-streak);
+}
+
+/* ui/Segment/Segment.css */
+.segment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: var(--control-height);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.segment__track {
+  display: flex;
+  /* Labels that do not fit one row wrap instead of spilling past the edge (large text). */
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Four labels that do not fit one row go 2×2 instead of squeezing (RU «Упаковка»).
+   The limit is in em of the labels, so large text switches earlier. Short labels
+   (weight periods, about 14.7em) get a lower limit, so they stay in one row at 320 px. */
+.segment:has(> .segment__track > :nth-child(4)) {
+  container: segment / inline-size;
+  font-size: var(--text-subhead-size);
+}
+
+@container segment (min-width: 12em) and (max-width: 22em) {
+  .segment:not([data-short-labels]) > .segment__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container segment (min-width: 12em) and (max-width: 15em) {
+  .segment__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.segment__option {
+  flex: 1 1 0;
+  min-block-size: var(--tap-min);
+  /* Never narrower than its longest word: the bold selected label would spill. */
+  min-width: min-content;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-caption-weight);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.segment__option[aria-checked='true'] {
+  background: var(--color-segment-selected);
+  font-weight: var(--text-headline-weight);
+  color: var(--color-text);
+  box-shadow: var(--shadow-segment);
+}
+
+/* Large text on a small phone: a word may be wider than half the control. Two in a row
+   while they fit, else the next one starts a new row instead of covering its neighbour (OCT-1482). */
+@container segment (max-width: 12em) {
+  .segment__option {
+    flex-basis: 40%;
+  }
+
+  /* No bold: a wider selected word would move the options to other rows under the finger. */
+  .segment__option[aria-checked='true'] {
+    font-weight: var(--text-caption-weight);
+  }
+}
+
+.segment__option:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .segment__option[aria-checked='false']:not(:disabled):hover {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/WeightStepper/WeightStepper.css */
+.stepper {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.stepper__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stepper__button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom while stepping */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.stepper__button:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.stepper__button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.stepper__button svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.stepper__box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  width: max-content; /* grows with large text, never with the typed number (OCT-1438) */
+  min-width: var(--stepper-value-width);
+  height: var(--control-height);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* The 2px state border is an inset shadow, so the text does not jump (as in Field). */
+.stepper__box:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.stepper--error .stepper__box {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.stepper__input {
+  flex: 1 0 auto;
+  width: 4.5ch; /* «5000», «176.4» */
+  padding: 0;
+  border: none;
+  background: transparent;
+  outline: none; /* the box shows focus */
+  text-align: end;
+}
+
+.stepper__unit {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+}
+
+.stepper__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-danger);
+}
+
+.stepper__error svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* ui/Field/Field.css */
+.field {
+  display: grid;
+  /* Never wider than the parent: the input's intrinsic width would stretch an auto column. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.field__label {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-caption-weight); /* 500 */
+}
+
+.field__label:has(.field__tag) {
+  display: flex;
+  /* Large text: the tag goes under the label instead of past the edge (OCT-1482). */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.field__tag {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: var(--text-footnote-weight);
+  color: var(--color-text-secondary);
+}
+
+.field__box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-lg);
+  padding-inline-start: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+/* The 2px state border is an inset shadow, so the text does not jump. */
+.field__box:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.field--error .field__box {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.field__box--locked {
+  border-color: transparent;
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  padding-inline-end: var(--space-4);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  border: none;
+  background: transparent;
+  outline: none; /* the box shows focus */
+}
+
+.field__input:only-child {
+  padding-inline-end: var(--space-4);
+}
+
+.field__suffix {
+  flex: none;
+  padding-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.field__end {
+  flex: none;
+  padding-inline-end: var(--space-1);
+}
+
+.field__input::-webkit-search-cancel-button {
+  display: none; /* callers pass their own clear button as `action` */
+}
+
+.field__input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.field__input:disabled {
+  color: var(--color-text-disabled);
+}
+
+.field__box:has(.field__input:disabled) {
+  border-color: var(--color-separator);
+  background: var(--color-surface-2);
+}
+
+.field__action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.field__action:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.field__action svg,
+.field__icon {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.field__note {
+  display: flex;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.field--error .field__note {
+  color: var(--color-danger);
+}
+
+@media (hover: hover) {
+  .field__action:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/ChoiceChips/ChoiceChips.css */
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.choice-chips__chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  /* A pill on one line; a wrapped label keeps clear of the corners (OCT-1292). */
+  border-radius: calc(var(--control-height) / 2);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-caption-weight);
+  text-align: start;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.choice-chips__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-chips__count {
+  flex: none;
+  /* It brings its own space. */
+  margin-inline-start: calc(-1 * var(--space-1));
+  white-space: pre;
+}
+
+.choice-chips__chip svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.choice-chips__chip[aria-checked='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  font-weight: var(--text-headline-weight);
+}
+
+/* Offline (P.7): read-only, selected chips grey without the outline. */
+.choice-chips__chip:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  box-shadow: none;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .choice-chips__chip[aria-checked='false']:not(:disabled):hover {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/DishIllustration/DishIllustration.css */
+/* Illustration = round "plate" tile on --illo-tile, art inset to 80 %. A photo is a full-bleed rounded square (OCT-33). */
+.dish-illo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--illo-tile);
+  overflow: hidden;
+}
+
+.dish-illo svg {
+  display: block;
+  width: 80%;
+  height: 80%;
+}
+
+/* ui/ConfirmDialog/ConfirmDialog.css */
+.confirm {
+  margin: auto; /* base.css resets the <dialog> default */
+  width: calc(100% - 2 * var(--screen-gutter));
+  max-width: var(--alert-width);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-toast);
+  text-align: center;
+}
+
+.confirm::backdrop {
+  background: var(--color-scrim);
+}
+
+.confirm__title {
+  margin: 0;
+  outline: none; /* focused on open for screen readers, not a control */
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.confirm__body {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere; /* long server addresses have no spaces */
+}
+
+.confirm__quote {
+  margin: var(--space-2) 0 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* Side by side while both labels fit, one under the other with large text. */
+.confirm__actions .button {
+  flex: 1 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.confirm__actions--stack {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+/* ui/OfflineBar/OfflineBar.css */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-banner);
+  width: 100%;
+  /* Under black-translucent the bar sits behind the status bar, so it owns the top safe area. */
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--screen-gutter)
+    var(--space-2);
+  background: var(--color-notice);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  text-align: center;
+}
+
+/* While the bar is shown, screens below don't add the top safe area again, and sticky
+   headers stop under the bar (its height comes from OfflineBar). */
+:root:has(.offline-bar) {
+  --safe-top: 0px;
+}
+
+/* In the chat sheet (9.11): edge to edge of the sheet body, under its header. */
+.offline-bar--inline {
+  width: auto;
+  margin-inline: calc(-1 * var(--screen-gutter));
+  padding-top: var(--space-2);
+}
+
+.offline-bar .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-inline-end: var(--space-2);
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* ui/TabBar/TabBar.css */
+/* Shown below 1024px; which of TabBar / Sidebar is visible is decided in styles/layout.css. */
+.tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--z-tabbar);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border-top: 1px solid var(--color-separator);
+  background: var(--tabbar-bg);
+  -webkit-backdrop-filter: var(--tabbar-blur);
+  backdrop-filter: var(--tabbar-blur);
+}
+
+.tabbar ul {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: var(--tabbar-height);
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.tabbar li {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.tabbar__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: var(--tap-min);
+  /* Keeps clipped labels off the screen edge and apart from each other. */
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-tab-size);
+  font-weight: var(--text-tab-weight);
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* One line: a label that does not fit ends in an ellipsis, never breaks mid-word (OCT-1168). */
+.tabbar__label {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  /* Room for descenders, which overflow: hidden would clip at line-height 1. */
+  line-height: var(--text-caption-lh);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tabbar__tab .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.tabbar__tab[aria-current='page'] {
+  color: var(--color-accent);
+}
+
+.tabbar__camera {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--camera-button-size);
+  height: var(--camera-button-size);
+  /* Rises above the bar's top edge (OCT-13 §3). */
+  margin-top: calc(var(--camera-button-lift) * -1);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-camera);
+  cursor: pointer;
+  /* Long press opens menu 5.5, not the iOS callout or text selection. */
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.tabbar__camera .lucide {
+  width: var(--camera-icon-size);
+  height: var(--camera-icon-size);
+}
+
+.tabbar__camera:active {
+  transform: scale(var(--press-scale));
+  background: var(--color-accent-pressed);
+}
+
+@media (hover: hover) {
+  .tabbar__tab:hover {
+    color: var(--color-text);
+  }
+
+  .tabbar__tab[aria-current='page']:hover {
+    color: var(--color-accent);
+  }
+
+  .tabbar__camera:hover {
+    background: var(--color-accent-pressed);
+  }
+}
+
+/* ui/Sidebar/Sidebar.css */
+/* Shown from 1024px; which of TabBar / Sidebar is visible is decided in styles/layout.css.
+   Sticky: the parent layout scrolls only the content next to it. */
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: var(--sidebar-width);
+  height: var(--app-height);
+  padding: var(--space-6) var(--space-4);
+  border-inline-end: 1px solid var(--color-separator);
+  background: var(--color-surface);
+  overflow-y: auto;
+}
+
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* space-2, not space-3: «OpenCalorieTracker» needs ~158px of the 160px left */
+  padding-inline: var(--space-2);
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.sidebar__brand .mark {
+  width: var(--space-8);
+  height: var(--space-8);
+  --mark-gap: var(--color-surface);
+}
+
+.sidebar ul {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.sidebar__link .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-text-secondary);
+}
+
+.sidebar__link[aria-current='page'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: var(--text-headline-weight); /* 600, OCT-13 §6 */
+}
+
+.sidebar__link[aria-current='page'] .lucide {
+  color: inherit;
+}
+
+.sidebar__footer {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: auto;
+}
+
+.sidebar__email {
+  padding-inline: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .sidebar__link:hover:not([aria-current='page']) {
+    background: var(--color-hover);
+  }
+}
+
+/* ui/IngredientRow/IngredientRow.css */
+.list-row.ingredient-row {
+  display: flex;
+  flex-wrap: wrap; /* large text: the weight goes under the name (OCT-1438) */
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.ingredient-row__main {
+  flex: 1 1 7em; /* fits the longest word of the kcal line */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--tap-min);
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ingredient-row__grams {
+  margin-inline-start: auto;
+}
+
+.ingredient-row__name {
+  overflow-wrap: anywhere;
+}
+
+/* «from package» wraps rather than sticking out of a narrow name column. */
+.ingredient-row__name .badge {
+  white-space: normal;
+}
+
+.ingredient-row__kcal {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredient-row__share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ingredient-row__share svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.ingredient-row__error {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+}
+
+/* The AI couldn't estimate it (OCT-160 §9): warning-soft, the reason under the row. */
+.list-row.ingredient-row--unsure {
+  background: var(--color-warning-soft);
+}
+
+.ingredient-row__unsure {
+  flex: 1 0 100%;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.ingredient-row__unsure svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* Just added from a photo: lit for about a second, then fades (OCT-435 3.6), as a just-saved meal. */
+.list-row.ingredient-row--new {
+  animation: ingredient-row-new var(--duration-highlight) var(--ease-in-out);
+}
+
+@keyframes ingredient-row-new {
+  0%,
+  60% {
+    background: var(--color-accent-soft);
+  }
+}
+
+/* A fridge photo row (OCT-791 G): the mark before the name; skipped rows are muted. */
+.ingredient-row--mark .ingredient-row__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-content: center;
+}
+
+.ingredient-row--mark .ingredient-row__main > :not(.ingredient-row__mark) {
+  grid-column: 2;
+}
+
+.ingredient-row__mark {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-accent);
+}
+
+.ingredient-row--off .ingredient-row__mark,
+.ingredient-row--off .ingredient-row__name,
+.ingredient-row--off .ingredient-row__grams {
+  color: var(--color-text-disabled);
+}
+
+/* ui/StepEditorRow/StepEditorRow.css */
+/* Number · text and photo · handle (OCT-160 2.4). */
+.list-row.step-editor-row {
+  display: grid;
+  grid-template-columns: var(--chat-avatar-size) minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+}
+
+.step-editor-row--dragging {
+  background: var(--color-surface-2);
+}
+
+.step-editor-row__n {
+  display: grid;
+  place-items: center;
+  width: var(--chat-avatar-size);
+  height: var(--chat-avatar-size);
+  margin-top: calc((var(--tap-min) - var(--chat-avatar-size)) / 2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-editor-row__body {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.step-editor-row__text {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  resize: none;
+  field-sizing: content;
+}
+
+.step-editor-row__photo {
+  display: flex;
+  /* Large text: the row runs on under the handle, then «Replace» goes under the photo (OCT-1483). */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: calc(-1 * var(--tap-min));
+}
+
+.step-editor-row__photo img {
+  flex: none;
+  width: var(--meal-thumb-size);
+  height: var(--meal-thumb-size);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  background: var(--color-surface-2);
+}
+
+.step-editor-row__photo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.step-editor-row__photo-button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.step-editor-row__photo-button svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.step-editor-row__grip {
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-inline-end: calc(-1 * var(--space-3));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: grab;
+  /* The handle drags; the page must not scroll under the finger. */
+  touch-action: none;
+}
+
+.step-editor-row--dragging .step-editor-row__grip {
+  cursor: grabbing;
+}
+
+.step-editor-row__text::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.step-editor-row__text--error {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* ui/RecipeRow/RecipeRow.css */
+.recipe-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.recipe-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Another person's recipe: the people icon and a name cut on one line (OCT-1233 A2). */
+.recipe-row__author {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.recipe-row__author svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.recipe-row__author-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipe-row__kcal {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-row__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
+  color: var(--color-warning);
+}
+
+.recipe-row__note svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: calc(var(--text-footnote-lh) * 1em);
+}
+
+/* Large text on a narrow screen: the text goes under the picture, beside the chevron,
+   or a badge breaks mid-word (OCT-1500). */
+@container list (max-width: 12rem) {
+  .recipe-row__main:has(.badge) {
+    flex-basis: calc(100% - var(--icon-size-sm) - var(--space-3));
+  }
+}
+
+/* ui/RecipeThumb/RecipeThumb.css */
+/* A photo is a rounded square, an illustration a round tile: never confused (OCT-33). */
+.recipe-thumb {
+  flex: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  background: var(--color-surface-2);
+}
+
+/* ui/VersionCard/VersionCard.css */
+.version-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.version-card__head {
+  /* Not on the card: a container cannot be the subgrid ConflictSheet.css makes of it. */
+  container: version-card / inline-size;
+  display: flex;
+  align-items: center;
+  /* Large text: the total goes under the device name. */
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.version-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--space-8) + var(--space-1));
+  height: calc(var(--space-8) + var(--space-1));
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.version-card__icon--this {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.version-card__icon--gone {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.version-card__icon .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.version-card__titles {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 min-content;
+  min-width: 0;
+}
+
+.version-card__title {
+  font-size: var(--text-headline-size);
+  font-weight: var(--text-headline-weight);
+  line-height: var(--text-headline-lh);
+}
+
+.version-card__edited {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Large text: the badge goes under the time (OCT-1504). */
+@container version-card (max-width: 15rem) {
+  .version-card__edited {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+}
+
+.version-card__kcal {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  font-size: var(--text-headline-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.version-card__unit {
+  font-size: var(--text-subhead-size);
+  font-weight: normal;
+  color: var(--color-text-secondary);
+}
+
+.version-card__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-card__row {
+  display: flex;
+  align-items: center;
+  /* A name too long for one line beside the value takes the width: the value goes under it. */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--control-height);
+  padding-block: var(--space-1);
+  border-top: 1px solid var(--color-separator);
+}
+
+.version-card__label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A part of the dish above. */
+.version-card__row--part {
+  padding-inline-start: var(--space-4);
+}
+
+.version-card__row--field .version-card__label,
+.version-card__row--missing .version-card__label {
+  color: var(--color-text-secondary);
+}
+
+.version-card__value {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.version-card__thumb {
+  width: var(--meal-thumb-size);
+  height: var(--meal-thumb-size);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-surface-2);
+}
+
+.version-card__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--color-separator);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  cursor: pointer;
+}
+
+.version-card__toggle .lucide {
+  transition: transform var(--duration-fast) var(--ease-in-out);
+}
+
+.version-card__toggle[aria-expanded='true'] .lucide {
+  transform: rotate(180deg);
+}
+
+.version-card__gone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.version-card__gone .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.version-card .button .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* ui/ConflictSheet/ConflictSheet.css */
+.conflict-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.conflict-sheet__question {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.conflict-sheet__progress {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.conflict-sheet__cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+/* Side by side on desktop, the rows facing each other (AC-4.10). */
+@container screen (min-width: 1024px) {
+  .conflict-sheet__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0;
+  }
+
+  /* Shared row tracks: a title that wraps in one card (RU) moves both cards' rows (OCT-451). */
+  .conflict-sheet__cards > .version-card {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  /* Gap as margins: a card with fewer parts leaves its spare tracks at zero height. */
+  .conflict-sheet__cards > .version-card > * {
+    align-self: start;
+  }
+
+  .conflict-sheet__cards > .version-card > * + * {
+    margin-top: var(--space-3);
+  }
+}
+
+/* Desktop dialog fits its content instead of the chat height (OCT-157 §2);
+   `auto` stretches a modal dialog between its insets, max-height still scrolls. */
+@container screen (min-width: 1024px) {
+  :root .sheet.sheet--full:has(.conflict-sheet) {
+    height: fit-content;
+  }
+}
+
+/* features/kitchen/KitchenScreen.css */
+/* «Cooked» and «Recipes» spaced like the sections on Today (OCT-681). */
+.kitchen {
+  display: grid;
+  /* A long name in a one-line label must not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+/* The labelled «Add an item» right of the title: desktop only, the phone has «+» (OCT-791 §6). */
+.kitchen__desk {
+  display: none;
+}
+
+@container screen (min-width: 1024px) {
+  .kitchen__desk {
+    display: contents;
+  }
+}
+
+/* «Can cook» group titles (OCT-791 N): an icon before the text. */
+.kitchen__cook-title {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* As tall as a line: beside the first one when a long name wraps. */
+.kitchen__cook-title svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: calc(var(--text-footnote-lh) * 1em);
+}
+
+.kitchen__cook-title svg.kitchen__warn {
+  color: var(--color-warning);
+}
+
+.kitchen__cook-title svg.kitchen__ok {
+  color: var(--color-accent);
+}
+
+/* features/kitchen/RecipeEditor.css */
+.recipe-editor {
+  display: grid;
+  /* An implicit auto column grows to the widest field's min-content (WebKit): clamp it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-content: start;
+}
+
+.recipe-editor p {
+  margin: 0;
+}
+
+.recipe-editor__more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+/* Photo tile left of the name (OCT-160 2.3). */
+.recipe-editor__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.recipe-editor__photo {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  /* Grows with the word «Photo» in large text (OCT-1446). */
+  min-width: var(--thumb-size);
+  height: var(--thumb-size);
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.recipe-editor__photo--set {
+  width: var(--thumb-size);
+  padding: 0;
+  border: 0;
+}
+
+.recipe-editor__photo:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.recipe-editor__photo svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.recipe-editor__photo img {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  object-fit: cover;
+}
+
+/* «Serving / 100 g / Total», kcal, live on every input. */
+/* Three equal tiles; with large text a total that does not fit wraps its tile to the next row. */
+.recipe-editor__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.recipe-editor__total {
+  flex: 1 1 0;
+  min-width: fit-content;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.recipe-editor__total dt {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.recipe-editor__total dd {
+  margin: 0;
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+}
+
+.recipe-editor__group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.list-row.recipe-editor__kv {
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.recipe-editor__unit {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  font-weight: 400;
+}
+
+.recipe-editor__servings {
+  min-width: var(--tap-min);
+  text-align: center;
+  font-weight: 600;
+}
+
+.recipe-editor__invalid {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.recipe-editor__note,
+.recipe-editor__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-inline: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.recipe-editor__note--warning {
+  color: var(--color-warning);
+}
+
+.recipe-editor__error {
+  color: var(--color-danger);
+}
+
+.recipe-editor__note svg,
+.recipe-editor__error svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* §10: name and totals over two columns — ingredients · yield and note. */
+@container screen (min-width: 1024px) {
+  .recipe-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* The ingredients' height goes to the last row: the note stays under the yield. */
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'head totals'
+      'ingr yield'
+      'ingr more';
+    align-items: start;
+  }
+
+  .recipe-editor--ai {
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'ai ai'
+      'head totals'
+      'ingr yield'
+      'ingr more';
+  }
+
+  .recipe-editor__ai {
+    grid-area: ai;
+  }
+  .recipe-editor__totals {
+    grid-area: totals;
+  }
+  .recipe-editor__ingredients {
+    grid-area: ingr;
+  }
+  .recipe-editor__yield {
+    grid-area: yield;
+  }
+  .recipe-editor__more {
+    grid-area: more;
+  }
+}
+
+/* «Calories per 100 g» (OCT-352 1.2–1.4): the fields, three macros in a row, the serving card. */
+.recipe-editor__mode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.recipe-editor__per100 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.recipe-editor__macros {
+  display: grid;
+  /* Three, or fewer once large text needs wider ones: the longest label is «Углеводы» (OCT-1446). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(5.25rem, (100% - 2 * var(--space-3)) / 3 - 1px), 1fr)
+  );
+  gap: var(--space-3);
+}
+
+.recipe-editor__preview-title {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+/* OCT-352 1.2: a field's note sits a step below the boxes and wraps without a lone last word. */
+.recipe-editor__per100 .recipe-editor__note {
+  margin-top: var(--space-4);
+  text-wrap: pretty;
+}
+
+.recipe-editor__preview .recipe-editor__note {
+  margin: 0;
+  padding: 0;
+}
+
+@container screen (min-width: 1024px) {
+  .recipe-editor__mode {
+    grid-area: head;
+  }
+  .recipe-editor__per100 {
+    grid-area: ingr;
+  }
+  .recipe-editor__preview {
+    grid-area: totals;
+  }
+}
+
+/* No ingredients after switching back from «Calories per 100 g» (OCT-352 1.6). */
+.recipe-editor__empty {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.recipe-editor__empty b {
+  color: var(--color-text);
+  font-weight: var(--text-headline-weight);
+}
+
+/* At 50 ingredients: the line instead of «+ Ingredient», no button (OCT-435 4.4, AC-C2). */
+.list-row.recipe-editor__full {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.recipe-editor__full svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* features/kitchen/AiPasteScreen.css */
+.ai-paste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.ai-paste p {
+  margin: 0;
+}
+
+.ai-paste__label {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-caption-weight);
+}
+
+.ai-paste__text {
+  min-height: calc(var(--control-height-lg) * 5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.ai-paste__text:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.ai-paste__hint,
+.ai-paste__sent {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+/* The counter goes under the hint when the hint's longest word needs its room (OCT-1503). */
+.ai-paste__hint {
+  flex-wrap: wrap;
+}
+
+.ai-paste__hint span:first-child {
+  flex: 1 1 min-content;
+}
+
+.ai-paste__hint span:last-child {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.ai-paste__sent svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+

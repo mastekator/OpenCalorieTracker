@@ -1,0 +1,63 @@
+/* ---- 1. New app CSS: the only styles the app gets. Tokens only. ---- */
+/* A draft on «Kitchen»: the name and what is inside, then «Continue» and the bin. */
+.draft-row { flex-wrap: wrap; padding-inline-end: var(--space-2); }
+.draft-row .recipe-row__main { flex: 1 1 8em; }
+.draft-row .recipe-row__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.draft-row__actions { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
+/* The cover tile: a picture, not a camera, and not in the accent colour of actions that add food. */
+.recipe-editor__photo:not(.recipe-editor__photo--set) { color: var(--color-text-secondary); }
+/* Outside the app shell the screen keeps the home indicator clear by itself. */
+.screen--alone .screen__body { padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
+
+/* ---- 2. Prototype frame ---- */
+body { padding: var(--space-10) var(--space-8); min-height: 0; }
+#doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); max-width: 1720px; margin: 0 auto; }
+#doc > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.pt { font-size: var(--text-large-title-size); line-height: var(--text-large-title-lh); }
+.ph { font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.pp { max-width: 72ch; color: var(--color-text-secondary); }
+.frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-8); }
+figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 392px; max-width: 100%; margin: 0; }
+figure.w320 { width: 322px; } figure.wdesk { width: 1102px; max-width: none; }
+.scrollx { overflow-x: auto; }
+figcaption { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); min-height: 2lh; }
+.wdesk figcaption { min-height: 0; }
+figcaption b { color: var(--color-text); }
+.phone { --app-height: 844px; --safe-top: 47px; container: screen / inline-size; position: relative; overflow: hidden; height: 844px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); background: var(--color-bg); font-size: var(--text-body-size); }
+.phone.desk { --app-height: 720px; --safe-top: 0px; height: 720px; }
+.phone.tall { height: auto; min-height: 844px; } .phone.short { --safe-top: 0px; height: auto; }
+.view { height: 100%; overflow-y: auto; } .tall .view, .short .view { height: auto; overflow: visible; }
+.sbar { position: absolute; inset: 0 0 auto; z-index: 300; display: flex; justify-content: space-between; align-items: center; height: 47px; padding-inline: var(--space-8); font-size: var(--text-subhead-size); font-weight: 600; pointer-events: none; }
+.short .sbar, .desk .sbar { display: none; }
+.phone .app-shell__content { padding-bottom: 100px; } .desk .app-shell__content { padding-bottom: 0; }
+.phone .tabbar { position: absolute; }
+.desk .app-shell { height: 720px; } .desk .app-shell__content { overflow-y: auto; }
+.phone .toast { position: absolute; inset: auto 0 calc(var(--space-8) + var(--toast-up, 0px)); z-index: 30; margin-inline: auto; width: max-content; max-width: calc(100% - 2 * var(--space-4)); transform: none; translate: none; }
+.over { position: absolute; inset: 0; z-index: 320; display: flex; align-items: flex-end; background: var(--color-scrim); }
+.over > .sheet { display: flex; animation: none; max-height: 92%; margin: 0; } .over > .sheet > .sheet__panel { width: 100%; }
+.desk .over > .sheet { margin: auto; }
+.over.mid { align-items: center; } .phone .confirm { position: static; }
+.phone .banner { animation: none; }
+.tile { display: grid; gap: var(--space-4); padding: var(--space-5) var(--screen-gutter); }
+.dish-illo { flex: none; display: grid; place-items: center; width: var(--thumb-size); height: var(--thumb-size); border-radius: var(--radius-full); background: var(--color-surface-2); } .dish-illo svg { width: 75%; height: 75%; }
+.cover { display: block; width: var(--thumb-size); height: var(--thumb-size); background: linear-gradient(135deg, var(--color-accent-soft), var(--color-warning-soft)); }
+.cmp { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: end; }
+.cmp > div { display: grid; gap: var(--space-2); justify-items: start; } .cmp p { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.fake { display: grid; gap: var(--space-4); } .fake p { color: var(--color-text-secondary); }
+.ctl { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ctl button { min-height: var(--tap-min); padding: 0 var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
+.ctl button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.ctl button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.live { grid-template-columns: 392px minmax(0, 60ch) !important; gap: var(--space-8) !important; align-items: start; }
+.live > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); }
+.spec { max-width: 1100px; overflow-x: auto; }
+.spec table { width: 100%; border-collapse: collapse; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.spec th, .spec td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: start; vertical-align: top; }
+#copy td:first-child { font-family: var(--font-mono); font-size: var(--text-footnote-size); }
+.pv-bar { flex-wrap: wrap; z-index: 2000 !important; }
+@media (max-width: 900px) { .live { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 700px) { body { padding: var(--space-10) var(--space-2); } .pv-bar { margin-inline: calc(-1 * var(--space-2)) !important; padding-inline: var(--space-2) !important; } }
+iframe { display: block; width: 320px; max-width: 100%; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); background: var(--color-bg); }
+html.framed { scrollbar-width: none; } html.framed body { padding: 0; } html.framed .pv-bar { display: none; }
+html.framed .phone { --safe-top: 0px; border: 0; border-radius: 0; height: 100vh; min-height: 0; } html.framed .sbar { display: none; }
