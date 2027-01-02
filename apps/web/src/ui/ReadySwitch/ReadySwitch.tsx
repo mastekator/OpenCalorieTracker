@@ -9,6 +9,18 @@ import { Switch } from '../Switch/Switch';
 import { useWeight } from '../weightUnits';
 import './ReadySwitch.css';
 
+/** When a dish was cooked: «yesterday»; the day before yesterday and earlier, the date. */
+export function useCookedWhen() {
+  const f = useWeightFormat('metric');
+  return (cookedAt: string, now: Date) => {
+    const cooked = new Date(cookedAt).toLocaleDateString('sv');
+    const today = now.toLocaleDateString('sv');
+    return readyAgeDays(cookedAt, now) > 1
+      ? f.near(cooked, today)
+      : f.when(cooked, today);
+  };
+}
+
 type Props = {
   /** The ready dish; `leftG` is what is left without this portion. */
   ready: ReadyLeft;
@@ -43,13 +55,7 @@ export function ReadySwitch({
   const id = useId();
   const leftText = useLeftText(units, unit);
   const w = useWeight(units, unit);
-  const f = useWeightFormat('metric');
-  const cooked = new Date(dish.cookedAt).toLocaleDateString('sv');
-  const today = now.toLocaleDateString('sv');
-  const when =
-    readyAgeDays(dish.cookedAt, now) > 1
-      ? f.near(cooked, today)
-      : f.when(cooked, today);
+  const when = useCookedWhen()(dish.cookedAt, now);
   const taken = grams + (givenG ?? 0);
   // As shown: 0.4 g over or left is nothing.
   const after = Math.round(leftG - taken);

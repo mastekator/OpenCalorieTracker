@@ -393,3 +393,135 @@ test('another person’s recipe: allowed by the author, checked, changed, closed
   await expect.poll(checks).toBe(0);
   await other.close();
 });
+
+test('another person’s recipe and cooked dish picked in the question, until the access is closed (OCT-1568)', async ({
+  page: anna,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const other = await browser.newContext({ serviceWorkers: 'block' });
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  type Synced = {
+    people: { id: number }[];
+    recipes: { id: number; lastLoggedAt: string | null }[];
+    readyDishes: { id: number; poolG: number }[];
+  };
+  const sync = async (page: Page) =>
+    (await (await page.request.get('/api/sync?since=0')).json()) as Synced;
+  const send = async (method: 'POST' | 'PATCH', path: string, data: object) => {
+    const res = await anna.request.fetch(`/api${path}`, { method, data });
+    expect(res.ok(), await res.text()).toBe(true);
+    return (await res.json()) as { id: number };
+  };
+  const addRecipe = (name: string) =>
+    send('POST', '/recipes', {
+      name,
+      cookedG: 1200,
+      servings: 4,
+      note: null,
+      photoId: null,
+      steps: [],
+      per100: null,
+      servingG: null,
+      ingredients: [
+        {
+          name: 'Rice',
+          grams: 400,
+          kcal: 2400,
+          proteinG: 60,
+          fatG: 40,
+          carbsG: 400,
+          source: 'manual',
+        },
+      ],
+    });
+  const pie = await addRecipe('Salmon pie');
+  const crepes = await addRecipe('Salmon crepes');
+  const pot = await send('POST', '/ready-dishes', {
+    recipeId: crepes.id,
+    cookedG: 1200,
+  });
+  const access = async (open: boolean) =>
+    send('PATCH', `/people/${(await sync(anna)).people[0]!.id}`, {
+      shareRecipes: open,
+      shareFridge: open,
+    });
+  await access(true);
+
+  const option = (name: string, recipe?: string) => ({
+    label: name,
+    name,
+    grams: 320,
+    kcal: 640,
+    proteinG: 30,
+    fatG: 28,
+    carbsG: 62,
+    ...(recipe && { recipe }),
+  });
+  provider.answers({
+    dishes: [dish('Crepes')],
+    questions: [
+      {
+        dish: 0,
+        text: 'Which one is it?',
+        guess: 0,
+        options: [
+          option('Crepes'),
+          option('Pie', 'Salmon pie'),
+          option('Crepes', 'Salmon crepes'),
+        ],
+      },
+    ],
+  });
+  const recognize = async () => {
+    await boris.goto('/');
+    await pickPhoto(boris);
+    await expect(boris.getByRole('button', { name: /^Edit / })).toBeVisible();
+  };
+
+  await recognize();
+  const theirs = boris.getByRole('radio', {
+    name: /^Salmon pie, recipe, author Anna/,
+  });
+  const cooked = boris.getByRole('radio', {
+    name: /^Salmon crepes, from cooked, .*fridge: Anna$/,
+  });
+  // The answer needs no connection.
+  await other.setOffline(true);
+  await cooked.click();
+  await expect(boris.getByRole('switch')).toBeChecked();
+  await theirs.click();
+  await expect(boris.getByRole('switch')).toHaveCount(0);
+  await other.setOffline(false);
+  await saveToday(boris);
+  await expect
+    .poll(async () => !!(await saved(boris, 'Salmon pie')))
+    .toBe(true);
+  expect((await saved(boris, 'Salmon pie'))!.items[0]).toMatchObject({
+    grams: 320,
+    recipeId: null,
+  });
+  const mine = (await sync(anna)).recipes.find((r) => r.id === pie.id);
+  expect(mine!.lastLoggedAt).toBeNull();
+
+  await recognize();
+  await cooked.click();
+  await saveToday(boris);
+  await expect
+    .poll(
+      async () =>
+        (await sync(anna)).readyDishes.find((d) => d.id === pot.id)!.poolG,
+    )
+    .toBe(880);
+  await boris.goto('/kitchen');
+  await boris.getByRole('radio', { name: 'Fridge', exact: true }).click();
+  await expect(
+    boris.getByRole('button', { name: /^Salmon crepes, .*880/ }),
+  ).toBeVisible();
+
+  await access(false);
+  await recognize();
+  await expect(boris.locator('.ai-question')).toHaveCount(0);
+  await other.close();
+});

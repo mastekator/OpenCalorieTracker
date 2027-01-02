@@ -1,22 +1,25 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
-import { Bookmark, Check, ChefHat, Sparkle } from 'lucide-react';
+import { Bookmark, Check, ChefHat, CookingPot, Sparkle } from 'lucide-react';
 import { useT } from '../../i18n';
 import './AiQuestion.css';
 
-const ICONS = { recipe: ChefHat, own: Bookmark };
+const ICONS = { recipe: ChefHat, own: Bookmark, pot: CookingPot };
 
 type Props = {
   text: string;
   /**
-   * `hint`: a line under the name, «160 kcal/100 g» of the user's recipe (OCT-352 3.1) or
-   * «My drink · 160 ml» (OCT-1448); `spoken`: name and hint as one phrase for a screen reader.
+   * `hint`: a line under the name, «My recipe · 160 kcal/100 g» (OCT-1566) or
+   * «My drink · 160 ml» (OCT-1448); `whose`: one more, the fridge it is in; `spoken`: name and hint as one phrase for a screen reader.
    */
   options: readonly {
     label: string;
     hint?: string;
+    whose?: string;
     spoken?: string;
     icon?: keyof typeof ICONS;
   }[];
+  /** What each option is known by when others come or go: the focus stays on it. None: its place. */
+  keys?: readonly number[];
   /** The AI's guess: checked until the user picks (OCT-234 H.1). */
   guess: number;
   /** The option the user tapped; none: not answered yet. */
@@ -35,6 +38,7 @@ type Props = {
 export function AiQuestion({
   text,
   options,
+  keys,
   guess,
   chosen,
   onChoose,
@@ -92,7 +96,7 @@ export function AiQuestion({
             i === checked ? Check : option.icon && ICONS[option.icon];
           return (
             <button
-              key={i}
+              key={keys?.[i] ?? i}
               type="button"
               role="radio"
               aria-checked={i === checked}
@@ -111,6 +115,9 @@ export function AiQuestion({
                 <span className="ai-question__recipe">
                   {option.label}
                   <span className="ai-question__hint">{option.hint}</span>
+                  {option.whose && (
+                    <span className="ai-question__hint">{option.whose}</span>
+                  )}
                 </span>
               ) : (
                 option.label

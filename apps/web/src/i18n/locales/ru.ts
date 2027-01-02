@@ -4074,6 +4074,7 @@ const ru: DeepPartial<typeof en> = {
       hint: 'Ваш рецепт: {name}\u00a0· {k}\u00a0ккал/100\u00a0г',
       apply: 'Взять из рецепта',
       applied: 'Подставили рецепт',
+      applied_cooked: 'Подставили готовое блюдо',
     },
     history: {
       hint: 'Похоже на запись {date}: {weight}\u00a0· {kcal}\u00a0ккал',
@@ -4286,6 +4287,13 @@ const ru: DeepPartial<typeof en> = {
       photo_label: '{name}, по фото, {amount}',
       photo_only: 'По фото',
       photo_only_label: '{name}, по фото',
+      recipe: 'Мой рецепт\u00a0· {per100}',
+      recipe_label: '{name}, мой рецепт, {per100}',
+      author: 'Автор: {who}\u00a0· {per100}',
+      author_label: '{name}, рецепт, автор {who}, {per100}',
+      cooked: 'Из готового\u00a0· {when}',
+      cooked_label: '{name}, из готового, {when}',
+      cooked_whose_label: '{name}, из готового, {when}, холодильник: {who}',
       something_else: 'Другое…',
       count: {
         one: 'Оценка ИИ\u00a0· {count} вопрос ниже',
@@ -6478,8 +6486,6 @@ const ru: DeepPartial<typeof en> = {
       over: 'Больше, чем осталось ({left}). Блюдо закончится.',
       off: 'Не вычитаем. В готовом {left}.',
     },
-    meal_note:
-      'В готовом осталось {left}. Измените граммы\u00a0— остаток пересчитается; удалите блюдо\u00a0— {g} вернутся.',
     left_lt_half: '<\u00a0½ порции\u00a0· {w}\u00a0{u}',
     left_line: 'Осталось {left}',
     keep_sub_empty: 'На «Сегодня» и в «Кухне», порции будут вычитаться',

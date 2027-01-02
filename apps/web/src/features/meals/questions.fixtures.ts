@@ -242,6 +242,27 @@ export const QUESTION_CASES = {
       },
     ],
   },
+  /** OCT-1568: four of one name — own recipe 1, Anna's recipe 21, cooked dish 7 and the guess. */
+  shared: {
+    dishes: [{ ...d('Rice with meat', 300, 390, 8, 1, 84), confidence: 0.6 }],
+    questions: [
+      {
+        dish: 0,
+        text: 'What is it?',
+        guess: 3,
+        what: true,
+        options: [
+          { ...o('Pilaf', 'Homemade pilaf', 250, 400, 9, 8, 60), recipeId: 1 },
+          { ...o('Pilaf', 'Homemade pilaf', 250, 400, 9, 8, 60), recipeId: 21 },
+          {
+            ...o('Pilaf', 'Homemade pilaf', 300, 600, 30, 30, 30),
+            readyDishId: 7,
+          },
+          o('Homemade pilaf', 'Homemade pilaf', 300, 390, 8, 1, 84),
+        ],
+      },
+    ],
+  },
 } satisfies Record<
   string,
   Required<Omit<Recognition, 'answeredBy' | 'wholeQuestions'>>

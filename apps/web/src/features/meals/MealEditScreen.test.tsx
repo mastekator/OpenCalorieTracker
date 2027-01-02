@@ -1254,7 +1254,7 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use the recipe' }));
     expect(hint()).toBeNull();
     expect(screen.getByText('recipe')).toBeTruthy();
-    expect(await screen.findByText('Used your recipe')).toBeTruthy();
+    expect(await screen.findByText('Used the recipe')).toBeTruthy();
     await save();
     expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({
       name: 'Buckwheat',
