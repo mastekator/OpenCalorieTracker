@@ -561,6 +561,10 @@ const factsFit = (story: Story, open: Play): Story => ({
   },
 });
 export const OpenRecipesLargestTextRussian = factsFit(PersonSharing, turn);
+export const AllowChecksLargestTextRussian = factsFit(
+  ChecksNotAllowed,
+  openChecks,
+);
 
 /** The fridge is shared both ways (OCT-1362). */
 const FRIDGES = [person(1, 'Sasha', true, true, 'both')];
