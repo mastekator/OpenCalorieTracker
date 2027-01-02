@@ -18,7 +18,7 @@ import type { ReadyLeft } from '../../data/DataContext';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import { OTHER_PILAF, PILAF, PILAF_READY } from '../kitchen/fixtures';
 import { MealEditScreen } from './MealEditScreen';
 import { CAMPUR_MEAL } from './parts.fixtures';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
@@ -408,5 +408,204 @@ describe('the «From cooked» switch (ADR-0095 §3)', () => {
     expect(item).toMatchObject({ source: 'history' });
     expect(item).not.toHaveProperty('readyDishId');
     expect(within(document.body).queryByText('from cooked')).toBeNull();
+  });
+});
+
+describe('the AI’s question offers what others opened and what is cooked (OCT-1568)', () => {
+  const nbsp = /\u00a0/g;
+  const radio = (name: RegExp) => screen.getByRole('radio', { name });
+  const names = () =>
+    [...document.querySelectorAll('.ai-question [role="radio"]')].map((r) =>
+      (r.getAttribute('aria-label') ?? r.textContent).replace(nbsp, ' '),
+    );
+  /** Anna's: cooked by her recipe, in her fridge. */
+  const annas = pot({ person: 1, whose: 'Anna', shared: true });
+  annas.dish.recipeId = OTHER_PILAF.id;
+  const shared = {
+    ...QUESTION_CASES.shared,
+    recipes: [PILAF],
+    otherRecipes: [OTHER_PILAF],
+    ready: [annas],
+    recognition: 'ready' as const,
+  };
+  const kcal = () =>
+    plain(document.querySelector('.dish-row__kcal')!.textContent);
+
+  it('four of one name are told apart', async () => {
+    await setup(shared);
+    expect(names()).toEqual([
+      'Homemade pilaf, my recipe, 166 kcal/100 g',
+      'Homemade pilaf, recipe, author Anna, 166 kcal/100 g',
+      'Homemade pilaf, from cooked, yesterday, fridge: Anna',
+      'Homemade pilaf, from the photo',
+    ]);
+    expect(plain(radio(/fridge: Anna/).textContent)).toBe(
+      'Homemade pilafFrom cooked · yesterdayFridge: Anna',
+    );
+  });
+
+  it('each gives its own result; «Undo» and another answer give the food back', async () => {
+    const { save } = await setup(shared);
+    fireEvent.click(radio(/my recipe/));
+    noToggle();
+    expect(kcal()).toBe('498 kcal');
+    fireEvent.click(radio(/from cooked/));
+    expect(isOn()).toBe(true);
+    expect(note()).toMatch(/^Fridge: Anna Uses 300 g\./);
+    expect(kcal()).toBe('600 kcal');
+    click('Undo');
+    noToggle();
+    expect(kcal()).toBe('498 kcal');
+    fireEvent.click(radio(/from cooked/));
+    fireEvent.click(radio(/from the photo/));
+    noToggle();
+    fireEvent.click(radio(/from cooked/));
+    const items = await save();
+    expect(items[0]).toMatchObject({ readyDishId: 7, grams: 300, kcal: 600 });
+    expect(items[0]).not.toHaveProperty('recipeId');
+    expect(left(items)).toBe(1800);
+  });
+
+  it('another person’s recipe is taken from what is cooked by it, without the link', async () => {
+    const { save } = await setup(shared);
+    fireEvent.click(radio(/author Anna/));
+    expect(isOn()).toBe(true);
+    // Off: by the recipe the user sees.
+    fireEvent.click(toggle());
+    expect(kcal()).toBe('498 kcal');
+    fireEvent.click(toggle());
+    const [item] = await save();
+    expect(item).toMatchObject({ source: 'recipe', readyDishId: 7, kcal: 600 });
+    expect(item).not.toHaveProperty('recipeId');
+  });
+
+  it('not cooked: a portion by the recipe, no switch and no link', async () => {
+    const { save } = await setup({ ...shared, ready: [] });
+    fireEvent.click(radio(/author Anna/));
+    noToggle();
+    const [item] = await save();
+    expect(item!.kcal).toBeCloseTo(498, 0);
+    expect(item).not.toHaveProperty('recipeId');
+    expect(item).not.toHaveProperty('readyDishId');
+  });
+
+  it('switched off, then another recipe that is not cooked: the old pot is not offered', async () => {
+    await setup(shared);
+    fireEvent.click(radio(/author Anna/));
+    fireEvent.click(toggle());
+    fireEvent.click(radio(/my recipe/));
+    noToggle();
+  });
+
+  it('the recipe is not visible: off keeps the numbers of the cooked dish', async () => {
+    const { save } = await setup({ ...shared, otherRecipes: [] });
+    fireEvent.click(radio(/from cooked/));
+    fireEvent.click(toggle());
+    expect(isOn()).toBe(false);
+    expect(kcal()).toBe('600 kcal');
+    const [item] = await save();
+    expect(item).toMatchObject({ source: 'recipe', kcal: 600 });
+    expect(item).not.toHaveProperty('readyDishId');
+  });
+
+  it('an own recipe «Your recipe» offered comes last after the answer: the focus stays, no option moves', async () => {
+    await setup({
+      ...shared,
+      dishes: [{ ...shared.dishes[0]!, name: 'Homemade pilaf' }],
+    });
+    const [annasRecipe, cooked, photo] = [
+      'Homemade pilaf, recipe, author Anna, 166 kcal/100 g',
+      'Homemade pilaf, from cooked, yesterday, fridge: Anna',
+      'Homemade pilaf, from the photo',
+    ];
+    expect(names()).toEqual([annasRecipe, cooked, photo]);
+    const picked = radio(/author Anna/);
+    picked.focus();
+    fireEvent.click(picked);
+    const all = [
+      annasRecipe,
+      cooked,
+      photo,
+      'Homemade pilaf, my recipe, 166 kcal/100 g',
+    ];
+    expect(names()).toEqual(all);
+    expect(document.activeElement).toBe(radio(/author Anna/));
+    expect(radio(/author Anna/).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(radio(/author Anna/), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(radio(/my recipe/));
+    expect(names()).toEqual(all);
+  });
+
+  it('the access is closed: no option, and no question with one left', async () => {
+    await setup({ ...shared, recipes: [], otherRecipes: [], ready: [] });
+    expect(names()).toEqual([]);
+  });
+
+  it('the dish this meal finished is still an option', async () => {
+    await setup({ ...shared, ready: [], pots: [annas] });
+    expect(names()).toHaveLength(4);
+  });
+
+  it('a drink entry has no option from cooked; switched to food it has', async () => {
+    await setup({
+      ...shared,
+      dishes: shared.dishes.map((d) => ({ ...d, unit: 'ml', drink: true })),
+      waterEnabled: true,
+    });
+    expect(names().some((n) => n.includes('from cooked'))).toBe(false);
+    click(/drink/i);
+    expect(names().some((n) => n.includes('from cooked'))).toBe(true);
+  });
+
+  describe('about a whole dish', () => {
+    const grams = CAMPUR_MEAL.dishes.reduce((s, d) => s + d.grams, 0);
+    const [q] = CAMPUR_MEAL.wholeQuestions;
+    const whole = {
+      ...CAMPUR_MEAL,
+      questions: [],
+      wholeQuestions: [
+        {
+          ...q!,
+          guess: 0,
+          options: [
+            { label: 'Nasi campur', name: 'Nasi campur' },
+            { label: 'Pilaf', name: 'Homemade pilaf', recipeId: 21 },
+            { label: 'Pilaf', name: 'Homemade pilaf', readyDishId: 7 },
+          ],
+        },
+      ],
+      recipes: [],
+      otherRecipes: [OTHER_PILAF],
+      ready: [annas],
+    };
+
+    it.each([/author Anna/, /from cooked/])(
+      '%s replaces the parts and takes from cooked; «Undo» puts them back',
+      async (name) => {
+        const { save } = await setup(whole);
+        fireEvent.click(radio(name));
+        expect(document.activeElement).toBe(toggle());
+        fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+        noToggle();
+        fireEvent.click(radio(name));
+        const items = await save();
+        expect(items).toHaveLength(1);
+        expect(items[0]).toMatchObject({
+          name: 'Homemade pilaf',
+          readyDishId: 7,
+        });
+        expect(items[0]).not.toHaveProperty('recipeId');
+        expect(left(items)).toBe(2100 - grams);
+      },
+    );
+
+    it('not cooked: the focus goes to the dish', async () => {
+      await setup({ ...whole, ready: [] });
+      fireEvent.click(radio(/author Anna/));
+      noToggle();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Edit Homemade pilaf' }),
+      );
+    });
   });
 });

@@ -347,7 +347,7 @@ describe('a recipe option (ADR-0035 §6, OCT-352 3.x)', () => {
     await setup(QUESTION_CASES.k7, undefined, [CHEESECAKE]);
     const g = group(CAKE);
     expect(chip(g, /My cheesecake/).textContent).toBe(
-      'My cheesecake160\u00a0kcal/100\u00a0g',
+      'My cheesecakeMy recipe\u00a0· 160\u00a0kcal/100\u00a0g',
     );
     fireEvent.click(chip(g, /My cheesecake/));
     expect(names()).toEqual(['My cheesecake']);

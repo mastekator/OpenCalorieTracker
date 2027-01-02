@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file.
 
 - The AI question about a photo offers recipes another person opened to you and cooked dishes from your fridge and the ones you share, next to your own recipes: when recognizing a photo, recognizing again and correcting in words
 - **What goes to AI changed.** Names of recipes and cooked dishes open to a person may go to that person's AI provider with their food photo; no names of people, ingredients or amounts. Hidden recipes and dishes their author cooked by them stay out, and so does everything after the access is closed. The consent and the sheets that open recipes or a fridge say so
+- Each option says whose it is: «My recipe», «Author: Anna» or «From cooked · yesterday» with the fridge. Another person's recipe is logged without a link, so the author does not see it was eaten; a dish from cooked is subtracted from the leftovers for everyone
+- «From cooked» can be switched off for a portion whose recipe you do not see: its numbers stay
 
 ### Splitting food
 

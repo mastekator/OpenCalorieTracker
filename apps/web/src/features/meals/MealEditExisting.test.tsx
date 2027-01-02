@@ -663,7 +663,7 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
   });
 });
 
-describe('MealEditScreen: what is left under a dish from cooked (OCT-682)', () => {
+describe('MealEditScreen: a dish from cooked whose recipe is not visible (OCT-682, OCT-1568)', () => {
   const pilaf = saved().items[0]!;
   const meal = (readyDishId?: number) =>
     saved({
@@ -693,24 +693,25 @@ describe('MealEditScreen: what is left under a dish from cooked (OCT-682)', () =
         </ToastProvider>
       </I18nProvider>,
     );
-  const note = () => screen.queryByText(/left in cooked/);
+  const toggle = () => screen.queryByRole('switch');
 
-  it('shows the leftovers and the grams a delete gives back', async () => {
+  it('has the switch with what is left', async () => {
     await open(meal(7), 1750);
-    expect(note()?.textContent).toBe(
-      '≈\u00a05 servings\u00a0· 1,750\u00a0g left in cooked. Change the grams and the leftovers follow; delete the dish and 350\u00a0g go back.',
-    );
+    expect(toggle()?.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen.getByText(/^Uses 350\sg\. Left: ≈\s4 servings\s· 1,400\sg\.$/),
+    ).toBeTruthy();
   });
 
-  it('no line when the leftovers are gone', async () => {
+  it('no switch when the leftovers are gone', async () => {
     await open(meal(7));
     expect(screen.getByText('from cooked')).toBeTruthy();
-    expect(note()).toBeNull();
+    expect(toggle()).toBeNull();
   });
 
-  it('no line on a dish not from cooked', async () => {
+  it('no switch on a dish not from cooked', async () => {
     await open(meal(), 1750);
-    expect(note()).toBeNull();
+    expect(toggle()).toBeNull();
   });
 });
 
