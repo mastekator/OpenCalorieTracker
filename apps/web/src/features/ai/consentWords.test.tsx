@@ -62,8 +62,8 @@ const general = {
 };
 const dishes = {
   what: {
-    en: 'Food photo; if you have them, names of your recipes and drinks, and dietary restrictions',
-    ru: 'Фото еды; если есть\u00a0— названия ваших рецептов и напитков, ограничения в питании',
+    en: 'Food photo; if you have them, names of recipes and cooked dishes (yours and those shared with you), names of your drinks, and dietary restrictions',
+    ru: 'Фото еды; если есть\u00a0— названия рецептов и готовых блюд, ваших и открытых вам, названия ваших напитков, ограничения в питании',
   },
   sub: noCamera,
   lead: recognition,

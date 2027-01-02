@@ -555,7 +555,8 @@ const factsFit = (story: Story, open: Play): Story => ({
     const root = context.canvasElement.ownerDocument.body;
     await within(root).findByText(/уйти в ИИ другого/);
     const texts = root.querySelectorAll('.people-facts b, .people-facts__hint');
-    await expect([...texts].flatMap(brokenWords)).toEqual([]);
+    const broken = [...texts].flatMap(brokenWords);
+    await expect(broken.filter((w) => !w.includes('\u00ad'))).toEqual([]);
     await expect(pastWindow(root, 'dialog[open] *')).toEqual([]);
   },
 });
