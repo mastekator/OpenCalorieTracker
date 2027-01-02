@@ -65,6 +65,14 @@ jobs:
     steps:
       - &checkout
         uses: actions/checkout@v7
+      # The Health flows need one date from the first attempt to the end of the repeat (OCT-1582), so the job runs
+      # where it is 10 in the morning now. The sign of Etc/GMT is reversed: Etc/GMT-10 is UTC+10.
+      - &zone
+        name: Use a time zone where it is morning
+        run: |
+          n=$((10#$(date -u +%H) - 10))
+          [ $n -le 12 ] || n=$((n - 24)) # there is no UTC-13
+          printf 'TZ=Etc/GMT%+d\n' $n | tee -a "$GITHUB_ENV"
       - &pnpm
         uses: pnpm/action-setup@v6
       - &node
@@ -172,6 +180,9 @@ jobs:
             adb logcat -G 16M
             adb shell pm disable-user --user 0 com.google.android.gms
             adb shell settings put global heads_up_notifications_enabled 0
+            adb shell settings put global auto_time_zone 0
+            adb shell cmd alarm set-timezone "$TZ"
+            [ "$(adb shell date +%z)" = "$(date +%z)" ] || { echo "::error::The emulator is not in $TZ"; exit 1; }
             adb reverse tcp:3310 tcp:3310
             adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
@@ -199,6 +210,7 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
     steps:
       - *checkout
+      - *zone
       - *pnpm
       - *node
       # Maestro needs Java. setup-java does not find 21 on this runner and asks the Adoptium API, which can be down
@@ -222,6 +234,8 @@ jobs:
       # during the builds: it starves the 3-core runner.
       - name: Prepare an iPhone on the newest iOS 18
         run: |
+          # The simulator takes its time zone from the Mac.
+          sudo ln -sf "/var/db/timezone/zoneinfo/$TZ" /etc/localtime
           # Capacitor 8 needs Xcode 26, the image defaults to an older one.
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
           xcrun simctl list runtimes
@@ -261,11 +275,16 @@ jobs:
       # The runner's simulator sometimes fails outside the flows: the XCUITest driver does not start or
       # `simctl openurl` times out. One repeat of the whole run, with a warning (ADR-0061, OCT-1059).
       - run: |
+          check_zone() {
+            [ "$(xcrun simctl spawn "$UDID" /bin/date +%z)" = "$(date +%z)" ] || { echo "::error::The simulator is not in $TZ"; exit 1; }
+          }
           run() { maestro --device "$UDID" test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e; }
+          check_zone
           run && exit 0
           echo "::warning title=Maestro iOS repeated::The iOS flows failed and run once more."
           # A system alert left open outlives a reinstall of the app and hides it from Maestro; a restart removes it (OCT-1374).
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          check_zone
           run
       - *report

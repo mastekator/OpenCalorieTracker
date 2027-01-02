@@ -61,6 +61,8 @@ Health screen. A release build ignores the link. The sets are in `apps/web/src/n
 Writing needs Health access, so a flow seeds after it allowed «Weigh-ins»; `common/health-seed.yaml` opens the link.
 Run one flow alone with its file instead of the folder: `maestro test … apps/mobile/e2e/health-weighings.yaml`.
 
+- The date must not change during a run, or between two runs on one server. CI picks a time zone where it is morning;
+  locally, do not run the Health flows around midnight.
 - `health-weighings.yaml` (weigh-ins, then «Refresh») runs on Android and iOS. It scrolls up to the Weight screen header
   before its checks: the screen opens scrolled as far down as «Today» was. A second run on the same server passes too.
 - `health-profile.yaml` runs on iOS only for now: on the Android emulator later steps do not find the page text.
