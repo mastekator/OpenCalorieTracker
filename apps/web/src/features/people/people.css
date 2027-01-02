@@ -87,7 +87,7 @@
   display: grid;
   grid-template-columns: var(--dish-illo-size) minmax(0, 1fr);
   gap: var(--space-3);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .people-facts__icon {

@@ -135,12 +135,21 @@ export function splitQuestions(
     else if (isNamed(ids[plate])) drop('plate_named');
     else whole.push({ ...q, dish: plate });
   }
-  // The checks of a row's «What is it?» fit a plate too; its numbers are unused, so zeros.
+  // The checks of a row's «What is it?» fit a plate too; its kcal are unused, so zeros.
   const zero = { grams: 0, kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
   const plateStats = newQuestionStats();
   const wholeQuestions = sanitizeQuestions(
     whole,
-    output.plates.map(({ name }) => ({ name, ...zero, confidence: 1 })),
+    output.plates.map(({ name }, i) => ({
+      name,
+      ...zero,
+      // What a cooked dish must have left for the whole plate.
+      grams: dishes.reduce(
+        (sum, d) => sum + (d.partOf?.id === ids[i] ? d.grams : 0),
+        0,
+      ),
+      confidence: 1,
+    })),
     undefined,
     recipes,
     [],
@@ -149,10 +158,11 @@ export function splitQuestions(
   ).map(({ dish, guess, options }) => ({
     partOfId: ids[dish]!,
     guess,
-    options: options.map(({ label, name, recipeId }) => ({
+    options: options.map(({ label, name, recipeId, readyDishId }) => ({
       label,
       name,
       ...(recipeId !== undefined && { recipeId }),
+      ...(readyDishId !== undefined && { readyDishId }),
     })),
   }));
   const questions = sanitizeQuestions(

@@ -3,7 +3,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ENTRIES } from './entries';
-import { markWhatsNewSeen, shouldShowWhatsNew } from './seen';
+import { compareVersions, markWhatsNewSeen, shouldShowWhatsNew } from './seen';
 import { WhatsNewScreen } from './WhatsNewScreen';
 
 afterEach(() => {
@@ -19,14 +19,17 @@ const show = () =>
   );
 
 describe('WhatsNewScreen (OCT-1194)', () => {
-  it('loads every version newest first, each under a «Version X» heading', async () => {
+  it('loads every released version newest first, each under a «Version X» heading', async () => {
+    const released = ENTRIES.filter(
+      (e) => compareVersions(e.version, __APP_VERSION__) <= 0,
+    );
     await show();
     await screen.findByRole('heading', { name: 'Version 0.8.1' });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(ENTRIES.map((e) => `Version ${e.version}`));
+    ).toEqual(released.map((e) => `Version ${e.version}`));
     expect(screen.getByText('December 18, 2026')).toBeTruthy();
-    expect(screen.getByText(ENTRIES[0]!.en.summary)).toBeTruthy();
+    expect(screen.getByText(released[0]!.en.summary)).toBeTruthy();
   });
 
   it('shows Russian texts in Russian, English where an entry has no Russian', async () => {

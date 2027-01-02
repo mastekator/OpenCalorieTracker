@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackageRecognition } from '@oct/shared';
 import { aiSetup, mockModel } from '../test/ai.js';
 import { recognizeMeal } from './recognize.js';
-import { newQuestionStats } from './questions.js';
+import { newQuestionStats, type RecipeName } from './questions.js';
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff]);
 const row = (name: string, plate = 0, over: object = {}) => ({
@@ -46,10 +46,7 @@ const howMuch = (dish: number, kcal = 400) => ({
 });
 const campur = { name: 'Nasi campur', confusedWith: 'Nasi kuning' };
 
-async function recognize(
-  answer: object,
-  recipes: { id: number; name: string }[] = [],
-) {
+async function recognize(answer: object, recipes: RecipeName[] = []) {
   const model = mockModel(answer);
   const stats = newQuestionStats();
   const got = await recognizeMeal(
@@ -172,6 +169,28 @@ describe('«What is it?» about a dish with parts (ADR-0084 §4)', () => {
     expect(got.wholeQuestions![0]!.options).toEqual([
       { label: 'Nasi campur', name: 'Nasi campur' },
       { label: 'x', name: 'My campur', recipeId: 7 },
+    ]);
+  });
+
+  it('a cooked dish is chosen by the weight of the whole plate (ADR-0096 §6)', async () => {
+    const pot = (id: number, leftG: number, hoursAgo: number) => ({
+      leftG,
+      dish: {
+        ...{ id, recipeId: null, name: 'Campur', servingG: null },
+        ...{ poolG: leftG, discardedAt: null },
+        per100: { kcal: 100, proteinG: 5, fatG: 5, carbsG: 5 },
+        cookedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+      },
+    });
+    const options = [option('Campur'), option('x', { recipe: 'campur' })];
+    const got = await recognize(
+      { plates: [campur], dishes, questions: [ask({ options })] },
+      // The parts weigh 300 g: the older one has enough for a part only.
+      [{ name: 'Campur', pots: [pot(1, 250, 2), pot(2, 300, 1)] }],
+    );
+    expect(got.wholeQuestions![0]!.options).toEqual([
+      { label: 'Campur', name: 'Campur' },
+      { label: 'x', name: 'Campur', readyDishId: 2 },
     ]);
   });
 

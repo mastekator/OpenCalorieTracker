@@ -22,7 +22,7 @@ import type * as Store from '../photos/store.js';
 import { photoPath, savePhoto } from '../photos/store.js';
 import { testApp } from '../test/app.js';
 import { mcpRecipe } from '../mcp/read.js';
-import { readRecipe, recipeNames } from './read.js';
+import { readRecipe } from './read.js';
 import { bumpShared } from './shared.js';
 
 /** Runs once, right after the next photo is copied: what happens in the middle of a copy. */
@@ -530,12 +530,11 @@ describe('shared recipes', () => {
     expect((await t.bob.sync()).meals).toEqual(before);
   });
 
-  it('stay out of the recipient’s sync, AI, export and API v1 (AC-B.8, E.3, E.4)', async () => {
+  it('stay out of the recipient’s sync, export and API v1 (AC-B.8, E.3, E.4)', async () => {
     const t = await setup();
     await t.create({ name: 'Zebra stew' });
     await t.share();
     expect(JSON.stringify(await t.bob.sync())).not.toContain('Zebra');
-    expect(recipeNames(t.db, t.bob.id)).toEqual([]);
     const file = await t.bob.raw('/export?format=json');
     expect(file.status).toBe(200);
     expect(await file.text()).not.toContain('Zebra');

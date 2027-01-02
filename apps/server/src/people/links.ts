@@ -86,9 +86,10 @@ export function whoFor(db: Database, viewerId: number) {
       : ((link.get(viewerId, userId) as number | undefined) ?? null);
 }
 
+/** Who was linked first goes first. */
 export const linkedIds = (db: Database, userId: number) =>
   db
-    .prepare('SELECT person_id FROM people WHERE user_id = ?')
+    .prepare('SELECT person_id FROM people WHERE user_id = ? ORDER BY id')
     .pluck()
     .all(userId) as number[];
 

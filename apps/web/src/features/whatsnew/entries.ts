@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 /** Newest first. A release adds its entry in EN and RU, see CONTRIBUTING.md «Releasing». */
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    version: '0.9.2',
+    date: '2027-01-02',
+    en: {
+      summary:
+        'Servings from cooked dishes, shared recipes in photo questions, and what now goes to AI',
+      items: [
+        'If you opened your recipes or fridge to someone: names of recipes and cooked dishes may now go to that person’s AI when they log food from a photo. Your name and the ingredients are not sent.',
+        'Don’t want that? Hide a recipe: “Hide from others” in its menu. Or close access: Settings → People → the person’s name.',
+        'The “What is it?” question about a photo now offers recipes opened to you and cooked dishes from the fridge. The serving comes off the leftovers right away.',
+      ],
+    },
+    ru: {
+      summary:
+        'Порция из готового блюда, общие рецепты в вопросах по фото и что теперь уходит в ИИ',
+      items: [
+        'Если вы открыли кому-то рецепты или холодильник: названия рецептов и готовых блюд теперь могут уйти в ИИ этого человека при разборе фото еды. Ваше имя и состав блюд не передаются.',
+        'Не хотите этого? Скройте рецепт: «Не показывать другим» в его меню. Или закройте доступ: «Настройки» → «Люди» → имя человека.',
+        'В вопросе «Что это?» по фото теперь есть рецепты, которые вам открыли, и готовые блюда из холодильника. Порция сразу вычитается из остатка.',
+      ],
+    },
+  },
+  {
     version: '0.9.1',
     date: '2026-12-30',
     en: {

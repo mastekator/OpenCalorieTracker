@@ -57,13 +57,9 @@ import {
   removePhoto,
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
-import {
-  readOwnRecipe,
-  readRecipe,
-  recipeNames,
-  visibleRecipeId,
-} from '../recipes/read.js';
+import { readOwnRecipe, readRecipe, visibleRecipeId } from '../recipes/read.js';
 import { rowId } from '../recipes/copy.js';
+import { questionNames } from '../recipes/names.js';
 import { bumpShared } from '../recipes/shared.js';
 import { readRecipeCheck, saveRecipeCheck } from '../recipes/checks.js';
 import { ownDrinks } from '../drinks/routes.js';
@@ -566,7 +562,7 @@ export function aiRoutes({
                 undefined,
                 undefined,
                 codes,
-                recipeNames(db, user.id),
+                questionNames(db, user.id),
                 readProfile(db, user.id).diet,
                 ownDrinks(db, user.id),
                 undefined,
@@ -697,7 +693,7 @@ export function aiRoutes({
             dishes,
             text,
             locale: user.locale,
-            recipes: recipeNames(db, user.id),
+            recipes: questionNames(db, user.id),
             drinks: ownDrinks(db, user.id),
             diet: readProfile(db, user.id).diet,
             withIngredients,

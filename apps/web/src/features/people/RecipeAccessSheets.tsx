@@ -33,12 +33,6 @@ export function Facts({ items }: { items: Fact[] }) {
   );
 }
 
-const checkFact = (t: ReturnType<typeof useT>['t']): Fact => [
-  <Sparkles />,
-  t('people.checks_fact'),
-  t('people.checks_fact_hint'),
-];
-
 /** Before the recipes are opened: what the person will see; only its button opens them (OCT-1233 A1). */
 export function OpenRecipesSheet({
   name,
@@ -79,7 +73,7 @@ export function OpenRecipesSheet({
               t('people.recipes_all_hint'),
             ],
             [<Copy />, t('people.recipes_use'), t('people.recipes_use_hint')],
-            checkFact(t),
+            [<Sparkles />, t('people.recipes_ai'), t('people.recipes_ai_hint')],
             [
               <EyeOff />,
               t('people.recipes_hide'),
@@ -130,7 +124,11 @@ export function AllowChecksSheet({
         <p className="people-sheet__name">{names.join(', ')}</p>
         <Facts
           items={[
-            checkFact(t),
+            [
+              <Sparkles />,
+              t('people.checks_fact'),
+              t('people.checks_fact_hint'),
+            ],
             [
               <BookOpen />,
               t('people.checks_same'),

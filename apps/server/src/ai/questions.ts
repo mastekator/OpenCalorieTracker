@@ -2,8 +2,10 @@ import {
   DRINK_ML,
   findOwnDrink,
   nameKey,
+  pickReady,
   questionMatters,
   type AiQuestion,
+  type ReadyDish,
   type RecognizedDish,
 } from '@oct/shared';
 import { sanitizeDish, type SanitizedPackageDish } from './recognize.js';
@@ -39,9 +41,15 @@ The message has a <drinks> tag: a JSON array with the names of the user's own dr
 - in a "What is it?" question about a drink, an option may be one of these drinks when it looks like it: set "ownDrink" to its name exactly as listed; for every other option set "ownDrink" to null;
 - "guess" is never an own drink option; never offer an own drink for food.`;
 
+/** A name the model may put into an option, see `questionNames`. */
 export interface RecipeName {
-  id: number;
+  /** The recipe; none: only cooked dishes have this name. */
+  id?: number;
   name: string;
+  /** Another person's recipe, open to the user. */
+  shared?: true;
+  /** Cooked dishes with this name, except those by the recipe `id`. */
+  pots?: { dish: ReadyDish; leftG: number; person?: number }[];
 }
 
 /** A user's drink: its numbers are per 100 ml (ADR-0062 §3). */
@@ -100,6 +108,10 @@ const OWN_DRINK_TEXT: Record<string, string> = {
 const cut = (s: string, max: number) =>
   Array.from(s.trim()).slice(0, max).join('').trim();
 
+/** A recipe or a cooked dish. */
+const isSaved = (o: AiQuestion['options'][number]) =>
+  o.recipeId !== undefined || o.readyDishId !== undefined;
+
 /** The largest kcal gap between the guess and another option: how much the answer changes. */
 const kcalGap = (q: AiQuestion) =>
   Math.max(
@@ -114,6 +126,8 @@ const kcalGap = (q: AiQuestion) =>
  * Cuts lengths; option numbers go through `sanitizeDish`.
  * A recipe option is matched to `recipes` by `nameKey` and gets its `recipeId` and name; an unknown
  * one is dropped. The guess must stay and must not be a recipe; a recipe option always matters (ADR-0035 §5).
+ * A cooked dish with that name is an option like a recipe, next to the user's own recipe or alone: with
+ * `readyDishId` and its numbers for the dish's weight (ADR-0096 §6).
  * Own drinks (ADR-0062 §3), only on a dish that is a drink:
  * - an option is one by `ownDrink`, in «What is it?» also by its name unless it is a recipe; an unknown
  *   `ownDrink` is dropped. Its numbers are the saved per 100 ml × its usual volume, else the dish's;
@@ -182,6 +196,13 @@ export function sanitizeQuestions(
       const recipe =
         !own && o.recipe?.trim() ? byKey.get(nameKey(o.recipe)) : null;
       if (recipe === undefined) return [];
+      const pot =
+        recipe?.pots &&
+        pickReady(recipe.pots, {
+          recipeId: 'any',
+          grams: dish.grams,
+          at: new Date(),
+        })?.dish;
       const onPhoto = q.what && dish.drink && !own && !recipe;
       // Before `sanitizeDish`, which makes 0 a gram.
       if (onPhoto && !(o.grams > 0)) return [];
@@ -191,39 +212,67 @@ export function sanitizeQuestions(
         : onPhoto && dish.grams >= DRINK_ML.min
           ? dish.grams
           : o.grams;
-      // An own drink's numbers are per 100 ml, an option's are for its own weight.
-      const from = own ?? o;
-      const per = own ? grams / 100 : grams === o.grams ? 1 : grams / o.grams;
-      const s = sanitizeDish({
-        ...o,
-        grams,
-        kcal: from.kcal * per,
-        proteinG: from.proteinG * per,
-        fatG: from.fatG * per,
-        carbsG: from.carbsG * per,
-        ...(typeof o.fiberG === 'number' && { fiberG: o.fiberG * per }),
-        confidence: 1,
-      });
+      // Saved numbers are per 100 g or ml, an option's are for its own weight.
+      const numbers = (
+        grams: number,
+        saved?: Pick<OwnDrink, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'>,
+      ) => {
+        const from = saved ?? o;
+        const per = saved
+          ? grams / 100
+          : grams === o.grams
+            ? 1
+            : grams / o.grams;
+        const s = sanitizeDish({
+          ...o,
+          grams,
+          kcal: from.kcal * per,
+          proteinG: from.proteinG * per,
+          fatG: from.fatG * per,
+          carbsG: from.carbsG * per,
+          ...(typeof o.fiberG === 'number' && { fiberG: o.fiberG * per }),
+          confidence: 1,
+        });
+        return {
+          grams: s.grams,
+          kcal: s.kcal,
+          proteinG: s.proteinG,
+          fatG: s.fatG,
+          carbsG: s.carbsG,
+          // The model's estimate is not about the user's own drink, a recipe or a cooked dish.
+          ...(!own &&
+            !recipe &&
+            typeof s.fiberG === 'number' && { fiberG: s.fiberG }),
+        };
+      };
+      const label = cut(o.label, 25);
+      const option: AiQuestion['options'][number] = {
+        label,
+        name: own ? own.name : recipe ? recipe.name : cut(o.name, 80),
+        ...numbers(grams, own),
+        ...(recipe?.id !== undefined && { recipeId: recipe.id }),
+        ...(own && { drinkId: own.id }),
+      };
       return [
-        {
-          i,
-          own: !!own,
-          option: {
-            label: cut(o.label, 25),
-            name: own ? own.name : recipe ? recipe.name : cut(o.name, 80),
-            grams: s.grams,
-            kcal: s.kcal,
-            proteinG: s.proteinG,
-            fatG: s.fatG,
-            carbsG: s.carbsG,
-            // The model's estimate is not about the user's own drink or recipe.
-            ...(!own &&
-              !recipe &&
-              typeof s.fiberG === 'number' && { fiberG: s.fiberG }),
-            ...(recipe && { recipeId: recipe.id }),
-            ...(own && { drinkId: own.id }),
-          },
-        },
+        // A name only cooked dishes have is no recipe option.
+        ...(recipe && recipe.id === undefined
+          ? []
+          : [{ i, own: !!own, apart: !!recipe?.shared, option }]),
+        ...(pot
+          ? [
+              {
+                i,
+                own: false,
+                apart: true,
+                option: {
+                  label,
+                  name: pot.name,
+                  ...numbers(dish.grams, pot.per100),
+                  readyDishId: pot.id,
+                },
+              },
+            ]
+          : []),
       ];
     });
     // Own drinks first, the model's order kept within each group; the guess survives the cut.
@@ -248,16 +297,20 @@ export function sanitizeQuestions(
           ? 'empty_option'
           : guess < 0
             ? 'no_guess'
-            : options[guess]!.recipeId !== undefined
+            : isSaved(options[guess]!)
               ? 'guess_recipe'
               : q.what
-                ? // An own drink differs from a same-named guess: its label says so.
-                  new Set(top.map((k) => `${k.own}:${nameKey(k.option.name)}`))
-                    .size < 2 && 'what_same_names'
+                ? // An own drink differs from a same-named guess by its label, a cooked dish and
+                  // another person's recipe by what the app writes under them.
+                  new Set(
+                    top.map(
+                      (k) => `${k.own}:${k.apart}:${nameKey(k.option.name)}`,
+                    ),
+                  ).size < 2 && 'what_same_names'
                 : !top.some(
                     (k) =>
                       k.own ||
-                      k.option.recipeId !== undefined ||
+                      isSaved(k.option) ||
                       questionMatters(dish, k.option),
                   ) && 'below_threshold';
     if (why) return drop(why);

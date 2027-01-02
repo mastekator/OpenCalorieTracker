@@ -100,11 +100,15 @@ describe('pickReady (ADR-0095 §2)', () => {
     id: number,
     day: number,
     leftG: number,
-    over: { person?: number; recipeId?: number; discardedAt?: string } = {},
+    over: {
+      person?: number;
+      recipeId?: number | null;
+      discardedAt?: string;
+    } = {},
   ) => ({
     dish: {
       id,
-      recipeId: over.recipeId ?? 1,
+      recipeId: over.recipeId === undefined ? 1 : over.recipeId,
       cookedAt: new Date(2026, 10, day, 18).toISOString(),
       discardedAt: over.discardedAt ?? null,
     },
@@ -113,7 +117,7 @@ describe('pickReady (ADR-0095 §2)', () => {
   });
   const pick = (
     list: ReturnType<typeof pot>[],
-    over: { grams?: number; person?: number } = {},
+    over: { grams?: number; person?: number; recipeId?: 'any' } = {},
   ) =>
     pickReady(list, {
       recipeId: 1,
@@ -155,6 +159,12 @@ describe('pickReady (ADR-0095 §2)', () => {
       undefined,
     ],
     ['another recipe', [pot(1, 13, 900, { recipeId: 2 })], {}, undefined],
+    [
+      'any recipe: the same rules for all, a deleted recipe too',
+      [pot(1, 13, 200, { recipeId: 2 }), pot(2, 14, 900, { recipeId: null })],
+      { recipeId: 'any' as const },
+      2,
+    ],
     ['no dishes', [], {}, undefined],
   ])('%s', (_, list, over, id) => expect(pick(list, over)).toBe(id));
 });

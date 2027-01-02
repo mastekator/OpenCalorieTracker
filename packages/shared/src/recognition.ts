@@ -112,6 +112,8 @@ export const aiQuestionSchema = z.object({
       recipe: z.string().nullable().optional(),
       /** From the server: the matched recipe; the option's numbers are then unused. */
       recipeId: z.number().optional(),
+      /** From the server: the cooked dish this option is, its numbers are for `grams` (ADR-0096 §5). */
+      readyDishId: z.number().optional(),
       /** From the model: the name of one of the user's drinks this option is (ADR-0062 §3); never sent to the client. */
       ownDrink: z.string().nullable().optional(),
       /** From the server: the id of the user's own drink this option is (ADR-0062 §3). */
@@ -126,7 +128,7 @@ export type AiQuestion = z.infer<typeof aiQuestionSchema>;
 /**
  * «What is it?» about a dish with parts (ADR-0084 §4), apart from `questions`: an older app would
  * show it under the first part and write the whole plate's numbers there. An option renames the
- * dish; one with `recipeId` replaces it with a portion of that recipe.
+ * dish; one with `recipeId` or `readyDishId` replaces it with a portion of that recipe or cooked dish.
  */
 export const wholeQuestionSchema = z.object({
   partOfId: z.string(),
@@ -136,6 +138,7 @@ export const wholeQuestionSchema = z.object({
       label: z.string(),
       name: z.string(),
       recipeId: z.number().optional(),
+      readyDishId: z.number().optional(),
     }),
   ),
 });

@@ -665,7 +665,9 @@ describe('PersonScreen: recipes (OCT-1277)', () => {
       await screen.findByText('All recipes, future ones too'),
     ).toBeTruthy();
     // Said before the access is on (AC-D.4).
-    screen.getByText('Ingredient names may go to the other person’s AI');
+    screen.getByText(
+      'Recipe and ingredient names may go to the other person’s AI',
+    );
     expect(await state()).toBe('false');
     await click('Not now');
     expect(document.activeElement).toBe(await mine());
@@ -908,7 +910,7 @@ describe('PersonScreen: fridge (OCT-1362)', () => {
       'One shared list',
       'Cooked dishes are shared too',
       'Leftovers can hint at how much you ate',
-      'The list can be used for AI ideas',
+      'The list may go to the other person’s AI',
     ])
       expect(await screen.findByText(fact)).toBeTruthy();
     await click('Not now');
@@ -973,6 +975,7 @@ describe('PersonScreen: fridge (OCT-1362)', () => {
         exact: false,
       }),
     ).toBeTruthy();
+    screen.getByText('The list may go to the other person’s AI');
     await click('Opt out');
     const ask = await sheet('Leave this fridge?');
     await waitFor(() => expect(sides(ask)).toEqual(THEIRS));
