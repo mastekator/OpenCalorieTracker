@@ -190,6 +190,8 @@ export type Question = Omit<AiQuestion, 'dish'> & {
   chosen?: number;
   /** The AI's own dish before the first tap: going back to the guess brings its micros back. */
   asked?: Pick<Dish, 'name' | 'grams' | 'micros'>;
+  /** The recipe «Your recipe» offered before the first tap: its option comes last, so no other moves. */
+  late?: number;
 };
 
 const inRange = (g: number) => g >= DISH_GRAMS.min && g <= DISH_GRAMS.max;
@@ -993,6 +995,7 @@ export function answer(
       question: {
         ...q,
         chosen: option,
+        late: q.late ?? row.recipe?.id,
         asked: { name: asked.name, grams: asked.grams, micros: asked.micros },
       },
     };
@@ -1133,6 +1136,7 @@ export function shownOptions(
     }[];
     guess: number;
     chosen?: number;
+    late?: number;
   },
   recipes: readonly KnownRecipe[],
   pots: readonly ReadyLeft[],
@@ -1140,7 +1144,13 @@ export function shownOptions(
 ): Omit<ShownQuestion, 'text'> | null {
   const at: number[] = [];
   const options: ShownQuestion['options'] = [];
-  q.options.forEach((o, i) => {
+  const isLate = (i: number) =>
+    q.late !== undefined && q.options[i]!.recipeId === q.late;
+  const order = q.options
+    .map((_, i) => i)
+    .sort((a, b) => Number(isLate(a)) - Number(isLate(b)));
+  order.forEach((i) => {
+    const o = q.options[i]!;
     const pot =
       o.readyDishId === undefined
         ? undefined

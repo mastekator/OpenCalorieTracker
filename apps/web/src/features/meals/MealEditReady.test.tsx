@@ -508,6 +508,34 @@ describe('the AI’s question offers what others opened and what is cooked (OCT-
     expect(item).not.toHaveProperty('readyDishId');
   });
 
+  it('an own recipe «Your recipe» offered comes last after the answer: the focus stays, no option moves', async () => {
+    await setup({
+      ...shared,
+      dishes: [{ ...shared.dishes[0]!, name: 'Homemade pilaf' }],
+    });
+    const [annasRecipe, cooked, photo] = [
+      'Homemade pilaf, recipe, author Anna, 166 kcal/100 g',
+      'Homemade pilaf, from cooked, yesterday, fridge: Anna',
+      'Homemade pilaf, from the photo',
+    ];
+    expect(names()).toEqual([annasRecipe, cooked, photo]);
+    const picked = radio(/author Anna/);
+    picked.focus();
+    fireEvent.click(picked);
+    const all = [
+      annasRecipe,
+      cooked,
+      photo,
+      'Homemade pilaf, my recipe, 166 kcal/100 g',
+    ];
+    expect(names()).toEqual(all);
+    expect(document.activeElement).toBe(radio(/author Anna/));
+    expect(radio(/author Anna/).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(radio(/author Anna/), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(radio(/my recipe/));
+    expect(names()).toEqual(all);
+  });
+
   it('the access is closed: no option, and no question with one left', async () => {
     await setup({ ...shared, recipes: [], otherRecipes: [], ready: [] });
     expect(names()).toEqual([]);

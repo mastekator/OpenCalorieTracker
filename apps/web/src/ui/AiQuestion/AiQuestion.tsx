@@ -18,6 +18,8 @@ type Props = {
     spoken?: string;
     icon?: keyof typeof ICONS;
   }[];
+  /** What each option is known by when others come or go: the focus stays on it. None: its place. */
+  keys?: readonly number[];
   /** The AI's guess: checked until the user picks (OCT-234 H.1). */
   guess: number;
   /** The option the user tapped; none: not answered yet. */
@@ -36,6 +38,7 @@ type Props = {
 export function AiQuestion({
   text,
   options,
+  keys,
   guess,
   chosen,
   onChoose,
@@ -93,7 +96,7 @@ export function AiQuestion({
             i === checked ? Check : option.icon && ICONS[option.icon];
           return (
             <button
-              key={i}
+              key={keys?.[i] ?? i}
               type="button"
               role="radio"
               aria-checked={i === checked}

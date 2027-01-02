@@ -2438,6 +2438,7 @@ export function MealEditScreen({
         <Question
           text={t('edit.group.what')}
           options={chips(q.options)}
+          keys={q.at}
           guess={q.guess}
           chosen={q.chosen}
           onChoose={(o) => answerDish(g, q, o)}
@@ -2550,6 +2551,7 @@ export function MealEditScreen({
             <Question
               text={shown[i].text}
               options={chips(shown[i].options)}
+              keys={shown[i].at}
               guess={shown[i].guess}
               chosen={shown[i].chosen}
               onChoose={(o) => answerRow(row, shown[i]!, o)}
