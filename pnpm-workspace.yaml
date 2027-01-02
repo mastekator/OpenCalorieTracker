@@ -3,11 +3,12 @@ packages:
   - packages/*
   - apps/mobile/plugins/*
 
-# Security fixes for transitive build-time deps (Dependabot); drop once workbox-build, eslint and @capacitor/cli pull fixed versions.
+# Security fixes for transitive build-time deps (Dependabot); drop once workbox-build, eslint, storybook and @capacitor/cli pull fixed versions.
 overrides:
-  'glob@>=9 <14.0.9': ^14.0.9
+  'glob@>=9 <15.0.14': ^15.0.14
   'minimatch@>=7 <11.0.25': ^11.0.25
   '@capacitor/cli>tar': ^8.1.9
+  'ws@>=8 <8.23.4': ^8.23.4
 
 # background-runner freed its Android JS engine on leaving the app, in the middle of a call too: a native crash.
 patchedDependencies:
