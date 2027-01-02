@@ -30,7 +30,12 @@ import {
   lastWhole,
 } from './parts.fixtures';
 import { CHEESECAKE, ICED, MAGIC, QUESTION_CASES } from './questions.fixtures';
-import { PILAF, READY_LEFT } from '../kitchen/fixtures';
+import {
+  LONG_AUTHOR,
+  OTHER_PILAF,
+  PILAF,
+  READY_LEFT,
+} from '../kitchen/fixtures';
 import { ideaRows } from '../ideas/draft';
 import { IDEAS } from '../ideas/fixtures';
 
@@ -316,6 +321,98 @@ export const DrinkQuestions: Story = notes({
   ],
 });
 export const DrinkQuestionsRussianDark: Story = ruDark(DrinkQuestions);
+/**
+ * OCT-1566: own, another person's and cooked dishes of one name; the cooked one tapped — the switch
+ * and whose fridge it is.
+ */
+const sharedOptions = (
+  name: string,
+  who: string,
+  whole = false,
+  tap = true,
+): Story => {
+  const { shared } = QUESTION_CASES;
+  const base = notes({
+    ...(whole
+      ? {
+          ...CAMPUR_MEAL,
+          questions: [],
+          wholeQuestions: CAMPUR_MEAL.wholeQuestions.map((q) => ({
+            ...q,
+            guess: 0,
+            options: [
+              { label: 'Nasi campur', name: 'Nasi campur' },
+              ...shared.questions[0]!.options.slice(0, 3),
+            ],
+          })),
+        }
+      : shared),
+    recipes: [{ ...PILAF, name }],
+    otherRecipes: [{ ...OTHER_PILAF, name, author: who }],
+    ready: [
+      {
+        ...READY_LEFT[1]!,
+        dish: { ...READY_LEFT[1]!.dish, id: 7, recipeId: 99, name },
+        person: 1,
+        whose: who,
+        shared: true,
+      },
+    ],
+  });
+  return {
+    ...base,
+    play: async (context) => {
+      await base.play!(context);
+      if (!tap) return;
+      const { canvasElement } = context;
+      await fireEvent.click(
+        canvasElement
+          .querySelector('.ai-question .lucide-cooking-pot')!
+          .closest('button')!,
+      );
+      await waitFor(() =>
+        expect(canvasElement.querySelector('.ready-switch')).toBeTruthy(),
+      );
+      await expect(pastWindow(canvasElement, '.meal-edit *')).toEqual([]);
+    },
+  };
+};
+export const SharedOptions: Story = sharedOptions(
+  'Homemade pilaf',
+  'Anna',
+  false,
+  false,
+);
+export const SharedOptionsRussianDark: Story = ruDark(SharedOptions);
+export const SharedOptionsTaken: Story = sharedOptions(
+  'Homemade pilaf',
+  'Anna',
+);
+export const SharedOptionsTakenRussianDark: Story = ruDark(SharedOptionsTaken);
+export const SharedOptionsWholeDish: Story = sharedOptions(
+  'Homemade pilaf',
+  'Anna',
+  true,
+  false,
+);
+export const SharedOptionsWholeDishRussianDark: Story = ruDark(
+  SharedOptionsWholeDish,
+);
+/** Names of 80 letters, then one word of 40; a long person's name. */
+export const SharedOptionsLongNames: Story = {
+  ...sharedOptions(GUESS_80, LONG_AUTHOR),
+  decorators: [largerText],
+};
+export const SharedOptionsLongNamesRussianDark: Story = ruDark(
+  SharedOptionsLongNames,
+);
+export const SharedOptionsLongWord: Story = {
+  ...sharedOptions('Donaudampfschifffahrtselektrizitaetenhau', LONG_AUTHOR),
+  decorators: [largestText],
+};
+export const SharedOptionsLongWordRussianDark: Story = ruDark(
+  SharedOptionsLongWord,
+);
 /** The volume is the user's: the note of the own drink shows it, «From the photo» has none. */
 export const DrinkVolumeByHand: Story = notes(iced, '200');
 export const DrinkVolumeByHandRussianDark: Story = ruDark(DrinkVolumeByHand);
@@ -695,7 +792,7 @@ export const FromCookedNarrowDark: Story = {
   args: fromCookedLong,
   globals: { viewport: { value: 'phone320' }, ...dark },
 };
-/** OCT-1565: the recipe is gone — no numbers to switch to, so the badge and the note stay. */
+/** OCT-1568: the recipe is not visible — the switch stays, and off keeps the same numbers. */
 export const FromCookedNoRecipe: Story = {
   args: { ...fromCooked, recipes: [] },
 };

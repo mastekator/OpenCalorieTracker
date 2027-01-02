@@ -825,7 +825,8 @@ export const useRecipes = () =>
 
 /**
  * Another person's recipe with their name. Read by its own hooks only, so that it never gets into
- * a request to the AI, the history or the export (ADR-0075 §2).
+ * the history or the export (ADR-0075 §2). Of a portion of it picked in a photo question only what
+ * the row shows goes to the AI, never the ingredients or the author (ADR-0096 §1).
  */
 export type OtherRecipe = Recipe & { personId: number; author: string };
 

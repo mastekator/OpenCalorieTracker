@@ -3838,7 +3838,8 @@ export const en = {
     recipe: {
       hint: 'Your recipe: {name}\u00a0· {k}\u00a0kcal/100\u00a0g',
       apply: 'Use the recipe',
-      applied: 'Used your recipe',
+      applied: 'Used the recipe',
+      applied_cooked: 'Used the cooked dish',
     },
     history: {
       hint: 'Looks like your entry from {date}: {weight}\u00a0· {kcal}\u00a0kcal',
@@ -4033,6 +4034,13 @@ export const en = {
       photo_label: '{name}, from the photo, {amount}',
       photo_only: 'From the photo',
       photo_only_label: '{name}, from the photo',
+      recipe: 'My recipe\u00a0· {per100}',
+      recipe_label: '{name}, my recipe, {per100}',
+      author: 'Author: {who}\u00a0· {per100}',
+      author_label: '{name}, recipe, author {who}, {per100}',
+      cooked: 'From cooked\u00a0· {when}',
+      cooked_label: '{name}, from cooked, {when}',
+      cooked_whose_label: '{name}, from cooked, {when}, fridge: {who}',
       something_else: 'Other…',
       count: {
         one: 'AI estimate\u00a0· {count} question below',
@@ -5986,8 +5994,6 @@ export const en = {
       over: 'More than is left ({left}). The dish will be finished.',
       off: 'Not used. Left: {left}.',
     },
-    meal_note:
-      '{left} left in cooked. Change the grams and the leftovers follow; delete the dish and {g} go back.',
     left_lt_half: '<\u00a0½ serving\u00a0· {w}\u00a0{u}',
     left_line: 'Left {left}',
     keep_sub_empty: 'On Today and in Kitchen; servings are subtracted',
