@@ -60,18 +60,18 @@ const long = {
 };
 export const LongTexts: Story = { args: long };
 export const LongTextsDark: Story = { args: long, globals: dark };
-/** OCT-352 3.1: the user's recipe — a chef's hat and its kcal per 100 g. */
+/** OCT-352 3.1, OCT-1566: the user's recipe — a chef's hat, whose it is and its kcal per 100 g. */
 const recipe = {
   text: 'Is it your recipe?',
   options: [
     {
       label: 'My cheesecake',
-      hint: '160\u00a0kcal/100\u00a0g',
+      hint: 'My recipe\u00a0· 160\u00a0kcal/100\u00a0g',
       icon: 'recipe' as const,
     },
     {
       label: 'Light cheesecake',
-      hint: '160\u00a0kcal/100\u00a0g',
+      hint: 'My recipe\u00a0· 160\u00a0kcal/100\u00a0g',
       icon: 'recipe' as const,
     },
     { label: 'Regular cheesecake' },
@@ -85,6 +85,43 @@ export const RecipeChosenDark: Story = {
   args: { ...recipe, chosen: 0 },
   globals: dark,
 };
+/** OCT-1566: four dishes of one name; the second line tells whose each is. */
+const sharedOf = (name: string, who: string) => ({
+  text: 'What is it?',
+  options: [
+    {
+      label: name,
+      hint: 'My recipe\u00a0· 166\u00a0kcal/100\u00a0g',
+      icon: 'recipe' as const,
+    },
+    {
+      label: name,
+      hint: `Author: ${who}\u00a0· 181\u00a0kcal/100\u00a0g`,
+      icon: 'recipe' as const,
+    },
+    {
+      label: name,
+      hint: 'From cooked\u00a0· yesterday',
+      whose: `Fridge: ${who}`,
+      spoken: `${name}, from cooked, yesterday, fridge: ${who}`,
+      icon: 'pot' as const,
+    },
+    { label: name, hint: 'From the photo' },
+  ],
+  guess: 3,
+});
+const shared = sharedOf('Homemade pilaf', 'Anna');
+export const Shared: Story = { args: shared };
+export const SharedDark: Story = { args: shared, globals: dark };
+export const SharedChosen: Story = { args: { ...shared, chosen: 2 } };
+export const SharedChosenDark: Story = {
+  args: { ...shared, chosen: 2 },
+  globals: dark,
+};
+/** A one-line option keeps its height beside one of three lines. */
+const mixed = { ...shared, options: [...shared.options, { label: 'Plov' }] };
+export const SharedMixed: Story = { args: mixed };
+export const SharedMixedDark: Story = { args: mixed, globals: dark };
 /** OCT-1448: the user's own drink with the volume it logs; the app's question has no «Other…». */
 const own = {
   text: 'What is it?',

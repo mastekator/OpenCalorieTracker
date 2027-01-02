@@ -6,7 +6,8 @@ import {
   type DishItemInput,
   type RecognizedDish,
 } from '@oct/shared';
-import { PILAF } from '../kitchen/fixtures';
+import type { ReadyLeft } from '../../data/DataContext';
+import { OTHER_PILAF, PILAF, PILAF_READY } from '../kitchen/fixtures';
 import { CHEESECAKE, ICED, MAGIC, QUESTION_CASES } from './questions.fixtures';
 import {
   aiPackAmount,
@@ -18,6 +19,7 @@ import {
   drinkOf,
   fixedOf,
   itemOf,
+  leaveReady,
   nudgePct,
   quickRow,
   relink,
@@ -30,6 +32,7 @@ import {
   unlink,
   weighDish,
   type DishWeight,
+  type KnownRecipe,
   type Row,
 } from './refine';
 
@@ -639,6 +642,122 @@ describe('shownQuestion', () => {
   it('a plain question is shown as is', () => {
     const [plain] = toRows(k1.dishes, k1.questions);
     expect(shownQuestion(plain!, [])?.at).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('options from other people and from cooked (ADR-0096 §7)', () => {
+  const { shared } = QUESTION_CASES;
+  const [row] = toRows(shared.dishes, shared.questions);
+  const id = row!.id;
+  const pot: ReadyLeft = {
+    dish: {
+      ...PILAF_READY,
+      id: 7,
+      recipeId: 99,
+      per100: { kcal: 200, proteinG: 10, fatG: 10, carbsG: 10 },
+    },
+    leftG: 900,
+  };
+  const recipes = [PILAF, OTHER_PILAF];
+
+  it('are looked up in the recipes of both and in cooked; the guess of that name says so', () => {
+    const q = shownQuestion(row!, recipes, [pot])!;
+    expect(q.at).toEqual([0, 1, 2, 3]);
+    expect(q.options.map((o) => [o.recipe?.author, o.pot, o.drink])).toEqual([
+      [undefined, undefined, undefined],
+      ['Anna', undefined, undefined],
+      [undefined, pot, undefined],
+      [undefined, undefined, 'photo'],
+    ]);
+  });
+
+  it('one the user has no access to is hidden, and a question left with one', () => {
+    expect(shownQuestion(row!, [PILAF], [])).toMatchObject({
+      at: [0, 3],
+      guess: 1,
+    });
+    expect(shownQuestion(row!, [], [{ ...pot, leftG: 0 }])).toBeNull();
+    // A tapped one stays, under its whole name.
+    const taken = answer([row!], id, 2, undefined, undefined, pot.dish)
+      .rows[0]!;
+    expect(shownQuestion(taken, [], [])).toMatchObject({
+      options: [{ label: 'Homemade pilaf' }, { drink: 'photo' }],
+      chosen: 0,
+    });
+  });
+
+  it('another person’s recipe is a portion without the link', () => {
+    const next = answer([row!], id, 1, OTHER_PILAF).rows[0]!;
+    const item = itemOf(next);
+    expect(item).toMatchObject({ source: 'recipe', grams: 300 });
+    expect(item.kcal).toBeCloseTo((3487 / 2100) * 300);
+    expect(item).not.toHaveProperty('recipeId');
+    expect(item).not.toHaveProperty('readyDishId');
+  });
+
+  it('«Refine» after it sends neither its ingredients nor the author', () => {
+    const next = answer([row!], id, 1, OTHER_PILAF).rows;
+    const [sent] = toRequest(next);
+    expect(Object.keys(sent!).sort()).toEqual(
+      [
+        'carbsG',
+        'fatG',
+        'fixed',
+        'grams',
+        'id',
+        'kcal',
+        'name',
+        'proteinG',
+      ].sort(),
+    );
+    expect(JSON.stringify(sent)).not.toContain('Anna');
+  });
+
+  it('a dish from cooked has its own numbers; the recipe is linked only when it is the user’s', () => {
+    const take = (recipe?: KnownRecipe) =>
+      itemOf(answer([row!], id, 2, recipe, undefined, pot.dish).rows[0]!);
+    expect(take()).toMatchObject({
+      source: 'recipe',
+      readyDishId: 7,
+      grams: 300,
+      kcal: 600,
+    });
+    expect(take()).not.toHaveProperty('recipeId');
+    expect(take(OTHER_PILAF)).not.toHaveProperty('recipeId');
+    expect(take(PILAF)).toMatchObject({ readyDishId: 7, recipeId: PILAF.id });
+  });
+
+  it('switching options there and back leaves nothing behind', () => {
+    const taken = answer([row!], id, 2, undefined, undefined, pot.dish).rows;
+    const off = [leaveReady(taken[0]!)];
+    expect(itemOf(off[0]!)).toMatchObject({ kcal: 600 });
+    expect(off[0]!.readyOff).toBe(7);
+    const other = answer(off, id, 1, OTHER_PILAF).rows;
+    expect(other[0]!.readyOff).toBeUndefined();
+    const back = itemOf(answer(other, id, 3).rows[0]!);
+    expect(back).toMatchObject({ source: 'ai', grams: 300, kcal: 390 });
+    expect(back).not.toHaveProperty('readyDishId');
+  });
+
+  it('a weight from the whole dish stays: the numbers of cooked are not about the weight', () => {
+    const q = shared.questions[0]!;
+    // Two plain options of one weight, the cooked one of another.
+    const [r] = toRows(shared.dishes, [
+      {
+        ...q,
+        guess: 1,
+        options: [
+          { ...q.options[2]!, grams: 500 },
+          q.options[3]!,
+          { ...q.options[3]!, label: 'Risotto', name: 'Risotto' },
+        ],
+      },
+    ]);
+    const set: Row = { ...r!, grams: 200, shown: 200, byDish: true };
+    expect(answer([set], set.id, 2).rows[0]!.shown).toBe(200);
+    expect(
+      answer([set], set.id, 0, undefined, undefined, pot.dish).rows[0]!.shown,
+    ).toBe(200);
   });
 });
 

@@ -19,7 +19,6 @@ import {
   Camera,
   ChartPie,
   ChefHat,
-  CookingPot,
   Copy,
   Clock,
   Droplet,
@@ -73,7 +72,6 @@ import {
   MEAL_ITEMS_MAX,
   type RecognitionStatus,
   type Units,
-  type DishUnit,
   type Product,
   type Amount,
   type PhotoBarcodesResponse,
@@ -88,7 +86,6 @@ import {
 import type { ReadyDishPatch } from '@oct/shared';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { useChosenFridge } from '../kitchen/useChosenFridge';
-import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import { createSplit } from '../../api/splits';
@@ -103,10 +100,12 @@ import {
   useMealSharing,
   useProducts,
   saveReadyDish,
+  useOtherRecipes,
   useReadyDishes,
   useRecipes,
   useSettings,
   type HistoryDish,
+  type OtherRecipe,
   type ReadyLeft,
 } from '../../data/DataContext';
 import {
@@ -165,7 +164,7 @@ import { justClosed } from '../../ui/useModalDialog';
 import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { QuickKcalSheet } from '../../ui/QuickKcalSheet/QuickKcalSheet';
-import { ReadySwitch } from '../../ui/ReadySwitch/ReadySwitch';
+import { ReadySwitch, useCookedWhen } from '../../ui/ReadySwitch/ReadySwitch';
 import { RecipeHint } from '../../ui/RecipeHint/RecipeHint';
 import { RefineBar } from '../../ui/RefineBar/RefineBar';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -224,6 +223,8 @@ import {
   toRow,
   takeReady,
   leaveReady,
+  portionOf,
+  type KnownRecipe,
   toRows,
   aiPackAmount,
   aiPackProduct,
@@ -451,6 +452,8 @@ type Props = {
   recognition?: RecognitionStatus;
   /** The user's recipes: in the manual sheet and for «Your recipe» (ADR-0023 §5, §6). */
   recipes?: Recipe[];
+  /** Opened by others: only as options of the AI's questions (ADR-0096 §7). */
+  otherRecipes?: OtherRecipe[];
   /** A saved meal: «⋯» → «Save as recipe» opens the editor with this draft (AC-6.2). */
   onRecipe?: (state: RecipeEditorState) => void;
   /** A saved meal: «⋯» → «Copy to…» (OCT-592 4.1). */
@@ -538,6 +541,7 @@ export function MealEditScreen({
   onDismissRecalc,
   recognition,
   recipes = [],
+  otherRecipes = [],
   onRecipe,
   onCopy,
   onBarcode,
@@ -793,6 +797,7 @@ export function MealEditScreen({
   const items = normalizeParts(rows.map(itemOf));
   // A saved meal stays a meal: its dishes cannot leave it as drink entries.
   const chip = (r: Row) => waterEnabled && !meal && r.drink !== undefined;
+  const cookedWhen = useCookedWhen();
   const isDrink = (r: Row) => chip(r) && r.drink === true;
   /** The own drink a drink row is linked to; none once it is deleted. */
   const linkedDrink = (r: Row) =>
@@ -1010,9 +1015,9 @@ export function MealEditScreen({
       leftG: readyLeftG({ id: p.dish.id, poolG: p.leftG }, others),
     }));
   };
-  const pickPot = (row: Row, left: ReadyLeft[]) =>
+  const pickPot = (row: Row, left: ReadyLeft[], recipeId: number) =>
     pickReady(left, {
-      recipeId: row.recipeId!,
+      recipeId,
       grams: row.shown + (row.givenG ?? 0),
       // Noon of the day it is saved on.
       at: new Date(
@@ -1026,28 +1031,34 @@ export function MealEditScreen({
       ),
       person: fridge,
     });
-  /** A new portion of the user's recipe comes from a ready dish when there is one (ADR-0095 §1). */
-  const link = (row: Row, own?: string[]) => {
-    if (!takesReady(row) || !recipes.some((r) => r.id === row.recipeId))
-      return row;
-    const pot = pickPot(row, potsFor(row, own));
+  const known: KnownRecipe[] = [...recipes, ...otherRecipes];
+  /**
+   * A new portion of a recipe comes from a ready dish when there is one (ADR-0095 §1);
+   * another person's `recipe` is not in the row.
+   */
+  const link = (
+    row: Row,
+    recipe: Recipe | undefined = recipes.find((r) => r.id === row.recipeId),
+    own?: string[],
+  ) => {
+    if (!recipe || !takesReady(row)) return row;
+    const pot = pickPot(row, potsFor(row, own), recipe.id);
     return pot ? takeReady(row, pot.dish) : row;
   };
-  /** The «From cooked» switch of a row; none without the recipe to go back to or a dish to take from. */
+  /** The «From cooked» switch of a row; none without a dish to take from. `recipe`: to go back to, if visible. */
   const switchOf = (row: Row) => {
-    const recipe =
-      takesReady(row) && recipes.find((r) => r.id === row.recipeId);
-    if (!recipe) return null;
+    if (!takesReady(row)) return null;
     const left = potsFor(row);
     const on = row.readyDishId !== undefined;
-    const pot = on
-      ? left.find((p) => p.dish.id === row.readyDishId)
-      : (left.find(
-          (p) =>
-            p.dish.id === row.readyOff &&
-            p.dish.recipeId === row.recipeId &&
-            p.leftG > 0,
-        ) ?? pickPot(row, left));
+    const last = left.find(
+      (p) => p.dish.id === (row.readyDishId ?? row.readyOff),
+    );
+    const recipeId = row.recipeId ?? last?.dish.recipeId;
+    const recipe = known.find((r) => r.id === recipeId);
+    const pot =
+      on || (last && last.leftG > 0)
+        ? last
+        : recipe && pickPot(row, left, recipe.id);
     return pot ? { recipe, on, pot } : null;
   };
 
@@ -1113,7 +1124,12 @@ export function MealEditScreen({
     const { id } = g.partOf!;
     const weight = dishWeights[id];
     const key = lastKey(g);
-    focusRow.current = next[0]!.id;
+    const [first] = next;
+    if (first!.readyDishId)
+      setFocusOn({
+        selector: `[data-row="${first!.id}"] .ready-switch .switch`,
+      });
+    else focusRow.current = first!.id;
     setApplied(null);
     setLastDone((s) => new Set(s).add(key));
     setRows((rs) =>
@@ -1331,6 +1347,7 @@ export function MealEditScreen({
                   source: 'manual' as const,
                   recipeId: undefined,
                   readyDishId: undefined,
+                  readyOff: undefined,
                 }),
               // A question about another dish (E-10.a).
               question: other ? undefined : r.question,
@@ -1461,6 +1478,7 @@ export function MealEditScreen({
               source: 'history',
               recipeId: undefined,
               readyDishId: undefined,
+              readyOff: undefined,
               edible: undefined,
               grams,
               shown: grams,
@@ -1481,7 +1499,7 @@ export function MealEditScreen({
       recipe,
       row.shown,
     );
-    const next = link({
+    const portion = {
       ...row,
       original: {
         name: row.original.name,
@@ -1492,15 +1510,17 @@ export function MealEditScreen({
         carbsG,
         ...(micros && { micros }),
       },
-      source: 'recipe',
+      source: 'recipe' as const,
       recipeId: recipe.id,
       readyDishId: undefined,
+      readyOff: undefined,
       drinkId: undefined,
       edible: undefined,
       fixed: [],
       recipe: undefined,
       question: undefined,
-    });
+    };
+    const next = link(portion, recipe);
     // The button goes: focus to what it turned on, else to the dish.
     if (next.readyDishId)
       setFocusOn({ selector: `[data-row="${row.id}"] .ready-switch .switch` });
@@ -1614,48 +1634,39 @@ export function MealEditScreen({
     refine.remember({ rows, recalced, rescanned });
     answeredRow.current = row.id;
     answeredDish.current = false;
-    const recipe = shown.options[option]!.recipe;
-    const next = answer(rows, row.id, shown.at[option]!, recipe, link);
+    const { recipe, pot } = shown.options[option]!;
+    const next = answer(
+      rows,
+      row.id,
+      shown.at[option]!,
+      recipe,
+      (r) => link(r, recipe),
+      pot?.dish,
+    );
     setRows(next.rows);
-    setApplied({ ...next, answered: true, byRecipe: !!recipe });
+    setApplied({ ...next, answered: true, byRecipe: !!recipe && !pot });
   };
-  /** A name renames the dish; a recipe replaces it with one row of its weight (AC-B.8). */
+  /** A name renames the dish; a recipe or a cooked dish replaces it with one row of its weight (AC-B.8). */
   const answerDish = (
     g: Group,
     shown: Omit<ShownQuestion, 'text'>,
     option: number,
   ) => {
-    const { recipe } = shown.options[option]!;
-    if (recipe) {
-      const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
-        recipePortion(recipe, weightOf(g).now);
+    const { recipe, pot } = shown.options[option]!;
+    if (recipe || pot) {
       const parts = g.at.map((i) => rows[i]!);
       const givenG = round1(parts.reduce((s, r) => s + (r.givenG ?? 0), 0));
+      const portion = portionOf(weightOf(g).now, recipe, pot?.dish);
       const row: Row = {
-        ...toRow(
-          {
-            name,
-            grams,
-            kcal,
-            proteinG,
-            fatG,
-            carbsG,
-            ...(micros && { micros }),
-          },
-          'recipe',
-        ),
-        recipeId: recipe.id,
+        ...toRow(portion.original, 'recipe'),
+        ...portion,
         ...(givenG && { givenG }),
       };
+      const own = parts.map((r) => r.id);
       return replaceDish(
         g,
-        [
-          link(
-            row,
-            parts.map((r) => r.id),
-          ),
-        ],
-        t('edit.recipe.applied'),
+        [pot ? row : link(row, recipe, own)],
+        t(pot ? 'edit.recipe.applied_cooked' : 'edit.recipe.applied'),
       );
     }
     refine.remember({ rows, recalced, rescanned });
@@ -2230,11 +2241,14 @@ export function MealEditScreen({
         !g.at.some((i) => own.includes(rows[i]!)),
     );
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
-  const shown = rows.map((r) => shownQuestion(r, recipes));
+  // A drink entry takes nothing from cooked.
+  const shown = rows.map((r) =>
+    shownQuestion(r, known, isDrink(r) ? [] : pots),
+  );
   const unanswered = (i: number) => !!shown[i] && shown[i].chosen === undefined;
   const wholeOf = (g: Group) => {
     const q = g.partOf && g.at.map((i) => rows[i]!.whole).find(Boolean);
-    return q ? shownOptions(q, recipes) : null;
+    return q ? shownOptions(q, known, pots) : null;
   };
   const wholeAsked = (g: Group) => {
     const q = wholeOf(g);
@@ -2244,13 +2258,52 @@ export function MealEditScreen({
     rows.filter((_, i) => unanswered(i)).length +
     groups.filter(wholeAsked).length;
   const chips = (options: ShownQuestion['options']) =>
-    options.map(({ label, recipe, drink, ml }) => {
-      if (recipe)
+    options.map(({ label, recipe, pot, drink, ml }) => {
+      if (pot) {
+        const when = cookedWhen(pot.dish.cookedAt, opened);
+        const who = pot.person === undefined ? undefined : pot.whose;
+        return {
+          label,
+          icon: 'pot' as const,
+          hint: t('edit.question.cooked', { when }),
+          ...(who
+            ? {
+                whose: t('fridge.history.whose', { name: who }),
+                spoken: t('edit.question.cooked_whose_label', {
+                  name: label,
+                  when,
+                  who,
+                }),
+              }
+            : {
+                spoken: t('edit.question.cooked_label', { name: label, when }),
+              }),
+        };
+      }
+      if (recipe) {
+        const k = t('recipes.per100', { k: num(per100(recipe).kcal) });
+        const who = recipe.author;
         return {
           label,
           icon: 'recipe' as const,
-          hint: t('recipes.per100', { k: num(per100(recipe).kcal) }),
+          ...(who === undefined
+            ? {
+                hint: t('edit.question.recipe', { per100: k }),
+                spoken: t('edit.question.recipe_label', {
+                  name: label,
+                  per100: k,
+                }),
+              }
+            : {
+                hint: t('edit.question.author', { who, per100: k }),
+                spoken: t('edit.question.author_label', {
+                  name: label,
+                  who,
+                  per100: k,
+                }),
+              }),
         };
+      }
       if (!drink) return { label };
       if (ml === undefined)
         return {
@@ -2483,14 +2536,6 @@ export function MealEditScreen({
               : undefined
           }
         >
-          {!fromReady && row.readyDishId != null && (
-            <ReadyNote
-              left={ready?.find((r) => r.dish.id === row.readyDishId)}
-              grams={row.original.grams}
-              unit={row.original.unit}
-              units={units}
-            />
-          )}
           {onSaveDrink && isDrink(row) && row.source !== 'quick' && (
             <SaveDrinkButton
               saved={
@@ -3727,38 +3772,6 @@ function SaveDrinkSheet({
   );
 }
 
-/**
- * Under a dish from cooked whose recipe is gone, so there is nothing to switch to: what is left and
- * what an edit or delete does (OCT-629 3.5); gone leftovers: nothing.
- */
-function ReadyNote({
-  left,
-  grams,
-  unit,
-  units,
-}: {
-  left?: ReadyLeft;
-  grams: number;
-  unit?: DishUnit;
-  units?: Units;
-}) {
-  const { t } = useT();
-  const leftText = useLeftText(units, unit);
-  const w = useWeight(units, unit);
-  if (!left) return null;
-  return (
-    <p className="meal-edit__ready">
-      <CookingPot aria-hidden="true" />
-      <span>
-        {t('ready.meal_note', {
-          left: leftText(left.leftG, left.dish.servingG),
-          g: w.text(grams),
-        })}
-      </span>
-    </p>
-  );
-}
-
 /** Errors of POST /api/ai/refine (product OCT-232 §6): the list and the text stay. */
 function RefineError({
   code,
@@ -3837,6 +3850,7 @@ export function MealEditRoute() {
     [db],
   );
   const ready = useReadyDishes();
+  const otherRecipes = useOtherRecipes();
   const { person } = useChosenFridge();
   const settings = useSettings();
   const barcodePhoto = useBarcodePhoto(useIngredientPhoto(false));
@@ -3873,6 +3887,7 @@ export function MealEditRoute() {
   return (
     <MealEditScreen
       recipes={recipes}
+      otherRecipes={otherRecipes}
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
       barcodePhoto={barcodePhoto}
@@ -4015,6 +4030,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
   );
   const ready = useReadyDishes();
   const pots = useReadyDishes(undefined, clientId);
+  const otherRecipes = useOtherRecipes();
   const { person } = useChosenFridge();
   const settings = useSettings();
   const choices = useIllustrationChoices();
@@ -4061,6 +4077,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         history={findHistory}
         ready={ready}
         pots={pots}
+        otherRecipes={otherRecipes}
         fridge={person}
         onSaveReady={(id, patch, from) => saveReadyDish(db, patch, id, from)}
         refused={refused}

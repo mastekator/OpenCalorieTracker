@@ -44,6 +44,7 @@ import {
   type PreviousWhole,
   type WholeQuestion,
 } from '@oct/shared';
+import type { ReadyLeft } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
 import type { Pack } from '../../ui/AmountPicker/AmountPicker';
 import type { ManualDish } from '../../ui/ManualDishSheet/ManualDishSheet';
@@ -875,14 +876,49 @@ export const takeReady = (row: Row, dish: ReadyDish): Row => ({
   readyOff: undefined,
 });
 
-/** The same portion by the recipe, not from cooked (ADR-0095 §3). */
-export const leaveReady = (row: Row, recipe: Recipe): Row => ({
-  ...withNumbers(row, recipePortion(recipe, row.shown)),
+/** The same portion not from cooked: by the recipe (ADR-0095 §3), or as it is when that is not visible (ADR-0096 §7). */
+export const leaveReady = (row: Row, recipe?: Recipe): Row => ({
+  ...(recipe ? withNumbers(row, recipePortion(recipe, row.shown)) : row),
   readyDishId: undefined,
   readyOff: row.readyDishId,
 });
 
+/** The user's own recipe, or one opened by `author`. */
+export type KnownRecipe = Recipe & { author?: string };
+
+/**
+ * What a portion of `dish`, else of `recipe`, puts into a row. Another person's recipe is not linked,
+ * or its author would learn when it is eaten (ADR-0096 §7).
+ */
+export function portionOf(
+  grams: number,
+  recipe?: KnownRecipe,
+  dish?: ReadyDish,
+): Pick<Row, 'original' | 'recipeId' | 'readyDishId'> {
+  const from = dish
+    ? { name: dish.name, ...fromPer100(dish.per100, grams) }
+    : recipePortion(recipe!, grams);
+  const { name, kcal, proteinG, fatG, carbsG, micros } = from;
+  return {
+    original: {
+      name,
+      grams,
+      kcal,
+      proteinG,
+      fatG,
+      carbsG,
+      ...(micros && { micros }),
+    },
+    recipeId: recipe && recipe.author === undefined ? recipe.id : undefined,
+    readyDishId: dish?.id,
+  };
+}
+
 type Option = Question['options'][number];
+
+/** Takes its numbers from a recipe or a cooked dish, not from the model. */
+const isSaved = (o: Option) =>
+  o.recipeId !== undefined || o.readyDishId !== undefined;
 
 /** The AI's own dish, as it was before any option; another source's exact micros are not its estimate. */
 const askedOf = (row: Row): NonNullable<Question['asked']> =>
@@ -905,7 +941,7 @@ function optionWeight(row: Row, o: Option): { grams: number; kept: boolean } {
     !!row.byHand ||
     (row.grams !== null &&
       (!!row.byDish || row.shown !== round1(row.original.grams)));
-  if (o.recipeId) {
+  if (isSaved(o)) {
     // Not the weight of an option tapped before.
     const photo = round1(askedOf(row).grams);
     return { grams: set || !photo ? row.shown : photo, kept: set };
@@ -913,7 +949,7 @@ function optionWeight(row: Row, o: Option): { grams: number; kept: boolean } {
   const aboutWeight =
     new Set(
       row
-        .question!.options.filter((x) => !x.recipeId)
+        .question!.options.filter((x) => !isSaved(x))
         .map((x) => round1(x.grams)),
     ).size > 1;
   const kept = set && !(row.byDish && aboutWeight);
@@ -926,19 +962,26 @@ function optionWeight(row: Row, o: Option): { grams: number; kept: boolean } {
  * from the whole dish gives way when the options are about the weight (E-5).
  * A recipe option (`recipeId`, ADR-0035 §6) makes the dish a portion of `recipe` at the
  * photo's weight or the user's own; the option's own numbers are unused. `link` takes that
- * portion from a ready dish when there is one (ADR-0095 §1).
+ * portion from a ready dish when there is one (ADR-0095 §1). An option from cooked
+ * (`readyDishId`) is a portion of `dish` itself; `recipe` is then what it was cooked by, if visible.
  */
 export function answer(
   rows: Row[],
   id: string,
   option: number,
-  recipe?: Recipe,
+  recipe?: KnownRecipe,
   link: (row: Row) => Row = (row) => row,
+  dish?: ReadyDish,
 ): Applied {
   const marks: Applied['marks'] = {};
   const next = rows.map((row) => {
     const o = row.question?.options[option];
-    if (row.id !== id || !o || (o.recipeId && o.recipeId !== recipe?.id))
+    if (
+      row.id !== id ||
+      !o ||
+      o.readyDishId !== dish?.id ||
+      (o.recipeId && o.recipeId !== recipe?.id)
+    )
       return row;
     const q = row.question!;
     const asked = askedOf(row);
@@ -946,6 +989,7 @@ export function answer(
     const common = {
       previous: undefined,
       recipe: undefined,
+      readyOff: undefined,
       question: {
         ...q,
         chosen: option,
@@ -953,32 +997,22 @@ export function answer(
       },
     };
     marks[row.id] = changedMark(row);
-    if (o.recipeId && recipe) {
-      const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
-        recipePortion(recipe, g);
+    if (isSaved(o)) {
+      const portion = portionOf(g, recipe, dish);
       // «was 480 kcal», not the old name: the «recipe» badge already tells what it is (OCT-352 3.2).
-      marks[row.id] = { ...changedMark(row), name };
-      return link({
+      marks[row.id] = { ...changedMark(row), name: portion.original.name };
+      const next = {
         ...row,
         ...common,
-        original: {
-          name,
-          grams,
-          kcal,
-          proteinG,
-          fatG,
-          carbsG,
-          ...(micros && { micros }),
-        },
+        ...portion,
         ...(g !== row.shown && { grams: inRange(g) ? g : null, shown: g }),
         source: 'recipe' as const,
-        recipeId: recipe.id,
-        readyDishId: undefined,
         drinkId: undefined,
         edible: undefined,
         // As «Use the recipe»: a weight edit recalculates from the recipe.
         fixed: [],
-      });
+      };
+      return dish ? next : link(next);
     }
     const { name, grams, kcal, proteinG, fatG, carbsG } = o;
     const e = o.edible;
@@ -1038,8 +1072,11 @@ export type ShownQuestion = {
   text: string;
   options: {
     label: string;
-    recipe?: Recipe;
-    /** The user's own drink, or the photo's guess with the name of one (ADR-0062 §3). */
+    /** With `pot`: what that dish was cooked by, if the user sees it. */
+    recipe?: KnownRecipe;
+    /** A dish from cooked (ADR-0096 §7). */
+    pot?: ReadyLeft;
+    /** The user's own drink, or the photo's guess named like one or like another option (ADR-0062 §3). */
     drink?: 'own' | 'photo';
     /** Of such an option: the volume it logs; none on the guess while the user's own one stays. */
     ml?: number;
@@ -1052,16 +1089,17 @@ export type ShownQuestion = {
 };
 
 /**
- * The options left to show: a recipe option needs its recipe in the local copy (E-2.b) and
- * goes when «Your recipe» already offers it (AC-2.6). Fewer than two left, or the guess gone:
- * no question. The tapped one stays, so the answer can still be seen and switched.
+ * The options left to show: a recipe or a cooked dish has to be in the local copy, `recipes` being
+ * the user's own and those opened by others (E-2.b, ADR-0096 §7). An own recipe goes when «Your
+ * recipe» already offers it (AC-2.6). Fewer than two left, or the guess gone: no question. The tapped one stays, so the answer can still be seen and switched.
  */
 export function shownQuestion(
   row: Row,
-  recipes: readonly Recipe[],
+  recipes: readonly KnownRecipe[],
+  pots: readonly ReadyLeft[] = [],
 ): ShownQuestion | null {
   const q = row.question;
-  const shown = q && shownOptions(q, recipes, row.recipe?.id);
+  const shown = q && shownOptions(q, recipes, pots, row.recipe?.id);
   if (!shown) return null;
   const own = q.options.filter((o) => o.drinkId !== undefined);
   return {
@@ -1087,28 +1125,56 @@ export function shownQuestion(
 /** The same rule for a question about a whole dish, whose text is ours. */
 export function shownOptions(
   q: {
-    options: { label: string; recipeId?: number }[];
+    options: {
+      label: string;
+      name: string;
+      recipeId?: number;
+      readyDishId?: number;
+    }[];
     guess: number;
     chosen?: number;
   },
-  recipes: readonly Recipe[],
+  recipes: readonly KnownRecipe[],
+  pots: readonly ReadyLeft[],
   offered?: number,
 ): Omit<ShownQuestion, 'text'> | null {
   const at: number[] = [];
   const options: ShownQuestion['options'] = [];
   q.options.forEach((o, i) => {
-    const recipe = o.recipeId
-      ? recipes.find((r) => r.id === o.recipeId)
+    const pot =
+      o.readyDishId === undefined
+        ? undefined
+        : pots.find((p) => p.dish.id === o.readyDishId && p.leftG > 0);
+    const recipeId = pot ? pot.dish.recipeId : o.recipeId;
+    const recipe = recipeId
+      ? recipes.find((r) => r.id === recipeId)
       : undefined;
     const hidden =
-      o.recipeId !== undefined && (!recipe || o.recipeId === offered);
+      o.readyDishId !== undefined
+        ? !pot
+        : o.recipeId !== undefined && (!recipe || o.recipeId === offered);
     if (hidden && i !== q.chosen) return;
     at.push(i);
     // The local name: the same as the badge and after a rename.
-    options.push(recipe ? { label: recipe.name, recipe } : { label: o.label });
+    options.push(
+      pot
+        ? { label: pot.dish.name, recipe, pot }
+        : recipe
+          ? { label: recipe.name, recipe }
+          : // The tapped one, already gone: its whole name, as on the row.
+            { label: hidden ? o.name : o.label },
+    );
   });
   const guess = at.indexOf(q.guess);
   if (at.length < 2 || guess < 0) return null;
+  const photo = options[guess]!;
+  // Two of the same name: the photo's says so.
+  if (
+    options.some(
+      (o, i) => i !== guess && nameKey(o.label) === nameKey(photo.label),
+    )
+  )
+    photo.drink = 'photo';
   const chosen = q.chosen === undefined ? undefined : at.indexOf(q.chosen);
   return { options, at, guess, chosen };
 }

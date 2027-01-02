@@ -1,19 +1,20 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
-import { Bookmark, Check, ChefHat, Sparkle } from 'lucide-react';
+import { Bookmark, Check, ChefHat, CookingPot, Sparkle } from 'lucide-react';
 import { useT } from '../../i18n';
 import './AiQuestion.css';
 
-const ICONS = { recipe: ChefHat, own: Bookmark };
+const ICONS = { recipe: ChefHat, own: Bookmark, pot: CookingPot };
 
 type Props = {
   text: string;
   /**
-   * `hint`: a line under the name, «160 kcal/100 g» of the user's recipe (OCT-352 3.1) or
-   * «My drink · 160 ml» (OCT-1448); `spoken`: name and hint as one phrase for a screen reader.
+   * `hint`: a line under the name, «My recipe · 160 kcal/100 g» (OCT-1566) or
+   * «My drink · 160 ml» (OCT-1448); `whose`: one more, the fridge it is in; `spoken`: name and hint as one phrase for a screen reader.
    */
   options: readonly {
     label: string;
     hint?: string;
+    whose?: string;
     spoken?: string;
     icon?: keyof typeof ICONS;
   }[];
@@ -111,6 +112,9 @@ export function AiQuestion({
                 <span className="ai-question__recipe">
                   {option.label}
                   <span className="ai-question__hint">{option.hint}</span>
+                  {option.whose && (
+                    <span className="ai-question__hint">{option.whose}</span>
+                  )}
                 </span>
               ) : (
                 option.label
