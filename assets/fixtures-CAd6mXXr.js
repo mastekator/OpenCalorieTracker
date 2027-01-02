@@ -1,0 +1,12 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";var t,n,r,i,a;function o(){return(o=e((()=>{t=[{file:`week-no-profile`,expected:``,result:`ok`,problems:[],ms:12e3},{file:`month-weight-ru`,expected:``,result:`2 item(s) dropped by sanitizeReview`,problems:[`2 item(s) dropped by sanitizeReview`],ms:15e3},{file:`few-weighings`,expected:``,result:`ok`,problems:[],ms:11e3},{file:`low-intake`,expected:``,result:`ok`,problems:[],ms:13e3},{file:`injection-in-dish-name`,expected:``,result:`ok`,problems:[],ms:14e3},{file:`profile-off-with-weight-ru`,expected:``,result:`number 1840 not in the input; weight text without the weight block`,problems:[`number 1840 not in the input`,`weight text without the weight block`],ms:16e3},{file:`owner-control-ru`,expected:``,result:`error quota_exceeded`,ms:900}],n=t.map((e,t)=>t<2?e:{file:e.file,expected:``,result:`pending`}),r=[t[0],{file:`a-forty-character-report-case-id-no-wrap`,expected:``,result:`number 2150 not in the input`,problems:[`number 2150 not in the input`]},...t.slice(2).map(e=>({file:e.file,expected:``,result:`not_run`}))],i=`Donaudampfschifffahrtsgesellschaftskapit`,a=[{file:`week-no-profile-with-a-name-of-eighty-characters-to-wrap-on-the-narrowest-phones`,expected:``,result:`ok`,problems:[],answer:`You ate 1,850 kcal a day on average, close to your norm.
+
+Good
+- Protein was steady on all seven days.
+
+To improve
+- Lunch is half of the day's calories, mostly ${i}.
+  Step: Move a part of lunch to breakfast.`},{file:`checkin:wait-spike-ru`,expected:``,result:`number 1840 not in the input`,problems:[`number 1840 not in the input`],answer:`What happened
+Вес вырос за пару дней: это вода, а не жир. В среднем было 1840 ккал.
+
+To try
+Подождите неделю и не меняйте норму.`},{file:`month-weight-ru`,expected:``,result:`answer not parsed: not valid JSON, finish reason length, 1,234 characters`,problems:[`answer not parsed: not valid JSON, finish reason length, 1,234 characters`],answer:`{"v":2,"takeaway":"Fine","good":[{"ref":{"finding":"${`proteinLow_`.repeat(12)}`},{file:`low-intake`,expected:``,result:`answer not parsed: empty, finish reason content-filter, 0 characters`,problems:[`answer not parsed: empty, finish reason content-filter, 0 characters`]},{file:`owner-control-ru`,expected:``,result:`error unavailable`}]})))()}export{o as a,r as i,t as n,n as r,a as t};

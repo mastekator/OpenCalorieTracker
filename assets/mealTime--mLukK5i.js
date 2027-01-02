@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";var t,n;function r(){return(r=e((()=>{t=e=>new Date(Date.parse(e.eatenAt)+e.tzOffsetMin*6e4),n=e=>t(e).toISOString().slice(0,10)!==e.localDate})))()}export{n,t as r,r as t};

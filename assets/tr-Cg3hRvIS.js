@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{Ci as t,n,wi as r}from"./dist-DERx-sFC.js";import{c as i,l as a,o,s}from"./i18n-CrhYdDY-.js";import{n as c,t as l}from"./ru-CI0XXuaM.js";var u;function d(){return(d=e((()=>{t(),n(),o(),a(),l(),u=(e,t,n)=>{let a=r(e.locale)?e.locale:`en`;return s(a,a===`ru`?c:i,t,n)}})))()}export{u as n,d as t};
